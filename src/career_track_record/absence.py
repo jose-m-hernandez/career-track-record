@@ -23,6 +23,7 @@ _LIST_KEYS = ("search", "exclusions")
 _REQUIRED = ("label", "search", "place", "control")
 _BOM = b"\xef\xbb\xbf"
 _NO_LIST = "no list (give --list or set BARRED_STRINGS_PATH)"
+_FIXED_OUTPUT_WORDS = ("CLEAN", "FOUND", "DEAD", "control found")
 
 
 def _cannot(*lines):
@@ -325,6 +326,10 @@ def _run(declaration, environ):
     prepared = barred.prepare(decl.control)
     if prepared == "":
         return _cannot("the control phrase is empty")
+    for word in _FIXED_OUTPUT_WORDS:
+        hits = barred._name_hits(word, entries)
+        if hits:
+            return _cannot("entry #%d matches one of the verdict words" % hits[0].number)
     control = barred.Entry(0, prepared, False)
     control_forms = barred._forms(prepared)
     for entry in entries:

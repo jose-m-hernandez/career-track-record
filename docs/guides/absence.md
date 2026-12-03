@@ -58,5 +58,6 @@ A run that cannot go ahead, for example a declaration with a problem or counts t
 
 - It cannot see words inside a file that is not text, such as an image or an archive. Such a file counts as read, and its name is still searched.
 - Symbolic links are counted and not followed. The output says how many.
+- An entry that occurs inside one of the verdict words (`CLEAN`, `FOUND`, `DEAD`, `control found`) is refused: the run cannot go ahead. For example, `lean` occurs inside `CLEAN`. Give such an entry the `word` flag, and it is refused only when it matches there as a whole word, as `found` does. The message gives the entry number only: `cannot run: entry #<N> matches one of the verdict words`.
 
 Spec: [docs/specs/absence.md](../specs/absence.md).
