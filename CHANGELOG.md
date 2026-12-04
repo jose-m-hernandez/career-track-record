@@ -6,6 +6,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- `absence` cannot run when a listed term occurs inside one of its verdict words (`CLEAN`, `FOUND`, `DEAD`, `control found`). A term with the `word` flag is refused only when it matches there as a whole word. The message gives the entry number and prints no term.
+
 ## [0.15.1] - 2026-11-27
 
 ### Added
