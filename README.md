@@ -84,7 +84,7 @@ Every tool exits 0, 1 or 2; what each means per tool:
 - `track-record panel`: The exit codes are those of `ab`.
 - `track-record wrapped-compounds`: Exit 0 means no split hyphenated word needs a fix, 1 means at least one finding, and 2 means a file is DEAD or the command could not run. 2 is not a pass.
 - `track-record parse`: Exit 0 means every file is OK, 1 means at least one finding and no file is DEAD, and 2 means a file is DEAD or the command could not run. 2 is not a pass.
-- `track-record absence`: Exit 0 means CLEAN, 1 means a term was found, and 2 means the search is DEAD or the command could not run. 2 is not a pass.
+- `track-record absence`: Exit 0 means CLEAN, 1 means a term was found, and 2 means the search is DEAD or the command could not run. 2 is not a pass. A list entry that occurs inside one of the verdict words (`CLEAN`, `FOUND`, `DEAD`, `control found`) is refused unless it has the `word` flag and does not match there as a whole word.
 
 ## Why you can trust a result
 

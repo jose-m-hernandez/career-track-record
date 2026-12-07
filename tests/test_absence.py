@@ -276,6 +276,34 @@ class AbsenceCase(unittest.TestCase):
         self.assertEqual(self.cli("absence.txt"),
                          (2, "", "cannot run: entry #5 matches the control phrase\n"))
 
+    def test_word_entry_does_not_match_inside_a_control_word(self):
+        self.write("terms.txt", "vendor\tword\n")
+        code, out, err = self.run_decl(label="absence-check")
+        self.assertEqual((code, err), (0, ""))
+        self.assertTrue(out.endswith("control found\n"), out)
+
+    # Known limit: an entry that occurs inside a verdict word is refused unless it carries the
+    # `word` flag, and a flagged entry is still refused when it matches there as a whole word.
+    def assert_verdict_word_refused(self, term):
+        self.write("terms.txt", TERMS + term + "\tword\n")
+        self.write("absence.txt", decl_text())
+        code, out, err = self.cli("absence.txt")
+        self.assertEqual((code, out, err),
+                         (2, "", "cannot run: entry #5 matches one of the verdict words\n"))
+        self.assertNotIn(" ".join(term.lower().split()), (out + err).lower())
+
+    def test_entry_matching_fixed_clean_is_refused(self):
+        self.assert_verdict_word_refused("clean")
+
+    def test_entry_matching_fixed_found_is_refused(self):
+        self.assert_verdict_word_refused("found")
+
+    def test_entry_matching_fixed_dead_is_refused(self):
+        self.assert_verdict_word_refused("dead")
+
+    def test_entry_matching_fixed_control_found_is_refused(self):
+        self.assert_verdict_word_refused("Control  Found")
+
     def test_case_9_14_the_label_matches_an_entry(self):
         """9.14: `-` after `quill` is a boundary character."""
         self.assertEqual(self.run_decl(label="quill-check"),
@@ -416,6 +444,12 @@ class AbsenceCase(unittest.TestCase):
                     "followed, control found\n")
         self.assertEqual(self.cli("absence.txt"), (1, expected, ""))
 
+    def test_control_matches_across_a_line_end_soft_hyphen(self):
+        self.write("notes/vendors.txt", "approved\u00ad\nvendors\n")
+        code, out, err = self.run_decl(control="approvedvendors")
+        self.assertEqual((code, err), (0, ""))
+        self.assertTrue(out.endswith("control found\n"), out)
+
     def test_case_9_21_two_entries_in_one_name(self):
         """9.21: one hit for each entry that matches the name."""
         self.write("notes/velvet compass lanternfish.txt", "nothing to see\n")
@@ -520,6 +554,14 @@ class AbsenceCase(unittest.TestCase):
     def test_a_missing_search_item_is_one_file_found_and_unreadable(self):
         """3.3: the run is DEAD."""
         code, out, err = self.run_decl(search=("notes", "summary.txt", "gone.txt"))
+        self.assertEqual(
+            (code, out, err),
+            (2, self.head() + files_line(4, 3, 0, 1, 0) +
+             "DEAD   no-vendor-terms: 1 unreadable files\n", ""))
+
+    def test_unreadable_file_takes_priority_over_missing_control(self):
+        code, out, err = self.run_decl(search=("notes", "summary.txt", "gone.txt"),
+                                       control="approved cargo")
         self.assertEqual(
             (code, out, err),
             (2, self.head() + files_line(4, 3, 0, 1, 0) +
