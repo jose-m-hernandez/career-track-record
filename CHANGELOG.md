@@ -10,6 +10,13 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - `absence` cannot run when a listed term occurs inside one of its verdict words (`CLEAN`, `FOUND`, `DEAD`, `control found`). A term with the `word` flag is refused only when it matches there as a whole word. The message gives the entry number and prints no term.
 
+### Fixed
+
+- `docs/specs/reader-ab.md` errata E7: a reader's folder is given `A.txt`, `B.txt`, `POSTING.txt` and `PROMPT.txt`, and the tool does not restrict what else a reader program can read. Docs only.
+- `docs/specs/reader-ab.md` errata E8: reading 1 of the signed sentences: the key is in the run folder, and the tool does not stop a reader program from opening it. Docs only.
+- `docs/specs/reader-panel.md` errata E9: the same limit for the panel reader: the key is in the run folder, and the tool does not stop a reader program from opening it. Docs only.
+- The README says its `barred` picture shows the usual route only: a bad option, a configuration file that cannot be read or an error inside the check itself also ends in exit 2 without a verdict. Docs only.
+
 ## [0.15.1] - 2026-11-27
 
 ### Added
