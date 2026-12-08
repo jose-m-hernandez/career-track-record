@@ -147,6 +147,8 @@ ERRATA = {
         "E2": "A reader's name is a label; an extension may name every reader anew.",
         "E4": "Correction: delete the sentence.",
         "E5": "`freeze` does not refuse it, as in revision 3.\"",
+        "E7": "the tool does not restrict what else a reader program can read",
+        "E8": "the tool does not stop a reader program from opening it",
     },
     "keyword-scan.md": {"E3": "Every cited line can be checked word for word against the saved copy of the posting"},
 }
@@ -159,6 +161,11 @@ ERRATA_1118 = {
         "E6": "Correction: T16 is built as follows, and the signed inputs cannot occur",
     },
 }
+
+
+ERRATA_HEADING_1208 = "## Errata (maintainer, 2026-12-08)"
+
+ERRATA_1208 = {"reader-panel.md": {"E9": "means what the tool puts in the read folder, and no more"}}
 
 
 def read_spec(name):
@@ -184,6 +191,12 @@ def errata_of_1118(name):
     """The 2026-11-18 errata section: from its heading to the end of the file."""
     text = read_spec(name)
     return text[text.index(ERRATA_HEADING_1118):]
+
+
+def errata_of_1208(name):
+    """The 2026-12-08 errata section: from its heading to the end of the file."""
+    text = read_spec(name)
+    return text[text.index(ERRATA_HEADING_1208):]
 
 
 class SpecReadingsCase(unittest.TestCase):
@@ -288,6 +301,14 @@ class SpecReadingsCase(unittest.TestCase):
             for number, phrase in entries.items():
                 with self.subTest(name=name, entry=number):
                     section = errata_of_1118(name)
+                    self.assertEqual(section.count("**%s. " % number), 1)
+                    self.assertEqual(section.count(phrase), 1, phrase)
+
+    def test_each_erratum_1208_entry_is_present_once(self):
+        for name, entries in ERRATA_1208.items():
+            for number, phrase in entries.items():
+                with self.subTest(name=name, entry=number):
+                    section = errata_of_1208(name)
                     self.assertEqual(section.count("**%s. " % number), 1)
                     self.assertEqual(section.count(phrase), 1, phrase)
 

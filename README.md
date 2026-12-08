@@ -90,7 +90,7 @@ Every tool exits 0, 1 or 2; what each means per tool:
 
 - **A check that finds nothing shows it was looking.** Every barred-wording run names a control phrase that must be in each file. A file too short or lacking it is DEAD, never OK. The reader tools are different: their readers can't be checked the same way. Reader A/B runs an A/A control in every run, which shows how often a reader picks a side when the drafts are the same. It doesn't show that a reader noticed your change.
 
-How `track-record barred` reaches OK, FAIL or DEAD, and the exit code for each. The claim gate follows the same control and DEAD rules but has no minimum length, so this picture is `barred`'s alone.
+How `track-record barred` reaches OK, FAIL or DEAD, and the exit code for each. The claim gate follows the same control and DEAD rules but has no minimum length, so this picture is `barred`'s alone. The picture shows the usual route only; a bad option such as an invalid `--min-chars`, a configuration file that cannot be read, or an error inside the check itself also ends in a message on standard error and exit 2, without a verdict.
 
 ```mermaid
 flowchart TD

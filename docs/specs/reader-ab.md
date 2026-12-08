@@ -628,3 +628,13 @@ Correction: delete the sentence.
 **E5. Build interpretation 29.** The build interpretation reads: "**A rule needing more pairs than the arm plans.** `freeze` does not refuse it, as in revision 3; the README's example plans are checked against their planned pairs by a test."
 
 Correction: "**A rule needing more pairs than the arm plans.** `freeze` does not refuse it, as in revision 3."
+
+## Errata (maintainer, 2026-12-08)
+
+**E7. Section 4.1.** The signed text reads: "Readers see only `A.txt` and `B.txt`."
+
+Correction: Readers are given only `A.txt`, `B.txt`, `POSTING.txt` and `PROMPT.txt` in their folder; the tool does not restrict what else a reader program can read.
+
+**E8. Reading 1 of the signed sentences.** The reading says: "Of the versions, a reader sees only the two slot files, never version names or the key."
+
+Correction: Of the versions, a reader is given only the two slot files, and no version name or key is put in its folder. The key is in the run folder, and the tool does not stop a reader program from opening it.
