@@ -2,6 +2,10 @@
 
 Eleven checks for the career copy you send, and a setup command. Open the repository in your own AI agent and ask in plain words. To try one now, go to [First run](#first-run).
 
+![An invented records-clerk résumé goes from approved claims through a posting with one open requirement, a claim gate that flags an added sentence, and a planned A/B comparison with AI readers.](docs/flow.svg)
+
+In this [invented example](docs/guides/tailoring.md), two approved sentences answer two requirements, a third stays open, and AI readers can compare the two draft orders.
+
 ## The tools
 
 | Tool | Question | Guide |
