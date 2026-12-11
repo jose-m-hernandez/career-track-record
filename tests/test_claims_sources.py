@@ -18,8 +18,8 @@ import unittest
 from unittest import mock
 
 from tests.test_claims import (  # noqa: F401
-    CASES, HELP, L1, LIST_NAME, SRC, SYSTEM_PATH, ClaimsCase, claims, fail, finding, ok,
-    stand_in,
+    CASES, HELP, L1, LIST_NAME, METHOD, SRC, SYSTEM_PATH, ClaimsCase, claims, closest, fail,
+    finding, ok, stand_in,
 )
 
 SIX = "Led a team of six engineers at Example Corp."
@@ -104,7 +104,8 @@ KNOWN = {
          + line("proposed", 6, "source unverified") + counts((1, 0, 0, 0), (0, 1, 1, 1)), 0),
     # 25 is the list in a subfolder: see test_9_25.
     "26a": (L2 + JOINED_UNREADABLE, SEVEN, "example", [],
-            fail("f.txt", 1, 1) + finding("f.txt", 1, "unlisted", SEVEN) + ENTRY_3
+            fail("f.txt", 1, 1) + finding("f.txt", 1, "unlisted", SEVEN)
+            + closest(1, 1, 9, SIX) + METHOD + ENTRY_3
             + line("approved", 5, "source unreadable (not a regular file)")
             + counts((1, 0, 1, 0), (0, 1, 0, 0)), 2),
     "26b": (L2 + JOINED_NOT_FOUND, SIX, "zebra", [],

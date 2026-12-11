@@ -51,7 +51,7 @@ A draft is **ready to send** only when both hold:
 | Sheet key | Passes when |
 |---|---|
 | `structure` | the person read it through and no section needs cutting or moving (by hand) |
-| `claims` | `claims` exited `0` with its control found (`docs/specs/claims.md:170`), and the three method rules of gate 2 hold |
+| `claims` | `claims` exited `0` with its control found (`docs/specs/claims.md:157`), and the three method rules of gate 2 hold |
 | `barred` | `barred` exited `0` with its control found (`docs/specs/barred.md:153`) |
 | `tone` | `tone` exited `0`: warnings are allowed, an error is not (`docs/specs/tone-and-tells.md:158`) |
 | `keywords` | `keywords report` exited `0`, and each gap is closed by a true line from the record or left open with the reason written |

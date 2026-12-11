@@ -15,7 +15,8 @@ already hold the revision 3 output.
 
 import unittest
 
-from tests.test_claims import CASES, HELP, SIX, fail, finding, ok
+from tests.test_claims import CASES, HELP, L1, METHOD, SIX, closest, fail, finding, ok
+from tests.test_claims_lines import CASES as LINES_CASES, CONTROLS as LINES_CONTROLS
 from tests.test_claims_sources import (
     ENTRY_3, KNOWN, L2, L2_NAME, SECRETS, SourcesCase, counts, line, no_source,
 )
@@ -105,7 +106,7 @@ class KnownAnswers(RequireCase):
             with self.subTest(args=args):
                 self.assertEqual(self.claims(args), expected)
 
-    def test_9_43_neither_option_prints_what_revision_2_printed(self):
+    def test_9_43_neither_option_prints_revision_3_output_but_for_the_closest_lines(self):
         for number in range(1, 14):
             text, control, extra, out, code = CASES[number]
             with self.subTest(case=number):
@@ -187,7 +188,8 @@ class KnownAnswers(RequireCase):
         self.assertEqual(got, (1, fail("f.txt", 1, 1)
                                + finding("f.txt", 1, "unlisted",
                                          "Led a team of seven engineers at Example Corp.")
-                               + ENTRY_3 + counts((1, 0, 0, 0), (0, 1, 0, 0)), ""))
+                               + closest(1, 1, 9, SIX) + METHOD + ENTRY_3
+                               + counts((1, 0, 0, 0), (0, 1, 0, 0)), ""))
 
 
 class ListLines(RequireCase):
@@ -214,6 +216,47 @@ class ListLines(RequireCase):
 
 
 class Privacy(RequireCase):
+    # The third privacy grep of spec section 6, over every known-answer run.
+    def test_9_53_an_unheld_sentence_reaches_output_only_as_an_approved_closest_line(self):
+        runs = []  # (list text, input text, stdout)
+        for number, (text, control, extra, _out, _code) in sorted(CASES.items()):
+            runs.append((L1, text, self.gate(text, control=control, extra=extra)[1]))
+        for control, text in (("zebra", CASES[1][0]), ("-", "- * -\n")):
+            runs.append((L1, text, self.gate(text, control=control)[1]))
+        for key in sorted(KNOWN, key=str):
+            for flags in ([CHECK], [REQUIRE]):
+                list_text, text, control, extra, _out, _code = KNOWN[key]
+                runs.append((list_text, text,
+                             self.run_with(list_text, flags, text, control, extra)[1]))
+        runs.append((L2 + MENTORED, SIX, self.run_with(L2 + MENTORED, [REQUIRE])[1]))
+        for number, (list_text, text, stale, _out, _code) in sorted(LINES_CASES.items()):
+            for flags in ([], [CHECK]):
+                extra = ["--stale-check"] if stale else []
+                control = LINES_CONTROLS.get(number, "example")
+                runs.append((list_text, text,
+                             self.run_with(list_text, flags, text, control, extra)[1]))
+
+        held_unapproved = 0
+        quoted = 0
+        for list_text, text, out in runs:
+            held = " ".join(text.split())
+            for row in list_text.splitlines():
+                fields = row.split("\t")
+                if len(fields) < 2 or fields[0] not in ("approved", "proposed", "refused"):
+                    continue
+                status, sentence = fields[0], fields[1]
+                if sentence not in held:
+                    for printed in out.splitlines():
+                        if sentence in printed:
+                            self.assertEqual(status, "approved", printed)
+                            self.assertTrue(printed.startswith(
+                                "    closest approved sentence, entry #"), printed)
+                            quoted += 1
+                elif status != "approved" and sentence in out:
+                    held_unapproved += 1
+        # Positive controls: the sweep saw both of the things it permits.
+        self.assertGreater(quoted, 0)
+        self.assertGreater(held_unapproved, 0)
     def test_9_33_no_quote_source_note_path_or_sentence_reaches_any_output(self):
         outputs = [self.run_with(L2 + MENTORED, [flag]) for flag in (REQUIRE, CHECK)]
         for key, flags in ((23, [REQUIRE]), (23, [REQUIRE, CHECK]), (23, [REQUIRE, REQUIRE]),

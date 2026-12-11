@@ -5,6 +5,12 @@ input file into blocks and sentences, and call a sentence approved only when an 
 the status ``approved`` equals it, exactly, after folding. A file is called clean only when
 it was read in full, held a control and held at least one sentence to check.
 
+Where the file breaks its lines does not decide a result: a stretch of unlisted sentences that
+holds a line break is tried again with each break as a boundary, and passes when every piece
+matches an entry. Each unlisted finding is followed by the approved entry with the fewest
+changed words, or by a line saying none is close. That pairing is shown only: it changes no
+result and no exit status.
+
 With ``check_sources`` (``--check-sources``), each approved or proposed entry that has a quote
 line also has its quote checked, through ``quote_check``, against the source file it cites, a
 path relative to the list's folder. This ports an evidence-check method in which a quote must
@@ -12,12 +18,14 @@ appear in the source it cites. ``require_local_sources`` (``--require-local-sour
 it, and also fails an approved quote it could not check and an approved entry with no source.
 
 Output names an entry only by its number. It never holds a source, a resolved source path,
-text read from a source, a quote, a note, the list's path or the sentence of an entry that
-covered nothing.
+text read from a source, a quote, a note, the list's path or the sentence of a proposed or
+refused entry that covered nothing. The sentence of an approved entry is printed only on a
+closest line, whether or not that entry covered anything.
 """
 
 import bisect
 import errno
+import itertools
 import os
 import re
 import stat
@@ -34,6 +42,11 @@ _LINE_BREAK = re.compile(r"\r\n|\r|\n")
 _MARKER = re.compile(r"[ \t]*(?:[-*+\u2022]|[0-9]{1,3}[.)]|#{1,6})[ \t]+")
 _EXTRA_FOLDS = {0x2010: "-", 0x2011: "-", 0x2018: "'", 0x2019: "'",
                 0x201C: '"', 0x201D: '"'}
+
+_NONE_CLOSE = ("    closest approved sentence: none (more than half the words differ from every "
+               "approved sentence)")
+_METHOD = ("closest approved sentence: the approved entry with the fewest changed words, ties to "
+           "the lower entry; shown only, it approves nothing")
 
 
 class ListError(Exception):
@@ -89,13 +102,14 @@ def load_list(path):
 
 
 def _read_list(path):
-    """Read the list file; return (entries, quotes, unsourced).
+    """Read the list file; return (entries, quotes, unsourced, sentences).
 
     ``entries`` is what ``load_list`` returns. ``quotes`` holds one (number, status, source,
     quote) for each entry with a quote line, in entry order: the source is the entry's third
     field trimmed, the quote the quote line's second field as written. ``unsourced`` holds one
     (number, status, list line) for each entry whose trimmed source is empty, in entry order;
     the list line counts every line of the list from 1, comments and blank lines included.
+    ``sentences`` maps each entry number to its sentence field as written.
 
     A quote is a line of its own, ``quote<TAB>text``, under the entry it belongs to, and not a
     fourth field of the entry: anything after an entry's third tab has always been a note, so a
@@ -117,6 +131,7 @@ def _read_list(path):
     sources = {}
     quoted = {}
     where = {}
+    sentences = {}
     for line_number, line in enumerate(_LINE_BREAK.split(text), 1):
         stripped = line.strip()
         if stripped == "" or stripped[0] == "#":
@@ -144,6 +159,7 @@ def _read_list(path):
         entries.append((number, status, prepared))
         sources[number] = fields[2].strip() if len(fields) > 2 else ""
         where[number] = line_number
+        sentences[number] = fields[1]
     first = {}
     for number, _status, prepared in entries:
         if prepared in first:
@@ -154,7 +170,7 @@ def _read_list(path):
               for number, status, _prepared in entries if number in quoted]
     unsourced = [(number, status, where[number])
                  for number, status, _prepared in entries if sources[number] == ""]
-    return entries, quotes, unsourced
+    return entries, quotes, unsourced, sentences
 
 
 # ---------------------------------------------------------------- one file's text
@@ -258,13 +274,78 @@ def _sentences(text, start, end):
 
 
 class _Used(object):
-    """What one file produced: sentences checked, sentences not approved, findings, entries used."""
+    """What one file produced: sentences checked, sentences not approved, findings, entries used.
+
+    ``unlisted`` maps the index in ``findings`` of each unlisted finding to its prepared form."""
 
     def __init__(self):
         self.checked = 0
         self.failed = 0
         self.findings = []
         self.used = set()
+        self.unlisted = {}
+
+
+def _longest_run(text, joined_spans, parts, i, stop, by_sentence, longest):
+    """The longest run of ``parts[i:stop]`` from ``parts[i]`` whose prepared form is an entry.
+
+    ``parts`` are (start, end) pairs of the joined text: sentences, or the pieces of Lines.
+    Returns (index of the run's last part, (number, status)), or None."""
+    source_start = joined_spans[parts[i][0]][0]
+    covered = None
+    for j in range(i, stop):
+        source_end = joined_spans[parts[j][1] - 1][1]
+        prepared = prepare(text[source_start:source_end])
+        if len(prepared) > longest:
+            break
+        if prepared in by_sentence:
+            covered = (j, by_sentence[prepared])
+    return covered
+
+
+def _line_pieces(joined, start, end):
+    """The pieces of joined[start:end], cut at each sentence end and at each line break.
+
+    The line break the line-end hyphen join removed is not in the joined text, so it cuts
+    nothing. Pieces are trimmed (start, end) pairs of the joined text, none of them empty."""
+    chunk = joined[start:end]
+    cuts = set(_sentence_ends(chunk))
+    cuts.update(index for index, ch in enumerate(chunk) if ch == "\n")
+    cuts.add(len(chunk))
+    pieces = []
+    previous = 0
+    for cut in sorted(cuts):
+        a = previous
+        b = cut
+        previous = cut
+        while a < b and chunk[a].isspace():
+            a += 1
+        while b > a and chunk[b - 1].isspace():
+            b -= 1
+        if a < b:
+            pieces.append((start + a, start + b))
+    return pieces
+
+
+def _cover_lines(text, joined, joined_spans, start, end, by_sentence, longest):
+    """Lines (spec section 4), for the unlisted stretch joined[start:end].
+
+    Returns the runs that cover every piece of the stretch, each as (start, end, number,
+    status) in the joined text, or None: the stretch holds no line break, or a piece is
+    covered by no entry."""
+    if "\n" not in joined[start:end]:
+        return None
+    pieces = _line_pieces(joined, start, end)
+    runs = []
+    i = 0
+    while i < len(pieces):
+        covered = _longest_run(text, joined_spans, pieces, i, len(pieces), by_sentence, longest)
+        if covered is None:
+            return None
+        j, (number, status) = covered
+        runs.append((pieces[i][0], pieces[j][1], number, status))
+        i = j + 1
+    return runs
 
 
 def _check_text(text, by_sentence, longest, most_stops):
@@ -272,41 +353,101 @@ def _check_text(text, by_sentence, longest, most_stops):
     joined, joined_spans = _keep_hyphen(work, spans)
     starts = _line_starts(text)
     result = _Used()
+
+    def line_of(start):
+        return bisect.bisect_right(starts, joined_spans[start][0])
+
+    def shown(start, end):
+        return _shown(text, joined_spans[start][0], joined_spans[end - 1][1])
+
+    def found(start, end, number, status):
+        """Record a run an entry covers; True when it is a finding."""
+        if status == "approved":
+            result.used.add(number)
+            return False
+        result.findings.append(
+            (line_of(start), "%s, entry #%d" % (status, number), shown(start, end)))
+        return True
+
     for block_start, block_end in _blocks(joined):
         sentences = _sentences(joined, block_start, block_end)
         result.checked += len(sentences)
+        # Covering: (first sentence, last sentence, (number, status) or None if unlisted).
+        covering = []
         i = 0
         while i < len(sentences):
-            first = sentences[i][0]
-            source_start = joined_spans[first][0]
-            line = bisect.bisect_right(starts, source_start)
-            covered = None
             # A run of k + 1 sentences holds at least k of the characters . ! and ?,
             # so no entry covers a longer run.
-            for j in range(i, min(len(sentences), i + most_stops + 1)):
-                source_end = joined_spans[sentences[j][1] - 1][1]
-                prepared = prepare(text[source_start:source_end])
-                if len(prepared) > longest:
-                    break
-                if prepared in by_sentence:
-                    covered = (j, by_sentence[prepared])
-            if covered is None:
-                result.failed += 1
-                result.findings.append(
-                    (line, "unlisted", _shown(text, source_start,
-                                              joined_spans[sentences[i][1] - 1][1])))
-                i += 1
-                continue
-            j, (number, status) = covered
-            if status == "approved":
-                result.used.add(number)
-            else:
-                result.failed += j - i + 1
-                result.findings.append(
-                    (line, "%s, entry #%d" % (status, number),
-                     _shown(text, source_start, joined_spans[sentences[j][1] - 1][1])))
+            stop = min(len(sentences), i + most_stops + 1)
+            covered = _longest_run(text, joined_spans, sentences, i, stop, by_sentence, longest)
+            j, entry = covered if covered is not None else (i, None)
+            covering.append((i, j, entry))
             i = j + 1
+        for unlisted, group in itertools.groupby(covering, lambda item: item[2] is None):
+            group = list(group)
+            if not unlisted:
+                for i, j, (number, status) in group:
+                    if found(sentences[i][0], sentences[j][1], number, status):
+                        result.failed += j - i + 1
+                continue
+            stretch = sentences[group[0][0]:group[-1][1] + 1]
+            runs = _cover_lines(text, joined, joined_spans, stretch[0][0], stretch[-1][1],
+                                by_sentence, longest)
+            if runs is None:
+                for a, b in stretch:
+                    result.failed += 1
+                    result.unlisted[len(result.findings)] = prepare(
+                        text[joined_spans[a][0]:joined_spans[b - 1][1]])
+                    result.findings.append((line_of(a), "unlisted", shown(a, b)))
+                continue
+            unapproved = [(a, b) for a, b, number, status in runs if found(a, b, number, status)]
+            # The count is of sentences, so two runs inside one sentence count it once.
+            result.failed += sum(1 for a, b in stretch
+                                 if any(a < end and start < b for start, end in unapproved))
     return result
+
+
+# ---------------------------------------------------------------- the closest approved sentence
+
+def _words(prepared):
+    """The words of a prepared sentence: its maximal runs of word characters (section 3.5)."""
+    def is_word(ch):
+        return barred._is_word_char(ch) or unicodedata.category(ch).startswith("M")
+
+    return ["".join(group) for word, group in itertools.groupby(prepared, is_word) if word]
+
+
+def _difference(first, second):
+    """The fewest words inserted, deleted or replaced to turn one word list into the other."""
+    previous = list(range(len(second) + 1))
+    for i, word in enumerate(first, 1):
+        current = [i]
+        for j, other in enumerate(second, 1):
+            current.append(min(previous[j] + 1, current[j - 1] + 1,
+                               previous[j - 1] + (word != other)))
+        previous = current
+    return previous[-1]
+
+
+def _closest_line(words, approved):
+    """The closest line for an unlisted finding's words.
+
+    ``approved`` holds (number, words, printed sentence) for each approved entry, in entry
+    order, so that a tie stays with the lower number."""
+    best = None
+    for number, other, sentence in approved:
+        longer = max(len(words), len(other))
+        # The difference is at least the difference in length, so such a pair cannot be close.
+        if 2 * abs(len(words) - len(other)) > longer:
+            continue
+        differ = _difference(words, other)
+        if 2 * differ <= longer and (best is None or differ < best[0]):
+            best = (differ, longer, number, sentence)
+    if best is None:
+        return _NONE_CLOSE
+    differ, longer, number, sentence = best
+    return ("    closest approved sentence, entry #%d (%d of %d words differ): %s"
+            % (number, differ, longer, sentence))
 
 
 def _shown(text, start, end):
@@ -316,27 +457,30 @@ def _shown(text, start, end):
 
 # ---------------------------------------------------------------- the run
 
-def _check_file(path, by_sentence, longest, controls, most_stops):
+def _check_file(path, by_sentence, longest, controls, most_stops, approved):
+    """(kind, output lines, entries used, whether a closest line was printed) for one file."""
     label = printed_path(path)
     try:
         text = _read_text(path, False)
         found = _check_text(text, by_sentence, longest, most_stops)
     except _Dead as dead:
-        return "DEAD", ["DEAD  %s: %s" % (label, dead.args[0])], set()
+        return "DEAD", ["DEAD  %s: %s" % (label, dead.args[0])], set(), False
     except Exception:
-        return "DEAD", ["DEAD  %s: cannot read" % label], set()
+        return "DEAD", ["DEAD  %s: cannot read" % label], set(), False
     prepared_text = _squash(text)
     if not any(control in prepared_text for control in controls):
-        return "DEAD", ["DEAD  %s: control not found" % label], set()
+        return "DEAD", ["DEAD  %s: control not found" % label], set(), False
     if found.checked == 0:
-        return "DEAD", ["DEAD  %s: no checked sentence" % label], set()
+        return "DEAD", ["DEAD  %s: no checked sentence" % label], set(), False
     if not found.findings:
         return "OK", ["OK    %s: %d sentences, all approved (control found)"
-                      % (label, found.checked)], found.used
+                      % (label, found.checked)], found.used, False
     out = ["FAIL  %s: %d of %d sentences not approved" % (label, found.failed, found.checked)]
-    for line, kind, shown in found.findings:
+    for index, (line, kind, shown) in enumerate(found.findings):
         out.append("%s:%d: %s: %s" % (label, line, kind, shown))
-    return "FAIL", out, found.used
+        if index in found.unlisted:
+            out.append(_closest_line(_words(found.unlisted[index]), approved))
+    return "FAIL", out, found.used, bool(found.unlisted)
 
 
 def run(*, list_path, files, controls, stale_check=False, check_sources=False,
@@ -447,9 +591,11 @@ def _run(list_path, files, controls, stale_check, check_sources, require_local_s
     if not list_path:
         return _cannot("no list (give --list)")
     try:
-        entries, quotes, unsourced = _read_list(list_path)
+        entries, quotes, unsourced, sentences = _read_list(list_path)
     except ListError as exc:
         return _cannot(str(exc))
+    approved = [(number, _words(prepared), printed_path(" ".join(sentences[number].split())))
+                for number, status, prepared in entries if status == "approved"]
     by_sentence = dict((prepared, (number, status)) for number, status, prepared in entries)
     longest = max([len(prepared) for _n, _s, prepared in entries] or [0])
     most_stops = max([sum(prepared.count(c) for c in ".!?") for _n, _s, prepared in entries]
@@ -457,16 +603,20 @@ def _run(list_path, files, controls, stale_check, check_sources, require_local_s
     lines = []
     kinds = set()
     used = set()
+    paired = False
     for position, path in enumerate(files, 1):
         if _is_the_list(path, list_path):
             kinds.add("DEAD")
             lines.append("DEAD  file #%d: is the list" % position)
             continue
-        kind, out, used_here = _check_file(path, by_sentence, longest, prepared_controls,
-                                           most_stops)
+        kind, out, used_here, paired_here = _check_file(
+            path, by_sentence, longest, prepared_controls, most_stops, approved)
         kinds.add(kind)
         lines.extend(out)
         used |= used_here
+        paired = paired or paired_here
+    if paired:
+        lines.append(_METHOD)
     stale = 0
     if stale_check and "DEAD" not in kinds:
         for number, status, _prepared in entries:

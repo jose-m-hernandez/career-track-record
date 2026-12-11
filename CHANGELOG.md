@@ -6,9 +6,14 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-11
+
 ### Changed
 
+- `claims` (spec revision 4): a stretch of unlisted sentences that spans line breaks is tried again with each line break as a boundary, and passes when every piece matches an approved entry. Each `unlisted` finding is followed by the closest approved entry, or by a line saying none is close, and one line per run says how the pair was chosen. Output can now hold the sentence of an approved entry that covered nothing, on a closest line only. Exit statuses of revision 3's known answers are unchanged.
 - `absence` cannot run when a listed term occurs inside one of its verdict words (`CLEAN`, `FOUND`, `DEAD`, `control found`). A term with the `word` flag is refused only when it matches there as a whole word. The message gives the entry number and prints no term.
+- The README's first run says you can download the repository as a ZIP instead of cloning it, and gives a PYTHONPATH form that needs no install. Docs only.
+- The claims guide states two known limits: the closest-line search is slow on very large runs, and a stretch of lines that does not pass can be reported as one sentence. Docs only.
 
 ### Fixed
 

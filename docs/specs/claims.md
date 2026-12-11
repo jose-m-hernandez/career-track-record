@@ -1,17 +1,17 @@
 # Claim gate: behaviour spec
 
 Status: accepted.
-Date: 2026-11-20.
-Revision: 3. The signed spec (sha256 501ba425adf6270ac0578ab7ff625a87ff2dce6115cf7cd96f1842aa13b54837) is reproduced below verbatim. The maintainer signed it on 2026-11-15. It is revision 2.1's signed text (sha256 ac84d164527c93bd3f8d47b1284bb8bcdb3ae39c3ff7bb73a19580e351273f41) with the changes its own Revision line lists. The whole of this file before this revision has sha256 d47047a140418bf0a27cec674d260165e80bec4e31d642ca9785ccc92926b991. The build readings of revision 1 follow the signed spec and still apply.
+Date: 2026-12-11.
+Revision: 4. The signed spec (sha256 2bf488738fc0aaa18836905498feedb6ff079535e4c585f3e5be48162ad91a6a) is reproduced below verbatim. The maintainer signed it on 2026-12-10. It is revision 3's signed text (sha256 501ba425adf6270ac0578ab7ff625a87ff2dce6115cf7cd96f1842aa13b54837) with the changes its own Revision line lists. On 2026-12-10 the maintainer also signed the addition of `--control "build"` to row 9.51; the previous signed hash of revision 4 was 718bcc7be098ed39c85c6b501f69010cfac5ff3efb6eace873de4ac0826ce2b7. The whole of this file before this revision has sha256 8cf1bbc15a4b68501538fb27fe2e270819fb87ff11b97b879a7f6069cdf24691. The build readings of revision 1 follow the signed spec and still apply.
 
 ## Signed spec
 
-<!-- signed spec begins: sha256 501ba425adf6270ac0578ab7ff625a87ff2dce6115cf7cd96f1842aa13b54837 -->
+<!-- signed spec begins: sha256 2bf488738fc0aaa18836905498feedb6ff079535e4c585f3e5be48162ad91a6a -->
 # Claim gate: behaviour spec
 
-Status: revision 3, drafted on 2026-11-14 for the owner's signature, after revision 2.1. Revision 3 follows the method owner's written answers of 2026-11-14 about requiring local sources and reporting entries that have no source. Revision 2's quote check is a port of a method in the author's private tooling. It was specified from a written description of what that method does, made from a reading of that tool's in-code documentation, and from this repository's METHOD.md and claims code. The implementation was written from that specification and this repository, under instructions not to read the tool or any private record, and to write no person's records, file paths, names or example entries from outside this repository into it.
-Date: 2026-11-14.
-Revision: 3. Adds `--require-local-sources`, which implies `--check-sources` and also fails an approved quote it could not check; and, under either option, reports and counts every approved or proposed entry that has no source, naming the entry's line in the list. An approved entry with no source fails the run only under `--require-local-sources`; a proposed one never changes the exit status (sections 3.0, 3.4, 3.5, 6, 8, 9 and 10). A run with neither option prints what revision 2 printed. **Revision 3 changes output under `--check-sources`**: each approved or proposed entry with no source gets a line, and every run under the option ends with two more count lines, so 9.31's expected output changes and every known answer under the option gains text. It changes no exit status under `--check-sources` alone. Revision 2 added the quote line, --check-sources and the number boundary (sections 2, 3.0, 3.1, 3.4, 3.5, 6, 7, 8, 9 and 10).
+Status: revision 4, drafted on 2026-12-10 for the owner's signature, after revision 3. Revision 4 follows the owner's rulings of 2026-12-10 that where a line breaks must not decide whether a sentence passes, and that a changed sentence should be shown beside the closest approved one. The provenance statement of revision 3 still applies to the quote check.
+Date: 2026-12-10.
+Revision: 4. A stretch of unlisted sentences that spans line breaks is tried again with each line break as a boundary, and passes when every piece matches an approved entry (section 4, Lines). Each `unlisted` finding is followed by a line naming the closest approved sentence, or saying none is close, and one line per run says how the pair was chosen (section 6). The privacy promise changes: output may now hold the sentence of an approved entry that covered nothing, on a closest line only (section 6, Privacy). **Revision 4 changes output with and without either option**: every run with an `unlisted` finding gains lines, so 9.3, 9.4, 9.5, 9.6, 9.8, 9.11 and 9.26 change, and a file whose lines are each approved can now pass where it failed. It changes no exit status for any revision 3 known answer. Revision 3 added `--require-local-sources` and the no-source report; revision 2 added the quote line, `--check-sources` and the number boundary.
 
 The command is `<cli> claims` (working name; the release names it).
 
@@ -19,7 +19,7 @@ Every example in this file and in the tool's fixtures is invented. None of it co
 
 ## 1. Purpose
 
-Fail when a sentence in your career copy has no matching entry in a claims list you approve. A sentence you changed is a new sentence: it fails until you approve it again. The tool never decides whether a claim is true. Approving it is yours.
+Fail when a sentence in your career copy has no matching entry in a claims list you approve. A sentence you changed is a new sentence: it fails until you approve it again. The tool never decides whether a claim is true. Approving it is yours. Where your copy breaks its lines does not decide anything: an approved line passes on its own line or wrapped across lines. When a sentence fails as unlisted, the output shows the closest approved sentence beside it, so you can see what changed. That pairing never approves anything.
 
 ## 2. Scope
 
@@ -34,7 +34,7 @@ In:
 Out:
 - judging whether a claim is true, checking the claim's sentence itself against its source, or fetching anything over the network;
 - reading a source that is an Office file, or a git commit subject as a source; both are out of scope for this release and left for a later one;
-- suggesting, rewriting or ranking wording;
+- suggesting or rewriting wording, or ranking it by quality. Showing the approved sentence with the fewest changed words beside an unlisted one (section 6) is a fixed measure of difference: it suggests nothing, and it changes no result;
 - Markdown inline markup: `**`, `_`, backticks and link syntax are ordinary text (section 4, known limits);
 - any decision about what belongs on the list. The list is the user's data.
 
@@ -129,12 +129,18 @@ The quote check is a port of an evidence-check method in which a quote must appe
 
 **Covering.** In each block, from the first sentence on, the tool takes the longest run starting at that sentence that matches an entry, of any status. The run is covered by that entry, and the search goes on after it. A sentence where no run matches is **unlisted**, and the search goes on from the next sentence.
 
-**Results.** A run covered by an `approved` entry passes. A run covered by a `proposed` or `refused` entry is a finding, and so is each unlisted sentence.
+**Lines.** After covering, each **unlisted stretch** (one or more consecutive unlisted sentences in a block) that holds a line break is tried again. Its **pieces** are its text cut at each sentence end and at each line break inside it; a line break removed by the line-end hyphen join is not a line break here. From the first piece on, the tool takes the longest run of consecutive pieces whose prepared form equals an entry, of any status, as section 4 prepares a run; the search goes on after it. When every piece of the stretch is covered this way, the stretch takes this covering, and each run in it is covered by its entry. Otherwise the stretch keeps its result from covering, and each of its sentences stays unlisted. Output does not say whether a run was found across a line break or within a sentence, and the counts in section 6 count sentences as before.
+
+**Results.** A run covered by an `approved` entry passes, whether found by covering or by Lines. A run covered by a `proposed` or `refused` entry is a finding, and so is each unlisted sentence.
 
 **Known limits.**
 - Markdown inline markup is text. `**Led** the team` matches an entry `**led** the team`, not `led the team`.
 - Table rows, block quotes and other Markdown structures that aren't line markers are read as ordinary text.
 - The sentence rule has no abbreviation list. Runs cover most splits it makes (above); an entry written with the split in it always matches.
+- Lines are boundaries only where the file breaks a line. Two approved entries written on one line, with no sentence end between them, are one sentence and fail as unlisted (open question Q1).
+- Lines take a stretch whole or not at all. When one line of a stretch matches no entry, the whole stretch is reported, joined, as before revision 4 (open question Q2).
+- Two approved lines pass together even when, read as one sentence, they say something neither says alone. Each line was approved as written.
+- Lines search like covering, longest run first, and do not try every split. A stretch that only some other split would cover stays unlisted.
 
 ## 5. A file is DEAD when
 
@@ -149,8 +155,23 @@ A DEAD file gets no finding lines.
 Each input file is labelled by its printed path, escaped as in barred.md section 6. One status line per file, in argument order:
 
 - `OK    <label>: <s> sentences, all approved (control found)`, where `<s>` is the number of checked sentences;
-- `FAIL  <label>: <k> of <s> sentences not approved`, then one finding line per unapproved run or sentence, in file order: `<label>:<line>: <kind>: <sentence>`. `<kind>` is `unlisted`, `proposed, entry #<N>` or `refused, entry #<N>`. `<line>` is the line where the run's first character stands. `<sentence>` is the run as it appears in the file, not folded, line markers removed, whitespace runs turned into one space and trimmed, escaped as printed paths are;
+- `FAIL  <label>: <k> of <s> sentences not approved`, then one finding line per unapproved run or sentence, in file order: `<label>:<line>: <kind>: <sentence>`. `<kind>` is `unlisted`, `proposed, entry #<N>` or `refused, entry #<N>`. `<line>` is the line where the run's first character stands. `<sentence>` is the run as it appears in the file, not folded, line markers removed, whitespace runs turned into one space and trimmed, escaped as printed paths are. Each `unlisted` finding line is followed directly by one closest line (below); a `proposed` or `refused` finding has none, since it names its entry;
 - `DEAD  <label>: <reason>`, naming the case from section 5.
+
+**Closest lines.** For an `unlisted` finding, the tool compares the finding's words with the words of every `approved` entry. A sentence's **words** are the maximal runs of word characters (section 3.5) in its prepared form (section 4); everything else is ignored. The **difference** `<d>` is the fewest words inserted, deleted or replaced to turn one word list into the other, and `<w>` is the word count of the longer list. An entry is **close** when `2 × <d> ≤ <w>`. The **closest approved sentence** is the close approved entry with the smallest `<d>`, ties going to the lower entry number. `proposed` and `refused` entries are never compared and never shown. The line is indented four spaces:
+
+```text
+    closest approved sentence, entry #<N> (<d> of <w> words differ): <text>
+    closest approved sentence: none (more than half the words differ from every approved sentence)
+```
+
+`<text>` is the entry's sentence field as written in the list, whitespace runs turned into one space and trimmed, escaped as printed paths are. `<d>` can be `0` when the two differ only in characters that are not word characters (a dash, a comma). The closest line is shown only; it never covers a run, passes a sentence or changes a count or the exit status.
+
+When a run printed at least one closest line, then after the file lines and before any stale line, one line:
+
+```text
+closest approved sentence: the approved entry with the fewest changed words, ties to the lower entry; shown only, it approves nothing
+```
 
 With `--stale-check`, after the file lines, one line per approved entry that covered no run in any input file of the run, in entry order: `stale entry #<N>`. Without the flag nothing about staleness is checked, because a run over one file need not use every entry.
 
@@ -179,7 +200,7 @@ sources, proposed: <e> no source
 
 Counts are printed as numbers, `0` included. Without the flag none of these lines appear.
 
-**Privacy.** Output never contains a source field, a resolved source path, any text read from a source, a quote, a note, the list file's path, or the sentence of an entry that covered nothing. A source line names the entry only by its number and, for an entry with no source, the number of its line in the list. A finding prints only text that is in the input file. A test greps the captured output of the known-answer runs for every source and note in the fixtures and finds none. Another greps the captured output of the runs under `--check-sources` for every quote, source field and resolved source path, a string written only inside the source files, every note and the list's path, and finds none.
+**Privacy.** Output never contains a source field, a resolved source path, any text read from a source, a quote, a note, the list file's path, or the sentence of a `proposed` or `refused` entry that covered nothing. The sentence of an `approved` entry appears only on a closest line, whether or not that entry covered anything. A source line names the entry only by its number and, for an entry with no source, the number of its line in the list. A finding line prints only text that is in the input file. A test greps the captured output of the known-answer runs for every source and note in the fixtures and finds none. Another greps the captured output of the runs under `--check-sources` for every quote, source field and resolved source path, a string written only inside the source files, every note and the list's path, and finds none. A third greps the captured output of every known-answer run for the sentence of every `proposed` and `refused` entry in the fixtures and finds each only where the input file holds it, and finds each `approved` entry's sentence that is not in the input file only on a closest line.
 
 **Exit status:** `0` when every file is OK and no stale entry is reported; `1` when any file FAILs or any stale entry is reported, and none is DEAD; `2` when any file is DEAD or the run cannot go ahead. With `--check-sources`, an approved quote not found makes it at least `1`, and an approved source unreadable makes it `2`; an unverified quote, an approved entry with no source, and any result of a proposed entry, change nothing (section 3.5). With `--require-local-sources`, an unverified approved quote and an approved entry with no source each make it at least `1` as well. The highest applies.
 
@@ -200,6 +221,8 @@ The run exits `2`, writes nothing to standard output and one `cannot run: <reaso
 9. **Proposed entries are reported but never change the exit status.** A proposed entry already fails wherever the copy uses it (section 4, Results). Its quote result is information for the owner deciding whether to approve it.
 10. **The number boundary.** A full stop is not a word character, so without it `Version 2.` would be found in `Version 2.5`, and a quote would be verified by a figure the source does not state.
 11. **`--require-local-sources` implies `--check-sources`** (revision 3, by the owner's ruling). The name says what it requires. It implies the check because a strict option that ran no check would be a dead instrument. Proposed entries are untouched: section 3.5 stands, and a proposed entry never changes the exit status. A run with neither option prints nothing new, so no documented default output changes.
+12. **Line breaks are layout** (revision 4, by the owner's ruling of 2026-12-10). Adding or removing a line break does not change what the copy says, so it must not decide whether a sentence passes, and the user is not told about it. Lines run only on stretches that already fail, and only take a covering in which every piece matches an entry, so a sentence that passed before still passes, and a stretch holding any unlisted words still fails. Every space as a boundary would let an entry match part of a sentence, which decision 3 rules out; a line break is a boundary the copy itself draws.
+13. **The closest approved sentence** (revision 4, by the owner's ruling of 2026-12-10). A failed sentence printed alone leaves the user to find what she changed. Showing the nearest approved sentence makes the tool's decision visible. The measure is word edits because it is fixed, explainable in one line and gives the same pair for the same inputs. It is labelled closest, never source: the tool does not know which entry the user edited. Only approved entries are shown, because a proposed or refused sentence is not copy the user has accepted. The pairing never passes a sentence: approval stays hers (decision 3).
 
 ## 9. Known answers
 
@@ -221,22 +244,22 @@ Every run below uses `--list L1 --control "example"` unless it says otherwise.
 |---|---|---|
 | 9.1 | `Led a team of six engineers at Example Corp. Shipped the Example importer in 2021.` | OK, 2 sentences; exit 0 |
 | 9.2 | `led a team of six  engineers` / line break / `at EXAMPLE corp` (no final full stop) | OK, 1 sentence; exit 0 |
-| 9.3 | `Led a team of seven engineers at Example Corp.` | FAIL, line 1, unlisted; exit 1 |
-| 9.4 | `Led a team of six engineers at Example Corp and Example Two.` | FAIL, unlisted: containing an entry is not matching it; exit 1 |
-| 9.5 | `Example work. Cut build times by forty percent.` | FAIL, 2 findings: `Example work.` unlisted; `Cut build times…` proposed, entry #5; exit 1 |
-| 9.6 | `Example: Increased revenue tenfold.` on line 1, a blank line, then `Increased revenue tenfold.` | FAIL: line 1 unlisted (the whole line is one sentence); line 3 refused, entry #6; exit 1 |
+| 9.3 | `Led a team of seven engineers at Example Corp.` | FAIL, line 1, unlisted, then `    closest approved sentence, entry #1 (1 of 9 words differ): Led a team of six engineers at Example Corp.`; the method line; exit 1 |
+| 9.4 | `Led a team of six engineers at Example Corp and Example Two.` | FAIL, unlisted: containing an entry is not matching it; then `    closest approved sentence, entry #1 (3 of 12 words differ): Led a team of six engineers at Example Corp.`; the method line; exit 1 |
+| 9.5 | `Example work. Cut build times by forty percent.` | FAIL, 2 findings: `Example work.` unlisted, then `    closest approved sentence: none (more than half the words differ from every approved sentence)`; `Cut build times…` proposed, entry #5, with no closest line; the method line; exit 1 |
+| 9.6 | `Example: Increased revenue tenfold.` on line 1, a blank line, then `Increased revenue tenfold.` | FAIL: line 1 unlisted (the whole line is one sentence), then the `none` closest line (refused entry #6 is never compared); line 3 refused, entry #6, with no closest line; the method line; exit 1 |
 | 9.7 | `- Led a team of six engineers at Example Corp` / `- Shipped the Example importer in 2021` (two bullet lines, no full stops) | OK, 2 sentences; exit 0 |
-| 9.8 | `- Shipped the Example importer in 2021` / `- Mentored interns` | FAIL, line 2, unlisted: `Mentored interns`; exit 1 |
+| 9.8 | `- Shipped the Example importer in 2021` / `- Mentored interns` | FAIL, line 2, unlisted: `Mentored interns`, then the `none` closest line; the method line; exit 1 |
 | 9.9 | `Joined Example Corp. in 2019.` | OK, 1 run of 2 sentences covered by entry #3; exit 0 |
 | 9.10 | `Built an end‑to‑end import pipeline.` with U+2011 hyphens, and `--control "pipeline"` | OK, covered by entry #4; exit 0 |
-| 9.11 | `Built an end–to–end import pipeline.` with en dashes, and `--control "pipeline"` | FAIL, unlisted: an en dash is not a hyphen; exit 1 |
+| 9.11 | `Built an end–to–end import pipeline.` with en dashes, and `--control "pipeline"` | FAIL, unlisted: an en dash is not a hyphen; then `    closest approved sentence, entry #4 (0 of 7 words differ): Built an end-to-end import pipeline.`; the method line; exit 1 |
 | 9.12 | `Built an end-` / line break / `to-end import pipeline.`, and `--control "pipeline"` | OK: the line-end hyphen joins, covered by entry #4; exit 0 |
 | 9.13 | `Led a team of six engineers at Example Corp.` with `--stale-check` | FAIL: `stale entry #2`, `stale entry #3`, `stale entry #4`, in that order; the file line is OK; exit 1 |
 | 9.14 | 9.1's file with `--control "zebra"` | DEAD, control not found; no finding lines; exit 2 |
 | 9.15 | a file holding only `- * -` and blank lines, with `--control "-"` | DEAD, no checked sentence; exit 2 |
 | 9.16 | L1 with a seventh line `approved	led a team of six engineers at example corp` | cannot run: entries #1 and #7 are the same sentence; nothing on standard output; exit 2 |
 | 9.17 | L1 with a line `maybe	Example.` | cannot run: unknown status in entry #7; exit 2 |
-| 9.18 | the output of 9.1 to 9.13 | contains none of `notes/`, `invented note`, or the list's path |
+| 9.18 | the output of 9.1 to 9.13 | the output of 9.1 to 9.13 contains none of `notes/`, `invented note`, or the list's path, and no sentence of a proposed or refused entry except where the input file holds it |
 | 9.19 | `--help` alongside any other arguments | the summary of 3.4, byte for byte; exit 0 |
 
 Each case's file holds its control, except 9.14.
@@ -264,7 +287,7 @@ Every run below uses `--list L2 --control "example" --check-sources` and the inp
 | 9.23 | L2 with `approved	Joined Example Corp. in 2019.	https://example.com/records/1` and `quote	joined the team` | OK; entry #3's line; `approved, entry #5: source unverified`; counts approved 1, 0, 0, 1; exit 0 |
 | 9.24 | L2 with `proposed	Joined Example Corp. in 2019.	evidence` and `quote	joined the team`, then `proposed	Built an end-to-end import pipeline.	REC-0042` and `quote	built the pipeline` | OK; entry #3's line; `proposed, entry #5: source unreadable (not a regular file)`; `proposed, entry #6: source unverified`; counts approved 1, 0, 0, 0 and proposed 0, 1, 1, 1; exit 0 |
 | 9.25 | L2 saved as `lists/L2` with its sources under `lists/evidence/`, given as `--list lists/L2`; the working folder's `evidence/offer.txt` holds other text, without entry #1's quote | the output of 9.20, exit 0: each source is read beside the list. The same with entry #1's source an absolute path to `lists/evidence/offer.txt` |
-| 9.26 | (a) 9.22's list with 9.3's file; (b) 9.21's list with `--control "zebra"`; (c) 9.21's list with `proposed	Built an end-to-end import pipeline.	evidence` and `quote	built the pipeline` | (a) the FAIL lines, entry #3's line, entry #5 unreadable, the counts; exit 2. (b) `DEAD  <label>: control not found`, entry #3's line, entry #5 not found, the counts; exit 2. (c) OK, entry #3's line, entry #5 not found, `proposed, entry #6: source unreadable (not a regular file)`, the counts; exit 1 |
+| 9.26 | (a) 9.22's list with 9.3's file; (b) 9.21's list with `--control "zebra"`; (c) 9.21's list with `proposed	Built an end-to-end import pipeline.	evidence` and `quote	built the pipeline` | (a) the FAIL lines with 9.3's closest line, the method line, entry #3's line, entry #5 unreadable, the counts; exit 2. (b) `DEAD  <label>: control not found`, entry #3's line, entry #5 not found, the counts; exit 2. (c) OK, entry #3's line, entry #5 not found, `proposed, entry #6: source unreadable (not a regular file)`, the counts; exit 1 |
 | 9.27 | 9.21's list with `--stale-check`; then the same with `--control "zebra"` | OK, `stale entry #2`, `stale entry #5`, entry #3's line, entry #5's line, the two count lines, in that order; exit 1. With the DEAD file: the DEAD line, no stale line, entry #3's and entry #5's lines and the counts; exit 2 |
 | 9.28 | L2 with a first line `quote	will lead a group`; L2 with a last line `quote	a second quote`; L2 with `approved	Joined Example Corp. in 2019.` and `quote	joined the team`; L2 with `approved	Joined Example Corp. in 2019.	evidence/offer.txt` and a line `quote` alone | cannot run, in turn: `a quote line comes before the first entry`; `entry #4 has two quote lines`; `entry #5 has a quote but no source`; `entry #5 has an empty quote`. Nothing on standard output; exit 2; the same without `--check-sources` |
 | 9.29 | L2 with the input file `Led a team of six engineers at Example Corp. Cut build times by forty percent.` | FAIL, 1 of 2: line 1, `proposed, entry #3` (a quote line takes no number); entry #3's line; the counts; exit 1 |
@@ -281,10 +304,35 @@ Every run below uses `--list L2 --control "example" --check-sources` and the inp
 | 9.40 | 9.31 with `--require-local-sources` | the output of 9.31; exit 1: two approved entries have no source |
 | 9.41 | 9.20 with `--require-local-sources` | the output of 9.20; exit 0: every approved quote was found, and every approved entry has a source |
 | 9.42 | `--require-local-sources=1`; `--help` alongside `--require-local-sources` | `cannot run: unknown option --require-local-sources=1`, exit 2; the summary of 3.4, exit 0 |
-| 9.43 | 9.1 to 9.19 with neither option | the same standard output, standard error and exit status as revision 2 gave |
+| 9.43 | 9.1 to 9.19 with neither option | 9.1 to 9.19 with neither option: the same standard error and exit status as revision 3 gave, and the same standard output except the closest lines and method line in 9.3, 9.4, 9.5, 9.6, 9.8 and 9.11 |
 | 9.44 | 9.41 with `proposed	Mentored two interns.` appended to L2, as entry #5 on list line 9; then the same with `--check-sources` in place of `--require-local-sources` | the output of 9.41, with `proposed, entry #5 (list line 9): no source` after entry #3's line and `sources, proposed: 1 no source` as the last line; exit 0, each: a proposed entry with no source is reported and counted, and never changes the exit status |
 
-9.33's privacy check covers the runs of 9.37 to 9.42 and 9.44 as well. From revision 3, every run above under `--check-sources` or `--require-local-sources` also ends with the lines `sources, approved: <e> no source` and `sources, proposed: <e> no source`; with L2, whose approved and proposed entries all have a source, they are `sources, approved: 0 no source` and `sources, proposed: 0 no source`, except in 9.44.
+9.33's privacy check covers the runs of 9.37 to 9.42, 9.44 and 9.45 to 9.52 as well. From revision 3, every run above under `--check-sources` or `--require-local-sources` also ends with the lines `sources, approved: <e> no source` and `sources, proposed: <e> no source`; with L2, whose approved and proposed entries all have a source, they are `sources, approved: 0 no source` and `sources, proposed: 0 no source`, except in 9.44.
+
+**List L3** (tab-separated; invented):
+
+```text
+# invented list L3
+approved	Dana Example
+approved	Operations Coordinator, Example Corp.
+approved	Joined Example Corp. in 2019.
+proposed	Mentored two interns.
+approved	Operations Planner, Example Corp.
+```
+
+Every run below uses `--list L3 --control "example"` unless it says otherwise.
+
+| # | Input file (text) | Expected |
+|---|---|---|
+| 9.45 | `Dana Example` / line break / `Operations Coordinator, Example Corp.` | OK, 1 sentences; exit 0. Revision 3 printed FAIL, unlisted, `Dana Example Operations Coordinator, Example Corp.` |
+| 9.46 | `Dana Example Operations Coordinator, Example Corp.` on one line | FAIL, line 1, unlisted; `    closest approved sentence, entry #2 (2 of 6 words differ): Operations Coordinator, Example Corp.`; the method line; exit 1 (no line break, so Lines do not apply) |
+| 9.47 | `Dana Example` / line break / `Joined Example Corp. in 2019.` | OK, 2 sentences; exit 0: entry #1 covers the first line and entry #3 the run of two sentences on the second |
+| 9.48 | `Dana Example` / line break / `Mentored two interns.` | FAIL, 1 of 1: line 2, `proposed, entry #4: Mentored two interns.`; no closest line, no method line; exit 1 |
+| 9.49 | `Dana Example` / line break / `Operations Analyst, Example Corp.` | FAIL, 1 of 1: line 1, unlisted: `Dana Example Operations Analyst, Example Corp.` (one line matches nothing, so the stretch keeps its covering); `    closest approved sentence, entry #2 (3 of 6 words differ): Operations Coordinator, Example Corp.`; the method line; exit 1 |
+| 9.50 | `Operations Analyst, Example Corp.` | FAIL, line 1, unlisted; `    closest approved sentence, entry #2 (1 of 4 words differ): Operations Coordinator, Example Corp.` (entry #5 also differs by 1; the tie goes to the lower entry); the method line; exit 1 |
+| 9.51 | with L1 and `--control "build"`: `Cut build times by fifty percent.` | FAIL, line 1, unlisted; the `none` closest line (proposed entry #5 is never compared); the method line; output does not contain `forty`; exit 1 |
+| 9.52 | 9.45 with `--stale-check` | OK; `stale entry #3`; `stale entry #5`; exit 1: entries covered by Lines count as used |
+| 9.53 | the output of 9.45 to 9.52, and of each with `--check-sources` | as 9.18 and 9.33; and `Mentored two interns` only in 9.48, where the input holds it |
 
 ## 10. Command line (cli.md, Revision 5)
 
@@ -297,6 +345,8 @@ and section 4's list of levels where `-h` and `--help` are accepted adds `<cli> 
 cli.md revision 5 notes the quote check: section 2 ends with a sentence saying `claims` takes `--check-sources`, which also checks each quote in the claims list against the source its entry cites, and section 5 says that claims' summary lists `--check-sources` from this spec's revision 2. Section 4's help line for claims does not change. Nothing else in cli.md changes.
 
 From this spec's revision 3, cli.md revision 7 notes `--require-local-sources`. Section 2's sentence on claims becomes: `claims` takes `--check-sources`, which also checks each quote in the claims list against the source its entry cites, and `--require-local-sources`, which runs that check and also fails an approved quote it could not check and an approved entry with no source (claims.md). Section 5 says that claims' summary lists `--require-local-sources` from this spec's revision 3. Nothing else in cli.md changes. README.md's claims section (the exit paragraph) follows in the same change.
+
+Revision 4 adds no option and changes nothing in cli.md or in the help summary of section 3.4.
 <!-- signed spec ends -->
 
 ## Build readings (maintainer, 2026-11-01)
