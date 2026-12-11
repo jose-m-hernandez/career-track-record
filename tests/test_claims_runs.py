@@ -13,6 +13,7 @@ import sys
 import tempfile
 import unicodedata
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src")
@@ -125,7 +126,10 @@ class ParityTests(unittest.TestCase):
         longest, most_stops = limits(entries)
         by = by_of(entries)
         want = summary(reference_check_text(text, by, longest))
-        got = summary(claims._check_text(text, by, longest, most_stops))
+        # The reference is covering alone, so the Lines step of revision 4 is switched off here.
+        # tests/test_claims_lines.py holds its own known answers.
+        with mock.patch.object(claims, "_cover_lines", return_value=None):
+            got = summary(claims._check_text(text, by, longest, most_stops))
         self.assertEqual(got, want, "mismatch at %s: %r" % (label, text))
 
     def test_code_point_sweep(self):

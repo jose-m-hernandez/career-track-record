@@ -73,6 +73,17 @@ def finding(label, line, kind, sentence):
     return "%s:%d: %s: %s\n" % (label, line, kind, sentence)
 
 
+def closest(number, differ, words, sentence):
+    return ("    closest approved sentence, entry #%d (%d of %d words differ): %s\n"
+            % (number, differ, words, sentence))
+
+
+NONE_CLOSE = ("    closest approved sentence: none (more than half the words differ from every "
+              "approved sentence)\n")
+METHOD = ("closest approved sentence: the approved entry with the fewest changed words, ties to "
+          "the lower entry; shown only, it approves nothing\n")
+
+
 def stand_in(directory, body):
     path = os.path.join(directory, "pdftotext")
     with open(path, "w", encoding="utf-8") as handle:
@@ -131,28 +142,33 @@ CASES = {
         ok("f.txt", 1), 0),
     3: ("Led a team of seven engineers at Example Corp.", "example", [],
         fail("f.txt", 1, 1)
-        + finding("f.txt", 1, "unlisted", "Led a team of seven engineers at Example Corp."), 1),
+        + finding("f.txt", 1, "unlisted", "Led a team of seven engineers at Example Corp.")
+        + closest(1, 1, 9, SIX) + METHOD, 1),
     4: ("Led a team of six engineers at Example Corp and Example Two.", "example", [],
         fail("f.txt", 1, 1)
         + finding("f.txt", 1, "unlisted",
-                  "Led a team of six engineers at Example Corp and Example Two."), 1),
+                  "Led a team of six engineers at Example Corp and Example Two.")
+        + closest(1, 3, 12, SIX) + METHOD, 1),
     5: ("Example work. Cut build times by forty percent.", "example", [],
         fail("f.txt", 2, 2)
-        + finding("f.txt", 1, "unlisted", "Example work.")
-        + finding("f.txt", 1, "proposed, entry #5", "Cut build times by forty percent."), 1),
+        + finding("f.txt", 1, "unlisted", "Example work.") + NONE_CLOSE
+        + finding("f.txt", 1, "proposed, entry #5", "Cut build times by forty percent.")
+        + METHOD, 1),
     6: ("Example: Increased revenue tenfold.\n\nIncreased revenue tenfold.\n", "example", [],
         fail("f.txt", 2, 2)
-        + finding("f.txt", 1, "unlisted", "Example: Increased revenue tenfold.")
-        + finding("f.txt", 3, "refused, entry #6", "Increased revenue tenfold."), 1),
+        + finding("f.txt", 1, "unlisted", "Example: Increased revenue tenfold.") + NONE_CLOSE
+        + finding("f.txt", 3, "refused, entry #6", "Increased revenue tenfold.") + METHOD, 1),
     7: ("- Led a team of six engineers at Example Corp\n"
         "- Shipped the Example importer in 2021\n", "example", [], ok("f.txt", 2), 0),
     8: ("- Shipped the Example importer in 2021\n- Mentored interns\n", "example", [],
-        fail("f.txt", 1, 2) + finding("f.txt", 2, "unlisted", "Mentored interns"), 1),
+        fail("f.txt", 1, 2) + finding("f.txt", 2, "unlisted", "Mentored interns")
+        + NONE_CLOSE + METHOD, 1),
     9: ("Joined Example Corp. in 2019.", "example", [], ok("f.txt", 2), 0),
     10: ("Built an end\u2011to\u2011end import pipeline.", "pipeline", [], ok("f.txt", 1), 0),
     11: ("Built an end\u2013to\u2013end import pipeline.", "pipeline", [],
          fail("f.txt", 1, 1)
-         + finding("f.txt", 1, "unlisted", "Built an end\u2013to\u2013end import pipeline."), 1),
+         + finding("f.txt", 1, "unlisted", "Built an end\u2013to\u2013end import pipeline.")
+         + closest(4, 0, 7, "Built an end-to-end import pipeline.") + METHOD, 1),
     12: ("Built an end-\nto-end import pipeline.", "pipeline", [], ok("f.txt", 1), 0),
     13: (SIX, "example", ["--stale-check"],
          ok("f.txt", 1) + "stale entry #2\nstale entry #3\nstale entry #4\n", 1),
@@ -222,12 +238,15 @@ class KnownAnswers(ClaimsCase):
         self.expect(self.gate(SIX, list_name=name), "", 2,
                     "cannot run: unknown status in entry #7\n")
 
-    def test_9_18_no_note_source_or_list_path_reaches_any_output(self):
+    def test_9_18_no_note_source_list_path_or_unheld_unapproved_sentence_reaches_output(self):
+        unapproved = ("Cut build times by forty percent.", "Increased revenue tenfold.")
         for number in range(1, 14):
             with self.subTest(case=number):
                 text, control, extra, _out, _code = CASES[number]
                 code, out, err = self.gate(text, control=control, extra=extra)
-                for secret in ("notes/", "invented note", LIST_NAME):
+                held = " ".join(text.split())
+                absent = [sentence for sentence in unapproved if sentence not in held]
+                for secret in ["notes/", "invented note", LIST_NAME] + absent:
                     self.assertNotIn(secret, out)
                     self.assertNotIn(secret, err)
 
@@ -242,8 +261,8 @@ class KnownAnswers(ClaimsCase):
         self.write("copy.txt", "Led a team of seven engineers at Example Corp.\n")
         got = self.claims(["--list", "claims.txt", "--control", "example", "copy.txt"])
         self.expect(got, "FAIL  copy.txt: 1 of 1 sentences not approved\n"
-                    "copy.txt:1: unlisted: Led a team of seven engineers at Example Corp.\n",
-                    1)
+                    "copy.txt:1: unlisted: Led a team of seven engineers at Example Corp.\n"
+                    + closest(1, 1, 9, SIX) + METHOD, 1)
 
 
 # ---------------------------------------------------------------- the build readings
@@ -258,17 +277,19 @@ class Readings(ClaimsCase):
         self.expect(self.gate("Shipped it. Fixed it. Done it.", control="it", list_name=name),
                     fail("f.txt", 3, 3) + finding("f.txt", 1, "refused, entry #1",
                                                   "Shipped it. Fixed it.")
-                    + finding("f.txt", 1, "unlisted", "Done it."), 1)
+                    + finding("f.txt", 1, "unlisted", "Done it.") + NONE_CLOSE + METHOD, 1)
 
     def test_r2_a_finding_prints_the_run_as_in_the_file(self):
         self.expect(self.gate("Built an end-\nto-end import pipelines.", control="pipelines"),
                     fail("f.txt", 1, 1) + finding("f.txt", 1, "unlisted",
-                                                  "Built an end- to-end import pipelines."), 1)
+                                                  "Built an end- to-end import pipelines.")
+                    + closest(4, 1, 7, "Built an end-to-end import pipeline.") + METHOD, 1)
 
     def test_r2_a_finding_is_not_folded_and_keeps_its_case_and_curly_quotes(self):
         text = "WE didn\u2019t Ship Example \u201cOne\u201d."
         self.expect(self.gate(text),
-                    fail("f.txt", 1, 1) + finding("f.txt", 1, "unlisted", text), 1)
+                    fail("f.txt", 1, 1) + finding("f.txt", 1, "unlisted", text)
+                    + NONE_CLOSE + METHOD, 1)
 
     def test_r3_a_dead_file_suppresses_every_stale_line(self):
         self.write("a.txt", SIX)
@@ -342,10 +363,9 @@ class Readings(ClaimsCase):
 
     def test_r6_a_list_with_no_entries_is_usable_and_every_sentence_is_unlisted(self):
         name = self.with_list("# only a comment\n\n   \n")
-        self.expect(self.gate(SIX, list_name=name),
-                    fail("f.txt", 1, 1) + finding("f.txt", 1, "unlisted", SIX), 1)
-        self.expect(self.gate(SIX, list_name=name, extra=["--stale-check"]),
-                    fail("f.txt", 1, 1) + finding("f.txt", 1, "unlisted", SIX), 1)
+        want = fail("f.txt", 1, 1) + finding("f.txt", 1, "unlisted", SIX) + NONE_CLOSE + METHOD
+        self.expect(self.gate(SIX, list_name=name), want, 1)
+        self.expect(self.gate(SIX, list_name=name, extra=["--stale-check"]), want, 1)
 
     def test_r6_a_list_with_a_byte_order_mark_crlf_and_comments(self):
         name = self.with_list(
@@ -382,7 +402,8 @@ class Readings(ClaimsCase):
         self.expect(self.gate("\uff12. Led the team.\n", control="team", list_name=name),
                     ok("f.txt", 1), 0)
         self.expect(self.gate("\u0662. Led the team.\n", control="team", list_name=name),
-                    fail("f.txt", 1, 2) + finding("f.txt", 1, "unlisted", "\u0662."), 1)
+                    fail("f.txt", 1, 2) + finding("f.txt", 1, "unlisted", "\u0662.")
+                    + NONE_CLOSE + METHOD, 1)
 
     # Reading 8: section 6's privacy promise makes the list, given as an input, a DEAD file.
     def test_r8_the_list_given_as_an_input_is_dead_and_not_read(self):
@@ -427,8 +448,9 @@ class Readings(ClaimsCase):
         got = self.claims(["--list", LIST_NAME, "--control", "example", "a.txt", LIST_NAME])
         self.expect(got, fail("a.txt", 2, 2)
                     + finding("a.txt", 1, "unlisted", "Mentored interns at Example Corp.")
+                    + NONE_CLOSE
                     + finding("a.txt", 2, "unlisted", "Coached staff at Example Corp.")
-                    + "DEAD  file #2: is the list\n", 2)
+                    + NONE_CLOSE + "DEAD  file #2: is the list\n" + METHOD, 2)
 
 
 # ---------------------------------------------------------------- one change at a time
@@ -440,13 +462,15 @@ class Variations(ClaimsCase):
                 text = SHIPPED[:-1] + "\n" + marker + " Mentored interns"
                 self.expect(self.gate(text),
                             fail("f.txt", 1, 2) + finding("f.txt", 2, "unlisted",
-                                                          "Mentored interns"), 1)
+                                                          "Mentored interns")
+                            + NONE_CLOSE + METHOD, 1)
         # The same lines with no marker are one block, and so one unlisted sentence.
         text = SHIPPED[:-1] + "\nMentored interns"
         self.expect(self.gate(text),
                     fail("f.txt", 1, 1) + finding("f.txt", 1, "unlisted",
                                                   "Shipped the Example importer in 2021 "
-                                                  "Mentored interns"), 1)
+                                                  "Mentored interns")
+                    + closest(2, 2, 8, SHIPPED) + METHOD, 1)
 
     def test_x1_a_marker_is_not_part_of_the_sentence(self):
         for marker in ("-", "*", "+", "\u2022", "1.", "999)", "######"):
@@ -454,14 +478,17 @@ class Variations(ClaimsCase):
                 self.expect(self.gate(marker + "\t" + SHIPPED[:-1]), ok("f.txt", 1), 0)
 
     def test_x2_seven_hashes_and_hash_without_a_space_are_not_markers(self):
-        for marker in ("#######", "#x", "12345)", "1.x", "-x", "**"):
+        # (marker, words that differ, words in the longer list): a marker's own words count.
+        for marker, differ, words in (("#######", 2, 8), ("#x", 3, 9), ("12345)", 3, 9),
+                                      ("1.x", 4, 10), ("-x", 3, 9), ("**", 2, 8)):
             with self.subTest(marker=marker):
                 text = SHIPPED[:-1] + "\n" + marker + " Mentored interns"
                 self.expect(self.gate(text),
                             fail("f.txt", 1, 1)
                             + finding("f.txt", 1, "unlisted",
                                       "Shipped the Example importer in 2021 " + marker
-                                      + " Mentored interns"), 1)
+                                      + " Mentored interns")
+                            + closest(2, differ, words, SHIPPED) + METHOD, 1)
 
     def test_x3_a_combining_mark_matches_the_composed_letter(self):
         name = self.with_list("approved\tShipped the caf\u00e9 menu for Example Corp.\n")
@@ -474,7 +501,9 @@ class Variations(ClaimsCase):
         self.expect(self.gate("Shipped the cafe\u0301 bar for Example Corp.", list_name=name),
                     fail("f.txt", 1, 1)
                     + finding("f.txt", 1, "unlisted",
-                              "Shipped the cafe\u0301 bar for Example Corp."), 1)
+                              "Shipped the cafe\u0301 bar for Example Corp.")
+                    + closest(1, 1, 7, "Shipped the cafe\u0301 menu for Example Corp.")
+                    + METHOD, 1)
 
     def test_x3_a_combining_mark_after_a_sentence_end_does_not_move_the_line(self):
         text = "Mentored interns.\n\ne\u0301e Mentored again.\n"
@@ -493,7 +522,8 @@ class Variations(ClaimsCase):
         text = "Led the team-\n\nShipped it."
         self.expect(self.gate(text, control="team"),
                     fail("f.txt", 1, 1)
-                    + finding("f.txt", 1, "unlisted", "Led the team- Shipped it."), 1)
+                    + finding("f.txt", 1, "unlisted", "Led the team- Shipped it.")
+                    + NONE_CLOSE + METHOD, 1)
 
     def test_whitespace_around_a_status_is_trimmed_and_the_set_stays_closed(self):
         name = self.with_list(" approved \tShipped the Example importer in 2021.\n")
@@ -505,19 +535,23 @@ class Variations(ClaimsCase):
     # A line marker takes one to three digits, so a four-digit year then a full stop is a sentence (spec section 4).
     def test_a_four_digit_number_is_not_a_line_marker(self):
         self.expect(self.gate("2021. " + SIX),
-                    fail("f.txt", 1, 2) + finding("f.txt", 1, "unlisted", "2021."), 1)
+                    fail("f.txt", 1, 2) + finding("f.txt", 1, "unlisted", "2021.")
+                    + NONE_CLOSE + METHOD, 1)
 
     # A lone CR is one line break, as in barred.md, so a line-end hyphen before it joins the word.
     def test_a_lone_cr_before_a_line_end_hyphen_joins_the_word(self):
         self.expect(self.gate("Built an end-to-\rend import pipeline. Example."),
-                    fail("f.txt", 1, 2) + finding("f.txt", 2, "unlisted", "Example."), 1)
+                    fail("f.txt", 1, 2) + finding("f.txt", 2, "unlisted", "Example.")
+                    + NONE_CLOSE + METHOD, 1)
 
     # A line holding only a tab is blank, so it ends the block (spec section 4).
     def test_a_tab_only_line_ends_a_block(self):
         self.expect(self.gate("Led a team of six\n\t\nengineers at Example Corp."),
                     fail("f.txt", 2, 2)
                     + finding("f.txt", 1, "unlisted", "Led a team of six")
-                    + finding("f.txt", 3, "unlisted", "engineers at Example Corp."), 1)
+                    + closest(1, 4, 9, SIX)
+                    + finding("f.txt", 3, "unlisted", "engineers at Example Corp.")
+                    + NONE_CLOSE + METHOD, 1)
 
     # A lone - is a file name, as in barred: not an option and not standard input.
     def test_a_file_named_a_single_hyphen_is_a_file(self):
@@ -539,7 +573,8 @@ class Variations(ClaimsCase):
         name = self.with_list("approved\tWe didn't miss Example's goal\n")
         text = "We didn\u2019t miss Example\u2019s goals."
         self.expect(self.gate(text, list_name=name),
-                    fail("f.txt", 1, 1) + finding("f.txt", 1, "unlisted", text), 1)
+                    fail("f.txt", 1, 1) + finding("f.txt", 1, "unlisted", text)
+                    + closest(1, 1, 7, "We didn't miss Example's goal") + METHOD, 1)
 
     def test_x5_a_final_exclamation_and_a_final_question_mark_with_a_quote_are_dropped(self):
         name = self.with_list("approved\tShipped Example\napproved\tDid it ship Example\n")
@@ -551,7 +586,8 @@ class Variations(ClaimsCase):
         # Only one final mark goes: two are a different sentence.
         self.expect(self.gate("Shipped Example!!", list_name=name),
                     fail("f.txt", 1, 1) + finding("f.txt", 1, "unlisted",
-                                                  "Shipped Example!!"), 1)
+                                                  "Shipped Example!!")
+                    + closest(1, 0, 2, "Shipped Example") + METHOD, 1)
 
     def test_x6_a_sentence_with_no_letter_or_digit_is_not_counted(self):
         name = self.with_list("approved\tExample work\napproved\tShipped Example\n")
@@ -565,20 +601,22 @@ class Variations(ClaimsCase):
         self.write("f.txt", data)
         got = self.claims(["--list", LIST_NAME, "--control", "example", "f.txt"])
         self.expect(got, fail("f.txt", 3, 5)
-                    + finding("f.txt", 2, "unlisted", "Mentored interns.")
-                    + finding("f.txt", 4, "unlisted", "Last bit.")
-                    + finding("f.txt", 7, "unlisted", "Fifth block"), 1)
+                    + finding("f.txt", 2, "unlisted", "Mentored interns.") + NONE_CLOSE
+                    + finding("f.txt", 4, "unlisted", "Last bit.") + NONE_CLOSE
+                    + finding("f.txt", 7, "unlisted", "Fifth block") + NONE_CLOSE + METHOD, 1)
 
     def test_x7_a_run_over_a_crlf_break_is_covered_and_the_next_line_counted(self):
         self.write("f.txt", b"Joined Example Corp.\r\nin 2019. Mentored.\r\n")
         got = self.claims(["--list", LIST_NAME, "--control", "example", "f.txt"])
-        self.expect(got, fail("f.txt", 1, 3) + finding("f.txt", 2, "unlisted", "Mentored."), 1)
+        self.expect(got, fail("f.txt", 1, 3) + finding("f.txt", 2, "unlisted", "Mentored.")
+                    + NONE_CLOSE + METHOD, 1)
 
     def test_x8_an_invalid_utf8_byte_gives_an_unlisted_sentence_not_dead(self):
         self.write("f.txt", SIX[:-1].encode("utf-8") + b".\xff\n")
         got = self.claims(["--list", LIST_NAME, "--control", "example", "f.txt"])
         self.expect(got, fail("f.txt", 1, 1)
-                    + finding("f.txt", 1, "unlisted", SIX + "\ufffd"), 1)
+                    + finding("f.txt", 1, "unlisted", SIX + "\ufffd")
+                    + closest(1, 0, 9, SIX) + METHOD, 1)
 
     def test_x9_a_list_that_is_not_utf8_cannot_run(self):
         self.write("bad.tsv", b"approved\tLed the team\xff.\n")
@@ -622,9 +660,10 @@ class Variations(ClaimsCase):
         self.expect(got, ok("a.txt", 1)
                     + fail("b.txt", 2, 5)
                     + finding("b.txt", 1, "unlisted", "Mentored interns at Example Corp.")
+                    + NONE_CLOSE
                     + finding("b.txt", 2, "proposed, entry #5",
                               "Cut build times by forty percent.")
-                    + "stale entry #4\n", 1)
+                    + METHOD + "stale entry #4\n", 1)
 
     def test_x11_stale_check_with_everything_used_exits_0(self):
         self.write("f.txt", " ".join([SIX, SHIPPED, "Joined Example Corp. in 2019.",
@@ -676,7 +715,7 @@ class Variations(ClaimsCase):
         self.expect(self.gate("Mentored interns at Example Corp.", name=name),
                     fail("a\\nb\\tc.txt", 1, 1)
                     + finding("a\\nb\\tc.txt", 1, "unlisted",
-                              "Mentored interns at Example Corp."), 1)
+                              "Mentored interns at Example Corp.") + NONE_CLOSE + METHOD, 1)
         got = self.claims(["--list", LIST_NAME, "--control", "x", "no\nwhere.txt"])
         self.expect(got, "DEAD  no\\nwhere.txt: cannot read\n", 2)
 
@@ -697,7 +736,8 @@ class Variations(ClaimsCase):
                  "Mentored interns at Example Corp.\n'\n")
         self.expect(self.claims(args, path=path),
                     fail("x.pdf", 1, 2)
-                    + finding("x.pdf", 2, "unlisted", "Mentored interns at Example Corp."), 1)
+                    + finding("x.pdf", 2, "unlisted", "Mentored interns at Example Corp.")
+                    + NONE_CLOSE + METHOD, 1)
 
     def test_x16_a_pdf_name_in_any_case_is_read_as_a_pdf(self):
         self.write("X.PDF", b"not really a pdf\n")
@@ -796,7 +836,8 @@ class Variations(ClaimsCase):
         self.write("b.txt", SIX)
         got = self.claims(["--list", LIST_NAME, "--control", "example", "b.txt", "a.txt"])
         self.expect(got, ok("b.txt", 1) + fail("a.txt", 1, 1)
-                    + finding("a.txt", 1, "unlisted", "Mentored interns at Example Corp."), 1)
+                    + finding("a.txt", 1, "unlisted", "Mentored interns at Example Corp.")
+                    + NONE_CLOSE + METHOD, 1)
         got = self.claims(["--list", LIST_NAME, "--control", "example", "a.txt", "gone.txt"])
         self.assertEqual(got[0], 2)
 
@@ -804,21 +845,24 @@ class Variations(ClaimsCase):
         name = self.with_list("approved\tJoined Example Corp.\napproved\tJoined Example Corp. in 2019\n"
                               "refused\tin 2019 Mentored\n")
         self.expect(self.gate("Joined Example Corp. in 2019. Led them.", list_name=name),
-                    fail("f.txt", 1, 3) + finding("f.txt", 1, "unlisted", "Led them."), 1)
+                    fail("f.txt", 1, 3) + finding("f.txt", 1, "unlisted", "Led them.")
+                    + NONE_CLOSE + METHOD, 1)
 
     def test_a_run_never_crosses_a_block(self):
+        near = closest(3, 2, 5, "Joined Example Corp. in 2019.")
         self.expect(self.gate("Joined Example Corp.\n\nin 2019.\n"),
                     fail("f.txt", 2, 2) + finding("f.txt", 1, "unlisted", "Joined Example Corp.")
-                    + finding("f.txt", 3, "unlisted", "in 2019."), 1)
+                    + near + finding("f.txt", 3, "unlisted", "in 2019.") + NONE_CLOSE + METHOD, 1)
         self.expect(self.gate("- Joined Example Corp.\n- in 2019.\n"),
                     fail("f.txt", 2, 2) + finding("f.txt", 1, "unlisted", "Joined Example Corp.")
-                    + finding("f.txt", 2, "unlisted", "in 2019."), 1)
+                    + near + finding("f.txt", 2, "unlisted", "in 2019.") + NONE_CLOSE + METHOD, 1)
 
     def test_a_sentence_end_needs_whitespace_or_the_end_after_it(self):
         self.expect(self.gate("Shipped the Example importer in 2021.Led more."),
                     fail("f.txt", 1, 1)
                     + finding("f.txt", 1, "unlisted",
-                              "Shipped the Example importer in 2021.Led more."), 1)
+                              "Shipped the Example importer in 2021.Led more.")
+                    + closest(2, 2, 8, SHIPPED) + METHOD, 1)
 
     def test_a_closing_quote_after_a_sentence_end_stays_with_its_sentence(self):
         name = self.with_list("approved\tShe said \"shipped Example.\"\napproved\tThen left\n")
@@ -835,13 +879,15 @@ class Variations(ClaimsCase):
         text = "Mentored\u200b interns at Example Corp."
         self.expect(self.gate(text),
                     fail("f.txt", 1, 1) + finding("f.txt", 1, "unlisted",
-                                                  "Mentored\\u200b interns at Example Corp."), 1)
+                                                  "Mentored\\u200b interns at Example Corp.")
+                    + NONE_CLOSE + METHOD, 1)
 
     def test_a_hyphen_kept_at_a_line_end_fails_closed_for_a_split_word(self):
         self.expect(self.gate("Led a team of six engi-\nneers at Example Corp."),
                     fail("f.txt", 1, 1)
                     + finding("f.txt", 1, "unlisted",
-                              "Led a team of six engi- neers at Example Corp."), 1)
+                              "Led a team of six engi- neers at Example Corp.")
+                    + closest(1, 2, 10, SIX) + METHOD, 1)
         name = self.with_list("approved\tLed a team of six engi-neers at Example Corp.\n")
         self.expect(self.gate("Led a team of six engi-\nneers at Example Corp.",
                               list_name=name), ok("f.txt", 1), 0)
@@ -872,11 +918,12 @@ class KnownLimits(ClaimsCase):
         self.expect(self.gate("**Led** the team.", control="team", list_name=name),
                     ok("f.txt", 1), 0)
         self.expect(self.gate("Led the team.", control="team", list_name=name),
-                    fail("f.txt", 1, 1) + finding("f.txt", 1, "unlisted", "Led the team."), 1)
+                    fail("f.txt", 1, 1) + finding("f.txt", 1, "unlisted", "Led the team.")
+                    + closest(1, 0, 3, "**Led** the team") + METHOD, 1)
         name = self.with_list("approved\tled the team\n")
         self.expect(self.gate("**Led** the team.", control="team", list_name=name),
-                    fail("f.txt", 1, 1) + finding("f.txt", 1, "unlisted", "**Led** the team."),
-                    1)
+                    fail("f.txt", 1, 1) + finding("f.txt", 1, "unlisted", "**Led** the team.")
+                    + closest(1, 0, 3, "led the team") + METHOD, 1)
 
     # Known limit: table rows and block quotes are ordinary text, not line markers (spec section 4).
     def test_table_rows_and_block_quotes_are_ordinary_text(self):
@@ -884,15 +931,16 @@ class KnownLimits(ClaimsCase):
         self.expect(self.gate("| Led the team | 2019 |\n> Led the team.\n", control="team",
                               list_name=name),
                     fail("f.txt", 1, 1)
-                    + finding("f.txt", 1, "unlisted", "| Led the team | 2019 | > Led the team."),
-                    1)
+                    + finding("f.txt", 1, "unlisted", "| Led the team | 2019 | > Led the team.")
+                    + NONE_CLOSE + METHOD, 1)
 
     # Known limit: the sentence rule has no abbreviation list; an entry written with the
     # split in it always matches (spec section 4).
     def test_the_sentence_rule_has_no_abbreviation_list(self):
         name = self.with_list("approved\tJoined Example Corp.\n")
         self.expect(self.gate("Joined Example Corp. in 2019.", list_name=name),
-                    fail("f.txt", 1, 2) + finding("f.txt", 1, "unlisted", "in 2019."), 1)
+                    fail("f.txt", 1, 2) + finding("f.txt", 1, "unlisted", "in 2019.")
+                    + NONE_CLOSE + METHOD, 1)
         # Today's behaviour: the first sentence of the split is covered, the rest is not.
         name = self.with_list("approved\tJoined Example Corp. in 2019.\n")
         self.expect(self.gate("Joined Example Corp. in 2019.", list_name=name),
@@ -904,7 +952,8 @@ class KnownLimits(ClaimsCase):
         self.expect(self.gate("Led a team of six engi-\nneers at Example Corp."),
                     fail("f.txt", 1, 1)
                     + finding("f.txt", 1, "unlisted",
-                              "Led a team of six engi- neers at Example Corp."), 1)
+                              "Led a team of six engi- neers at Example Corp.")
+                    + closest(1, 2, 10, SIX) + METHOD, 1)
 
     # Known limit (reading 8): the list is known by the file itself, not by its content.
     def test_a_renamed_copy_of_the_list_is_checked_like_any_file(self):

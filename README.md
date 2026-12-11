@@ -53,10 +53,14 @@ This installs the `track-record` command. If your shell can't find it, or you ha
 
 ## First run
 
-The repository ships invented files to try the tools on. From the top folder of your clone:
+The repository ships invented files to try the tools on. You do not need git to get them: on the GitHub page for the repository, use the Code button and Download ZIP, then unzip the file into a folder you choose. That leaves no partial clone behind if an app cannot finish a git clone. From the top folder of your clone, or of the unzipped folder:
 
     cd tests/fixtures/barred
     track-record barred --list list-l1.txt --control Example\ Corp clean.txt two.txt nocontrol.txt
+
+If `track-record` is not installed, run the same check with the PYTHONPATH form, still in `tests/fixtures/barred`. It needs no install:
+
+    PYTHONPATH=../../../src python3 -m career_track_record barred --list list-l1.txt --control Example\ Corp clean.txt two.txt nocontrol.txt
 
 You should see this:
 
