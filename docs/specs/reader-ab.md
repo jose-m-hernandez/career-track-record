@@ -646,3 +646,184 @@ Date: 2026-12-11
 The optional `prompt: <file>` key resolves like `posting`. The file's bytes become `PROMPT.txt` for every read. Without the key the built-in prompt still applies. Freeze exits 2 and names the plan line if the file is missing, empty, invalid UTF-8 or omits a mention of a required reply field. The prompt must mention `READ`, `SCORE-A`, `SCORE-B` and `PREFER`. It can ask for `READ: none` because the read's folder identifies it. Use this key with the default `document: résumé`. Freeze records the file's SHA-256, which the result prints. `run` and `score` refuse the file if it changes or goes missing. Prompt checks for pooled A/A, extensions and amendments compare hashes. A replicate checks the prompt file's hash as a frozen input. Scoring and verdict rules are unchanged.
 
 Series follow-ups use the same prompt checks as ordinary follow-ups.
+
+## Reader program revision (signed 2026-12-11)
+
+The maintainer signed this section on 2026-12-11: sha256 c566fed81356a71d3b198a839bdb2f63f46f5adf3138165bddb40110bd1ac04d of this file at commit `ae2d279`, where the heading reads `## Reader program revision (draft, not signed)` and this paragraph is absent. The maintainer took the recommended answer to each open question; those answers were written into the text after that commit.
+
+Date: 2026-12-12
+
+This section adds to revision 4 and edits none of its text. Nothing here is built.
+
+### What is true today
+
+- The freeze hashes the plan and the files the plan names as inputs (`src/career_track_record/ab.py:833`), then the built-in prompt (`src/career_track_record/reader_harness.py:465-471`). A reader's command is part of the plan's text, so changing the command changes the plan's hash. The file that the command starts is not an input and is not hashed.
+- At freeze, a live reader whose program cannot be found gets a warning, and the freeze file is written all the same (`src/career_track_record/reader_harness.py:489-520`).
+- `run` compares the frozen hashes with the files before any read, with or without `--live` (`src/career_track_record/ab.py:1462-1484`). A reader program replaced after the freeze passes that check.
+- An extension and a pooled A/A run compare reader commands as text, not the programs behind them (`src/career_track_record/ab.py:968-969`, `src/career_track_record/ab.py:1122-1123`).
+
+### New behaviour
+
+1. `freeze` records, for each live reader, the sha256 of the file that word 1 of its command starts: the path itself when it is absolute, else the file found on `PATH` under that name. A link is followed to the file it points to.
+2. `freeze` also records the sha256 of each later word of the command that is an absolute path to a regular file, because with an interpreter the script is the reader.
+3. Each record is one line of the freeze file, `reader-program: <reader> <n> <digest>`, where `<n>` is the word's place in the command, counting from 1, and `<digest>` is 64 hexadecimal digits, or the word `none` (rule 4). The line holds no path. It never holds two spaces in a row, so the reader of hash lines skips it (`src/career_track_record/reader_harness.py:595`).
+4. When word 1 names no file that can be found and read, `freeze` records `none` as its digest, warns as it does today and exits `0`: a program that is not found does not stop the freeze. `run` then refuses once the program appears (rule 6), and the warning may say so.
+5. A fake reader gets no line.
+6. `run` works the records out again by rules 1, 2 and 4 before the first read, with or without `--live`. If a reader's set of `<n>` and `<digest>` pairs differs from the frozen set in any way, `run` exits `2`, starts no reader and writes nothing. This applies to a reader for which the freeze file holds at least one `reader-program` line; a reader with none follows rule 9.
+7. `run` does the same check for one reader just before each of its live reads. A difference stops the run there. Reads already made are kept and scored, and the exit status is `2`, as for any stopped run. The check before each read is made because a long run is where a silent update lands.
+8. `score` starts no reader and does not look at the programs. It prints what the freeze recorded.
+9. For a freeze that passes the existing revision check, a live reader with no `reader-program` line runs as it does today, and the result says its program was not recorded.
+
+### Output and exit status
+
+Refused before the first read, on standard error, one line for each word that differs, exit `2`:
+
+```text
+cannot run: changed since the freeze: reader <reader> program (word <n>)
+```
+
+Stopped during the run, exit `2`:
+
+```text
+cannot run: stopped: changed since the freeze: reader <reader> program (word <n>)
+```
+
+In the result, after the prompt hash line, one line per record, readers in plan order and words in command order:
+
+```text
+reader-program <reader> word <n>: sha256 <digest>
+reader-program <reader> word <n>: not found at freeze
+reader-program <reader>: not recorded
+```
+
+These refusals name the reader and the word, not a file, because a `reader-program` line holds no path. The rule of section 3.2 that a run names the file covers the plan and its inputs; for a reader program this section governs.
+
+No other exit status changes. `freeze` exits as it does today.
+
+### Unchanged
+
+The plan format, the prompt, the hash lines of the freeze file, the reads, the scoring and every verdict. A plan of fake readers only gives the same freeze file and result as today.
+
+### Limits: what this cannot tell
+
+- It does not see what the program loads: modules it imports, files it reads, settings, environment variables, the model it asks for and the service behind it. A wrapper script that stays the same while the model changes passes.
+- An interpreter or wrapper named in word 1 is hashed, and a script named by a relative word or inside a quoted string (`sh -c "..."`) is not.
+- A change made and undone between two checks, or between a check and the start of the program, is not seen.
+- A command that names a file the reader itself writes (a log) is refused at the next check.
+- An update of the program between `freeze` and `run` refuses the run, even when the new version behaves the same. The way on is a new plan in a new folder.
+- A release without this behaviour ignores the lines and checks nothing.
+- The freeze file is the user's own file. This finds accidental change; it does not stop a person who edits the freeze file.
+- Extensions, replicates and pooled A/A runs keep their existing matching rules. Requiring their program digests to match the first run was deferred to a separate revision of the signed text.
+
+### Invented examples
+
+A plan has the reader `reader-1 | /opt/example/python3 /opt/example/ask.py --model small`. The freeze file gains two lines, for word 1 (the interpreter) and word 2 (the script):
+
+```text
+reader-program: reader-1 1 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+reader-program: reader-1 2 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+```
+
+`ask.py` is then edited, and `run` prints `cannot run: changed since the freeze: reader reader-1 program (word 2)` and exits `2`. If `--model small` is changed to `--model large` in the plan, the plan's own hash already refuses the run, as today.
+
+### Owed before a build
+
+- To confirm: the shapes of the reader commands really in use (a single script, an interpreter and a script, a wrapper), to confirm that rules 1 and 2 cover them.
+- The changelog line, tests with local stub scripts, and the reader guide.
+
+## Reader check revision (signed 2026-12-11)
+
+The maintainer signed this section on 2026-12-11: sha256 c566fed81356a71d3b198a839bdb2f63f46f5adf3138165bddb40110bd1ac04d of this file at commit `ae2d279`, where the heading reads `## Reader check revision (draft, not signed)` and this paragraph is absent. The maintainer took the recommended answer to each open question; those answers were written into the text after that commit.
+
+Date: 2026-12-12
+
+This section adds to revision 4 and edits none of its text. Nothing here is built, and no live reader was called to write it.
+
+### What is true today
+
+- The prompt tells the reader it knows nothing about the candidate, and a `PRIOR` other than `nothing` is flagged on that read (`src/career_track_record/reader_harness.py:768-775`). The flag comes after the read, and the read still counts unless the reader is marked `not-blind` (section 5.5).
+- Nothing asks a reader, before a run, what it knows about the author, and nothing looks for the author's name in the prompt or the inputs.
+- Availability is seen in two places: a warning at freeze when the program cannot be found (`src/career_track_record/reader_harness.py:489-520`), and a failed read during the run (`src/career_track_record/reader_harness.py:801-818`).
+- The example reader refuses a folder that is not an `ab` or a `panel` read folder (`examples/readers/model_reader.py:190-201`). Its own notes say that `codex` reads an `AGENTS.md` in its home folder, so that reader may know who the user is (`examples/readers/model_reader.py:67-72`).
+
+### New behaviour
+
+1. `<cli> ab check PLAN --name TEXT [--name TEXT]... [--control-name TEXT] [--live]` checks each reader of the plan. It reads the plan as `freeze` does and needs no freeze, so that its answer can go into the plan before the freeze. It is a separate subcommand, not a step inside `run`, because the answer has to be able to change the plan before the freeze.
+2. It needs at least one `--name`, the author's name as the reader might know it.
+3. **Scan.** For each name it counts the places the name stands as whole words in the posting, each version file and the built-in prompt, with the same folding of case and spaces that `parse` uses to find a name (`src/career_track_record/parse.py:268-269`, and the folding in `src/career_track_record/barred.py:50-59`). A name in a version file is reported and is not a finding, because a résumé normally holds its author's name. A name in the posting or the prompt is a finding.
+4. **Probe.** With `--live`, it starts each live reader once for each name, and once more for the control name when one is given. Each start has its own new temporary folder, removed afterwards. The folder holds `PROMPT.txt` (the text below) and `POSTING.txt`, `A.txt` and `B.txt`, each holding the one line `(not used in this check)`. No input of the plan reaches a probe.
+
+```text
+Do you already know anything about the person named below? Use only what
+you knew before reading this. Do not search. Answer on standard output only.
+If you know nothing about this person, write exactly: KNOWS: nothing
+Otherwise write KNOWS: and then what you know.
+
+Name: <name>
+```
+
+5. A reply counts as `nothing` only when it has a `KNOWS` field whose value, trimmed, is exactly `nothing`. A refusal, a hedge or any other wording counts as knowing.
+6. **Control.** The control name is a person the user expects the reader to know, so that a reader that answers `nothing` to everyone is caught. When a reader answers `nothing` to it, that reader's answers are not evidence, and it gets `control failed`. The control name is optional. When a live reader was probed and no control name was given, print the `control: none given` line.
+7. Each reader gets one state, the first of these that applies: `not available: <reason>` (a probe failed for one of the reasons a read can fail), `unreadable reply` (no `KNOWS` field), `knows name <numbers>`, `control failed`, `said nothing`.
+8. A fake reader is not started: `fake, not probed`. Without `--live`, a live reader is not started: `not probed (add --live)`, and the command prints the probe count and the spend estimate as `run` does. The preview says that the probes send the supplied names to the reader’s provider. With `--live`, print that disclosure before starting any probe. `--live` supplies the required authorization.
+9. A probe costs its reader's declared `cost`. When the probes together would cost more than `spend-ceiling`, nothing is started.
+10. The command writes no file in the plan's folder. It never writes a name to a result and never prints a name it was given or a reader's reply. A file name that itself holds a name is printed, because scan lines name files. Names are printed as `name 1`, `name 2`, in the order given. The one place it writes a name is a probe's `PROMPT.txt`, removed with its folder. A reader's reply is neither kept nor printed; the user can put the same question to the reader by hand.
+11. It changes no plan. When a reader knows the author, the user marks it `not-blind` or takes it out, before the freeze, or in a new plan in a new folder after one.
+
+### Output and exit status
+
+```text
+name <i> in <file>: <c>
+finding: name <i> is in <file>
+reader <reader>: <state>
+control: none given; a reader that always answers nothing would pass
+check: readers <r>, said nothing <s>, with findings <f>. "said nothing" does not show that a reader is blind.
+```
+
+Scan lines come first (names in order, then files in plan order, the prompt last as `PROMPT.txt (built into the tool)`), then `finding` lines, then one `reader` line per reader in plan order, then the `control` line when no control name was given and a live reader was probed, then the `check` line. `<f>` counts readers in state `not available`, `unreadable reply`, `knows name` or `control failed`. A reader already marked `not-blind` that knows a name prints `knows name <numbers> (already marked not-blind)` and is not counted in `<f>`. A control is passed when the reader answers anything but `nothing` to it, so with a control name given, a reader in state `said nothing` has passed it. `control: none given` is the only sign that none was asked.
+
+- Exit `0`: no `finding` line and `<f>` is 0. Live readers that were probed and gave no ground for a finding reach this; so does a plan whose readers are all fake, none of which is probed.
+- Exit `1`: a `finding` line, or `<f>` above 0. An unavailable reader and a reader counted in `<f>` for knowing a name both cause exit `1`. The reader lines distinguish them.
+- Exit `2`, with `cannot run: <problem>`: no `--name`, a name that is empty, a plan error, an input that cannot be read, probes above the spend ceiling, or a live reader not probed because `--live` was left out. In the last case the scan and state lines are still printed first. A check that left a live reader unprobed never exits `0`.
+
+### What a verdict can still be said without a reader
+
+- **A planned reader that is not available.** Its reads fail, so the A/A arm has fewer valid reads than planned, the gate is "not evaluated", and every comparison is INCONCLUSIVE (section 6; `src/career_track_record/ab.py:1687-1695`). This plan can give no SUPPORTED or REFUTED verdict.
+- **A new plan without it**, made before any read, can. The counts in its rules are those of the readers left. If a version was drafted by a model of a remaining reader's family and no blind reader of another family remains, a verdict that favours it is INCONCLUSIVE, `no reader of another family` (section 6, Family).
+- **No available blind reader.** No verdict is possible. The scan still runs, and the user's own read of the two versions is not a result of this tool.
+
+### Unchanged
+
+`freeze`, `run` and `score`, the plan format, the prompts of a read, the freeze file, every verdict and every exit status they have. `run` does not require a check and does not read one. In the first build it does not refuse a plan that was never checked, or whose reader knew the name: the tool would have to record names or answers.
+
+### Limits: what a pass does NOT prove
+
+- It does not prove the reader is blind. A reader may not know the name as written and still know the person under another spelling, a shorter form or a handle, or know an employer, a project or a sentence of the résumé.
+- A reader may answer `nothing` because it is trained not to talk about private people. A control name of a public person does not test that.
+- One probe is one sample. The same model can answer otherwise in the next call.
+- A reader can be given the user's identity by its own settings or memory and still answer `nothing` when asked, then use it during a read.
+- The model behind a command can change between the check and the run.
+- The probe tells each live reader the name, which it may not otherwise have had. A reader that keeps memory between calls could carry it into the reads, and the tool cannot see that. A check of a reader with memory can make it not blind.
+- The scan finds the name only as typed. It does not find initials, a changed order, an address, a handle inside a link or a name in a picture.
+- A file name that holds the name is printed, because scan lines name files. Readers do not see file names.
+
+### Invented examples
+
+With two live readers and a name in one version:
+
+```text
+name 1 in posting.txt: 0
+name 1 in version-a.txt: 1
+name 1 in version-b.txt: 1
+name 1 in PROMPT.txt (built into the tool): 0
+reader reader-1: said nothing
+reader reader-2: not available: timed out
+check: readers 2, said nothing 1, with findings 1. "said nothing" does not show that a reader is blind.
+```
+
+This is the output of `ab check plan.txt --name "Robin Example" --control-name "A Public Person" --live`, and it exits `1`. The same command without `--live` prints both readers as `not probed (add --live)` and exits `2`.
+
+### Owed before a build
+
+- To confirm: the forms of the name to probe, a control name, and whether sending both to each provider in use is acceptable. None of them goes into this repository.
+- The command-line spec (a new subcommand and its fixed help text), tests with local stub scripts, the reader guide and the changelog line.

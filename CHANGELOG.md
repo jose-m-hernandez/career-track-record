@@ -6,6 +6,24 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-12
+
+### Added
+
+- `keywords coverage` and `keywords report` count `.pdf` copy files using `pdftotext` and fold whitespace across lines and pages.
+- `ab freeze` and `panel freeze` record hashes of live reader programs and absolute file arguments, and warn if a program is missing or a recorded file is unreadable.
+- `ab` and `panel` include frozen reader program records in their results.
+- `ab check` and `panel check` scan for an author's names and can probe live readers before freezing a plan.
+
+### Changed
+
+- `keywords` reports why it could not use a PDF copy and stops without a table if extraction fails, yields no letters or digits, or the PDF lacks the `.pdf` ending.
+- `ab run` and `panel run` check those hashes before a preview or run and before each live read, and score completed reads if a program changes mid-run.
+
+### Fixed
+
+- A very large `read-timeout` reports a failed read instead of ending in a traceback.
+
 ## [0.18.0] - 2026-12-12
 
 ### Added

@@ -434,3 +434,111 @@ Section 4.3 says a sidecar's `source_url` is a string on the secure web scheme. 
 ## Revision note (signed 2026-12-11): patterns searched
 
 The maintainer signed item 4 of section 6.3's report output, the "Patterns searched" block, on 2026-12-11: sha256 910a4330aef8e630a3d08fb49e55d0a335ebcfefc410f36b37ede76d302016eb of this file as it stood before the 0.17.0 revision note and this note were joined. The condition in that item, that the block is part of no release until signed, is met.
+
+## PDF copy file revision (signed 2026-12-11)
+
+The maintainer signed this section on 2026-12-11: sha256 751c21d5cc02ba3d7d724a54f2e44b09c03660d1cba86666f77050d2f70213c5 of this file at commit `ae2d279`, where the heading reads `## PDF copy file revision (draft, not signed)` and this paragraph is absent. The maintainer took the recommended answer to each open question; those answers were written into the text after that commit.
+
+Date: 2026-12-12
+
+This section adds to the spec and edits none of its text. Nothing here is built. It adds no dependency: `pdftotext` is already how the tools read a PDF. Where it differs from sections 2, 4.5 or 8 (case 8) about a copy file whose name ends in `.pdf`, or one whose first five bytes are `%PDF-`, this section governs.
+
+### What is true today
+
+- A copy file is read as bytes and decoded as UTF-8, whatever its name ends in (`src/career_track_record/keywords.py:57-69`, `src/career_track_record/keywords.py:195-201`).
+- So a PDF whose bytes are not valid UTF-8 stops the run with `cannot run: copy file is not valid UTF-8: <path>` (section 8, case 8).
+- A PDF whose bytes are all plain ASCII is read as text, its markup included. Measured at 0.16.0 with invented one-page files: the term `Helvetica`, which stands only in the PDF's font object, counts 1 in each, the file with no text included. A count from such a file is not a count of the document.
+- The other tools read a PDF through `pdf_text`, which runs `pdftotext FILE -` with a 60-second limit (`src/career_track_record/pdf_text.py:19-30`).
+- Postings are the `.txt` files of one folder (`src/career_track_record/keywords.py:206-215`).
+
+### New behaviour
+
+It changes how a copy file is read in `coverage` and `report`.
+
+1. A copy file whose name ends in `.pdf`, in any case of letters, is read through `pdf_text` in its default mode. No other module starts `pdftotext`.
+2. In that text, every run of white space, line breaks and page breaks included, becomes one space before terms are counted. So a two-word term is found when the page wraps between the words. White space is folded in PDF text only; folding it in other copy files would change counts that exist today.
+3. Terms are then counted as section 5 says, over all pages together.
+4. A path that starts with `-` is given to `pdftotext` as `./<path>`, so that it is not read as an option.
+5. A PDF from which `pdftotext` gets no letter and no digit stops the run. A file with no text is not a file with zero hits.
+6. A `pdftotext` that is missing, fails or runs past its limit stops the run.
+7. One PDF that cannot be read stops the whole run, and no table is printed.
+8. `--keep-notes` does nothing to a PDF. The column label, the handling of one path given twice and the gap rule are unchanged.
+9. Section 8, case 8 does not arise for a PDF copy file. The check is made on the text `pdftotext` gives, which `pdf_text` decodes with replacement characters (`src/career_track_record/pdf_text.py:19` and `:30`), so that decode cannot fail. Case 8 still applies to every other copy file that rule 10 does not stop.
+10. A copy file whose name does not end in `.pdf`, in any case of letters, and whose first five bytes are `%PDF-` stops the run, so that markup is never counted.
+
+### Output and exit status
+
+The tables and the `Keywords:` line are those of sections 6.2 and 6.3, and an exit status of `0` means what it means there. The new cases exit `2`, print nothing on standard output and one line on standard error:
+
+```text
+cannot run: pdftotext not found: <path>
+cannot run: pdftotext failed: <path>
+cannot run: copy file holds no text (a scan?): <path>
+cannot run: copy file is a PDF without the .pdf ending: <path>
+```
+
+A copy file that does not exist keeps its line, `cannot run: copy file does not exist: <path>`.
+
+### Unchanged
+
+Postings, term tables, `demand`, the counting of `.txt`, `.md` and `.ts` copy files that do not start `%PDF-`, byte for byte, and every exit status for them. A `.txt`, `.md` or `.ts` copy file that starts `%PDF-` now stops (rule 10). A file named `.pdf` that is really plain text is read as text today and would now stop with `pdftotext failed`.
+
+### Limits: what this cannot tell
+
+- It counts what `pdftotext` gets out of the file, not what is seen on the page and not what a hiring system reads.
+- A word wrapped at a hyphen can lose the hyphen: `knowledge-` at the end of a line and `graph` on the next come out as `knowledgegraph`, which a pattern `knowledge graph` or `knowledge-graph` does not find. `wrapped-compounds` finds such places.
+- A page in columns can come out in another order, so a term split across lines there may be missed.
+- A letter drawn as a ligature may come out as one character and not match. This was not measured.
+- A PDF with text on one page and a picture on another is counted from the text alone, with no warning: this command counts terms and `parse` checks pages, reporting the text on each.
+- Text a reader cannot see on the page (white, or very small) is counted.
+- Postings saved as PDF are not read: a posting carries a header and a hash of its body (sections 4.2 and 4.3), and a PDF posting needs its own design.
+- Only the default mode of `pdftotext` is counted, not the layout mode, in the first build: two counts have no single number for a cell.
+
+### Invented examples
+
+The fixtures are PDFs built in the test run from the lines below by `pages_pdf` in `tests/fixtures/barred/make_fixtures.py`. No binary file is committed. Each list is one page.
+
+```text
+copy.pdf, page 1:
+Robin Example
+I build agents and write evals.
+I ran a knowledge
+graph for two years.
+
+wrapped.pdf, page 1:
+I ran a knowledge-
+graph for two years.
+
+two.pdf, page 1:
+I build agents.
+two.pdf, page 2:
+Python in production.
+
+blank.pdf, page 1:
+(no line)
+
+notpdf.pdf: not built by pages_pdf; the plain text line "I build agents and write evals."
+```
+
+With term table T1 and postings P1 (section 11), `report --copy copy.pdf` prints what follows and exits `0`:
+
+```text
+| family | demand | copy.pdf | gap |
+|---|---|---|---|
+| agents | 3/3 (100%) | 1 |  |
+| evals | 2/3 (67%) | 1 |  |
+| python | 2/3 (67%) | 0 | GAP |
+| field-notes (chosen) | 1/3 (33%) | 0 | GAP |
+| knowledge-graph | 1/3 (33%) | 1 |  |
+
+Keywords: python (67% of postings, 0 in copy); field-notes (33% of postings, 0 in copy)
+```
+
+`coverage wrapped.pdf` gives 0 for every family of T1. `coverage two.pdf` gives agents 1, python 1 and 0 for the rest. `coverage blank.pdf` exits `2` with `cannot run: copy file holds no text (a scan?): blank.pdf`. `coverage notpdf.pdf` exits `2` with `cannot run: pdftotext failed: notpdf.pdf`. With `report.txt` holding the bytes of `copy.pdf`, `coverage report.txt` exits `2` with `cannot run: copy file is a PDF without the .pdf ending: report.txt`.
+
+The counts for `copy.pdf`, `wrapped.pdf` and `two.pdf` were worked out from the output of `pdftotext` 26.07.0 on those pages with rule 2 applied. The `report` table was printed by today's tool on a text file holding that result.
+
+### Owed before a build
+
+- To confirm: one check on a real résumé PDF that the counts match a text copy of the same résumé. The file and its counts stay outside this repository.
+- The keywords guide, the README line on PDFs, the help text of the copy arguments, tests that need `pdftotext` behind the same gate as the `parse` PDF tests, a stand-in `pdftotext` for the failure lines, and the changelog line.

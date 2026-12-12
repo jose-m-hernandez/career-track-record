@@ -3,14 +3,19 @@
 import datetime
 import json
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 
-from career_track_record import keywords, posting_file  # noqa: E402
+from career_track_record import keywords, pdf_text, posting_file  # noqa: E402
+from tests.test_parse_pdf import load_make_fixtures, pdftotext_gate  # noqa: E402
+from tests.test_pdf_text import stand_in  # noqa: E402
 
 FX = os.path.join(ROOT, "tests", "fixtures", "keywords")
 TODAY = datetime.date(2026, 10, 20)
@@ -837,38 +842,203 @@ class TermTableErrorHintCase(Base):
         self.assertIn(url, str(caught.exception))
 
 
-# An invented PDF: a font object naming Helvetica, and the binary comment line
-# that PDF writers put after the header. The bytes are not valid UTF-8.
-PDF_BYTES = (b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n"
-             b"1 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n"
-             b"trailer\n<< /Root 1 0 R >>\n%%EOF\n")
-PDF_REFUSAL = ("copy file is a PDF, which keywords does not read: %s. Give it the text instead, "
-               "for example the output of: pdftotext FILE -")
+class PdfCliCase(Base):
+    def setUp(self):
+        super().setUp()
+        self.bin = self.path("bin")
+        os.mkdir(self.bin)
+
+    def cli(self, *args, path=None):
+        env = dict(os.environ, HOME=self.tmp, PYTHONPATH=os.path.join(ROOT, "src"),
+                   PYTHONDONTWRITEBYTECODE="1", CTR_CONFIG_DIR=self.path("cfg"))
+        if path is not None:
+            env["PATH"] = path
+        run = subprocess.run([sys.executable, "-m", "career_track_record", "keywords", *args],
+                             cwd=self.tmp, env=env, stdin=subprocess.DEVNULL,
+                             capture_output=True, encoding="utf-8", check=False)
+        return run.returncode, run.stdout, run.stderr
+
+    def coverage(self, *copies, **kwargs):
+        return self.cli("coverage", "--terms", fx("terms-t1.tsv"), *copies, **kwargs)
+
+    def pdf_report(self, *copies, **kwargs):
+        return self.cli("report", "--postings", fx("postings-p1"), "--terms", fx("terms-t1.tsv"),
+                        "--copy", *copies, **kwargs)
+
+    def assert_pdf_failure(self, actual, error):
+        self.assertEqual(actual, (2, "", "cannot run: " + error + "\n"))
 
 
-class PdfCopyCase(Base):
-    def assertPdfRefused(self, name, data):
-        path = put(self.path(name), data)
-        for mode in ("coverage", "report"):
-            with self.subTest(mode=mode):
-                postings = fx("postings-p1") if mode == "report" else None
-                result = keywords.run(mode, terms=T1, postings=postings, copy=[path])
-                self.assertCannotRun(result, PDF_REFUSAL % path)
+class PdfCopyCase(PdfCliCase):
+    def test_reader_uses_default_mode_for_uppercase_suffix_and_escapes_dash(self):
+        put(self.path("-copy.PDF"), "placeholder")
+        stand_in(self.bin, '[ "$#" -eq 2 ] && [ "$1" = ./-copy.PDF ] && [ "$2" = - ] '
+                           "|| exit 24\nprintf 'agents'\n")
+        code, out, err = self.coverage("--", "-copy.PDF", path=self.bin)
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("| family | -copy.PDF |\n", out)
+        self.assertIn("| agents | 1 |\n", out)
 
-    def test_pdf_named_copy_is_refused(self):
-        self.assertPdfRefused("copy.pdf", PDF_BYTES)
+    def test_fold_whitespace_only_in_pdf_including_page_breaks(self):
+        put(self.path("copy.pdf"), "placeholder")
+        for suffix in ("txt", "md", "ts"):
+            put(self.path("copy." + suffix), "knowledge\t\n\fgraph")
+        stand_in(self.bin, "printf 'knowledge\\t\\n\\fgraph  knowledge\\vgraph'\n")
+        code, out, err = self.coverage("copy.pdf", "copy.txt", "copy.md", "copy.ts", path=self.bin)
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("| knowledge-graph | 2 | 0 | 0 | 0 |\n", out)
 
-    def test_pdf_named_in_capitals_is_refused(self):
-        self.assertPdfRefused("COPY.PDF", PDF_BYTES)
+    def test_keep_notes_does_not_clean_pdf_text(self):
+        put(self.path("copy.pdf"), "placeholder")
+        stand_in(self.bin, "printf 'note: \"agents\" /* python */'\n")
+        default = self.coverage("copy.pdf", path=self.bin)
+        self.assertEqual(self.coverage("--keep-notes", "copy.pdf", path=self.bin), default)
+        code, out, err = default
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("| agents | 1 |\n", out)
+        self.assertIn("| python | 1 |\n", out)
 
-    def test_pdf_bytes_under_a_text_name_are_refused(self):
-        self.assertPdfRefused("copy.txt", PDF_BYTES)
+    def test_missing_reader_stops_the_run(self):
+        put(self.path("copy.pdf"), "placeholder")
+        self.assert_pdf_failure(self.coverage("copy.pdf", path=self.bin),
+                                "pdftotext not found: copy.pdf")
+
+    def test_reader_failure_suppresses_its_stderr_and_any_partial_table(self):
+        put(self.path("copy.txt"), "agents evals python")
+        put(self.path("copy.pdf"), "placeholder")
+        stand_in(self.bin, "printf 'agents'; printf 'could not read\\n' >&2; exit 24\n")
+        for run in (self.coverage, self.pdf_report):
+            with self.subTest(mode=run.__name__):
+                self.assert_pdf_failure(run("copy.txt", "copy.pdf", path=self.bin),
+                                        "pdftotext failed: copy.pdf")
+
+    def test_reader_timeout_stops_the_run(self):
+        path = put(self.path("slow.pdf"), "placeholder")
+        stand_in(self.bin, "exec /bin/sleep 5\n")
+        read_pdf = pdf_text.pdf_text
+        with mock.patch.dict(os.environ, {"PATH": self.bin}), mock.patch.object(
+                pdf_text, "pdf_text", side_effect=lambda name: read_pdf(name, timeout=0.1)):
+            result = keywords.run("coverage", terms=T1, copy=[path])
+        self.assertCannotRun(result)
+        self.assertEqual(result.error, "cannot run: pdftotext failed: " + path)
+
+    def test_only_letters_or_digits_make_extracted_text_countable(self):
+        put(self.path("copy.pdf"), "placeholder")
+        stand_in(self.bin, "printf '!? _ \\342\\205\\247 \\377\\n'\n")
+        self.assert_pdf_failure(self.coverage("copy.pdf", path=self.bin),
+                                "copy file holds no text (a scan?): copy.pdf")
+        for data in ("7", "\\303\\251"):
+            with self.subTest(data=data):
+                stand_in(self.bin, "printf '%s'\n" % data)
+                code, out, err = self.coverage("copy.pdf", path=self.bin)
+                self.assertEqual((code, err), (0, ""))
+                self.assertIn("| agents | 0 |\n", out)
+
+    def test_bad_utf8_from_reader_is_replaced_but_bad_utf8_in_text_still_fails(self):
+        put(self.path("copy.pdf"), b"%PDF-\xff")
+        put(self.path("copy.txt"), b"agents \xff")
+        terms = put(self.path("terms.tsv"), "family\tpattern\tnote\nreplaced\tagents \ufffd\t\n")
+        stand_in(self.bin, "printf 'agents \\377\\n'\n")
+        code, out, err = self.cli("coverage", "--terms", terms, "copy.pdf", path=self.bin)
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("| replaced | 1 |\n", out)
+        self.assert_pdf_failure(self.coverage("copy.txt", path=self.bin),
+                                "copy file is not valid UTF-8: copy.txt")
+
+    def test_pdf_failure_with_config_defaults_prints_one_error_line(self):
+        put(self.path("terms.tsv"), "family\tpattern\tnote\nagents\tagents\t\n")
+        put(self.path("copy.pdf"), "placeholder")
+        put(self.path("cfg", "config.json"), json.dumps({"config-version": 1,
+                                                         "record-folder": self.tmp}))
+        self.assert_pdf_failure(self.cli("coverage", "copy.pdf", path=self.bin),
+                                "pdftotext not found: copy.pdf")
+
+    def test_pdf_header_at_start_of_text_file_is_refused_before_decoding(self):
+        for suffix in ("txt", "md", "ts"):
+            with self.subTest(suffix=suffix):
+                name = "copy." + suffix
+                put(self.path(name), b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\nHelvetica")
+                self.assert_pdf_failure(self.coverage(name, path=self.bin),
+                                        "copy file is a PDF without the .pdf ending: " + name)
 
     def test_text_copy_that_mentions_the_pdf_marker_after_line_one_still_counts(self):
         path = put(self.path("copy.txt"), "I build agents.\n%PDF-1.4 is a version string.\n")
         result = keywords.run("coverage", terms=T1, copy=[path])
         self.assertEqual(result.exit_code, 0, result.error)
         self.assertEqual(self.rows(result)["agents"]["copy"], {"copy.txt": 1})
+
+    def test_missing_pdf_keeps_the_missing_copy_error(self):
+        self.assert_pdf_failure(self.coverage("missing.pdf", path=self.bin),
+                                "copy file does not exist: missing.pdf")
+
+    def test_copy_help_names_pdf_and_reader_in_both_modes(self):
+        for mode in ("coverage", "report"):
+            with self.subTest(mode=mode):
+                code, out, err = self.cli(mode, "--help")
+                self.assertEqual((code, err), (0, ""))
+                self.assertIn(keywords.COPY_HELP, " ".join(out.split()))
+
+
+class RealPdfCopyCase(PdfCliCase):
+    def setUp(self):
+        super().setUp()
+        gate = pdftotext_gate(shutil.which("pdftotext") is not None, os.environ)
+        if gate == "skip":
+            self.skipTest("pdftotext is not installed")
+        if gate == "fail":
+            self.fail("pdftotext is not installed in CI; install poppler-utils so the keywords "
+                      "PDF tests run")
+        self.pages_pdf = load_make_fixtures().pages_pdf
+
+    def write_pdf(self, name, *pages):
+        put(self.path(name), self.pages_pdf([[page] for page in pages]))
+
+    def test_copy_pdf_report_matches_signed_table_summary_and_section_6_3_patterns(self):
+        self.write_pdf("copy.pdf", ["Robin Example", "I build agents and write evals.",
+                                    "I ran a knowledge", "graph for two years."])
+        expected = (
+            "| family | demand | copy.pdf | gap |\n"
+            "|---|---|---|---|\n"
+            "| agents | 3/3 (100%) | 1 |  |\n"
+            "| evals | 2/3 (67%) | 1 |  |\n"
+            "| python | 2/3 (67%) | 0 | GAP |\n"
+            "| field-notes (chosen) | 1/3 (33%) | 0 | GAP |\n"
+            "| knowledge-graph | 1/3 (33%) | 1 |  |\n"
+            "\nKeywords: python (67% of postings, 0 in copy); "
+            "field-notes (33% of postings, 0 in copy)\n"
+            "\nPatterns searched:\n"
+            "agents: `agents`\n"
+            "evals: `evals`\n"
+            "python: `python`\n"
+            "field-notes (chosen): `field notes`\n"
+            "knowledge-graph: `knowledge graph`\n"
+        )
+        self.assertEqual(self.pdf_report("copy.pdf"), (0, expected, ""))
+        self.assertEqual(self.pdf_report("copy.pdf", "./copy.pdf", "--keep-notes"),
+                         (0, expected, ""))
+        shutil.copyfile(self.path("copy.pdf"), self.path("report.txt"))
+        self.assert_pdf_failure(self.coverage("report.txt"),
+                                "copy file is a PDF without the .pdf ending: report.txt")
+
+    def test_wrapped_hyphen_and_two_page_coverage_match_signed_examples(self):
+        # Known limit: default extraction can join a word at a wrapped hyphen.
+        self.write_pdf("wrapped.pdf", ["I ran a knowledge-", "graph for two years."])
+        self.write_pdf("two.pdf", ["I build agents."], ["Python in production."])
+        self.assertEqual(self.coverage("wrapped.pdf", "two.pdf"), (0,
+            "| family | wrapped.pdf | two.pdf |\n"
+            "|---|---|---|\n"
+            "| agents | 0 | 1 |\n"
+            "| evals | 0 | 0 |\n"
+            "| python | 0 | 1 |\n"
+            "| knowledge-graph | 0 | 0 |\n"
+            "| field-notes | 0 | 0 |\n", ""))
+
+    def test_blank_and_plain_text_pdf_fail_with_signed_diagnostics(self):
+        self.write_pdf("blank.pdf", [])
+        put(self.path("notpdf.pdf"), "I build agents and write evals.")
+        self.assert_pdf_failure(self.coverage("blank.pdf"),
+                                "copy file holds no text (a scan?): blank.pdf")
+        self.assert_pdf_failure(self.coverage("notpdf.pdf"), "pdftotext failed: notpdf.pdf")
 
 
 if __name__ == "__main__":

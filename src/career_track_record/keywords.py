@@ -9,7 +9,7 @@ import datetime
 import os
 import re
 
-from career_track_record import posting_file
+from career_track_record import pdf_text, posting_file
 
 MODES = ("demand", "coverage", "report")
 CHOSEN = "chosen"
@@ -21,15 +21,20 @@ class KeywordError(Exception):
     """The scan cannot run. The message is the one line for stderr."""
 
 
+class PdfCopyError(KeywordError):
+    """A PDF copy failure whose diagnostic must stand alone."""
+
+
 class Result(object):
     """What a run produced. See the module docstring."""
 
-    def __init__(self, exit_code, ran, text="", error="", families=None):
+    def __init__(self, exit_code, ran, text="", error="", families=None, *, pdf_copy_error=False):
         self.exit_code = exit_code
         self.ran = ran
         self.text = text
         self.error = error
         self.families = families if families is not None else []
+        self.pdf_copy_error = pdf_copy_error
 
     def __repr__(self):
         return "Result(exit_code=%r, ran=%r, error=%r)" % (
@@ -42,6 +47,7 @@ TERMS_HINT = (" (the terms file is tab-separated with the columns family, patter
               + GUIDE + ")")
 TERMS_HELP = ("the terms file: tab-separated with the columns family, pattern and note; see "
               + GUIDE)
+COPY_HELP = "UTF-8 text or .pdf copy files (PDFs require pdftotext)"
 POSTING_HINT = (" (a posting needs a six-line header that records its sha256, or a .meta.json "
                 "sidecar beside it; see " + GUIDE + ")")
 
@@ -50,8 +56,9 @@ def _one_line(message):
     return " ".join(message.replace("\r", "\n").split("\n"))
 
 
-def _failure(message):
-    return Result(2, False, text="", error=_one_line("cannot run: " + message))
+def _failure(message, *, pdf_copy_error=False):
+    return Result(2, False, text="", error=_one_line("cannot run: " + message),
+                  pdf_copy_error=pdf_copy_error)
 
 
 # ---------------------------------------------------------------- terms
@@ -60,7 +67,10 @@ def _read_utf8(path, what):
     hint = TERMS_HINT if what == "term table" else ""
     try:
         with open(path, "rb") as handle:
-            raw = handle.read()
+            prefix = handle.read(5) if what == "copy file" else b""
+            if prefix == b"%PDF-":
+                raise PdfCopyError("copy file is a PDF without the .pdf ending: %s" % path)
+            raw = prefix + handle.read()
     except OSError as exc:
         raise KeywordError("%s cannot be read: %s%s" % (what, exc.strerror or exc, hint))
     try:
@@ -192,32 +202,22 @@ def _label_copies(paths):
     return [(norm, labels[norm]) for norm in seen]
 
 
-PDF_HEADER = b"%PDF-"
-PDF_REFUSAL = ("copy file is a PDF, which keywords does not read: %s. Give it the text instead, "
-               "for example the output of: pdftotext FILE -")
-
-
-def _is_pdf(norm):
-    # Refused, not read as text: a PDF read as text counts its font names and
-    # markup as copy. Checked by name and by header, so a
-    # misnamed PDF is caught too. No PDF reader is a dependency here; the
-    # user gives the text instead. TODO(pdf-copy): reading PDFs needs a reader
-    # dependency, which is a separate decision.
-    if norm.lower().endswith(".pdf"):
-        return True
+def _read_pdf_copy(norm):
+    path = "./" + norm if norm.startswith("-") else norm
     try:
-        with open(norm, "rb") as handle:
-            return handle.read(len(PDF_HEADER)) == PDF_HEADER
-    except OSError:
-        # Unreadable: let _read_utf8 report it in its own words.
-        return False
+        text = pdf_text.pdf_text(path)
+    except pdf_text.PdfTextError as exc:
+        raise PdfCopyError("pdftotext %s: %s" % (exc.reason, norm)) from exc
+    if not any(char.isalpha() or char.isdigit() for char in text):
+        raise PdfCopyError("copy file holds no text (a scan?): %s" % norm)
+    return re.sub(r"\s+", " ", text)
 
 
 def _read_copy(norm, keep_notes):
     if not os.path.isfile(norm):
         raise KeywordError("copy file does not exist: %s" % norm)
-    if _is_pdf(norm):
-        raise KeywordError(PDF_REFUSAL % norm)
+    if norm.lower().endswith(".pdf"):
+        return _read_pdf_copy(norm)
     text = _read_utf8(norm, "copy file")
     if norm.split("/")[-1].endswith(".ts") and not keep_notes:
         text = clean_typescript(text)
@@ -326,6 +326,8 @@ def run(mode, *, terms, postings=None, copy=(), keep_notes=False, today=None):
     """Run one mode and return a Result."""
     try:
         return _run(mode, terms, postings, copy, keep_notes, today)
+    except PdfCopyError as exc:
+        return _failure(str(exc), pdf_copy_error=True)
     except KeywordError as exc:
         return _failure(str(exc))
     except (posting_file.PostingError, OSError) as exc:

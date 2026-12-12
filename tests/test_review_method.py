@@ -351,7 +351,7 @@ class ReviewMethodTest(unittest.TestCase):
     def test_the_tables_are_read_from_the_command_line(self):
         table = tables()
         self.assertIn("parse", table["top"])
-        self.assertEqual(table["ab"], ("freeze", "run", "score"))
+        self.assertEqual(table["ab"], ("check", "freeze", "run", "score"))
         self.assertEqual(table["panel"], table["ab"])
         self.assertIn("report", table["keywords"])
         self.assertEqual(sorted(table["drafts"]), ["check", "extract"])
