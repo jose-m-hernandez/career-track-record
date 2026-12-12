@@ -192,9 +192,32 @@ def _label_copies(paths):
     return [(norm, labels[norm]) for norm in seen]
 
 
+PDF_HEADER = b"%PDF-"
+PDF_REFUSAL = ("copy file is a PDF, which keywords does not read: %s. Give it the text instead, "
+               "for example the output of: pdftotext FILE -")
+
+
+def _is_pdf(norm):
+    # Refused, not read as text: a PDF read as text counts its font names and
+    # markup as copy. Checked by name and by header, so a
+    # misnamed PDF is caught too. No PDF reader is a dependency here; the
+    # user gives the text instead. TODO(pdf-copy): reading PDFs needs a reader
+    # dependency, which is a separate decision.
+    if norm.lower().endswith(".pdf"):
+        return True
+    try:
+        with open(norm, "rb") as handle:
+            return handle.read(len(PDF_HEADER)) == PDF_HEADER
+    except OSError:
+        # Unreadable: let _read_utf8 report it in its own words.
+        return False
+
+
 def _read_copy(norm, keep_notes):
     if not os.path.isfile(norm):
         raise KeywordError("copy file does not exist: %s" % norm)
+    if _is_pdf(norm):
+        raise KeywordError(PDF_REFUSAL % norm)
     text = _read_utf8(norm, "copy file")
     if norm.split("/")[-1].endswith(".ts") and not keep_notes:
         text = clean_typescript(text)
@@ -412,4 +435,18 @@ def _report(families, labels, total):
             gaps.append("%s (%d%% of postings, 0 in copy)" % (entry["family"], pct))
     table = _table(["family", "demand"] + labels + ["gap"], rows)
     summary = "Keywords: " + ("; ".join(gaps) if gaps else "none")
-    return Result(0, True, text=table + "\n\n" + summary + "\n", families=records)
+    # The patterns block is appended after the summary so a reader can tell a
+    # wrong pattern from a real gap. The table and the summary line stay
+    # byte-identical to the parity release, but the block itself departs from
+    # it (spec section 6.3 item 4, section 3), and the tests that compare the
+    # whole report output (test_11_4 and its siblings) pin it. Rows follow the
+    # table order; variants keep term-table order. A chosen family carries the
+    # same `(chosen)` mark as in the table, so the block loses nothing the table
+    # showed; the label expression is copied from the table row above.
+    searched = []
+    for entry in ordered:
+        variants = ", ".join("`%s`" % v["pattern"] for v in entry["variants"])
+        label = entry["family"] + (" (chosen)" if entry["chosen"] else "")
+        searched.append("%s: %s" % (label, variants))
+    block = "\n\nPatterns searched:\n" + "\n".join(searched) + "\n"
+    return Result(0, True, text=table + "\n\n" + summary + block, families=records)

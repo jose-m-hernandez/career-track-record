@@ -5,7 +5,7 @@ import os
 import re
 import sys
 
-from career_track_record import (ab, absence, barred, claims, config, drafts, keywords,
+from career_track_record import (ab, absence, approve, barred, claims, config, drafts, keywords,
                                  panel, parse, reader_harness, ready, record_check, setup_cmd,
                                  tone, write_guard, wrapped_compounds)
 from career_track_record import __version__
@@ -96,6 +96,8 @@ def _build_parser():
     # Listed for --help only: main() hands "ab" to its own parser (_parse_plan_command).
     top.add_parser("ab", help="compare two versions of your copy with test readers",
                    add_help=False)
+    # Listed for --help only: main() hands "approve" to its own parser (_parse_approve).
+    top.add_parser("approve", help="approve or refuse proposed claims", add_help=False)
     # Listed for --help only: main() hands "claims" to its own parser (_parse_claims).
     top.add_parser("claims", help="fail on sentences your claims list hasn't approved",
                    add_help=False)
@@ -218,7 +220,8 @@ _BARRED_VALUE_OPTIONS = ("--list", "--control", "--min-chars")
 _BARRED_OPTIONS = _BARRED_VALUE_OPTIONS + ("--strip-comments",)
 _CLAIMS_VALUE_OPTIONS = ("--list", "--control")
 _CLAIMS_OPTIONS = _CLAIMS_VALUE_OPTIONS + ("--stale-check", "--check-sources",
-                                                  "--require-local-sources")
+                                                  "--require-local-sources",
+                                                  "--require-approval-record")
 _TONE_OPTIONS = ("--rules", "--warn-only", "--stale-check", "--print-defaults")
 _TONE_RULES = "tone-rules.json"
 
@@ -319,9 +322,27 @@ exit: 0 no errors, 1 errors found, 2 it cannot run
 """
 
 
+# The text of approve.md section 14, byte for byte.
+_APPROVE_HELP = """\
+usage: track-record approve --proposals FILE [--shown H [--yes LIST] [--no LIST]]
+       track-record approve --withdraw N
+
+Show proposed claims with the old text they quote, and record your yes or no.
+
+  --proposals FILE  the proposals to list or decide
+  --shown H         the hash the listing ended with
+  --yes LIST        entry numbers you approve, separated by commas
+  --no LIST         entry numbers you refuse, separated by commas
+  --withdraw N      withdraw approved entry N of your claims list
+  -h, --help        show this summary and exit
+
+exit: 0 listed or recorded, 2 cannot run
+"""
+
 _CLAIMS_HELP = """\
 usage: track-record claims --list FILE --control TEXT [--control TEXT]...
-    [--stale-check] [--check-sources] [--require-local-sources] FILE...
+    [--stale-check] [--check-sources] [--require-local-sources]
+    [--require-approval-record] FILE...
 
 Fail on any sentence your claims list has not approved.
 
@@ -332,12 +353,16 @@ Fail on any sentence your claims list has not approved.
   --require-local-sources
                    like --check-sources, and fail an approved quote it could not check
                    or an approved entry with no source
+  --require-approval-record
+                   fail an approved entry with no approval record, or with its approval withdrawn
   -h, --help       show this summary and exit
 
 exit: 0 every sentence approved, 1 a sentence not approved, 2 a DEAD file or cannot run;
     with --check-sources, also 1 a quote not found, 2 a source that cannot be read;
     with --require-local-sources, also 1 an approved quote unverified
-        or an approved entry with no source
+        or an approved entry with no source;
+    with --require-approval-record, also 1 an approved entry with no approval record
+        or withdrawn
 """
 
 
@@ -721,7 +746,7 @@ def _main_wrapped(args):
 def _parse_ready(args):
     """Parse the options of ``ready``. Raises _OptionError on any problem; an unknown option
     outranks a missing value."""
-    if _asks_for_help(args, ("--control",), ("--control",)):
+    if _asks_for_help(args):
         return {"help": True}
     controls = []
     sheets = []
@@ -740,7 +765,7 @@ def _parse_ready(args):
         if name != "--control":
             raise _OptionError("unknown option %s" % barred.printed_path(name))
         if not equals:
-            if i >= len(args) or args[i] == "--control":
+            if i >= len(args) or (args[i].startswith("-") and args[i] != "-"):
                 missing = missing or _OptionError("--control needs a value")
                 continue
             value = args[i]
@@ -845,12 +870,110 @@ def _main_parse(args):
     return result.exit_code
 
 
+_APPROVE_OPTIONS = ("--proposals", "--shown", "--yes", "--no", "--withdraw")
+# An entry number as approve.md sections 5 and 6 write it: no sign, space or leading zero.
+_APPROVE_NUMBER = re.compile(r"[1-9][0-9]*")
+
+
+def _parse_approve(args):
+    """Parse the options of ``approve``. Raises _OptionError on any problem; an unknown option
+    outranks a missing value. Returns {option name without dashes: value or None}, with
+    ``yes`` and ``no`` as lists. Whether --shown goes with --yes or --no is not asked here:
+    approve.md section 9 ranks that after the files are read.
+
+    A separate token that looks like an option is never a value, so a mistyped option is
+    reported instead of being read as a file name; ``--name=value`` takes any value."""
+    dashed = [arg for arg in args if arg.startswith("-") and arg != "-"]
+    if _asks_for_help(args, _APPROVE_OPTIONS, dashed):
+        return {"help": True}
+    given = {}
+    extra = []
+    missing = None
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        i += 1
+        if arg == "--":
+            extra.extend(args[i:])
+            break
+        if not arg.startswith("-") or arg == "-":
+            extra.append(arg)
+            continue
+        name, equals, value = arg.partition("=")
+        if name not in _APPROVE_OPTIONS:
+            raise _OptionError("unknown option %s" % barred.printed_path(name))
+        if not equals:
+            if i >= len(args) or (args[i].startswith("-") and args[i] != "-"):
+                missing = missing or _OptionError("%s needs a value" % name)
+                continue
+            value = args[i]
+            i += 1
+        given.setdefault(name, []).append(value)
+    if missing is not None:
+        raise missing
+    if extra:
+        raise _OptionError("approve: extra argument %s" % barred.printed_path(extra[0]))
+    if "--withdraw" in given and len(given) > 1:
+        raise _OptionError("--withdraw takes no other option")
+    if "--withdraw" not in given and "--proposals" not in given:
+        raise _OptionError("approve needs --proposals FILE")
+    for name in _APPROVE_OPTIONS:
+        if len(given.get(name, ())) > 1:
+            raise _OptionError("%s given twice" % name)
+    found = dict((name[2:], given[name][0] if name in given else None)
+                 for name in _APPROVE_OPTIONS)
+    for name in ("yes", "no"):
+        if found[name] is None:
+            continue
+        found[name] = found[name].split(",")
+        if not all(_APPROVE_NUMBER.fullmatch(number) for number in found[name]):
+            raise _OptionError("--%s needs numbers separated by single commas" % name)
+    if found["withdraw"] is not None and not _APPROVE_NUMBER.fullmatch(found["withdraw"]):
+        raise _OptionError("--withdraw needs one number")
+    return found
+
+
+def _main_approve(args, environ):
+    try:
+        opts = _parse_approve(args)
+    except _OptionError as exc:
+        _err("cannot run: %s\n" % exc)
+        return 2
+    if opts.get("help"):
+        _out(_APPROVE_HELP)
+        return 0
+    # No "using" line: a refusal is one line on standard error (approve.md section 9).
+    try:
+        defaults = config.load_defaults(environ)
+    except config.ConfigError as exc:
+        _err(exc.line() + "\n")
+        return 2
+    if defaults is None:
+        _err("cannot run: no record folder is set up; run track-record setup "
+             "--folder <folder>\n")
+        return 2
+    if opts["withdraw"] is not None:
+        result = approve.withdraw(folder=defaults.folder, number=opts["withdraw"],
+                                  environ=environ)
+    elif opts["shown"] is None and opts["yes"] is None and opts["no"] is None:
+        result = approve.run(proposals=opts["proposals"], folder=defaults.folder)
+    else:
+        result = approve.decide(proposals=opts["proposals"], folder=defaults.folder,
+                                shown=opts["shown"], yes=opts["yes"], no=opts["no"],
+                                environ=environ)
+    if not result.ran:
+        _err(result.error + "\n")
+        return result.exit_code
+    _out(result.text)
+    return result.exit_code
+
+
 def _parse_claims(args):
     """Parse the options of ``claims``. Raises _OptionError on any problem."""
     if _asks_for_help(args, _CLAIMS_VALUE_OPTIONS, _CLAIMS_OPTIONS):
         return {"help": True}
     found = {"list": None, "controls": [], "stale_check": False, "check_sources": False,
-             "require_local_sources": False, "files": []}
+             "require_local_sources": False, "require_approval_record": False, "files": []}
     list_given = False
     i = 0
     while i < len(args):
@@ -871,6 +994,9 @@ def _parse_claims(args):
             continue
         if name == "--require-local-sources" and not equals:
             found["require_local_sources"] = True
+            continue
+        if name == "--require-approval-record" and not equals:
+            found["require_approval_record"] = True
             continue
         if name not in _CLAIMS_VALUE_OPTIONS:
             raise _OptionError("unknown option %s" % barred.printed_path(arg))
@@ -907,7 +1033,8 @@ def _main_claims(args, environ):
     result = claims.run(list_path=list_path, files=opts["files"],
                         controls=opts["controls"], stale_check=opts["stale_check"],
                         check_sources=opts["check_sources"],
-                        require_local_sources=opts["require_local_sources"])
+                        require_local_sources=opts["require_local_sources"],
+                        require_approval_record=opts["require_approval_record"])
     if not result.ran:
         _err(result.error + "\n")
         return result.exit_code
@@ -1283,6 +1410,8 @@ def _main(argv, environ):
         return _main_tone(argv[1:], os.environ if environ is None else environ)
     if argv and argv[0] in _PLAN_COMMANDS:
         return _main_plan_command(argv[0], argv[1:], os.environ if environ is None else environ)
+    if argv and argv[0] == "approve":
+        return _main_approve(argv[1:], os.environ if environ is None else environ)
     if argv and argv[0] == "claims":
         return _main_claims(argv[1:], os.environ if environ is None else environ)
     if argv and argv[0] == "record":

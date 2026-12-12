@@ -130,12 +130,12 @@ class ReadmeTruthTest(unittest.TestCase):
 
     def test_the_public_counts_agree(self):
         self.assertTrue(read(README).startswith("# "))
-        self.assertIn("\nTwelve checks for the career copy you send, and a setup command.", read(README))
-        self.assertIn("The other eleven tools are under", read(README))
+        self.assertIn("\nThirteen checks for the career copy you send, and a setup command.", read(README))
+        self.assertIn("The other twelve tools are under", read(README))
         self.assertIn("\nTo set up your record folder, run track-record setup.\n\n## Exit codes",
                       read(README))
-        self.assertIn("\nTwelve tools ship:", read(AGENTS))
-        self.assertIn("lists the thirteen commands,", read(CLI_SPEC))
+        self.assertIn("\nThirteen tools ship:", read(AGENTS))
+        self.assertIn("lists the fourteen commands,", read(CLI_SPEC))
 
 
 if __name__ == "__main__":

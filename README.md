@@ -1,10 +1,10 @@
 # career-track-record
 
-Twelve checks for the career copy you send, and a setup command. Open the repository in your own AI agent and ask in plain words. To try one now, go to [First run](#first-run).
+Thirteen checks for the career copy you send, and a setup command. Open the repository in your own AI agent and ask in plain words. To try one now, go to [First run](#first-run).
 
-![An invented records-clerk résumé goes from approved claims through a posting with one open requirement, a claim gate that flags an added sentence, and a planned A/B comparison with AI readers.](docs/flow.svg)
+![An invented résumé and job posting become a draft; one drafted line she never approved is flagged for her to approve or cut, then two versions are read side by side.](docs/readme-visual.svg)
 
-In this [invented example](docs/guides/tailoring.md), two approved sentences answer two requirements, a third stays open, and AI readers can compare the two draft orders.
+The [tailoring guide](docs/guides/tailoring.md) works an invented records-clerk example: two approved sentences answer two requirements, a third stays open, and AI readers can compare the two draft orders.
 
 ## The tools
 
@@ -15,6 +15,7 @@ In this [invented example](docs/guides/tailoring.md), two approved sentences ans
 | `track-record tone` | Does this sound like hype? | [tone](docs/guides/tone.md) |
 | `track-record ab` | Which of these two drafts reads better? | [ab](docs/guides/ab.md) |
 | `track-record claims` | Is every sentence in this file one I approved? | [claims](docs/guides/claims.md) |
+| `track-record approve` | Which of these old résumé lines do I say yes to? | [approve](docs/guides/approve.md) |
 | `track-record record` | Do the tables of my record still point at each other? | [record](docs/guides/record.md) |
 | `track-record drafts` | Which version of this letter is the current one, and is the file that keeps them still in order? | [drafts](docs/guides/drafts.md) |
 | `track-record panel` | How does this one draft read to a recruiter, and to the hiring manager? | [panel](docs/guides/panel.md) |
@@ -23,6 +24,8 @@ In this [invented example](docs/guides/tailoring.md), two approved sentences ans
 | `track-record absence` | Does a term I ruled out appear nowhere in these files, and did the search look at all of them? | [absence](docs/guides/absence.md) |
 | `track-record ready` | Does each pre-send check on my sheet have a recorded result or a stated skip? | [ready](docs/guides/ready.md) |
 | `track-record setup` | Where do my files live, so `keywords`, `barred`, `tone` and `claims` find them without a path? It asks in a terminal; without one, give `--folder PATH`. | [setup](docs/guides/setup.md) |
+
+The approved list that `claims` reads can come from your old résumés: `approve` shows each sentence it can offer beside the old text it quotes and records your yes or no, and `claims --require-local-sources --require-approval-record` then fails an approved sentence with no source, one whose quote's source is not a file, and one with no yes on record.
 
 Your agent runs the tools and tells you what they returned. Before you trust a clean result, each check shows it was looking.
 
@@ -73,7 +76,7 @@ You should see this:
 
 `clean.txt` passes. `two.txt` uses two of the five entries on the list, so it fails. `nocontrol.txt` lacks the control phrase, so the check says DEAD and does not vouch for it: a file read as blank or garbled cannot pass as clean. The run exits 2 because of that one DEAD file. If `track-record` is not found, see Install.
 
-Then point it at your own files: `track-record barred --list your-list.txt --control "Your Name" your-file.md`. The other eleven tools are under [The tools](#the-tools).
+Then point it at your own files: `track-record barred --list your-list.txt --control "Your Name" your-file.md`. The other twelve tools are under [The tools](#the-tools).
 
 New to the reader tests or the keyword scan? Try [Your first A/B test](docs/guides/ab.md#your-first-ab-test) and the [keywords worked example](docs/guides/keywords.md#a-worked-example), which come with invented files under `examples/`.
 
@@ -87,7 +90,7 @@ Every tool exits 0, 1 or 2; what each means per tool:
 - `track-record keywords`: Exit status for every mode: 0 means the run worked, whether or not it found gaps; 2 means it cannot run. In this version no mode exits 1. Spec: [docs/specs/keyword-scan.md](docs/specs/keyword-scan.md).
 - `track-record tone`: Exit 0 means no errors (warnings allowed), 1 means at least one error, and 2 means the check couldn't run.
 - `track-record ab`: Exit 0 means `freeze` wrote the freeze file, or `run` or `score` completed and scored its replies, whatever the verdicts, or `run` only printed the commands because `--live` was absent. Exit 1 means it finished but a read failed, or the spend ceiling cut it short. Exit 2 means it couldn't run.
-- `track-record claims`: Exit 0 means every file is OK. Exit 1 means a sentence is not approved, with `--stale-check` an approved entry no file uses, with `--check-sources` an approved quote not found, or with `--require-local-sources` an approved quote it could not check or an approved entry with no source. Exit 2 means a file is DEAD, with `--check-sources` an approved entry's source cannot be read, or the gate couldn't run.
+- `track-record claims`: Exit 0 means every file is OK. Exit 1 means a sentence is not approved, with `--stale-check` an approved entry no file uses, with `--check-sources` an approved quote not found, with `--require-local-sources` an approved quote it could not check or an approved entry with no source, or with `--require-approval-record` an approved sentence with no approval row or with its approval withdrawn. Exit 2 means a file is DEAD, with `--check-sources` an approved entry's source cannot be read, or the gate couldn't run.
 - `track-record record`: Exit 0 means every check is OK (or, with `--report-only`, none is DEAD), 1 means a check found a problem, and 2 means a check is DEAD or the check couldn't run.
 - `track-record drafts`: Exit 0 means every rule holds, 1 means a fault that `check` reports or `extract` refuses, and 2 means a DEAD check or that the command could not run.
 - `track-record panel`: The exit codes are those of `ab`.

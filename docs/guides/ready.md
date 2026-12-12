@@ -31,7 +31,7 @@ With no barred list configured, `track-record ready sheet.md` prints this and ex
     barred: not run (no list configured)
     NOT READY  sheet.md: 1 problems; barred: NOT CHECKED (no list configured)
 
-`TBD` is not a result, and neither is a line that starts with `not run`, `not yet`, `not done`, `not checked` or `n/a`. Run the keyword check and write what came of it, or write `skipped:` and why. A result that starts with `fail`, `failed`, `fails`, `not passed` or `did not pass` is a problem too, also in bold or other Markdown emphasis (the characters `*`, `_`, `` ` `` and `~` are not read when a result is judged), and so is a skip written any other way than `skipped: <reason>`, such as `skipped for now`. When every required line has a result or a skip, the verdict line reads `READY`, with how many were recorded and how many skipped, and one more line follows it: `READY means the checks are recorded, not that the sheet may be sent.` Read the skips: they are printed every time.
+`ready` treats a value as a placeholder if it starts with `tbc`, `tbd`, `todo`, `pending`, `running`, `n/a`, `not run`, `not yet`, `not done` or `not checked`. The next character, if any, must be something other than a letter, digit or underscore. Empty values, `?`, `??`, `???`, `…`, `-`, `na`, `none`, `xxx` and values wholly enclosed in `<...>` or `[...]` are also placeholders. The comparison ignores case, surrounding whitespace and trailing periods. Run the keyword check and write what came of it, or write `skipped:` and why. A result that starts with `fail`, `failed`, `fails`, `not passed` or `did not pass` is a problem too, also in bold or other Markdown emphasis (the characters `*`, `_`, `` ` `` and `~` are not read when a result is judged), and so is a skip written any other way than `skipped: <reason>`, such as `skipped for now`. When all required checks have an accepted result or a skip with a reason and there are no other problems, the verdict line reads `READY`, with how many were recorded and how many skipped, and one more line follows it: `READY means the checks are recorded, not that the sheet may be sent.` Read the skips: they are printed every time.
 
 ## Which command answers each check
 
@@ -46,7 +46,7 @@ The order to run them in is [the review method](../review.md).
 
 ## Resume and Attachment
 
-`- Resume: path` and `- Attachment: path` are optional. They belong in the `## Checks` section: anywhere else in the sheet, each such line is a problem and its file is not checked. A path may be absolute, start with `~`, or be relative to the sheet's folder. It is a problem if there is no such file, if the file is in a place whose name contains `superseded`, or if a `SHA256SUMS` file beside it does not list it with its current sha256.
+`- Resume: path` and `- Attachment: path` are optional. They belong in the `## Checks` section: anywhere else in the sheet, each such line is a problem and its file is not checked. A path may be absolute, start with `~`, or be relative to the sheet's folder. It is a problem if there is no such file, if the file is in a place whose name contains `superseded`, or if a `SHA256SUMS` file beside it does not list it with its current sha256. If a `SHA256SUMS` beside a named file is unreadable or malformed, the run ends with one `cannot run:` line and exits 2.
 
 ## Barred wording
 
@@ -72,6 +72,6 @@ To require other names, write them in `ready-checks.txt` in your record folder (
 
 ## What it cannot tell
 
-`ready` reads what you wrote. It does not run a check, read its result, or know whether you did it. A `## Checks` line inside a code block or a comment is read too.
+`ready` reads your recorded results, checks the named Resume and Attachment files, and runs `barred` when a barred list is configured. For the other checks, it relies on what you recorded. A `## Checks` line inside a code block or a comment is read too.
 
 Spec: [docs/specs/ready.md](../specs/ready.md).

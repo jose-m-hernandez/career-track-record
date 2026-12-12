@@ -7,6 +7,7 @@ is called in-process through ``claims.run``. Every expected output is a whole st
 """
 
 import os
+import random
 import sys
 import tempfile
 import unittest
@@ -293,6 +294,40 @@ class Closest(LinesCase):
             (1, fail(1, 1) + finding(1, "unlisted", "Visit %s room" % word)
              + closest(1, 1, 3, "Visit %s hall" % word) + METHOD, ""),
             "a combining mark split its word")
+
+
+    def test_the_search_matches_a_plain_search_over_every_pair(self):
+        # The search skips pairs a word count rules out and stops a table early; neither may
+        # change which entry is closest, nor let a tie go to a later entry.
+        def plain(first, second):
+            row = list(range(len(second) + 1))
+            for i, word in enumerate(first, 1):
+                new = [i]
+                for j, other in enumerate(second, 1):
+                    new.append(min(row[j] + 1, new[j - 1] + 1, row[j - 1] + (word != other)))
+                row = new
+            return row[-1]
+
+        def expected(words, approved):
+            best = None
+            for number, other, sentence in approved:
+                longer = max(len(words), len(other))
+                differ = plain(words, other)
+                if 2 * differ <= longer and (best is None or differ < best[0]):
+                    best = (differ, longer, number, sentence)
+            if best is None:
+                return NONE_CLOSE.rstrip("\n")
+            return closest(best[2], best[0], best[1], best[3]).rstrip("\n")
+
+        rng = random.Random(20261211)
+        for case in range(300):
+            words = [rng.choice("abcd") for _ in range(rng.randint(0, 8))]
+            approved = []
+            for number in range(1, rng.randint(1, 5) + 1):
+                other = [rng.choice("abcd") for _ in range(rng.randint(0, 8))]
+                approved.append((number, other, "entry %d" % number))
+            self.assertEqual(claims._closest_line(words, approved), expected(words, approved),
+                             "case %d: words %r, approved %r" % (case, words, approved))
 
 
 if __name__ == "__main__":

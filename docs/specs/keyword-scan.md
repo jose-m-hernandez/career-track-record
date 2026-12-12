@@ -161,6 +161,7 @@ It reads no postings, so the `must-find` rule (section 8, case 4) never applies 
    - **Row order:** demand (high to low), then family name (A to Z).
 2. **A blank line.**
 3. **One summary line.**
+4. **A blank line, then the patterns searched.** `Patterns searched:` and one line per family, in table order: the family name, a colon, and the family's patterns in backticks separated by `, `. A family the table marks `(chosen)` carries the same mark here, so the block loses nothing the table showed. The block is an appended addition to section 6.3's output: it leaves the table and the summary line byte for byte as they were, but it departs from the parity release's "Reproduces the behaviour in sections 4 to 9 exactly" (section 3), because section 6.3 lies inside sections 4 to 9. That departure is the revision this change asks to have signed; until it is signed, the block is not part of any release.
 
 A family is a **gap** when both are true:
 - its share is at least 30 percent, compared exactly: 3 of 10 is a gap, 2 of 7 is not;
@@ -328,6 +329,13 @@ The rows give: agents 0, evals 0, python 2, knowledge-graph 1, field-notes 1. Ex
 | knowledge-graph | 1/3 (33%) | 0 | GAP |
 
 Keywords: python (67% of postings, 0 in copy); field-notes (33% of postings, 0 in copy); knowledge-graph (33% of postings, 0 in copy)
+
+Patterns searched:
+agents: `agents`
+evals: `evals`
+python: `python`
+field-notes (chosen): `field notes`
+knowledge-graph: `knowledge graph`
 ```
 
 Exit 0.
@@ -338,6 +346,13 @@ The python row is no longer a gap. The summary line reads:
 
 ```text
 Keywords: field-notes (33% of postings, 0 in copy); knowledge-graph (33% of postings, 0 in copy)
+
+Patterns searched:
+agents: `agents`
+evals: `evals`
+python: `python`
+field-notes (chosen): `field notes`
+knowledge-graph: `knowledge graph`
 ```
 
 Exit 0.
@@ -415,3 +430,7 @@ Correction: "Every cited line can be checked word for word against the saved cop
 ## Revision note (signed 2026-12-11)
 
 Section 4.3 says a sidecar's `source_url` is a string on the secure web scheme. The tool also accepts exactly `pasted`, for posting text the user pasted in and has no web address for. Every other value is refused as before. The text of section 4.3 is unchanged.
+
+## Revision note (signed 2026-12-11): patterns searched
+
+The maintainer signed item 4 of section 6.3's report output, the "Patterns searched" block, on 2026-12-11: sha256 910a4330aef8e630a3d08fb49e55d0a335ebcfefc410f36b37ede76d302016eb of this file as it stood before the 0.17.0 revision note and this note were joined. The condition in that item, that the block is part of no release until signed, is met.

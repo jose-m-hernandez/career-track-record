@@ -39,6 +39,7 @@ BARRED_CALLED_ATTRIBUTES = frozenset(["system", "popen"])
 # the tests below check that it makes exactly one such call.
 ALLOWED_SUBPROCESS_ATTRIBUTES = frozenset(["run", "DEVNULL", "TimeoutExpired"])
 ALLOWED_RUN_KEYWORDS = frozenset(["stdin", "capture_output", "timeout", "check"])
+PDF_RUN_KEYWORDS = ALLOWED_RUN_KEYWORDS | frozenset(["input"])
 # ab_reader_command.py is also given a working folder, so cwd is the one added keyword.
 READER_COMMAND_RUN_KEYWORDS = ALLOWED_RUN_KEYWORDS | frozenset(["cwd"])
 ALLOW_LIST = {"pdf_text.py": frozenset(["imports subprocess"]),
@@ -325,52 +326,52 @@ class NoNetworkCase(unittest.TestCase):
 
 
     def test_pdf_text_uses_subprocess_in_the_one_known_shape(self):
-        self.assertEqual(subprocess_use_problems(pdf_text_source()), [])
+        self.assertEqual(subprocess_use_problems(pdf_text_source(), PDF_RUN_KEYWORDS), [])
 
     def test_planted_alias_and_popen_is_caught(self):
         planted = pdf_text_source() + '\nimport subprocess as sp\nsp.Popen(["sh"])\n'
-        self.assertNotEqual(subprocess_use_problems(planted), [])
+        self.assertNotEqual(subprocess_use_problems(planted, PDF_RUN_KEYWORDS), [])
 
     def test_planted_getattr_is_caught(self):
         planted = pdf_text_source() + '\ngetattr(subprocess, "Popen")(["sh"])\n'
-        self.assertNotEqual(subprocess_use_problems(planted), [])
+        self.assertNotEqual(subprocess_use_problems(planted, PDF_RUN_KEYWORDS), [])
 
     def test_planted_rebinding_is_caught(self):
         planted = pdf_text_source() + '\nr = subprocess\nr.Popen(["sh"])\n'
-        self.assertNotEqual(subprocess_use_problems(planted), [])
+        self.assertNotEqual(subprocess_use_problems(planted, PDF_RUN_KEYWORDS), [])
 
     def test_planted_shell_keyword_is_caught(self):
         source = pdf_text_source()
         self.assertIn("capture_output=True", source)
         planted = source.replace("capture_output=True", "capture_output=True, shell=True", 1)
-        self.assertNotEqual(subprocess_use_problems(planted), [])
+        self.assertNotEqual(subprocess_use_problems(planted, PDF_RUN_KEYWORDS), [])
 
     def test_planted_stored_run_is_caught(self):
         planted = pdf_text_source() + '\nr = subprocess.run\nr(["sh"])\n'
-        self.assertNotEqual(subprocess_use_problems(planted), [])
+        self.assertNotEqual(subprocess_use_problems(planted, PDF_RUN_KEYWORDS), [])
 
     def test_planted_mapped_run_is_caught(self):
         planted = pdf_text_source() + '\nlist(map(subprocess.run, [["sh"]]))\n'
-        self.assertNotEqual(subprocess_use_problems(planted), [])
+        self.assertNotEqual(subprocess_use_problems(planted, PDF_RUN_KEYWORDS), [])
 
     def test_planted_executable_keyword_is_caught(self):
         source = pdf_text_source()
         self.assertIn("check=False)", source)
         planted = source.replace("check=False)", 'check=False, executable="/bin/sh")', 1)
-        self.assertNotEqual(subprocess_use_problems(planted), [])
+        self.assertNotEqual(subprocess_use_problems(planted, PDF_RUN_KEYWORDS), [])
 
     def test_planted_env_keyword_is_caught(self):
         source = pdf_text_source()
         self.assertIn("check=False)", source)
         planted = source.replace("check=False)", "check=False, env={})", 1)
-        self.assertNotEqual(subprocess_use_problems(planted), [])
+        self.assertNotEqual(subprocess_use_problems(planted, PDF_RUN_KEYWORDS), [])
 
     def test_pdf_text_does_not_get_the_working_folder_keyword(self):
         source = pdf_text_source()
         self.assertIn("check=False)", source)
         planted = source.replace("check=False)", "check=False, cwd='.')", 1)
-        self.assertNotEqual(subprocess_use_problems(planted), [])
-        self.assertEqual(subprocess_use_problems(planted, READER_COMMAND_RUN_KEYWORDS), [])
+        self.assertNotEqual(subprocess_use_problems(planted, PDF_RUN_KEYWORDS), [])
+        self.assertEqual(subprocess_use_problems(planted, PDF_RUN_KEYWORDS | {"cwd"}), [])
 
     def test_the_reader_command_module_is_excused_only_for_importing_subprocess(self):
         self.assertEqual(ALLOW_LIST["ab_reader_command.py"], frozenset(["imports subprocess"]))
@@ -512,7 +513,7 @@ class NoNetworkCase(unittest.TestCase):
         self.assertNotEqual(subprocess_use_problems(source), [])
 
     def test_the_other_modules_still_may_not_pass_env(self):
-        for source, keywords in ((pdf_text_source(), ALLOWED_RUN_KEYWORDS),
+        for source, keywords in ((pdf_text_source(), PDF_RUN_KEYWORDS),
                                  (reader_command_source(), READER_COMMAND_RUN_KEYWORDS)):
             self.assertEqual(subprocess_use_problems(source, keywords), [])
 

@@ -6,12 +6,35 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-12
+
+### Added
+
+- `track-record approve --proposals FILE` lists the sentences an AI app proposed in `proposals.txt`, each with the old text it quotes from a file under `sources/`, and records your yes or no. A decision needs the `--shown` value of the listing it answers, `--yes` and `--no` take the listing's numbers, and `--withdraw N` withdraws an approval. A yes writes an approved sentence to your claims list and a dated row to `approvals.tsv` beside it. Guide: [approve](docs/guides/approve.md). Spec: [docs/specs/approve.md](docs/specs/approve.md).
+- `track-record claims --require-approval-record` also fails an approved sentence that has no matching approval row in `approvals.tsv` beside the list, or whose latest approval or withdrawal row is a withdrawal. A row shows that a yes was written down, not who gave it. Spec: revision 5 of [docs/specs/claims.md](docs/specs/claims.md).
+
+### Fixed
+
+- `ready` no longer consumes an option or the option separator as a separate `--control` value.
+- `ready` scans the same sheet and attachment bytes it parsed or checked against a checksum.
+- `ab` and `panel` compare follow-up prompt hashes against the digest used for the new freeze.
+- `ready` rejects a barred list that is a named pipe without waiting for a writer.
+- `keywords` now refuses a PDF copy file (exit 2). It used to read a plain-text PDF as source and count its markup.
+
+### Changed
+
+- `claims` finds the closest approved sentence much faster on large files. Its output is unchanged.
+- `keywords report` prints the patterns it searched for each family after the summary. The table and the summary are unchanged.
+- The ready guide and review method explain which files `ready` checks, when it runs `barred`, and how it handles placeholders and invalid checksum manifests.
+- The README's picture under the title is redrawn and shows the claim check flagging a sentence the person never approved. Docs only.
+
 ## [0.17.0] - 2026-12-11
 
 ### Added
 
 - `track-record ready [--control TEXT]... SHEET.md` checks that each required pre-send check (`Claims`, `Wording`, `Keywords` and `Fresh reader`, or the names in `ready-checks.txt` in your record folder) has a recorded result or a stated skip in the sheet's `## Checks` section. It checks the Resume and Attachment files the section names, and runs the `barred` check over them when a list is configured. Exit 0 is ready, 1 not ready, 2 cannot judge. It records and writes nothing, and cannot judge whether a check was done well. A result that starts with `fail`, `failed`, `fails`, `not passed` or `did not pass` is not ready, Markdown emphasis characters are not read when a result is judged, and a Resume or Attachment line outside `## Checks` is not ready. A value that starts with `not run`, `not yet`, `not done`, `not checked` or `n/a` is a placeholder. A `READY` verdict is followed by the line `READY means the checks are recorded, not that the sheet may be sent.`, and when no barred list is configured the verdict line ends `; barred: NOT CHECKED (no list configured)`. Guide: [ready](docs/guides/ready.md). Spec: [docs/specs/ready.md](docs/specs/ready.md).
 - `ab` and `panel` accept a `prompt` file and freeze its exact bytes by SHA-256.
+
 ### Changed
 
 - The panel and ab guides say to ask for `PRIOR` in your own prompt, and the panel guide calls a lens file a lens file. Docs only.

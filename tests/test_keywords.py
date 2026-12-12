@@ -438,7 +438,14 @@ class ReportCase(Base):
             "| knowledge-graph | 1/3 (33%) | 0 | GAP |\n"
             "\n"
             "Keywords: python (67% of postings, 0 in copy); field-notes (33% of postings, "
-            "0 in copy); knowledge-graph (33% of postings, 0 in copy)\n"))
+            "0 in copy); knowledge-graph (33% of postings, 0 in copy)\n"
+            "\n"
+            "Patterns searched:\n"
+            "agents: `agents`\n"
+            "evals: `evals`\n"
+            "python: `python`\n"
+            "field-notes (chosen): `field notes`\n"
+            "knowledge-graph: `knowledge graph`\n"))
         self.assertEqual(result.exit_code, 0)
         rows = self.rows(result)
         self.assertTrue(rows["python"]["gap"])
@@ -451,7 +458,14 @@ class ReportCase(Base):
         self.assertIn("| python | 2/3 (67%) | 0 | 1 |  |\n", result.text)
         self.assertTrue(result.text.endswith(
             "\nKeywords: field-notes (33% of postings, 0 in copy); "
-            "knowledge-graph (33% of postings, 0 in copy)\n"))
+            "knowledge-graph (33% of postings, 0 in copy)\n"
+            "\n"
+            "Patterns searched:\n"
+            "agents: `agents`\n"
+            "evals: `evals`\n"
+            "python: `python`\n"
+            "field-notes (chosen): `field notes`\n"
+            "knowledge-graph: `knowledge graph`\n"))
         self.assertEqual(result.exit_code, 0)
 
     def test_11_6_edges(self):
@@ -463,7 +477,10 @@ class ReportCase(Base):
             result = self.report(fx(folder), fx("copy4.txt"))
             self.assertTrue(result.ran, result.error)
             self.assertIn(row + "\n", result.text, folder)
-            self.assertTrue(result.text.endswith("\n\n" + summary + "\n"), folder)
+            self.assertTrue(result.text.endswith(
+                "\n\n" + summary + "\n\nPatterns searched:\n"
+                "agents: `agents`\npython: `python`\nevals: `evals`\n"
+                "field-notes (chosen): `field notes`\nknowledge-graph: `knowledge graph`\n"), folder)
 
     def test_exactly_30_percent_is_a_gap_just_under_is_not(self):
         # 3 of 10 -> gap, 2 of 7 -> no gap (29%), checked through the API rows
@@ -481,7 +498,8 @@ class ReportCase(Base):
     def test_11_9_chosen_term_is_never_something_to_replace(self):
         result = self.report(fx("postings-p1-ab"), fx("copy3.txt"))
         self.assertIn("| field-notes (chosen) | 0/2 (0%) | 1 |  |\n", result.text)
-        summary = result.text.split("\n")[-2]
+        # The summary is the last line before the appended patterns block.
+        summary = result.text.split("Patterns searched:")[0].rstrip("\n").split("\n")[-1]
         self.assertTrue(summary.startswith("Keywords: "))
         self.assertNotIn("field-notes", summary)
         for name in ("python", "evals", "knowledge-graph"):
@@ -504,6 +522,29 @@ class ReportCase(Base):
         result = keywords.run("report", terms=terms, postings=folder,
                               copy=[fx("copy.txt")])
         self.assertEqual([r["family"] for r in result.families], ["Zeta", "agents", "alpha"])
+
+    def test_report_ends_with_the_patterns_searched_and_demand_does_not(self):
+        # A wrong pattern can be told from a real gap. Invented words only.
+        folder = self.path("p")
+        put_posting(folder, "a.txt", "agents python")
+        terms = [("agents", "agents", "must-find"), ("agents", "agent\\w*", ""),
+                 ("python", "python", "")]
+        result = keywords.run("report", terms=terms, postings=folder,
+                              copy=[fx("copy.txt")])
+        self.assertEqual(result.text, (
+            "| family | demand | copy.txt | gap |\n"
+            "|---|---|---|---|\n"
+            "| agents | 1/1 (100%) | 2 |  |\n"
+            "| python | 1/1 (100%) | 0 | GAP |\n"
+            "\n"
+            "Keywords: python (100% of postings, 0 in copy)\n"
+            "\n"
+            "Patterns searched:\n"
+            "agents: `agents`, `agent\\w*`\n"
+            "python: `python`\n"))
+        demand = keywords.run("demand", terms=terms, postings=folder)
+        self.assertEqual(demand.exit_code, 0)
+        self.assertNotIn("Patterns searched:", demand.text)
 
 
 class PercentCase(Base):
@@ -794,6 +835,40 @@ class TermTableErrorHintCase(Base):
         with self.assertRaises(keywords.KeywordError) as caught:
             keywords.load_terms(path)
         self.assertIn(url, str(caught.exception))
+
+
+# An invented PDF: a font object naming Helvetica, and the binary comment line
+# that PDF writers put after the header. The bytes are not valid UTF-8.
+PDF_BYTES = (b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n"
+             b"1 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n"
+             b"trailer\n<< /Root 1 0 R >>\n%%EOF\n")
+PDF_REFUSAL = ("copy file is a PDF, which keywords does not read: %s. Give it the text instead, "
+               "for example the output of: pdftotext FILE -")
+
+
+class PdfCopyCase(Base):
+    def assertPdfRefused(self, name, data):
+        path = put(self.path(name), data)
+        for mode in ("coverage", "report"):
+            with self.subTest(mode=mode):
+                postings = fx("postings-p1") if mode == "report" else None
+                result = keywords.run(mode, terms=T1, postings=postings, copy=[path])
+                self.assertCannotRun(result, PDF_REFUSAL % path)
+
+    def test_pdf_named_copy_is_refused(self):
+        self.assertPdfRefused("copy.pdf", PDF_BYTES)
+
+    def test_pdf_named_in_capitals_is_refused(self):
+        self.assertPdfRefused("COPY.PDF", PDF_BYTES)
+
+    def test_pdf_bytes_under_a_text_name_are_refused(self):
+        self.assertPdfRefused("copy.txt", PDF_BYTES)
+
+    def test_text_copy_that_mentions_the_pdf_marker_after_line_one_still_counts(self):
+        path = put(self.path("copy.txt"), "I build agents.\n%PDF-1.4 is a version string.\n")
+        result = keywords.run("coverage", terms=T1, copy=[path])
+        self.assertEqual(result.exit_code, 0, result.error)
+        self.assertEqual(self.rows(result)["agents"]["copy"], {"copy.txt": 1})
 
 
 if __name__ == "__main__":

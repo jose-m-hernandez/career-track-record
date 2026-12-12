@@ -64,7 +64,7 @@ A draft is **ready to send** only when both hold:
 
 ## The review sheet
 
-`track-record ready` checks only that each check it requires has a recorded result or a stated skip ([ready](guides/ready.md)). It does not decide the sheet's `ready:` line, which follows the rules above.
+`track-record ready` checks that each required check has a recorded result or a stated skip. It also checks the Resume and Attachment files the sheet names and runs `barred` over the sheet and those files when a barred list is configured ([ready](guides/ready.md)). It does not decide the sheet's `ready:` line, which follows the rules above.
 
 One line per key, in this order: `draft`, `parent`, `posting`, `structure`, `claims`, `barred`, `Wording`, `keywords`, `parse`, `edit review`, `Fresh reader`, `diff`, `hashes`, `tailoring`, `form questions`, `ready`. The lines for `structure` to `form questions` are written `- key: value` under a `## Checks` heading; `draft`, `parent` and `posting` stand above it, and `ready` stands under the next heading, outside it. After the colon, the lines for `structure` to `diff` start with `pass`, `fail` or `pending`; `hashes` starts `recorded` or `pending`; `tailoring` starts `decided` or `pending`; `form questions` starts `answered` or `pending`. Invented example (hash values abbreviated here; the real line holds each full value):
 

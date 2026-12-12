@@ -17,6 +17,11 @@ path relative to the list's folder. This ports an evidence-check method in which
 appear in the source it cites. ``require_local_sources`` (``--require-local-sources``) implies
 it, and also fails an approved quote it could not check and an approved entry with no source.
 
+With ``require_approval_record`` (``--require-approval-record``), an approved entry also fails
+unless ``approvals.tsv`` beside the list records an approval of it that was not withdrawn since.
+The file is not read without the flag. A row can be written by hand or by an app, so the flag
+shows that a record exists, not who made it.
+
 Output names an entry only by its number. It never holds a source, a resolved source path,
 text read from a source, a quote, a note, the list's path or the sentence of a proposed or
 refused entry that covered nothing. The sentence of an approved entry is printed only on a
@@ -24,7 +29,9 @@ closest line, whether or not that entry covered anything.
 """
 
 import bisect
+import collections
 import errno
+import hashlib
 import itertools
 import os
 import re
@@ -102,25 +109,39 @@ def load_list(path):
 
 
 def _read_list(path):
-    """Read the list file; return (entries, quotes, unsourced, sentences).
+    """The list as (entries, quotes, unsourced, sentences): ``_parse_list`` without the
+    sources, which only the approval record needs."""
+    return _read_list_and_sources(path)[:4]
+
+
+def _read_list_and_sources(path):
+    """Read the list file and return what ``_parse_list`` returns for its bytes."""
+    try:
+        with open(path, "rb") as handle:
+            data = handle.read()
+    except (OSError, ValueError, TypeError):
+        raise ListError("the list file cannot be read")
+    return _parse_list(data)
+
+
+def _parse_list(data):
+    """(entries, quotes, unsourced, sentences, sources) of a list already read, so that a
+    caller which also hashes the file or reads more from it can do all of that on the same
+    bytes.
 
     ``entries`` is what ``load_list`` returns. ``quotes`` holds one (number, status, source,
     quote) for each entry with a quote line, in entry order: the source is the entry's third
     field trimmed, the quote the quote line's second field as written. ``unsourced`` holds one
     (number, status, list line) for each entry whose trimmed source is empty, in entry order;
     the list line counts every line of the list from 1, comments and blank lines included.
-    ``sentences`` maps each entry number to its sentence field as written.
+    ``sentences`` maps each entry number to its sentence field as written, and ``sources`` maps
+    each to its trimmed third field, empty when it has none.
 
     A quote is a line of its own, ``quote<TAB>text``, under the entry it belongs to, and not a
     fourth field of the entry: anything after an entry's third tab has always been a note, so a
     fourth-field quote would change the meaning of lists that already carry notes. ``quote`` is
     an unknown status to a list reader without quote lines, so no list it accepted changes
     meaning. A quote line takes no entry number."""
-    try:
-        with open(path, "rb") as handle:
-            data = handle.read()
-    except (OSError, ValueError, TypeError):
-        raise ListError("the list file cannot be read")
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError:
@@ -170,7 +191,81 @@ def _read_list(path):
               for number, status, _prepared in entries if number in quoted]
     unsourced = [(number, status, where[number])
                  for number, status, _prepared in entries if sources[number] == ""]
-    return entries, quotes, unsourced, sentences
+    return entries, quotes, unsourced, sentences, sources
+
+
+# ---------------------------------------------------------------- the approval record
+
+_RECORD_NAME = "approvals.tsv"
+_DECISIONS = ("approved", "refused", "withdrawn")
+_KEY = re.compile(r"[0-9a-f]{64}")
+_NO_RECORD = "cannot read " + _RECORD_NAME
+
+
+def record_key(prepared, source, quote):
+    """The key of an entry in ``approvals.tsv`` (approve.md section 8).
+
+    It covers the source and the quote too, so an approval does not carry over to an entry whose
+    evidence changed. ``approve`` writes its records with this function; a change to what it
+    computes stops every record already written from matching."""
+    return hashlib.sha256("\t".join((prepared, source, quote)).encode("utf-8")).hexdigest()
+
+
+def _read_record(path):
+    """The rows of ``approvals.tsv`` as (decision, key), in file order; none when it is missing.
+
+    Anything else that stops a full read refuses the run: a skipped row could be the one that
+    withdraws an approval. A link that leads nowhere is there, so it is not missing. The type is
+    checked before the file is opened, so a FIFO cannot hang the run."""
+    try:
+        os.lstat(path)
+    except FileNotFoundError:
+        return []
+    except (OSError, ValueError):
+        raise ListError(_NO_RECORD)
+    try:
+        if not stat.S_ISREG(os.stat(path).st_mode):
+            raise ListError(_NO_RECORD)
+        with open(path, "rb") as handle:
+            text = handle.read().decode("utf-8")
+    except (OSError, ValueError):
+        raise ListError(_NO_RECORD)
+    lines = _LINE_BREAK.split(text)
+    if lines[-1] == "":
+        lines.pop()
+    rows = []
+    for line in lines:
+        fields = line.split("\t")
+        # A key that is not a lower-case sha256 hex string matches no entry, so the row would be
+        # skipped in silence and an approval before it would still pass. It refuses the run as a
+        # damaged row does. fullmatch, not $, so that a trailing line feed is not allowed either.
+        if len(fields) != 4 or fields[1] not in _DECISIONS or not _KEY.fullmatch(fields[2]):
+            raise ListError(_NO_RECORD)
+        rows.append((fields[1], fields[2]))
+    return rows
+
+
+def _unrecorded(list_path, entries, quotes, sources):
+    """One line for each approved entry whose record does not stand, in entry order.
+
+    The last ``approved`` or ``withdrawn`` row for the entry's key decides. A ``refused`` row
+    decides nothing: only a withdrawal undoes an approval (claims.md, R5.4). A line names the
+    entry by number only."""
+    latest = {}
+    for decision, key in _read_record(os.path.join(os.path.dirname(list_path), _RECORD_NAME)):
+        if decision != "refused":
+            latest[key] = decision
+    quoted = dict((number, quote) for number, _status, _source, quote in quotes)
+    lines = []
+    for number, status, prepared in entries:
+        if status != "approved":
+            continue
+        decision = latest.get(record_key(prepared, sources[number], quoted.get(number, "")))
+        if decision is None:
+            lines.append("approved, entry #%d: no approval record" % number)
+        elif decision == "withdrawn":
+            lines.append("approval withdrawn, entry #%d" % number)
+    return lines
 
 
 # ---------------------------------------------------------------- one file's text
@@ -417,16 +512,37 @@ def _words(prepared):
     return ["".join(group) for word, group in itertools.groupby(prepared, is_word) if word]
 
 
-def _difference(first, second):
-    """The fewest words inserted, deleted or replaced to turn one word list into the other."""
+def _difference(first, second, limit=None):
+    """The fewest words inserted, deleted or replaced to turn one word list into the other.
+
+    With ``limit``, a result above ``limit`` may be any value above it: the table stops as
+    soon as a whole row is above ``limit``, because a path's cost never falls. Without
+    ``limit`` the result is always exact."""
     previous = list(range(len(second) + 1))
     for i, word in enumerate(first, 1):
         current = [i]
         for j, other in enumerate(second, 1):
             current.append(min(previous[j] + 1, current[j - 1] + 1,
                                previous[j - 1] + (word != other)))
+        if limit is not None and min(current) > limit:
+            return min(current)
         previous = current
     return previous[-1]
+
+
+# The word counts of each approved entry, kept for the approved list last searched, so a
+# search over many unlisted sentences counts each entry's words once, not once per sentence.
+_BAGS = {"approved": None, "counts": {}}
+
+
+def _counts(other, approved):
+    """The count of each word in an approved entry's word list, made once per approved list."""
+    if _BAGS["approved"] is not approved:
+        _BAGS["approved"], _BAGS["counts"] = approved, {}
+    held = _BAGS["counts"].get(id(other))
+    if held is None or held[0] is not other:
+        held = _BAGS["counts"][id(other)] = (other, collections.Counter(other))
+    return held[1]
 
 
 def _closest_line(words, approved):
@@ -434,13 +550,25 @@ def _closest_line(words, approved):
 
     ``approved`` holds (number, words, printed sentence) for each approved entry, in entry
     order, so that a tie stays with the lower number."""
+    mine = collections.Counter(words)
     best = None
     for number, other, sentence in approved:
         longer = max(len(words), len(other))
         # The difference is at least the difference in length, so such a pair cannot be close.
         if 2 * abs(len(words) - len(other)) > longer:
             continue
-        differ = _difference(words, other)
+        # Only a distance of longer // 2 or less is close, and once a best exists only a
+        # strictly smaller one replaces it (a tie keeps the lower entry), so a pair above
+        # this limit never changes the answer.
+        limit = longer // 2 if best is None else min(longer // 2, best[0] - 1)
+        # Every word the lists do not share costs a change, so the difference is at least
+        # the longer length minus the words they have in common, counted as often as both
+        # have them. Past the limit, the table is not worth building.
+        theirs = _counts(other, approved)
+        common = sum(min(count, theirs[word]) for word, count in mine.items() if word in theirs)
+        if longer - common > limit:
+            continue
+        differ = _difference(words, other, limit)
         if 2 * differ <= longer and (best is None or differ < best[0]):
             best = (differ, longer, number, sentence)
     if best is None:
@@ -484,10 +612,11 @@ def _check_file(path, by_sentence, longest, controls, most_stops, approved):
 
 
 def run(*, list_path, files, controls, stale_check=False, check_sources=False,
-        require_local_sources=False):
+        require_local_sources=False, require_approval_record=False):
     try:
         return _run(list_path, list(files), list(controls), stale_check,
-                    check_sources or require_local_sources, require_local_sources)
+                    check_sources or require_local_sources, require_local_sources,
+                    require_approval_record)
     except Exception:
         return _cannot("internal error")
 
@@ -580,7 +709,8 @@ def _check_sources(list_path, quotes, unsourced, require):
     return lines, least
 
 
-def _run(list_path, files, controls, stale_check, check_sources, require_local_sources):
+def _run(list_path, files, controls, stale_check, check_sources, require_local_sources,
+         require_approval_record):
     if not files:
         return _cannot("no input file")
     if not controls:
@@ -591,7 +721,10 @@ def _run(list_path, files, controls, stale_check, check_sources, require_local_s
     if not list_path:
         return _cannot("no list (give --list)")
     try:
-        entries, quotes, unsourced, sentences = _read_list(list_path)
+        entries, quotes, unsourced, sentences, sources = _read_list_and_sources(list_path)
+        # Read before any file is checked, so a record that cannot be read prints nothing.
+        unrecorded = (_unrecorded(list_path, entries, quotes, sources)
+                      if require_approval_record else [])
     except ListError as exc:
         return _cannot(str(exc))
     approved = [(number, _words(prepared), printed_path(" ".join(sentences[number].split())))
@@ -629,6 +762,10 @@ def _run(list_path, files, controls, stale_check, check_sources, require_local_s
         code = 1
     else:
         code = 0
+    # After the stale lines and before the quote lines; a DEAD file does not hide them.
+    if unrecorded:
+        lines.extend(unrecorded)
+        code = max(code, 1)
     if check_sources:
         source_lines, least = _check_sources(list_path, quotes, unsourced,
                                              require_local_sources)

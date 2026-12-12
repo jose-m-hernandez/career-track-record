@@ -17,7 +17,7 @@ One config file, which names the record folder, and the folders below. The confi
     Setup done.
     config: /home/you/.config/track-record/config.json
     record folder: /home/you/my-record
-      sources/   old résumés, letters and notes you collect here; no command looks here yet
+      sources/   old résumés, letters and notes you collect here; approve reads them
       postings/  saved job postings; keywords looks here
       drafts/    your own document versions, kept here if you like; no command looks here yet
       plans/     frozen plans for ab and panel, kept here if you like; no command looks here yet
@@ -29,6 +29,8 @@ One config file, which names the record folder, and the folders below. The confi
     next: write barred-list.txt in your record folder, then run: track-record barred --control "Your Name" FILE; see docs/guides/barred.md
 
 Besides the config, `setup` makes the four folders and no file. The four files at the end are the ones you write yourself, in the record folder, when you need them.
+
+`approve` reads the files in `sources/` when it lists a proposal, so the old résumés and letters you keep there are the ones it quotes. See [the approve guide](approve.md).
 
 One more file is optional and is not in those lines: `ready-checks.txt`, which names the checks [`ready`](ready.md) requires in place of its default four.
 

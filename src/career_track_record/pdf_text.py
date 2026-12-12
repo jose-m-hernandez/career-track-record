@@ -2,7 +2,8 @@
 
 This is the only module that starts another program, and it starts exactly one:
 ``pdftotext FILE -`` in its default (non-layout) mode, or ``pdftotext FILE - -layout``
-in its layout mode when ``layout=True`` is given. No shell is used.
+in its layout mode when ``layout=True`` is given. With captured bytes, FILE is "-"
+and pdftotext reads standard input. No shell is used.
 """
 
 import subprocess
@@ -16,10 +17,10 @@ class PdfTextError(Exception):
         self.reason = reason
 
 
-def pdf_text(path, timeout=60, *, errors="replace", layout=False):
+def pdf_text(path, timeout=60, *, errors="replace", layout=False, data=None):
     try:
         done = subprocess.run(["pdftotext", path, "-", *(["-layout"] if layout else [])],
-                              stdin=subprocess.DEVNULL,
+                              stdin=subprocess.DEVNULL if data is None else None, input=data,
                               capture_output=True, timeout=timeout, check=False)
     except FileNotFoundError:
         raise PdfTextError("not found")

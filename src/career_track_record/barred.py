@@ -13,6 +13,7 @@ Nothing here prints an entry, a note, matched text, a matching path or the list'
 import collections
 import os
 import re
+import stat
 import unicodedata
 
 from career_track_record import pdf_text
@@ -206,10 +207,16 @@ def _match(entry, forms):
 
 # ---------------------------------------------------------------- the list
 
-def load_list(path):
+def load_list(path, *, require_regular=False):
     """Read the list file; return its entries. Raises ListError with a safe message."""
+    def open_nonblocking(name, flags):
+        return os.open(name, flags | os.O_NONBLOCK)
+
     try:
-        with open(path, "rb") as handle:
+        opener = open_nonblocking if require_regular else None
+        with open(path, "rb", opener=opener) as handle:
+            if require_regular and not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
+                raise ListError("the list file cannot be read")
             data = handle.read()
     except (OSError, ValueError, TypeError):
         raise ListError("the list file cannot be read")
@@ -270,7 +277,15 @@ class _Dead(Exception):
     pass
 
 
-def _read_text(path, strip):
+def _read_text(path, strip, captured=None):
+    if captured is not None:
+        data = captured[path]
+        if data is None:
+            raise _Dead("cannot read")
+        if path.lower().endswith(".pdf"):
+            return _pdf_from_bytes(data)
+        text = data.decode("utf-8", errors="replace")
+        return strip_comments(text) if strip else text
     if path.lower().endswith(".pdf"):
         try:
             with open(path, "rb"):
@@ -289,6 +304,13 @@ def _read_text(path, strip):
         raise _Dead("cannot read")
     text = data.decode("utf-8", errors="replace")
     return strip_comments(text) if strip else text
+
+
+def _pdf_from_bytes(data, layout=False):
+    try:
+        return pdf_text.pdf_text("-", layout=layout, data=data)
+    except pdf_text.PdfTextError as exc:
+        raise _Dead("pdftotext " + exc.reason)
 
 
 def _read_layout_text(path):
@@ -362,7 +384,7 @@ def _name_hits(name, entries):
             if _match(e, forms)[0] > 0 or _match(e, rule_forms)[0] > 0]
 
 
-def _check_file(position, path, entries, controls, strip, min_chars, list_path):
+def _check_file(position, path, entries, controls, strip, min_chars, list_path, captured):
     shown = printed_path(path)
     by_path = set(e.number for e in _name_hits(path, entries))
     by_shown = set(e.number for e in _name_hits(shown, entries))
@@ -371,10 +393,12 @@ def _check_file(position, path, entries, controls, strip, min_chars, list_path):
              if name_hits or _is_the_list(path, list_path) else shown)
     try:
         try:
-            text = _read_text(path, strip)
+            text = _read_text(path, strip, captured)
             joined, rejoined, kept = _forms(text)
             if path.lower().endswith(".pdf"):
-                extra_forms = _forms(_line_end_soft_hyphens(_read_layout_text(path)))
+                layout = (_read_layout_text(path) if captured is None
+                          else _pdf_from_bytes(captured[path], layout=True))
+                extra_forms = _forms(_line_end_soft_hyphens(layout))
             else:
                 extra_forms = _forms(_line_end_soft_hyphens(text))
         except _Dead:
@@ -411,14 +435,17 @@ def _check_file(position, path, entries, controls, strip, min_chars, list_path):
 
 # ---------------------------------------------------------------- the run
 
-def run(*, list_path, files, controls, strip_comments=False, min_chars=500):
+def run(*, list_path, files, controls, strip_comments=False, min_chars=500, captured=None,
+        require_regular_list=False):
+    """Scan each path, using its captured bytes when supplied (None values are unreadable)."""
     try:
-        return _run(list_path, list(files), list(controls), strip_comments, min_chars)
+        return _run(list_path, list(files), list(controls), strip_comments, min_chars, captured,
+                    require_regular_list)
     except Exception:
         return _cannot("internal error")
 
 
-def _run(list_path, files, controls, strip, min_chars):
+def _run(list_path, files, controls, strip, min_chars, captured, require_regular_list):
     if not files:
         return _cannot("no input file")
     if not controls:
@@ -428,7 +455,7 @@ def _run(list_path, files, controls, strip, min_chars):
     if not list_path:
         return _cannot("no list (give --list or set BARRED_STRINGS_PATH)")
     try:
-        entries = load_list(list_path)
+        entries = load_list(list_path, require_regular=require_regular_list)
     except ListError as exc:
         return _cannot(str(exc))
     folded_controls = [c for c in (prepare(c) for c in controls) if c != ""]
@@ -436,7 +463,7 @@ def _run(list_path, files, controls, strip, min_chars):
     kinds = set()
     for position, path in enumerate(files, 1):
         kind, out = _check_file(position, path, entries, folded_controls, strip,
-                                min_chars, list_path)
+                                min_chars, list_path, captured)
         kinds.add(kind)
         lines.extend(out)
     if "DEAD" in kinds:
