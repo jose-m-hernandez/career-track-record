@@ -6,6 +6,18 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.19.1] - 2026-12-12
+
+### Changed
+
+- The README's setup line names `track-record setup --folder PATH` for use without a terminal, and the install section puts the tool in a virtual environment by default, with the PYTHONPATH form beside it.
+- The README's first run names the 500-character minimum for `barred` and `--min-chars`, links the list format in the barred guide, and names the three demo files.
+- The claims guide shows when a quoted question creates a sentence boundary and how the approved list can cover the resulting pieces.
+
+### Fixed
+
+- The no-network test pins the whole `pdftotext` call (its arguments and keywords), so a changed flag or `input=` value fails.
+
 ## [0.19.0] - 2026-12-12
 
 ### Added

@@ -41,30 +41,39 @@ The method behind the tools, and which parts are built so far, is in [METHOD.md]
 
 ## Install
 
-Python 3.9 or later, with no other dependencies. Reading a PDF also needs `pdftotext` (from Poppler) on your `PATH`.
+The tool runs on Python 3.9 or later. Installing from source requires setuptools 70.1 or later. The default pip command downloads it if needed. Reading a PDF also requires `pdftotext` (from Poppler) on your `PATH`.
 
     git clone https://github.com/jose-m-hernandez/career-track-record.git
     cd career-track-record
-    python3 -m pip install .
-
-To install with no network, first make sure setuptools 70.1 or later is already installed. Then run:
-
-    python3 -m pip install --no-build-isolation .
-
-This installs the `track-record` command. If your shell can't find it, or you haven't installed it, run `PYTHONPATH=src python3 -m career_track_record` from the clone's top folder instead. If you installed into a virtual environment, activate it first (`source <venv>/bin/activate`; on Windows `<venv>\Scripts\activate`), or run `<venv>/bin/track-record` instead (on Windows `<venv>\Scripts\track-record`). To check it works:
-
+    python3 -m venv .venv
+    .venv/bin/python -m pip install .
+    . .venv/bin/activate
     track-record --help
+
+The install keeps `track-record` apart from your other Python programs. In each new terminal, run `. .venv/bin/activate` again from the repository folder before using `track-record`.
+
+In Windows Command Prompt, use these three lines to set up the environment, then run `track-record --help`.
+
+    py -m venv .venv
+    .venv\Scripts\activate
+    python -m pip install .
+
+Without an install, from the clone's top folder, run the same tool with the PYTHONPATH form instead of `track-record`:
+
+    PYTHONPATH=src python3 -m career_track_record --help
+
+To install with no network, activate the environment first and make sure it already has setuptools 70.1 or later. Then run `python -m pip install --no-build-isolation .`.
 
 ## First run
 
 The repository ships invented files to try the tools on. You do not need git to get them: on the GitHub page for the repository, use the Code button and Download ZIP, then unzip the file into a folder you choose. That leaves no partial clone behind if an app cannot finish a git clone. From the top folder of your clone, or of the unzipped folder:
 
     cd tests/fixtures/barred
-    track-record barred --list list-l1.txt --control Example\ Corp clean.txt two.txt nocontrol.txt
+    track-record barred --list list-l1.txt --control "Example Corp" clean.txt two.txt nocontrol.txt
 
-If `track-record` is not installed, run the same check with the PYTHONPATH form, still in `tests/fixtures/barred`. It needs no install:
+In a macOS or Linux shell, you can run the same check without installing `track-record`. Run this from `tests/fixtures/barred`:
 
-    PYTHONPATH=../../../src python3 -m career_track_record barred --list list-l1.txt --control Example\ Corp clean.txt two.txt nocontrol.txt
+    PYTHONPATH=../../../src python3 -m career_track_record barred --list list-l1.txt --control "Example Corp" clean.txt two.txt nocontrol.txt
 
 You should see this:
 
@@ -74,13 +83,13 @@ You should see this:
     two.txt:13: entry #2 (1 x)
     DEAD  nocontrol.txt: control not found
 
-`clean.txt` passes. `two.txt` uses two of the five entries on the list, so it fails. `nocontrol.txt` lacks the control phrase, so the check says DEAD and does not vouch for it: a file read as blank or garbled cannot pass as clean. The run exits 2 because of that one DEAD file. If `track-record` is not found, see Install.
+`clean.txt` passes. `two.txt` uses two of the five entries on the list, so it fails. `nocontrol.txt` lacks the control phrase, so the check says DEAD and does not vouch for it: a file read as blank or garbled cannot pass as clean. The run exits 2 because of that one DEAD file. The three demo files are `clean.txt`, `two.txt` and `nocontrol.txt`. The run also reads the list `list-l1.txt`. The remaining files in `tests/fixtures/barred` are for the repository's own tests. If `track-record` is not found, see Install.
 
-Then point it at your own files: `track-record barred --list your-list.txt --control "Your Name" your-file.md`. The other twelve tools are under [The tools](#the-tools).
+Then point it at your own files: `track-record barred --list your-list.txt --control "Your Name" your-file.md`. The list format, with its comments and whole-word flag, is in [the barred guide](docs/guides/barred.md). `barred` needs each file to hold at least 500 characters; a shorter file is DEAD. `--min-chars N` sets another minimum. The other twelve tools are under [The tools](#the-tools).
 
 New to the reader tests or the keyword scan? Try [Your first A/B test](docs/guides/ab.md#your-first-ab-test) and the [keywords worked example](docs/guides/keywords.md#a-worked-example), which come with invented files under `examples/`.
 
-To set up your record folder, run track-record setup.
+To set up your record folder without a terminal, run `track-record setup --folder PATH`, with PATH replaced by the folder you keep your files in. In a terminal, `track-record setup` alone asks you for it.
 
 ## Exit codes
 
