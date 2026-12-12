@@ -441,3 +441,9 @@ Revision 4.1 completes signed revision 4 and does not edit it. It restates revis
 **E9. Section 4.1.** The signed text reads: "The reader sees `DOCUMENT.txt`, never the document's name or role: nothing in its folder says whether it is reading an anchor or the version."
 
 Correction: The tool gives the document to the reader as `DOCUMENT.txt` and puts neither its name nor its role in the read folder. The key file is in the run folder, and the tool does not stop a reader program from opening it. "Blind reads" in section 2 means what the tool puts in the read folder, and no more.
+
+## Prompt file revision (signed 2026-12-11)
+
+Date: 2026-12-11
+
+The optional `prompt: <file>` key resolves like `posting`. The file's bytes become `PROMPT.txt` for every read. Without the key the built-in prompt still applies. Freeze exits 2 and names the plan line if the file is missing, empty, invalid UTF-8 or omits a mention of a required reply field. The prompt must mention `READ` and the score fields required by every lens. Ask for `SCORE` for each lens without criteria and `CRITERION-<name>` for each named criterion. It can ask for `READ: none` because the read's folder identifies it. Freeze records the file's SHA-256, which the result prints. `run` and `score` refuse the file if it changes or goes missing. Prompt checks for extensions and amendments compare hashes. A replicate checks the prompt file's hash as a frozen input. Scoring and verdict rules are unchanged.

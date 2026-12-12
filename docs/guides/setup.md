@@ -30,6 +30,8 @@ One config file, which names the record folder, and the folders below. The confi
 
 Besides the config, `setup` makes the four folders and no file. The four files at the end are the ones you write yourself, in the record folder, when you need them.
 
+One more file is optional and is not in those lines: `ready-checks.txt`, which names the checks [`ready`](ready.md) requires in place of its default four.
+
 ## What it changes for the other commands
 
 Once `setup` has named a folder, `barred`, `claims`, `tone` and `keywords` look for their files there, without a path on the command line. `--show` prints the config it found and the file each command would use. It prints these lines for the invented folder above, run right after `setup` and before you have written any of the files:

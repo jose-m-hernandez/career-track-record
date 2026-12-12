@@ -271,6 +271,15 @@ class SidecarCase(TempCase):
         self.assertCase(self.make(source_url="http://example.com/x"), 3)
         self.assertCase(self.make(source_url=5), 3)
 
+    def test_source_url_pasted(self):
+        posting = posting_file.read_posting(self.make(source_url="pasted"))
+        self.assertEqual(posting.fields["source_url"], "pasted")
+
+    def test_source_url_near_pasted_is_refused(self):
+        for value in ("", "Pasted", "pasted ", "pasted\n", "pasted text", ["pasted"]):
+            with self.subTest(value=value):
+                self.assertCase(self.make(source_url=value), 3)
+
     def test_format_wrong(self):
         self.assertCase(self.make(format="something-else"), 3)
         self.assertCase(self.make(format=KeyError), 3)

@@ -411,3 +411,7 @@ Edit example-a on disk after its header is written, without fixing the hash, the
 **E3. Section 9.** The text reads: "This is the same promise the README makes for every quote the tools show: it can be checked word for word against the saved copy it came from, for as long as the user keeps that copy. Stored postings are covered."
 
 Correction: "Every cited line can be checked word for word against the saved copy of the posting it came from, for as long as the user keeps that copy."
+
+## Revision note (signed 2026-12-11)
+
+Section 4.3 says a sidecar's `source_url` is a string on the secure web scheme. The tool also accepts exactly `pasted`, for posting text the user pasted in and has no web address for. Every other value is refused as before. The text of section 4.3 is unchanged.

@@ -6,6 +6,21 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-11
+
+### Added
+
+- `track-record ready [--control TEXT]... SHEET.md` checks that each required pre-send check (`Claims`, `Wording`, `Keywords` and `Fresh reader`, or the names in `ready-checks.txt` in your record folder) has a recorded result or a stated skip in the sheet's `## Checks` section. It checks the Resume and Attachment files the section names, and runs the `barred` check over them when a list is configured. Exit 0 is ready, 1 not ready, 2 cannot judge. It records and writes nothing, and cannot judge whether a check was done well. A result that starts with `fail`, `failed`, `fails`, `not passed` or `did not pass` is not ready, Markdown emphasis characters are not read when a result is judged, and a Resume or Attachment line outside `## Checks` is not ready. A value that starts with `not run`, `not yet`, `not done`, `not checked` or `n/a` is a placeholder. A `READY` verdict is followed by the line `READY means the checks are recorded, not that the sheet may be sent.`, and when no barred list is configured the verdict line ends `; barred: NOT CHECKED (no list configured)`. Guide: [ready](docs/guides/ready.md). Spec: [docs/specs/ready.md](docs/specs/ready.md).
+- `ab` and `panel` accept a `prompt` file and freeze its exact bytes by SHA-256.
+### Changed
+
+- The panel and ab guides say to ask for `PRIOR` in your own prompt, and the panel guide calls a lens file a lens file. Docs only.
+- `keywords` accepts exactly `pasted` as a sidecar's `source_url`, for posting text you pasted in and have no web address for. Any other value must still start with `https://`. The spec note was signed on 2026-12-11.
+- The keywords guide says that the tool has no terms of its own, so whoever writes the term table chooses them, and where the `report` output names the families used. Docs only.
+- The top-level help (`track-record --help`) now lists `ready`, and the error for an unknown command names it among the choices.
+- The review sheet in [docs/review.md](docs/review.md) now fits `ready`: its check lines are `- key: value` lines under a `## Checks` heading, the `tone` key is now `Wording` and the `cold read` key is now `Fresh reader`.
+- The ready guide names the command that answers each check, and the review method says what `ready` does not decide. Docs only.
+
 ## [0.16.0] - 2026-12-11
 
 ### Changed

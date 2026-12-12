@@ -53,35 +53,43 @@ A draft is **ready to send** only when both hold:
 | `structure` | the person read it through and no section needs cutting or moving (by hand) |
 | `claims` | `claims` exited `0` with its control found (`docs/specs/claims.md:157`), and the three method rules of gate 2 hold |
 | `barred` | `barred` exited `0` with its control found (`docs/specs/barred.md:153`) |
-| `tone` | `tone` exited `0`: warnings are allowed, an error is not (`docs/specs/tone-and-tells.md:158`) |
+| `Wording` | `tone` exited `0`: warnings are allowed, an error is not (`docs/specs/tone-and-tells.md:158`) |
 | `keywords` | `keywords report` exited `0`, and each gap is closed by a true line from the record or left open with the reason written |
 | `parse` | for a PDF draft: `parse` exited `0` (`1` or `2` does not pass), and every check of gate 3's by-hand extraction step holds (by hand). For a text or Markdown draft there is no parse step and the line reads `pass (not a PDF: no parse step)` |
 | `edit review` | `ab score` exited `0` and the frozen plan's rule says this draft replaces its parent |
-| `cold read` | `panel score` exited `0` and the plan's rules give `PASS` |
+| `Fresh reader` | `panel score` exited `0` and the plan's rules give `PASS` |
 | `diff` | `ab`'s scope check passed, and by hand every changed line was intended and every moved reference holds |
 
 `tailoring` reads `decided`, `form questions` reads `answered`, and `hashes` reads `recorded`. A line that reads `fail` or `pending` means the draft is not ready, and the sheet's `ready:` line is `no`, naming the first open or failed key. No command does gates A1 or A3, or the hand checks above. The person reads the sheet last and sends the draft themselves (AGENTS.md standing order 1).
 
 ## The review sheet
 
-One line per key, in this order: `draft`, `parent`, `posting`, `structure`, `claims`, `barred`, `tone`, `keywords`, `parse`, `edit review`, `cold read`, `diff`, `hashes`, `tailoring`, `form questions`, `ready`. After the colon, the lines for `structure` to `diff` start with `pass`, `fail` or `pending`; `hashes` starts `recorded` or `pending`; `tailoring` starts `decided` or `pending`; `form questions` starts `answered` or `pending`. Invented example (hash values abbreviated here; the real line holds each full value):
+`track-record ready` checks only that each check it requires has a recorded result or a stated skip ([ready](guides/ready.md)). It does not decide the sheet's `ready:` line, which follows the rules above.
+
+One line per key, in this order: `draft`, `parent`, `posting`, `structure`, `claims`, `barred`, `Wording`, `keywords`, `parse`, `edit review`, `Fresh reader`, `diff`, `hashes`, `tailoring`, `form questions`, `ready`. The lines for `structure` to `form questions` are written `- key: value` under a `## Checks` heading; `draft`, `parent` and `posting` stand above it, and `ready` stands under the next heading, outside it. After the colon, the lines for `structure` to `diff` start with `pass`, `fail` or `pending`; `hashes` starts `recorded` or `pending`; `tailoring` starts `decided` or `pending`; `form questions` starts `answered` or `pending`. Invented example (hash values abbreviated here; the real line holds each full value):
 
 ```text
 draft: example-corp-v2.pdf
 parent: example-corp-v1.pdf
 posting: sample-labs-data-platform.txt (sha256 recorded)
-structure: pass (read by hand: no section to cut)
-claims: pass (exit 0, control found)
-barred: pass (exit 0, control found)
-tone: pass (exit 0: 0 errors, 1 warning)
-keywords: pass (exit 0: 2 gaps, both left open: no true line in the record)
-parse: pass (exit 0: name and contact on page 1, one date format; checked by hand: name in body, no text lost, columns in order)
-edit review: pass (exit 0, ab SUPPORTED, plan sha256 recorded)
-cold read: pass (exit 0, panel PASS, recruiter and hiring-manager lenses; own read: the summary changed from the parent)
-diff: pass (ab run exit 0: 2 lines changed, both in scope; checked by hand: both intended, references hold)
-hashes: recorded (pdf sha256 3f1a...9c0e, extracted text sha256 7b42...d518, parent sha256 a90c...41e7)
-tailoring: decided
-form questions: pending
+
+## Checks
+
+- structure: pass (read by hand: no section to cut)
+- claims: pass (exit 0, control found)
+- barred: pass (exit 0, control found)
+- Wording: pass (exit 0: 0 errors, 1 warning)
+- keywords: pass (exit 0: 2 gaps, both left open: no true line in the record)
+- parse: pass (exit 0: name and contact on page 1, one date format; checked by hand: name in body, no text lost, columns in order)
+- edit review: pass (exit 0, ab SUPPORTED, plan sha256 recorded)
+- Fresh reader: pass (exit 0, panel PASS, recruiter and hiring-manager lenses; own read: the summary changed from the parent)
+- diff: pass (ab run exit 0: 2 lines changed, both in scope; checked by hand: both intended, references hold)
+- hashes: recorded (pdf sha256 3f1a...9c0e, extracted text sha256 7b42...d518, parent sha256 a90c...41e7)
+- tailoring: decided
+- form questions: pending
+
+## Verdict
+
 ready: no (form questions pending)
 ```
 
@@ -90,12 +98,12 @@ Every line whose result comes from a command contains `exit N`, the command's ex
 `ready: yes` follows the rules above exactly. Six failing lines, each of which makes the sheet end `ready: no`; any other line that reads `fail` does the same:
 
 ```text
-claims: fail (exit 1, 1 sentence not approved)           ready: no (claims failed)
-barred: fail (exit 1, 1 entry found)                     ready: no (barred failed)
-tone: fail (exit 1, 1 error)                             ready: no (tone failed)
-edit review: fail (exit 0, ab INCONCLUSIVE)              ready: no (edit review failed)
-cold read: fail (exit 0, panel FAIL)                     ready: no (cold read failed)
-diff: fail (ab run exit 0: 3 lines changed, all in scope; checked by hand: 1 not intended)             ready: no (diff failed)
+- claims: fail (exit 1, 1 sentence not approved)           ready: no (claims failed)
+- barred: fail (exit 1, 1 entry found)                     ready: no (barred failed)
+- Wording: fail (exit 1, 1 error)                          ready: no (Wording failed)
+- edit review: fail (exit 0, ab INCONCLUSIVE)              ready: no (edit review failed)
+- Fresh reader: fail (exit 0, panel FAIL)                  ready: no (Fresh reader failed)
+- diff: fail (ab run exit 0: 3 lines changed, all in scope; checked by hand: 1 not intended)             ready: no (diff failed)
 ```
 
 The `hashes` line holds a SHA-256 for each artifact the draft's form needs (gate 5 above).

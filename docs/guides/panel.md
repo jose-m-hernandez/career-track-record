@@ -1,6 +1,6 @@
 # `track-record panel`
 
-Read one version of a résumé, or any career document, through several lenses: each a reader in a role you name, such as a recruiter or the hiring manager, given as a plain-text prompt file you write. A reader is a command you name, or the built-in `fake`, as in `track-record ab`; but a `panel` read folder holds different files from an `ab` one, and [Write a reader of your own](#write-a-reader-of-your-own) says which. The plan is frozen by hash before the first read, lens files included.
+Read one version of a résumé, or any career document, through several lenses: each a reader in a role you name, such as a recruiter or the hiring manager, given as a plain-text lens file you write. A reader is a command you name, or the built-in `fake`, as in `track-record ab`; but a `panel` read folder holds different files from an `ab` one, and [Write a reader of your own](#write-a-reader-of-your-own) says which. The plan is frozen by hash before the first read, lens files included.
 
 Every lens also reads two anchors you supply: a document you wrote to be plainly strong for the posting, and one you wrote to be plainly weak. If a lens does not score the strong anchor at or above `anchor-strong-at-least` and the weak anchor at or below `anchor-weak-at-most`, on every anchor read, that lens's reads of your version are reported INCONCLUSIVE and not counted. The anchors do for the panel what the control read does for `ab`: a lens that shows nothing also shows whether it could see anything. This plan is invented:
 
@@ -63,6 +63,8 @@ What a command does here: `panel` runs the five lenses, applies the anchor gate 
 - `extends: <freeze file>`: a new run of a first run's plan that may change only the sample size, pools the first run's reads with its own and prints the first run's verdict beside the pooled one. Spec: [docs/specs/reader-panel.md](../specs/reader-panel.md) § 3.2.
 - The headroom check: a rule's PASS through a `score at least` clause is INCONCLUSIVE when the strong anchor's median score is not above the version's, or when the lens has fewer than 3 valid strong-anchor reads to tell. Spec: [docs/specs/reader-panel.md](../specs/reader-panel.md) § 6.
 - `anchor-reads-per-reader` now defaults to 2, where it was 1, so that two readers give the 4 reads of each anchor that the headroom check can use. Spec: [docs/specs/reader-panel.md](../specs/reader-panel.md) § 3.1.
+
+Add `prompt: <file>` to your plan to give every read your own `PROMPT.txt`. Resolve the path as you would the posting path. Ask for the line `READ: none` and the score fields required by every lens. Ask for `PRIOR` too, with `nothing` as the answer from a reader that knows nothing about the person: a reply with no `PRIOR`, or with any other value, is flagged on that read. Ask for `DOUBTS` as well if a rule counts doubts. Use `SCORE` for lenses without criteria and `CRITERION-<name>` for each named criterion. The tool hashes your prompt at freeze.
 
 ## Write a reader of your own
 

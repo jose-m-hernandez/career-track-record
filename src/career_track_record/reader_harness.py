@@ -412,6 +412,39 @@ def sha256_text(text):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def validate_prompt(plan_path, plan, fields):
+    """Return the digest of the validated bytes or raise a plan-line error."""
+    if plan.prompt is None:
+        return None
+    path = os.path.join(folder_of(plan_path), plan.prompt)
+    prefix = "plan line %d: prompt file %s" % (plan.prompt_line, show(plan.prompt))
+    if not os.path.isfile(path):
+        raise PlanError([prefix + " is missing or is not a regular file"])
+    try:
+        data = read_bytes(folder_of(plan_path), path)
+    except RunFolderError as exc:
+        raise PlanError([prefix + ": " + exc.line])
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise PlanError([prefix + " is not UTF-8"])
+    if not text.strip():
+        raise PlanError([prefix + " is empty"])
+    missing = [field for field in fields
+               if not re.search(r"(?<![\w-])" + re.escape(field) + r"(?![\w-])", text)]
+    if missing:
+        raise PlanError([prefix + " must mention " + ", ".join(missing)])
+    return hashlib.sha256(data).hexdigest()
+
+
+def frozen_prompt_bytes(folder, label, recorded):
+    """Use the same checked bytes for every read, including after a concurrent edit."""
+    data = read_bytes(folder, os.path.join(folder, label))
+    if hashlib.sha256(data).hexdigest() != recorded[label]:
+        raise RunFolderError("read", label, "changed since the freeze")
+    return data
+
+
 def unique_inputs(items):
     """The (label, path) pairs with each label kept once, in first-seen order."""
     seen = set()
@@ -442,19 +475,24 @@ def reply_files(folder):
     return found
 
 
-def freeze(plan_path, parse, inputs, prompt_digest, prompt_forms=(), record_lines=()):
+def freeze(plan_path, parse, inputs, prompt_digest, prompt_forms=(), record_lines=(),
+           file_prompt_digest=None):
     """Read the plan with ``parse``, hash it and every input ``inputs(plan, plan_path)`` names
     (ordered (label, path) pairs), and write the freeze file beside it. Every plan problem is
     found here. ``prompt_digest`` is the sha256 of the command's built-in prompt.
     ``prompt_forms`` are further (label, digest) pairs written after the prompt's own line,
-    and ``record_lines`` are lines written after them; both default to nothing."""
+    and ``record_lines`` are lines written after them. Plans with a prompt file use its
+    ordinary input hash instead of built-in hashes. ``file_prompt_digest`` is the hash
+    of the bytes checked by ``validate_prompt``."""
     try:
-        return _freeze(plan_path, parse, inputs, prompt_digest, prompt_forms, record_lines)
+        return _freeze(plan_path, parse, inputs, prompt_digest, prompt_forms, record_lines,
+                       file_prompt_digest)
     except RunFolderError as exc:
         return Result(2, False, error=exc.line)
 
 
-def _freeze(plan_path, parse, inputs, prompt_digest, prompt_forms=(), record_lines=()):
+def _freeze(plan_path, parse, inputs, prompt_digest, prompt_forms, record_lines,
+            file_prompt_digest):
     try:
         plan = parse(plan_path)
     except PlanError as exc:
@@ -467,8 +505,12 @@ def _freeze(plan_path, parse, inputs, prompt_digest, prompt_forms=(), record_lin
         if digest is None:
             problems.append("missing input: %s" % show(label))
         hashes.append((label, digest))
-    hashes.append((PROMPT_LABEL, prompt_digest))
-    hashes.extend(prompt_forms)
+    prompt = getattr(plan, "prompt", None)
+    if prompt is None:
+        hashes.append((PROMPT_LABEL, prompt_digest))
+        hashes.extend(prompt_forms)
+    elif dict(hashes).get(prompt) != file_prompt_digest:
+        problems.append("changed while freezing: %s" % show(prompt))
     if getattr(plan, "replicate_of", None) is not None:
         problems += replicate_problems(plan_path, plan, inputs, parse)
     for name in freeze_files(folder):
@@ -618,12 +660,12 @@ def verify(plan_path, parse, inputs, prompt_digest, with_prompt, prompt_forms=()
     plan_label = os.path.basename(plan_path)
     problems = []
 
-    def compare(label, digest):
-        if label == PROMPT_LABEL:
+    def compare(label, digest, file_prompt=False):
+        if label == PROMPT_LABEL and not file_prompt:
             if with_prompt and digest != prompt_digest:
                 problems.append("changed since the freeze: %s" % show(label))
             return
-        if label in forms:
+        if label in forms and not file_prompt:
             if with_prompt and digest != forms[label]:
                 problems.append("changed since the freeze: %s" % show(label))
             return
@@ -646,23 +688,21 @@ def verify(plan_path, parse, inputs, prompt_digest, with_prompt, prompt_forms=()
     except PlanError as exc:
         return None, list(exc.problems), recorded, freeze_hash
     expected = inputs(plan, plan_path)
+    file_prompt = getattr(plan, "prompt", None)
     for label, _path in expected:
         if label not in recorded:
             problems.append("not covered by the freeze: %s" % show(label))
         else:
-            compare(label, recorded[label])
-    if PROMPT_LABEL not in recorded:
-        if with_prompt:
-            problems.append("not covered by the freeze: %s" % PROMPT_LABEL)
-    else:
-        compare(PROMPT_LABEL, recorded[PROMPT_LABEL])
-    for label, _digest in prompt_forms:
-        if label not in recorded:
-            if with_prompt:
+            compare(label, recorded[label], file_prompt=label == file_prompt)
+    labels = {label for label, _path in expected}
+    if file_prompt is None:
+        prompt_labels = [PROMPT_LABEL] + [label for label, _digest in prompt_forms]
+        labels.update(prompt_labels)
+        for label in prompt_labels:
+            if label in recorded:
+                compare(label, recorded[label])
+            elif with_prompt:
                 problems.append("not covered by the freeze: %s" % label)
-        else:
-            compare(label, recorded[label])
-    labels = set(label for label, _path in expected) | set([PROMPT_LABEL]) | set(forms)
     for label in sorted(recorded):
         if label not in labels:
             problems.append("the freeze names a file the plan does not: %s" % show(label))

@@ -139,9 +139,11 @@ def _read_raw(path, sidecar_path, name):
             "%s.meta.json: format is not '%s'" % (name, SIDECAR_FORMAT),
         )
     source_url = meta.get("source_url")
-    if not isinstance(source_url, str) or not source_url.startswith("https://"):
+    if not isinstance(source_url, str) or not (
+            source_url == "pasted" or source_url.startswith("https://")):
         raise PostingError(
-            CASE_MISMATCH, "%s.meta.json: source_url is not an https:// string" % name
+            CASE_MISMATCH,
+            "%s.meta.json: source_url is not an https:// string or 'pasted'" % name,
         )
     size = meta.get("bytes")
     if not isinstance(size, int) or isinstance(size, bool):
