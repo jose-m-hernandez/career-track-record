@@ -229,8 +229,10 @@ class Plan(object):
                  anchor_reads_per_reader=2, rules=(), spend_ceiling=None, amends=None,
                  read_timeout=DEFAULT_READ_TIMEOUT, sidedness="two", min_valid_reads=None,
                  replicate_of=None, written_by=None, notes=None, calibration_only=False,
-                 calibration=None, extends=None):
+                 calibration=None, extends=None, prompt=None, prompt_line=None):
         self.posting = posting
+        self.prompt = prompt
+        self.prompt_line = prompt_line
         self.version = version
         self.anchors = dict(anchors)
         self.lenses = list(lenses)
@@ -292,7 +294,7 @@ _LIST_KEYS = ("anchors", "lenses", "readers", "rules", "fake-reader")
 _SCALAR_KEYS = ("posting", "version", "reads-per-reader", "anchor-reads-per-reader",
                 "anchor-strong-at-least", "anchor-weak-at-most", "spend-ceiling", "amends",
                 "replicate-of", "read-timeout", "sidedness", "min-valid-reads",
-                "calibration-only", "calibration", "extends")
+                "calibration-only", "calibration", "extends", "prompt")
 _NAME = harness.NAME
 _CLAUSE = re.compile(r"(PASS|FAIL) if (?:score at (least|most) (-?[0-9]+)"
                      r"|([A-Z-]+|CRITERION-[A-Za-z0-9-]+) (flagged|not flagged)) in "
@@ -566,13 +568,15 @@ def _parse_text(text):
         state.problems.append("the plan sets no anchor-weak-at-most")
     if state.problems:
         raise PlanError(state.problems)
+    prompt_line, prompt = scalars.get("prompt", (None, None))
     return Plan(posting, version, anchors, lenses, readers, strong_at_least, weak_at_most,
                 fake_rules=fake_rules, reads_per_reader=reads_per_reader,
                 anchor_reads_per_reader=anchor_reads, rules=rules, spend_ceiling=ceiling,
                 amends=amends, read_timeout=timeout, sidedness=sidedness,
                 min_valid_reads=min_valid_reads, replicate_of=replicate_of,
                 written_by=written_by, notes=notes, calibration_only=calibration_only,
-                calibration=calibration, extends=extends)
+                calibration=calibration, extends=extends, prompt=prompt,
+                prompt_line=prompt_line)
 
 
 def _written_by(text):
@@ -696,7 +700,7 @@ def prompt_sha256():
     return hashlib.sha256(PROMPT.encode("utf-8")).hexdigest()
 
 
-def _inputs(plan, plan_path):
+def _inputs(plan, plan_path, include_prompt=True):
     """Ordered (label, absolute path) of the plan file and every input it names: the
     posting, the version, both anchors, every lens file and any amended, replicated,
     calibration or extended freeze."""
@@ -716,7 +720,21 @@ def _inputs(plan, plan_path):
         items.append((plan.calibration, os.path.join(folder, plan.calibration)))
     if plan.extends is not None:
         items.append((plan.extends, os.path.join(folder, plan.extends)))
+    if include_prompt and plan.prompt is not None:
+        items.append((plan.prompt, os.path.join(folder, plan.prompt)))
     return harness.unique_inputs(items)
+
+
+def _matching_prompt(plan, folder, old, recorded):
+    """Compare effective prompt bytes when either plan uses a prompt file."""
+    if plan.prompt is not None:
+        digest = harness.sha256_file(os.path.join(folder, plan.prompt))
+        if old.prompt is not None:
+            return digest == recorded.get(old.prompt)
+        return all(digest == recorded.get(criteria_label(lens.criteria) if lens.criteria
+                                          else PROMPT_LABEL) for lens in old.lenses)
+    return all(harness.sha256_text(prompt_of(lens.criteria)) == recorded.get(old.prompt)
+               for lens in plan.lenses)
 
 
 def criteria_label(criteria):
@@ -731,6 +749,8 @@ def prompt_forms(plan_path):
     try:
         plan = parse(plan_path)
     except PlanError:
+        return ()
+    if plan.prompt is not None:
         return ()
     return tuple((criteria_label(criteria),
                   hashlib.sha256(prompt_of(criteria).encode("utf-8")).hexdigest())
@@ -880,11 +900,15 @@ def _amendment_problems(plan_path, plan):
     is refused."""
     if plan.amends is None or not plan.amends.endswith(FREEZE_SUFFIX):
         return []
-    old, _path, _recorded, problems = _named_plan(
-        harness.folder_of(plan_path), plan.amends, "the amended plan is missing",
+    folder = harness.folder_of(plan_path)
+    old, _path, recorded, problems = _named_plan(
+        folder, plan.amends, "the amended plan is missing",
         "the amended plan cannot be read under revision 4")
     if old is None:
         return problems
+    if (plan.prompt is not None or old.prompt is not None) and (
+            not _matching_prompt(plan, folder, old, recorded)):
+        problems.append("an amendment may not change the prompt from the plan it amends")
     for key, attribute in THRESHOLDS:
         if getattr(old, attribute) != getattr(plan, attribute):
             problems.append("an amendment may not change %s from the plan it amends" % key)
@@ -965,7 +989,7 @@ def _extension_problems(plan_path, plan):
     first_scalars, first_lists = _structure_of(freeze_path[:-len(FREEZE_SUFFIX)])
     for key in sorted(set(mine_scalars) | set(first_scalars) | set(mine_lists)
                       | set(first_lists)):
-        if key in SAMPLE_SIZE_KEYS:
+        if key in SAMPLE_SIZE_KEYS or key == "prompt":
             continue
         mine = (mine_scalars[key][1] if key in mine_scalars
                 else [x for _n, x in mine_lists.get(key, [])] if key in mine_lists else None)
@@ -982,15 +1006,20 @@ def _extension_problems(plan_path, plan):
         if reader.name in by_name and by_name[reader.name] != model:
             if EXTEND_ONLY + "readers" not in problems:
                 problems.append(EXTEND_ONLY + "readers")
-    for index, (label, path) in enumerate(_inputs(plan, plan_path)):
+    for index, (label, path) in enumerate(_inputs(plan, plan_path, include_prompt=False)):
         if index == 0 or label == plan.extends or not os.path.isfile(path):
             continue
         if recorded.get(label) != harness.sha256_file(path):
             problems.append("changed since the first freeze: %s" % _show(label))
-    forms = [(PROMPT_LABEL, prompt_sha256())] + list(prompt_forms(plan_path))
-    for label, digest in forms:
-        if recorded.get(label) != digest:
-            problems.append("changed since the first freeze: %s" % label)
+    if plan.prompt is not None or first.prompt is not None:
+        if not _matching_prompt(plan, folder, first, recorded):
+            problems.append("changed since the first freeze: %s" %
+                            _show(plan.prompt or PROMPT_LABEL))
+    else:
+        forms = [(PROMPT_LABEL, prompt_sha256())] + list(prompt_forms(plan_path))
+        for label, digest in forms:
+            if recorded.get(label) != digest:
+                problems.append("changed since the first freeze: %s" % label)
     problems += pooled_rules(plan, first)[1]
     # one extension for each first run: look beside this run folder for another
     parent = os.path.dirname(folder)
@@ -1015,16 +1044,12 @@ def _extension_problems(plan_path, plan):
     return problems
 
 
-def _freeze_problems(plan_path):
+def _freeze_problems(plan_path, plan):
     """What the plan names that no revision 4 freeze can stand behind, found before the
     harness's own checks: a replicate's first freeze must record revision 4, a calibration
     must be a calibration-only run whose lens files the plan keeps, an amendment keeps every
     threshold and restates each count at its share, and an extension changes the sample size
     only."""
-    try:
-        plan = parse(plan_path)
-    except PlanError:
-        return []
     with harness.unlimited_int_digits():
         problems = []
         if plan.replicate_of is not None:
@@ -1041,11 +1066,25 @@ def _freeze_problems(plan_path):
 def freeze(plan_path):
     """Read the plan, hash it and every input it names, and write the freeze file beside it.
     Every plan problem is found here."""
-    problems = _freeze_problems(plan_path)
+    file_prompt_digest = None
+    try:
+        plan = parse(plan_path)
+        if plan.prompt is not None:
+            fields = {"READ"}
+            for lens in plan.lenses:
+                if lens.criteria:
+                    fields.update(CRITERION + name for name in lens.criteria)
+                else:
+                    fields.add("SCORE")
+            file_prompt_digest = harness.validate_prompt(plan_path, plan, sorted(fields))
+    except PlanError as exc:
+        return Result(2, False, error="\n".join(exc.problems))
+    problems = _freeze_problems(plan_path, plan)
     if problems:
         return Result(2, False, error="\n".join(problems))
     return harness.freeze(plan_path, parse, _inputs, prompt_sha256(),
-                          prompt_forms=prompt_forms(plan_path), record_lines=(REVISION_LINE,))
+                          prompt_forms=prompt_forms(plan_path), record_lines=(REVISION_LINE,),
+                          file_prompt_digest=file_prompt_digest)
 
 
 def _verify(plan_path, with_prompt):
@@ -1339,11 +1378,15 @@ def _run(plan_path, live):
     posting_text = harness.text_of(folder, plan.posting)
     key_text = "".join("%s\t%s\t%s\n" % (r.id, r.reader, r.document) for r in planned)
 
+    file_prompt = (harness.frozen_prompt_bytes(folder, plan.prompt, recorded)
+                   if plan.prompt is not None else None)
+
     def prepare(where, read):
         harness.write_new(folder, os.path.join(where, READ_DOCUMENT), texts[read.document])
         harness.write_new(folder, os.path.join(where, READ_POSTING), posting_text)
         harness.write_new(folder, os.path.join(where, READ_LENS), lens_texts[read.arm])
         harness.write_new(folder, os.path.join(where, READ_PROMPT),
+                          file_prompt if file_prompt is not None else
                           prompt_of(plan.lens_of(read.arm).criteria))
 
     def reply_of(read):
@@ -1883,10 +1926,11 @@ def _score_and_write_unlimited(plan_path, plan, recorded, freeze_hash):
     out.append("freeze sha256: %s" % freeze_hash)
     if plan.amends is not None:
         out.append("amended freeze sha256: %s" % _show(recorded.get(plan.amends, "unknown")))
-    out.append("prompt sha256: %s" % _show(recorded.get(PROMPT_LABEL, "unknown")))
-    for criteria in plan.criteria_forms():
-        out.append("prompt sha256 (criteria %s): %s" % (
-            ",".join(criteria), _show(recorded.get(criteria_label(criteria), "unknown"))))
+    out.append("prompt sha256: %s" % _show(recorded.get(plan.prompt or PROMPT_LABEL, "unknown")))
+    if plan.prompt is None:
+        for criteria in plan.criteria_forms():
+            out.append("prompt sha256 (criteria %s): %s" % (
+                ",".join(criteria), _show(recorded.get(criteria_label(criteria), "unknown"))))
     if plan.replicate_of is not None:
         out.append("replicate of: %s" % _show(recorded.get(plan.replicate_of, "unknown")))
     if ext is not None:

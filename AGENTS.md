@@ -5,10 +5,11 @@ repository. This file is your instructions. It applies to every task here.
 
 ## Status
 
-Eleven tools ship: `track-record barred`, `track-record keywords`,
+Twelve tools ship: `track-record barred`, `track-record keywords`,
 `track-record tone`, `track-record ab`, `track-record claims`,
 `track-record panel`, `track-record record`, `track-record absence`,
-`track-record drafts`, `track-record wrapped-compounds` and `track-record parse`,
+`track-record drafts`, `track-record wrapped-compounds`, `track-record parse`
+and `track-record ready`,
 and a setup command
 (see README.md). If the person asks for something these tools don't do, say so plainly instead of
 improvising it.

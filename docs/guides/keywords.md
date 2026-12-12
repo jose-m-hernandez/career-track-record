@@ -4,6 +4,8 @@ Keep a folder of job postings you've saved yourself, and a table of the terms yo
 
 Each posting is a `.txt` file whose short header, or `.meta.json` sidecar, records its SHA-256; a posting that no longer matches is refused. [keyword-scan.md § 4](../specs/keyword-scan.md) shows both formats. The term table is a tab-separated file with the columns `family`, `pattern` and `note`. In `demand` and `report`, mark at least one family `must-find` in its note, so a run that can't see the postings stops instead of reporting zeros. Mark a term `chosen` when it's your own choice of word.
 
+The tool has no terms of its own and chooses none, so whoever writes the table chooses them. If an assistant drafts the table for you, read and change it before you rely on the result. In the table `report` prints, the `family` column names every family in your file, including one found in no posting and no copy; it does not show their patterns, so open your file to see those.
+
     track-record keywords demand   --postings postings/ --terms terms.tsv
     track-record keywords coverage --terms terms.tsv resume.md
     track-record keywords report   --postings postings/ --terms terms.tsv --copy resume.md
@@ -23,7 +25,7 @@ The files below are in `examples/keywords/`, invented, and the commands run gree
       "sha256": "09bda8265d4b4efe4c0d42083bbc9d48841a7325242cca51a2e8aac48a0d2a8a"
     }
 
-`source_url` must start with `https://`; `bytes` and `sha256` describe the posting file exactly as saved, so change one character of the posting and you must redo both. Get the size and the hash with Python, which works the same on macOS, Linux and Windows:
+`source_url` must start with `https://`, or be exactly `pasted` for posting text you pasted in and have no web address for. Never make up an address. `bytes` and `sha256` describe the posting file exactly as saved, so change one character of the posting and you must redo both. Get the size and the hash with Python, which works the same on macOS, Linux and Windows:
 
     python3 -c "import os,sys;print(os.path.getsize(sys.argv[1]))" examples/keywords/postings/care-manager.txt
     python3 -c "import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" examples/keywords/postings/care-manager.txt

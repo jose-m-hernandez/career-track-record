@@ -24,17 +24,17 @@ PATH_NAME = "docs/review.md"
 CLI_WORDS = ("<cli>", "track-record")
 GATE4 = tuple("<cli> %s %s PLAN" % (command, step)
               for command in ("ab", "panel") for step in ("freeze", "run", "score"))
-KEYS = ("draft", "parent", "posting", "structure", "claims", "barred", "tone", "keywords",
-        "parse", "edit review", "cold read", "diff", "hashes", "tailoring",
+KEYS = ("draft", "parent", "posting", "structure", "claims", "barred", "Wording", "keywords",
+        "parse", "edit review", "Fresh reader", "diff", "hashes", "tailoring",
         "form questions", "ready")
 RESULT_WORDS = dict(
     [(key, ("pass", "fail", "pending")) for key in KEYS[3:12]]
     + [("hashes", ("recorded", "pending")), ("tailoring", ("decided", "pending")),
        ("form questions", ("answered", "pending"))])
-EXIT_KEYS = ("claims", "barred", "tone", "keywords", "edit review", "cold read", "diff")
+EXIT_KEYS = ("claims", "barred", "Wording", "keywords", "edit review", "Fresh reader", "diff")
 OK_WORDS = ("pass", "recorded", "decided", "answered")
-WALK = ("structure", "claims", "barred", "tone", "keywords", "parse", "edit review",
-        "cold read", "diff", "hashes", "tailoring", "form questions")
+WALK = ("structure", "claims", "barred", "Wording", "keywords", "parse", "edit review",
+        "Fresh reader", "diff", "hashes", "tailoring", "form questions")
 MD_PARSE = "pass (not a PDF: no parse step)"
 PDF_LABELS = ("pdf sha256 ", "extracted text sha256 ", "parent sha256 ")
 TEXT_LABELS = ("draft sha256 ", "parent sha256 ")
@@ -205,10 +205,15 @@ def failing_lines(text):
 def parse_sheet(block):
     pairs = []
     for line in block.split("\n"):
-        if line.strip():
-            key, _sep, value = line.partition(": ")
+        if line.strip() and not line.startswith("## "):
+            key, _sep, value = unmarked(line).partition(": ")
             pairs.append((key, value))
     return pairs
+
+
+def unmarked(line):
+    """A sheet line without the ``- `` that a line of the Checks section starts with."""
+    return line[2:] if line.startswith("- ") else line
 
 
 def leading_word(value, words):
@@ -264,8 +269,8 @@ def sheet_problems(block, abbreviated=False):
                 problems.append("exit N missing: " + key)
             elif word == "pass" and int(first.group(0).split()[1]) != 0:
                 problems.append("exit 0 needed: " + key)
-        if key == "cold read" and word == "pass" and "panel PASS" not in sheet[key]:
-            problems.append("panel PASS missing: cold read")
+        if key == "Fresh reader" and word == "pass" and "panel PASS" not in sheet[key]:
+            problems.append("panel PASS missing: Fresh reader")
     parse_word = leading_word(sheet["parse"], RESULT_WORDS["parse"])
     if not pdf and parse_word != "pending" and sheet["parse"] != MD_PARSE:
         problems.append("parse line of a text or Markdown sheet")
@@ -289,9 +294,10 @@ def sheet_problems(block, abbreviated=False):
 def set_line(block, key, line):
     """The block with the one line of ``key`` replaced by ``line``."""
     lines = block.split("\n")
-    where = [i for i, text in enumerate(lines) if text.startswith(key + ": ")]
+    where = [i for i, text in enumerate(lines) if unmarked(text).startswith(key + ": ")]
     assert len(where) == 1, key
-    lines[where[0]] = line
+    mark = "- " if lines[where[0]].startswith("- ") else ""
+    lines[where[0]] = mark + unmarked(line)
     return "\n".join(lines)
 
 
@@ -387,7 +393,7 @@ class ReviewMethodTest(unittest.TestCase):
         for line in lines:
             parts = re.split(r"\s{2,}(?=ready:)", line)
             self.assertEqual(len(parts), 2)
-            key = parts[0].split(":")[0]
+            key = unmarked(parts[0]).split(":")[0]
             with self.subTest(key):
                 self.assertEqual(parts[1], "ready: no (%s failed)" % key)
                 mutated = set_line(set_line(sheet, key, parts[0]), "ready", parts[1])
@@ -400,10 +406,10 @@ class ReviewMethodTest(unittest.TestCase):
         pending = set_line(sheet, "ready", "ready: yes")
         self.assertIn("form questions: pending", sheet)
         self.assertFlagged(sheet_problems(pending, True), "ready")
-        failed = {"tone": "tone: fail (exit 1, 1 error)",
+        failed = {"Wording": "Wording: fail (exit 1, 1 error)",
                   "barred": "barred: fail (exit 1, 1 entry found)",
                   "edit review": "edit review: fail (exit 0, ab INCONCLUSIVE)",
-                  "cold read": "cold read: fail (exit 0, panel FAIL)",
+                  "Fresh reader": "Fresh reader: fail (exit 0, panel FAIL)",
                   "diff": "diff: fail (3 lines changed, 1 not intended)",
                   "parse": "parse: fail (exit 1, 1 finding)"}
         for key, line in failed.items():
@@ -411,7 +417,7 @@ class ReviewMethodTest(unittest.TestCase):
                 bad = set_line(set_line(sheet, key, line), "ready", "ready: yes")
                 self.assertFlagged(sheet_problems(bad, True), "ready")
                 wrong = set_line(set_line(sheet, key, line), "ready", "ready: no (diff failed)"
-                                 if key != "diff" else "ready: no (tone failed)")
+                                 if key != "diff" else "ready: no (Wording failed)")
                 self.assertFlagged(sheet_problems(wrong, True), "ready")
 
     def test_r6a_controls_a_pass_line_with_a_nonzero_exit_is_flagged(self):
@@ -423,16 +429,16 @@ class ReviewMethodTest(unittest.TestCase):
         self.assertFlagged(sheet_problems(bad, True), "exit 0 needed: claims")
         for key in EXIT_KEYS:
             with self.subTest(key):
-                line = [x for x in sheet.split("\n") if x.startswith(key + ": ")][0]
+                line = [x for x in sheet.split("\n") if unmarked(x).startswith(key + ": ")][0]
                 self.assertRegex(line, r"pass \((ab run )?exit 0")
                 worse =set_line(ready, key, line.replace("exit 0", "exit 3"))
                 self.assertFlagged(sheet_problems(worse, True), "exit 0 needed: " + key)
 
     def test_r6a_controls_a_cold_read_pass_needs_the_panel_verdict(self):
         sheet = example_sheet(self.text)
-        self.assertEqual([x for x in sheet_problems(sheet, True) if "cold read" in x], [])
-        bare = set_line(sheet, "cold read", "cold read: pass (exit 0)")
-        self.assertFlagged(sheet_problems(bare, True), "panel PASS missing: cold read")
+        self.assertEqual([x for x in sheet_problems(sheet, True) if "Fresh reader" in x], [])
+        bare = set_line(sheet, "Fresh reader", "Fresh reader: pass (exit 0)")
+        self.assertFlagged(sheet_problems(bare, True), "panel PASS missing: Fresh reader")
 
     def test_r6e_every_exit_the_passes_when_table_names_is_zero(self):
         start = self.text.index("| Sheet key | Passes when |")
@@ -511,7 +517,7 @@ class ReviewMethodTest(unittest.TestCase):
         decoys = {
             "claims": "claims: pass (exit 3, control found; previous exit 0)",
             "barred": "barred: pass (exit 3, control found; previous exit 0)",
-            "tone": "tone: pass (exit 3: 0 errors, 1 warning; previous exit 0)",
+            "Wording": "Wording: pass (exit 3: 0 errors, 1 warning; previous exit 0)",
             "keywords": "keywords: pass (exit 3: 2 gaps, both left open: no true line in the "
                         "record; previous exit 0)",
             "parse": "parse: pass (exit 2: name and contact on page 1; previous exit 0)"}

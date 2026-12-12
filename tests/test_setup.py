@@ -1150,6 +1150,7 @@ class HelpCases(SetupCase):
                          "appear nowhere in the files you declare"] + " ".join(base[-1:]).split())
         self.assertIn(eight + " wrapped-compounds find hyphenated words "
                       "split across two lines in a PDF parse check what a text extractor gets from your résumé PDF "
+                      "ready check that each pre-send check is recorded or skipped "
                       "setup choose your record folder ", words)
         self.assertEqual(text.count("\n    setup "), 1)
 

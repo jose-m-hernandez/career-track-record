@@ -45,6 +45,7 @@ _ABSENCE = "show that your listed terms appear nowhere in the files you declare"
 _ABSENCE_LINES = ("show that your listed terms appear nowhere in the files", "you declare")
 _WRAPPED = "find hyphenated words split across two lines in a PDF"
 _PARSE = "check what a text extractor gets from your résumé PDF"
+_READY = "check that each pre-send check is recorded or skipped"
 
 
 def _top_help(column, wrap, options):
@@ -57,6 +58,7 @@ def _top_help(column, wrap, options):
     else:
         rows += ("    wrapped-compounds").ljust(column) + _WRAPPED + "\n"
     rows += "    parse".ljust(column) + _PARSE + "\n"
+    rows += "    ready".ljust(column) + _READY + "\n"
     rows += "    setup".ljust(column) + "choose your record folder\n"
     return (_TOP_HEAD + rows + "\n" + options + ":\n" + "  -h, --help".ljust(column) +
             "show this help message and exit\n" + "  --version".ljust(column) +
@@ -119,17 +121,18 @@ class HelpLines(unittest.TestCase):
                                  self.base[command].replace(OLD[command], NEW[command]))
 
     def test_s39_the_top_level_help_adds_setup_parse_and_wrapped_compounds_and_nothing_else(self):
-        """Three lines are added to the eight of the base: setup, then (above it) parse, then
-        (above that) wrapped-compounds. The name wrapped-compounds is longer than any other,
+        """Four lines are added to the eight of the base: setup, then (above it) ready, then
+        parse, then wrapped-compounds. The name wrapped-compounds is longer than any other,
         so argparse widens the description column of every line and, on 3.9, wraps its own
         line: the spaces change, the words do not. The exact text is pinned per interpreter in TOP_HELP, and the
-        words alone (spaces collapsed) must be the base's words with the three new entries."""
+        words alone (spaces collapsed) must be the base's words with the new entries."""
         text = help_of("")
         before = self.base["(top)"]
         eight = [line for line in before.splitlines() if line.startswith("    ")]
         self.assertEqual(len(eight), 8)
         added = ("    wrapped-compounds  find hyphenated words split across two lines in a PDF\n"
                  "    parse     " + _PARSE + "\n"
+                 "    ready     " + _READY + "\n"
                  "    setup     choose your record folder\n")
         # absence stands between record and drafts, the seventh and eighth lines of the base.
         absence = "    absence   " + _ABSENCE + "\n"

@@ -638,3 +638,11 @@ Correction: Readers are given only `A.txt`, `B.txt`, `POSTING.txt` and `PROMPT.t
 **E8. Reading 1 of the signed sentences.** The reading says: "Of the versions, a reader sees only the two slot files, never version names or the key."
 
 Correction: Of the versions, a reader is given only the two slot files, and no version name or key is put in its folder. The key is in the run folder, and the tool does not stop a reader program from opening it.
+
+## Prompt file revision (signed 2026-12-11)
+
+Date: 2026-12-11
+
+The optional `prompt: <file>` key resolves like `posting`. The file's bytes become `PROMPT.txt` for every read. Without the key the built-in prompt still applies. Freeze exits 2 and names the plan line if the file is missing, empty, invalid UTF-8 or omits a mention of a required reply field. The prompt must mention `READ`, `SCORE-A`, `SCORE-B` and `PREFER`. It can ask for `READ: none` because the read's folder identifies it. Use this key with the default `document: résumé`. Freeze records the file's SHA-256, which the result prints. `run` and `score` refuse the file if it changes or goes missing. Prompt checks for pooled A/A, extensions and amendments compare hashes. A replicate checks the prompt file's hash as a frozen input. Scoring and verdict rules are unchanged.
+
+Series follow-ups use the same prompt checks as ordinary follow-ups.

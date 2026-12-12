@@ -255,8 +255,11 @@ class Plan(object):
                  alpha=Fraction(1, 20), alpha_text="0.05", sensitivity=None,
                  sensitivity_scope=(), sensitivity_threshold=Fraction(5, 6), min_valid_reads=None,
                  replicate_of=None, document=RESUME, drafted_by=None, extends=None,
-                 aa_pool=(), aa_band=False, series=None, series_note=None, series_line=None):
+                 aa_pool=(), aa_band=False, series=None, series_note=None, series_line=None,
+                 prompt=None, prompt_line=None):
         self.posting = posting
+        self.prompt = prompt
+        self.prompt_line = prompt_line
         self.aa_band = aa_band
         # the series file (a path relative to the plan's folder), its note, and the plan line
         # that names it; None for a plan that names no series
@@ -316,7 +319,7 @@ _LIST_KEYS = ("versions", "comparisons", "readers", "hypotheses", "mechanisms",
 _SCALAR_KEYS = ("posting", "aa-version", "reads-per-reader", "noise-threshold",
                 "spend-ceiling", "amends", "replicate-of", "read-timeout", "sidedness", "alpha",
                 "sensitivity", "sensitivity-threshold", "min-valid-reads", "document",
-                "extends", "aa-band", "series", "series-note")
+                "extends", "aa-band", "series", "series-note", "prompt")
 _NAME = harness.NAME
 _INTEGER = harness.INTEGER
 _FRACTION = re.compile(r"([0-9]+)/([0-9]+)\Z")
@@ -473,6 +476,9 @@ def _parse_text(text):
             document = value
         else:
             state.bad(number, "document is résumé, cover letter, essay or profile")
+    prompt_line, prompt = scalars.get("prompt", (None, None))
+    if prompt is not None and document != RESUME:
+        state.bad(prompt_line, "prompt requires document to be résumé")
     aa_band = False
     if "aa-band" in scalars:
         number, value = scalars["aa-band"]
@@ -667,7 +673,7 @@ def _parse_text(text):
                 min_valid_reads=min_valid_reads, replicate_of=replicate_of,
                 document=document, drafted_by=drafted_by, extends=extends, aa_pool=aa_pool,
                 aa_band=aa_band, series=series_path, series_note=series_note,
-                series_line=series_line)
+                series_line=series_line, prompt=prompt, prompt_line=prompt_line)
 
 
 def _drafted_by(text):
@@ -830,7 +836,13 @@ def _plan_prompt_sha256(plan_path):
         return prompt_sha256()
 
 
-def _inputs(plan, plan_path):
+def _prompt_digest(plan, folder):
+    if plan.prompt is not None:
+        return harness.sha256_file(os.path.join(folder, plan.prompt))
+    return prompt_sha256(plan.document)
+
+
+def _inputs(plan, plan_path, include_prompt=True):
     """Ordered (label, absolute path) of the plan file and every input it names."""
     folder = harness.folder_of(plan_path)
     items = [(os.path.basename(plan_path), os.path.abspath(plan_path)),
@@ -845,6 +857,8 @@ def _inputs(plan, plan_path):
         items.append((plan.extends, os.path.join(folder, plan.extends)))
     for item in plan.aa_pool:
         items.append((item, os.path.join(folder, item)))
+    if include_prompt and plan.prompt is not None:
+        items.append((plan.prompt, os.path.join(folder, plan.prompt)))
     return harness.unique_inputs(items)
 
 
@@ -927,6 +941,9 @@ def amendment_problems(plan_path, plan):
     if old is None:
         return ["the amended plan cannot be read under revision 4: %s" % _show(named)]
     problems = []
+    if (plan.prompt is not None or old.prompt is not None) and (
+            recorded.get(old.prompt or PROMPT_LABEL) != _prompt_digest(plan, folder)):
+        problems.append("an amendment may not change the prompt from the plan it amends")
     for setting, attribute in SETTINGS:
         if getattr(old, attribute) != getattr(plan, attribute):
             problems.append("an amendment may not change %s from the plan it amends" % setting)
@@ -1037,7 +1054,7 @@ def extension_problems(plan_path, plan):
     first_scalars, first_lists = _structure_of(first_path)
     for key in sorted(set(mine_scalars) | set(first_scalars) | set(mine_lists)
                       | set(first_lists)):
-        if key in SAMPLE_SIZE_KEYS:
+        if key in SAMPLE_SIZE_KEYS or key == "prompt":
             continue
         mine = (mine_scalars[key][1] if key in mine_scalars
                 else [x for _n, x in mine_lists.get(key, [])] if key in mine_lists else None)
@@ -1053,13 +1070,13 @@ def extension_problems(plan_path, plan):
         if reader.name in by_name and by_name[reader.name] != model:
             if EXTEND_ONLY + "readers" not in problems:
                 problems.append(EXTEND_ONLY + "readers")
-    for index, (label, path) in enumerate(_inputs(plan, plan_path)):
+    for index, (label, path) in enumerate(_inputs(plan, plan_path, include_prompt=False)):
         if index == 0 or label == plan.extends or not os.path.isfile(path):
             continue
         if recorded.get(label) != harness.sha256_file(path):
             problems.append("changed since the first freeze: %s" % _show(label))
-    if recorded.get(PROMPT_LABEL) != prompt_sha256(plan.document):
-        problems.append("changed since the first freeze: %s" % PROMPT_LABEL)
+    if recorded.get(first.prompt or PROMPT_LABEL) != _prompt_digest(plan, folder):
+        problems.append("changed since the first freeze: %s" % _show(plan.prompt or PROMPT_LABEL))
     problems += _scaled_rules(plan, first)[2]
     # one extension for each first run: look beside this run folder for another
     parent = os.path.dirname(folder)
@@ -1117,7 +1134,7 @@ def pool_problems(plan_path, plan):
         pooled_aa = pooled.version_path(pooled.effective_aa_version())
         posting_path = os.path.join(folder, plan.posting)
         differs = []
-        if recorded.get(PROMPT_LABEL) != prompt_sha256(plan.document):
+        if recorded.get(pooled.prompt or PROMPT_LABEL) != _prompt_digest(plan, folder):
             differs.append("the prompt")
         if [r.command for r in pooled.readers] != [r.command for r in plan.readers]:
             differs.append("the reader commands")
@@ -1149,16 +1166,23 @@ def freeze(plan_path, now=None, environ=None):
     by default); the command line has no way to set it. ``environ`` is what the record-folder
     check of the series file reads the config from (None: this process's environment)."""
     plan = _read_plan(plan_path)
+    file_prompt_digest = None
     if plan is not None:
         refused = _refused_by_series(plan, plan_path, "freeze", environ)
         if refused is not None:
             return refused
+        try:
+            file_prompt_digest = harness.validate_prompt(
+                plan_path, plan, ("READ", "SCORE-A", "SCORE-B", "PREFER"))
+        except PlanError as exc:
+            return Result(2, False, error="\n".join(exc.problems))
         problems = (amendment_problems(plan_path, plan) + extension_problems(plan_path, plan)
                     + pool_problems(plan_path, plan)
                     + series.plan_problems(plan, plan_path, now))
         if problems:
             return Result(2, False, error="\n".join(problems))
-    return harness.freeze(plan_path, parse, _inputs, _plan_prompt_sha256(plan_path))
+    return harness.freeze(plan_path, parse, _inputs, _plan_prompt_sha256(plan_path),
+                          file_prompt_digest=file_prompt_digest)
 
 
 def _parse_frozen(path):
@@ -1487,7 +1511,8 @@ def _run(plan_path, live, now=None, environ=None):
     key_text = "".join("%s\t%s\t%s\t%s\n" % (r.id, r.reader, r.slot_a, r.slot_b)
                        for r in planned)
 
-    prompt_text = render_prompt(plan.document)
+    prompt_text = (harness.frozen_prompt_bytes(folder, plan.prompt, recorded)
+                   if plan.prompt is not None else render_prompt(plan.document))
 
     def prepare(where, read):
         harness.write_new(folder, os.path.join(where, READ_A), texts[read.slot_a])
@@ -2050,7 +2075,7 @@ def _score_and_write_unlimited(plan_path, plan, recorded, freeze_hash, now=None,
     out.append("freeze sha256: %s" % freeze_hash)
     if plan.amends is not None:
         out.append("amended freeze sha256: %s" % _show(recorded.get(plan.amends, "unknown")))
-    out.append("prompt sha256: %s" % _show(recorded.get(PROMPT_LABEL, "unknown")))
+    out.append("prompt sha256: %s" % _show(recorded.get(plan.prompt or PROMPT_LABEL, "unknown")))
     if plan.document != RESUME:
         out.append("document: %s" % plan.document)
     if plan.extends is not None:

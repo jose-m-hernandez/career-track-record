@@ -6,8 +6,8 @@ import re
 import sys
 
 from career_track_record import (ab, absence, barred, claims, config, drafts, keywords,
-                                 panel, parse, reader_harness, record_check, setup_cmd, tone,
-                                 write_guard, wrapped_compounds)
+                                 panel, parse, reader_harness, ready, record_check, setup_cmd,
+                                 tone, write_guard, wrapped_compounds)
 from career_track_record import __version__
 
 
@@ -119,6 +119,9 @@ def _build_parser():
                    add_help=False)
     # Listed for --help only: main() hands "parse" to its own parser (_parse_options).
     top.add_parser("parse", help="check what a text extractor gets from your r\u00e9sum\u00e9 PDF",
+                   add_help=False)
+    # Listed for --help only: main() hands "ready" to its own parser (_parse_ready).
+    top.add_parser("ready", help="check that each pre-send check is recorded or skipped",
                    add_help=False)
     # Listed for --help only: main() hands "setup" to its own parser (_parse_setup).
     top.add_parser("setup", help="choose your record folder", add_help=False)
@@ -280,6 +283,24 @@ pass here and still be misread by one.
 
 exit: 0 no finding, 1 a finding, 2 no verdict (a file is DEAD, or the command
       could not run); 2 is not a pass
+"""
+
+_READY_HELP = """\
+usage: track-record ready [--control TEXT]... SHEET.md
+
+Check that each required pre-send check has a recorded result or a stated skip
+in the sheet's "## Checks" section: Claims, Wording, Keywords and Fresh reader,
+or the names in ready-checks.txt in your record folder. A failed result is not
+ready, and a Resume or Attachment line outside "## Checks" is not ready. It also
+checks the Resume and Attachment files the section names.
+
+It records nothing, writes nothing, and cannot judge whether a check was done well.
+
+  --control TEXT  a string the sheet and each named file must hold (repeatable,
+                  any one counts); needed when a barred list is configured
+  -h, --help      show this summary and exit
+
+exit: 0 ready, 1 not ready, 2 cannot judge; 2 is not a pass
 """
 
 _TONE_HELP = """\
@@ -690,6 +711,75 @@ def _main_wrapped(args):
         _out(_WRAPPED_HELP)
         return 0
     result = wrapped_compounds.run(files=opts["files"], controls=opts["controls"])
+    if not result.ran:
+        _err(result.error + "\n")
+        return result.exit_code
+    _out(result.text)
+    return result.exit_code
+
+
+def _parse_ready(args):
+    """Parse the options of ``ready``. Raises _OptionError on any problem; an unknown option
+    outranks a missing value."""
+    if _asks_for_help(args, ("--control",), ("--control",)):
+        return {"help": True}
+    controls = []
+    sheets = []
+    missing = None
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        i += 1
+        if arg == "--":
+            sheets.extend(args[i:])
+            break
+        if not arg.startswith("-") or arg == "-":
+            sheets.append(arg)
+            continue
+        name, equals, value = arg.partition("=")
+        if name != "--control":
+            raise _OptionError("unknown option %s" % barred.printed_path(name))
+        if not equals:
+            if i >= len(args) or args[i] == "--control":
+                missing = missing or _OptionError("--control needs a value")
+                continue
+            value = args[i]
+            i += 1
+        controls.append(value)
+    if missing is not None:
+        raise missing
+    if not sheets:
+        raise _OptionError("ready needs a SHEET file")
+    if len(sheets) > 1:
+        raise _OptionError("ready takes one SHEET file, not several")
+    return {"controls": controls, "sheet": sheets[0]}
+
+
+def _main_ready(args, environ):
+    try:
+        opts = _parse_ready(args)
+    except _OptionError as exc:
+        _err("cannot run: %s\n" % exc)
+        return 2
+    if opts.get("help"):
+        _out(_READY_HELP)
+        return 0
+    try:
+        defaults = config.load_defaults(environ)
+    except config.ConfigError as exc:
+        _err(exc.line() + "\n")
+        return 2
+    names = None
+    list_path = environ.get("BARRED_STRINGS_PATH") or None
+    if defaults is not None:
+        if ready.held(defaults.path(ready.NAMES_FILE)):
+            names = defaults.path(ready.NAMES_FILE)
+            _err(defaults.using(ready.NAMES_FILE) + "\n")
+        if list_path is None and ready.held(defaults.path("barred-list.txt")):
+            list_path = defaults.path("barred-list.txt")
+            _err(defaults.using("barred-list.txt") + "\n")
+    result = ready.run(sheet=opts["sheet"], names=names, list_path=list_path,
+                       controls=opts["controls"])
     if not result.ran:
         _err(result.error + "\n")
         return result.exit_code
@@ -1205,6 +1295,8 @@ def _main(argv, environ):
         return _main_wrapped(argv[1:])
     if argv and argv[0] == "parse":
         return _main_parse(argv[1:])
+    if argv and argv[0] == "ready":
+        return _main_ready(argv[1:], os.environ if environ is None else environ)
     if argv and argv[0] == "setup":
         return _main_setup(argv[1:], os.environ if environ is None else environ)
     return _main_keywords(argv, os.environ if environ is None else environ)
