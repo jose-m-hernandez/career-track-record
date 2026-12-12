@@ -4,13 +4,26 @@ Keep a folder of job postings you've saved yourself, and a table of the terms yo
 
 Each posting is a `.txt` file whose short header, or `.meta.json` sidecar, records its SHA-256; a posting that no longer matches is refused. [keyword-scan.md § 4](../specs/keyword-scan.md) shows both formats. The term table is a tab-separated file with the columns `family`, `pattern` and `note`. In `demand` and `report`, mark at least one family `must-find` in its note, so a run that can't see the postings stops instead of reporting zeros. Mark a term `chosen` when it's your own choice of word.
 
-The tool has no terms of its own and chooses none, so whoever writes the table chooses them. If an assistant drafts the table for you, read and change it before you rely on the result. In the table `report` prints, the `family` column names every family in your file, including one found in no posting and no copy; it does not show their patterns, so open your file to see those.
+The tool has no terms of its own and chooses none, so whoever writes the table chooses them. If an assistant drafts the table for you, read and change it before you rely on the result. In the table `report` prints, the `family` column names every family in your file, including one found in no posting and no copy. The patterns appear below the table and summary.
 
     track-record keywords demand   --postings postings/ --terms terms.tsv
     track-record keywords coverage --terms terms.tsv resume.md
     track-record keywords report   --postings postings/ --terms terms.tsv --copy resume.md
 
-It reports gaps and never rewrites your copy or sets a keyword-score target. It ends with the patterns it searched for each family, so a wrong pattern can be told from a real gap. A `chosen` term is labelled as yours in the report, and the scan never suggests dropping or replacing one your copy uses. Spec: [docs/specs/keyword-scan.md](../specs/keyword-scan.md). If your copy comes from a PDF, run [wrapped-compounds](wrapped-compounds.md) first: a word split at its hyphen can read as `crossfunctional` there and show as a gap. A PDF copy file is refused (exit 2) and not read, so give it the text instead, for example the output of `pdftotext FILE -`.
+It reports gaps and never rewrites your copy or sets a keyword-score target. A `chosen` term is labelled as yours in the report, and the scan never suggests dropping or replacing one your copy uses. See the [keyword scan spec](../specs/keyword-scan.md).
+
+## PDF copy files
+
+`coverage` and `report` accept copy files ending in `.pdf` in any letter case. With Poppler's `pdftotext` on your `PATH`, you can pass the PDF directly.
+
+    track-record keywords coverage --terms terms.tsv resume.pdf
+    track-record keywords report --postings postings/ --terms terms.tsv --copy resume.pdf
+
+The scan uses default extraction and counts over all pages together. It folds runs of whitespace, including line and page breaks, to one space in the extracted text. A two-word pattern can match across a line or page break. `--keep-notes` applies only to TypeScript copy. Postings still use `.txt` files.
+
+If any PDF has no extracted letters or digits, or if `pdftotext` is missing, fails or exceeds 60 seconds, the run exits `2` with an error and no table. A file beginning `%PDF-` needs the `.pdf` ending. A plain-text file named `.pdf` fails extraction.
+
+Counts describe the extracted text. Columns can come out in a different order, ligatures can miss a match, and hidden text can count. A mixed PDF with text and image-only pages is counted from the available text. Use [parse](parse.md) to see what each page yielded and [wrapped-compounds](wrapped-compounds.md) to find words that extraction joins at a wrapped hyphen, such as `crossfunctional`.
 
 ## A worked example
 

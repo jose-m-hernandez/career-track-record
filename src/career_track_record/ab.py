@@ -1159,6 +1159,27 @@ def _refused_by_series(plan, plan_path, sub, environ):
     return Result(code, False, error=line, refusal=line)
 
 
+def _check_inputs(plan_path, plan):
+    folder = harness.folder_of(plan_path)
+    harness.validate_prompt(plan_path, plan, ("READ", "SCORE-A", "SCORE-B", "PREFER"))
+    yield plan.posting, harness.check_input_text(folder, plan.posting), True
+    for _, path in plan.versions:
+        yield path, harness.check_input_text(folder, path), False
+    yield PROMPT_LABEL, render_prompt(plan.document), True
+
+
+def check(plan_path, names, control_name, live, emit, disclose):
+    return harness.check(plan_path, names, control_name, live, emit, disclose, parse,
+                         _check_inputs, (READ_POSTING, READ_A, READ_B), _inputs, _freeze_problems)
+
+
+def _freeze_problems(plan_path, plan, file_prompt_digest, now=None):
+    return (amendment_problems(plan_path, plan, file_prompt_digest)
+            + extension_problems(plan_path, plan, file_prompt_digest)
+            + pool_problems(plan_path, plan, file_prompt_digest)
+            + series.plan_problems(plan, plan_path, now))
+
+
 def freeze(plan_path, now=None, environ=None):
     """Read the plan, hash it and every input it names, and write the freeze file beside it.
     Every plan problem is found here, an amendment's, an extension's, a pool's and a series
@@ -1176,10 +1197,7 @@ def freeze(plan_path, now=None, environ=None):
                 plan_path, plan, ("READ", "SCORE-A", "SCORE-B", "PREFER"))
         except PlanError as exc:
             return Result(2, False, error="\n".join(exc.problems))
-        problems = (amendment_problems(plan_path, plan, file_prompt_digest)
-                    + extension_problems(plan_path, plan, file_prompt_digest)
-                    + pool_problems(plan_path, plan, file_prompt_digest)
-                    + series.plan_problems(plan, plan_path, now))
+        problems = _freeze_problems(plan_path, plan, file_prompt_digest, now)
         if problems:
             return Result(2, False, error="\n".join(problems))
     return harness.freeze(plan_path, parse, _inputs, _plan_prompt_sha256(plan_path),
@@ -1484,7 +1502,7 @@ def _first_run_problems(plan_path, plan):
 
 def _run(plan_path, live, now=None, environ=None):
     folder = harness.folder_of(plan_path)
-    plan, problems, recorded, freeze_hash = _verify(plan_path, with_prompt=True)
+    plan, problems, recorded, freeze_hash, programs = _verify(plan_path, with_prompt=True)
     if plan is not None:
         refused = _refused_by_series(plan, plan_path, "run", environ)
         if refused is not None:
@@ -1501,6 +1519,9 @@ def _run(plan_path, live, now=None, environ=None):
     if plan is not None:
         problems += _first_run_problems(plan_path, plan)
         problems += series.plan_problems(plan, plan_path, now, recorded)
+    if not problems:
+        for reader in plan.readers:
+            problems += harness.program_changes(reader, programs)
     if problems:
         return Result(2, False, error="\n".join(problems))
     planned = _planned_reads(plan)
@@ -1525,14 +1546,14 @@ def _run(plan_path, live, now=None, environ=None):
         return fake_reply(read, plan.fake_rules, texts[read.slot_a], texts[read.slot_b])
 
     stopped = harness.run_reads(folder, planned, plan.readers, plan.spend_ceiling,
-                                plan.read_timeout, key_text, prepare, reply_of)
-    return harness.scored_after_run(
-        stopped, lambda: _score_and_write(plan_path, plan, recorded, freeze_hash, now, environ))
+                                plan.read_timeout, key_text, prepare, reply_of, programs)
+    return harness.scored_after_run(stopped, lambda: _score_and_write(
+        plan_path, plan, recorded, freeze_hash, programs, now, environ))
 
 
 def score(plan_path, now=None, environ=None):
     """Score the replies in the run folder again, against the frozen plan. Writes a new result."""
-    def write(plan, recorded, freeze_hash):
+    def write(plan, recorded, freeze_hash, programs):
         refused = _refused_by_series(plan, plan_path, "score", environ)
         if refused is not None:
             return refused
@@ -1540,7 +1561,7 @@ def score(plan_path, now=None, environ=None):
                     + series.plan_problems(plan, plan_path, now, recorded))
         if problems:
             return Result(2, False, error="\n".join(problems))
-        return _score_and_write(plan_path, plan, recorded, freeze_hash, now, environ)
+        return _score_and_write(plan_path, plan, recorded, freeze_hash, programs, now, environ)
 
     return harness.score(plan_path, _parse_frozen, _inputs, _plan_prompt_sha256(plan_path), 4,
                          write)
@@ -2011,9 +2032,10 @@ def _extension_of(plan_path, plan):
                     parse(os.path.join(folder, plan.extends)[:-len(harness.FREEZE_SUFFIX)]))
 
 
-def _score_and_write(plan_path, plan, recorded, freeze_hash, now=None, environ=None):
+def _score_and_write(plan_path, plan, recorded, freeze_hash, programs, now=None, environ=None):
     with harness.unlimited_int_digits():
-        return _score_and_write_unlimited(plan_path, plan, recorded, freeze_hash, now, environ)
+        return _score_and_write_unlimited(plan_path, plan, recorded, freeze_hash, programs,
+                                          now, environ)
 
 
 def _series_after(result, plan, plan_path, recorded, verdicts, now, environ=None):
@@ -2031,7 +2053,8 @@ def _series_after(result, plan, plan_path, recorded, verdicts, now, environ=None
     return result
 
 
-def _score_and_write_unlimited(plan_path, plan, recorded, freeze_hash, now=None, environ=None):
+def _score_and_write_unlimited(plan_path, plan, recorded, freeze_hash, programs, now=None,
+                               environ=None):
     folder = harness.folder_of(plan_path)
     log = harness.load_log(folder)
     cut = log.get("cut") == "yes"
@@ -2077,6 +2100,7 @@ def _score_and_write_unlimited(plan_path, plan, recorded, freeze_hash, now=None,
     if plan.amends is not None:
         out.append("amended freeze sha256: %s" % _show(recorded.get(plan.amends, "unknown")))
     out.append("prompt sha256: %s" % _show(recorded.get(plan.prompt or PROMPT_LABEL, "unknown")))
+    out.extend(harness.program_result_lines(plan.readers, programs))
     if plan.document != RESUME:
         out.append("document: %s" % plan.document)
     if plan.extends is not None:

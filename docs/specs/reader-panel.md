@@ -447,3 +447,96 @@ Correction: The tool gives the document to the reader as `DOCUMENT.txt` and puts
 Date: 2026-12-11
 
 The optional `prompt: <file>` key resolves like `posting`. The file's bytes become `PROMPT.txt` for every read. Without the key the built-in prompt still applies. Freeze exits 2 and names the plan line if the file is missing, empty, invalid UTF-8 or omits a mention of a required reply field. The prompt must mention `READ` and the score fields required by every lens. Ask for `SCORE` for each lens without criteria and `CRITERION-<name>` for each named criterion. It can ask for `READ: none` because the read's folder identifies it. Freeze records the file's SHA-256, which the result prints. `run` and `score` refuse the file if it changes or goes missing. Prompt checks for extensions and amendments compare hashes. A replicate checks the prompt file's hash as a frozen input. Scoring and verdict rules are unchanged.
+
+## Reader program revision (signed 2026-12-11)
+
+The maintainer signed this section on 2026-12-11: sha256 d5dbb2f19be0f3e005c05a392526d6d9abf8a207704a73a10f1d0df1b32b19d7 of this file at commit `ae2d279`, where the heading reads `## Reader program revision (draft, not signed)` and this paragraph is absent. The maintainer took the recommended answer to each open question; those answers were written into the text after that commit.
+
+Date: 2026-12-12
+
+This section adds to revision 4 and edits none of its text. Nothing here is built.
+
+### What is true today
+
+The panel's freeze hashes the plan, the posting, the version, both anchors, the lens files and any earlier freeze it names (`src/career_track_record/panel.py:699-719`), then the prompt forms. A reader's command is covered as plan text; the program it starts is not hashed. `run` checks the hashes before any read (`src/career_track_record/panel.py:1314-1330`), so a replaced program passes. An extension compares reader commands as text (`src/career_track_record/panel.py:939-940`).
+
+### New behaviour
+
+Rules 1 to 9 of the Reader program revision in reader-ab.md apply to `panel freeze`, `panel run` and `panel score` unchanged. The `reader-program` lines sit in the freeze file beside the `revision: 4` line. The answers in the Reader program revision of reader-ab.md hold for both commands, since the two share the harness.
+
+### Output and exit status
+
+The same lines and exit statuses as in reader-ab.md. In the result they follow the prompt hash lines, the criteria prompt lines included.
+
+### Unchanged
+
+The plan format, the prompts, the revision record, the reads, the gates and every verdict.
+
+### Limits: what this cannot tell
+
+The limits listed in reader-ab.md hold here.
+
+### Invented example
+
+With `reader-2 | /opt/example/my-reader.sh --model small | cost 3`, the freeze records word 1. A `cost` or `reader-group` field is not a word of the command and gets no line. If `my-reader.sh` changes after the freeze, `panel run` prints `cannot run: changed since the freeze: reader reader-2 program (word 1)` and exits `2`.
+
+### Owed before a build
+
+The same as in reader-ab.md, with a panel test for each of rules 1, 6 and 7.
+
+## Reader check revision (signed 2026-12-11)
+
+The maintainer signed this section on 2026-12-11: sha256 d5dbb2f19be0f3e005c05a392526d6d9abf8a207704a73a10f1d0df1b32b19d7 of this file at commit `ae2d279`, where the heading reads `## Reader check revision (draft, not signed)` and this paragraph is absent. The maintainer took the recommended answer to each open question; those answers were written into the text after that commit.
+
+Date: 2026-12-12
+
+This section adds to revision 4 and edits none of its text. Nothing here is built, and no live reader was called to write it.
+
+### What is true today
+
+As in the Reader check revision of reader-ab.md: nothing asks a reader what it knows about the author before a run, and a `PRIOR` other than `nothing` is flagged only after a read (section 5.5). A lens's anchor gate is evaluated only when every planned anchor read by a blind reader is valid (`src/career_track_record/panel.py:1400-1407`).
+
+### New behaviour
+
+1. `<cli> panel check PLAN --name TEXT [--name TEXT]... [--control-name TEXT] [--live]` follows rules 1 to 11 of reader-ab.md, with these differences.
+2. The scan covers the posting, the version, both anchors, every lens file and the built-in prompt in each form the plan uses. A name in the version or an anchor is reported and is not a finding. A name in the posting, a lens file or a prompt is a finding.
+3. The probe folder holds `PROMPT.txt` (the probe text) and `POSTING.txt`, `LENS.txt` and `DOCUMENT.txt`, each holding the one line `(not used in this check)`.
+
+The answers in the Reader check revision of reader-ab.md hold for both commands.
+
+### Output and exit status
+
+The lines and exit statuses of reader-ab.md.
+
+### What a verdict can still be said without a reader
+
+- **A planned reader that is not available.** Its anchor reads fail, so no lens has its gate evaluated, no lens is counted, and every rule is INCONCLUSIVE.
+- **A new plan without it**, made before any read, can pass or fail a version. With one blind reader and the default of 2 anchor reads, headroom is not assessed, so a PASS through `score at least` becomes INCONCLUSIVE; `anchor-reads-per-reader: 3` or more avoids that (section 3.1).
+- **No available blind reader.** No rule can pass or fail. A rule over lenses that are not counted is INCONCLUSIVE.
+
+### Unchanged
+
+`freeze`, `run` and `score`, the plan format, the read prompts, the freeze file, the gates and every verdict.
+
+### Limits: what a pass does NOT prove
+
+Those of reader-ab.md. A lens file that names a role does not make a reader that knows the author forget him.
+
+### Invented example
+
+```text
+name 1 in posting.txt: 0
+name 1 in resume.txt: 1
+name 1 in anchor-strong.txt: 0
+name 1 in anchor-weak.txt: 0
+name 1 in recruiter.lens.txt: 0
+name 1 in PROMPT.txt (built into the tool): 0
+reader reader-1: fake, not probed
+check: readers 1, said nothing 0, with findings 0. "said nothing" does not show that a reader is blind.
+```
+
+It exits `0`: the only reader is the fake one.
+
+### Owed before a build
+
+As in reader-ab.md, with panel tests for the scan of lens files and both anchors.

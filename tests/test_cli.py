@@ -442,8 +442,8 @@ def track_with_broken_stdout(*args):
 
 
 class AbCli(CliBase):
-    HELPS = [["ab", "-h"], ["ab", "--help"], ["ab", "freeze", "-h"], ["ab", "run", "-h"],
-             ["ab", "score", "-h"]]
+    HELPS = [["ab", "-h"], ["ab", "--help"], ["ab", "check", "-h"], ["ab", "freeze", "-h"],
+             ["ab", "run", "-h"], ["ab", "score", "-h"]]
 
     def test_r1_help_at_ab_and_at_each_subcommand(self):
         seen = set()
@@ -454,12 +454,11 @@ class AbCli(CliBase):
                 self.assertTrue(out.startswith("usage: track-record ab"), out)
                 self.assertTrue(out.endswith("\n"))
                 seen.add(out)
-        # Three subcommands and the ab summary: four different texts.
-        self.assertEqual(len(seen), 4)
+        self.assertEqual(len(seen), 5)
         self.assertEqual(track("ab", "-h"), track("ab", "--help"))
         _code, out, _err = track("ab", "-h")
         self.assertEqual(out, cli._AB_HELP)
-        for name in ("freeze", "run", "score"):
+        for name in ("check", "freeze", "run", "score"):
             self.assertEqual(track("ab", name, "-h")[1], cli._AB_HELPS[name])
 
     def test_help_wins_over_every_other_argument_and_reads_nothing(self):

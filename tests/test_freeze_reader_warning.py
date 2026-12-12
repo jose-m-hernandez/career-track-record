@@ -86,7 +86,7 @@ class FreezeWarnsCase(unittest.TestCase):
                 result = build(self, command).freeze()
                 self.assertEqual((result.exit_code, result.warnings), (0, ""))
 
-    def test_the_freeze_file_is_byte_identical_with_and_without_the_warning(self):
+    def test_only_the_reader_program_line_changes_when_the_missing_program_appears(self):
         program = os.path.join(self.dir, "reader")
         command = shlex.quote(program)
         for label, build in self.each():
@@ -103,7 +103,12 @@ class FreezeWarnsCase(unittest.TestCase):
                 clear = second.freeze()
                 self.assertEqual(clear.warnings, "")
                 with open(second.path("plan.txt.freeze"), "rb") as handle:
-                    self.assertEqual(handle.read(), with_warning)
+                    without_warning = handle.read()
+                self.assertTrue(with_warning.endswith(b"reader-program: r2 1 none\n"))
+                self.assertRegex(without_warning.splitlines()[-1],
+                                 rb"^reader-program: r2 1 [0-9a-f]{64}$")
+                self.assertEqual(without_warning.splitlines(keepends=True)[:-1],
+                                 with_warning.splitlines(keepends=True)[:-1])
 
     def test_the_command_line_prints_the_warning_on_stderr_and_exits_0(self):
         missing = os.path.join(self.dir, "no-such-reader")

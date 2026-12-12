@@ -8,7 +8,7 @@ Run it on the final PDF, after your last edit, and name text that must be in the
 
 Every run needs a control, so a file read as blank or garbled can't pass as clean. If none of your controls is found in the file, it is reported DEAD, never OK. You can give `--control` more than once; finding any one is enough. A control that is empty after trimming is ignored; if every control is empty, the command stops with `cannot run: no usable --control given`.
 
-If you then check text you took from a PDF with `track-record keywords`, run this check first. A word split at its hyphen can read as `crossfunctional` in that text, so a term whose pattern is `cross-functional` finds no use of it, and the scan reports a gap for it when your PDF does use it.
+Run this check before scanning a PDF or its extracted text with [keywords](keywords.md#pdf-copy-files). A word split at its hyphen can read as `crossfunctional`, so a pattern for `cross-functional` can miss the term and the scan can report a gap.
 
 From a clone, in the repository's own test fixtures (`tests/fixtures/barred/`), the check gives:
 

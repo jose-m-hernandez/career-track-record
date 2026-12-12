@@ -76,6 +76,15 @@ def problems(text):
 
 
 class ReadmeTruthTest(unittest.TestCase):
+    def test_reader_exit_summaries_explain_check_for_both_tools(self):
+        lines = read(README).splitlines()
+        for tool in ("ab", "panel"):
+            with self.subTest(tool=tool):
+                line = next(line for line in lines if line.startswith("- `track-record " + tool))
+                self.assertIn("For `check`, exit 0 means no findings", line)
+                self.assertIn("1 means a finding", line)
+                self.assertIn("2 means the check was refused or a live reader was left unprobed", line)
+
     def test_the_example_plans_can_be_met(self):
         self.assertEqual(problems(guides()), [])
 

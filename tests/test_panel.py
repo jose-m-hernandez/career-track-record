@@ -1219,7 +1219,7 @@ class LiveReaderCase(unittest.TestCase):
 
 class CliCase(unittest.TestCase):
     HELPS = [["panel", "-h"], ["panel", "--help"], ["panel", "freeze", "-h"],
-             ["panel", "run", "-h"], ["panel", "score", "-h"]]
+             ["panel", "run", "-h"], ["panel", "score", "-h"], ["panel", "check", "-h"]]
 
     def test_10_20_help_at_panel_and_at_each_subcommand(self):
         seen = set()
@@ -1230,9 +1230,9 @@ class CliCase(unittest.TestCase):
                 self.assertTrue(out.startswith("usage: track-record panel"), out)
                 self.assertTrue(out.endswith("\n"))
                 seen.add(out)
-        self.assertEqual(len(seen), 4)
+        self.assertEqual(len(seen), 5)
         self.assertEqual(track("panel", "-h")[1], cli._PANEL_HELP)
-        for name in ("freeze", "run", "score"):
+        for name in ("check", "freeze", "run", "score"):
             self.assertEqual(track("panel", name, "-h")[1], cli._PANEL_HELPS[name])
         self.assertNotEqual(cli._PANEL_HELP, cli._AB_HELP)
         code, out, err = track("--help")

@@ -79,14 +79,15 @@ def _build_parser():
     coverage.add_argument("--terms", required=True, metavar="FILE",
                           help=keywords.TERMS_HELP)
     coverage.add_argument("--keep-notes", action="store_true")
-    coverage.add_argument("files", nargs="+", metavar="FILE")
+    coverage.add_argument("files", nargs="+", metavar="FILE", help=keywords.COPY_HELP)
 
     report = modes.add_parser("report", help="demand against your copy, with gaps")
     report.add_argument("--postings", required=True, metavar="DIR")
     report.add_argument("--terms", required=True, metavar="FILE",
                         help=keywords.TERMS_HELP)
     report.add_argument("--keep-notes", action="store_true")
-    report.add_argument("--copy", required=True, nargs="+", metavar="FILE")
+    report.add_argument("--copy", required=True, nargs="+", metavar="FILE",
+                        help=keywords.COPY_HELP)
     # Listed for --help only: main() hands "barred" to its own parser (_parse_barred).
     top.add_parser("barred", help="report wording from your own barred list",
                    add_help=False)
@@ -423,16 +424,18 @@ exit: 0 done, kept or shown, 1 the folder is refused (git tracks it, or a work t
 """
 
 
-_AB_SUBCOMMANDS = ("freeze", "run", "score")
+_AB_SUBCOMMANDS = ("check", "freeze", "run", "score")
 
 _AB_HELP = """\
-usage: track-record ab freeze PLAN
+usage: track-record ab check PLAN --name TEXT [--name TEXT]... [--control-name TEXT] [--live]
+       track-record ab freeze PLAN
        track-record ab run PLAN [--live]
        track-record ab score PLAN
 
 Compare two versions of your copy with test readers, under a plan you freeze first.
 
-  freeze PLAN        check the plan and hash it with every file it names
+  check PLAN         scan for names and optionally probe the readers before freezing
+  freeze PLAN        check and hash the plan, its inputs and live reader programs
   run PLAN [--live]  check the hashes, run the readers and write a result
   score PLAN         score the replies again and write a new result
   -h, --help         show this summary and exit
@@ -440,13 +443,14 @@ Compare two versions of your copy with test readers, under a plan you freeze fir
 Each subcommand also takes -h.
 
 exit: 0 it completed, 1 a read failed or the run was cut, 2 it cannot run
+For check exit codes, see check --help.
 """
 
 _AB_FREEZE_HELP = """\
 usage: track-record ab freeze PLAN
 
-Read the plan, check every file it names, and write the freeze file beside it. Every
-plan problem is found here, and no reader runs.
+Read the plan, check its inputs and write the freeze beside it. Record hashes of live
+reader programs and absolute file arguments. A missing program gives a warning.
 
   -h, --help  show this summary and exit
 
@@ -459,6 +463,8 @@ usage: track-record ab run PLAN [--live]
 Check the freeze and the versions, run the readers and score their replies. A plan with a
 live reader (a command you name) only prints that command and the spend estimate, and
 starts nothing, until you add --live.
+Check recorded reader programs even for a preview, and again just before each live read.
+A change during the run stops it and scores the reads already made.
 
   --live      start the live readers
   -h, --help  show this summary and exit
@@ -470,24 +476,43 @@ _AB_SCORE_HELP = """\
 usage: track-record ab score PLAN
 
 Check the freeze and score the replies in the run folder again, into a new result file.
+Report reader program hashes from the freeze without checking the programs.
 
   -h, --help  show this summary and exit
 
 exit: 0 it completed, 1 a read failed or the run was cut, 2 it cannot run
 """
 
-_AB_HELPS = {"ab": _AB_HELP, "freeze": _AB_FREEZE_HELP, "run": _AB_RUN_HELP,
-             "score": _AB_SCORE_HELP}
+_CHECK_HELP = """\
+usage: track-record {command} check PLAN --name TEXT [--name TEXT]... [--control-name TEXT]
+       [--live]
+
+Scan the posting, documents, any lenses and built-in prompts for names before the freeze.
+A prompt file of your own is not scanned.
+Live probes send the supplied names to each reader's provider.
+
+  --name TEXT          an author's name as the reader may know it, repeatable
+  --control-name TEXT  a name you expect the reader to know
+  --live               start the live readers after checking the spend ceiling
+  -h, --help           show this summary and exit
+
+exit: 0 no findings, 1 findings, 2 it cannot run or live readers were not probed
+"""
+
+_AB_HELPS = {"ab": _AB_HELP, "check": _CHECK_HELP.format(command="ab"),
+             "freeze": _AB_FREEZE_HELP, "run": _AB_RUN_HELP, "score": _AB_SCORE_HELP}
 
 _PANEL_HELP = """\
-usage: track-record panel freeze PLAN
+usage: track-record panel check PLAN --name TEXT [--name TEXT]... [--control-name TEXT] [--live]
+       track-record panel freeze PLAN
        track-record panel run PLAN [--live]
        track-record panel score PLAN
 
 Read one version of your copy blind through named lenses, each gated by two planted
 anchors, under a plan you freeze first.
 
-  freeze PLAN        check the plan and hash it with every file it names
+  check PLAN         scan for names and optionally probe the readers before freezing
+  freeze PLAN        check and hash the plan, its inputs and live reader programs
   run PLAN [--live]  check the hashes, run the readers and write a result
   score PLAN         score the replies again and write a new result
   -h, --help         show this summary and exit
@@ -495,13 +520,14 @@ anchors, under a plan you freeze first.
 Each subcommand also takes -h.
 
 exit: 0 it completed, 1 a read failed or the run was cut, 2 it cannot run
+For check exit codes, see check --help.
 """
 
 _PANEL_FREEZE_HELP = """\
 usage: track-record panel freeze PLAN
 
-Read the plan, check every file it names, and write the freeze file beside it. Every
-plan problem is found here, and no reader runs.
+Read the plan, check its inputs and write the freeze beside it. Record hashes of live
+reader programs and absolute file arguments. A missing program gives a warning.
 
   -h, --help  show this summary and exit
 
@@ -514,6 +540,8 @@ usage: track-record panel run PLAN [--live]
 Check the freeze and the documents, run the readers and score their replies. A plan with
 a live reader (a command you name) only prints that command and the spend estimate, and
 starts nothing, until you add --live.
+Check recorded reader programs even for a preview, and again just before each live read.
+A change during the run stops it and scores the reads already made.
 
   --live      start the live readers
   -h, --help  show this summary and exit
@@ -525,16 +553,17 @@ _PANEL_SCORE_HELP = """\
 usage: track-record panel score PLAN
 
 Check the freeze and score the replies in the run folder again, into a new result file.
+Report reader program hashes from the freeze without checking the programs.
 
   -h, --help  show this summary and exit
 
 exit: 0 it completed, 1 a read failed or the run was cut, 2 it cannot run
 """
 
-_PANEL_HELPS = {"panel": _PANEL_HELP, "freeze": _PANEL_FREEZE_HELP, "run": _PANEL_RUN_HELP,
-                "score": _PANEL_SCORE_HELP}
+_PANEL_HELPS = {"panel": _PANEL_HELP, "check": _CHECK_HELP.format(command="panel"),
+                "freeze": _PANEL_FREEZE_HELP, "run": _PANEL_RUN_HELP, "score": _PANEL_SCORE_HELP}
 
-# The two plan commands share a command line: <command> <subcommand> PLAN [--live].
+# The two plan commands share a command line and option parser.
 _PLAN_COMMANDS = {"ab": (ab, _AB_HELPS), "panel": (panel, _PANEL_HELPS)}
 
 
@@ -1314,16 +1343,19 @@ def _parse_plan_command(command, args):
     """Parse the command line of ``ab`` or ``panel`` (``command``). Returns a dict, or raises
     _OptionError with the first problem."""
     sub = args[0] if args and args[0] in _AB_SUBCOMMANDS else None
-    if _asks_for_help(args[1:] if sub else args):
+    value_options = ("--name", "--control-name") if sub == "check" else ()
+    if _asks_for_help(args[1:] if sub else args, value_options, ("--",)):
         return {"help": sub or command}
     if not args:
-        raise _OptionError("%s needs a subcommand: freeze, run or score" % command)
+        raise _OptionError("%s needs a subcommand: check, freeze, run or score" % command)
     if sub is None:
         if args[0].startswith("-") and args[0] != "-":
             raise _OptionError("unknown option %s"
                                % barred.printed_path(args[0].partition("=")[0]))
         raise _OptionError("unknown %s subcommand %s" % (command, barred.printed_path(args[0])))
     live = False
+    names = []
+    control_name = None
     plans = []
     rest = args[1:]
     i = 0
@@ -1336,8 +1368,24 @@ def _parse_plan_command(command, args):
         if not arg.startswith("-") or arg == "-":
             plans.append(arg)
             continue
-        name, equals, _value = arg.partition("=")
-        if sub != "run" or name != "--live":
+        name, equals, value = arg.partition("=")
+        if name in value_options:
+            if not equals:
+                if i == len(rest) or rest[i].partition("=")[0] in (*value_options, "--", "--live"):
+                    raise _OptionError("%s needs TEXT" % name)
+                value = rest[i]
+                i += 1
+            if name == "--name":
+                names.append(value)
+            elif control_name is None:
+                control_name = value
+            else:
+                raise _OptionError("--control-name takes one name")
+            continue
+        if sub == "check" and name != "--live":
+            # An invalid option can repeat text supplied as a probe name.
+            raise _OptionError("unknown option for check")
+        if sub not in ("run", "check") or name != "--live":
             raise _OptionError("unknown option %s" % barred.printed_path(name))
         if equals:
             raise _OptionError("--live takes no value")
@@ -1346,7 +1394,8 @@ def _parse_plan_command(command, args):
         raise _OptionError("%s %s needs a PLAN file" % (command, sub))
     if len(plans) > 1:
         raise _OptionError("%s %s takes one PLAN file, not several" % (command, sub))
-    return {"sub": sub, "plan": plans[0], "live": live}
+    return {"sub": sub, "plan": plans[0], "live": live, "names": names,
+            "control_name": control_name}
 
 
 def _main_plan_command(command, args, environ):
@@ -1360,14 +1409,18 @@ def _main_plan_command(command, args, environ):
     if "help" in opts:
         _out(helps[opts["help"]])
         return 0
-    refused = _write_refused(write_guard.plan_targets(opts["sub"], opts["plan"]), environ)
-    if refused is not None:
-        return refused
+    if opts["sub"] != "check":
+        refused = _write_refused(write_guard.plan_targets(opts["sub"], opts["plan"]), environ)
+        if refused is not None:
+            return refused
     # ab checks its series file against the record folder with the same environment; panel
     # has no series file and takes none
     extra = {"environ": environ} if command == "ab" else {}
     try:
-        if opts["sub"] == "freeze":
+        if opts["sub"] == "check":
+            result = module.check(opts["plan"], opts["names"], opts["control_name"],
+                                  opts["live"], _out, _err_strict)
+        elif opts["sub"] == "freeze":
             result = module.freeze(opts["plan"], **extra)
         elif opts["sub"] == "run":
             result = module.run(opts["plan"], live=opts["live"], **extra)
@@ -1384,7 +1437,8 @@ def _main_plan_command(command, args, environ):
     if not result.ran:
         _err("".join("cannot run: %s\n" % line for line in result.error.split("\n")))
         return result.exit_code
-    _out(result.text)
+    if opts["sub"] != "check":
+        _out(result.text)
     if result.warnings:
         _err(result.warnings)
     if result.stopped is not None:
@@ -1436,14 +1490,14 @@ _KEYWORDS_DEFAULTS = (("--postings", "postings"), ("--terms", "terms.tsv"))
 
 def _keywords_args(argv, environ):
     """The parsed keywords command line, with ``--postings`` and ``--terms`` taken from the
-    config when the command line lacks them. Returns (args, error code or None). When the
+    config when the command line lacks them. Returns (args, error code or None, notices). When the
     config cannot supply what is missing, the usage error is argparse's own words, as before
     the config existed; the config is read only when one of those two flags is missing and
     nothing else required is."""
     _CATCH_REQUIRED[0] = True
     try:
         try:
-            return _build_parser().parse_args(argv), None
+            return _build_parser().parse_args(argv), None, []
         except _MissingRequired as missing:
             first = missing
     finally:
@@ -1456,7 +1510,7 @@ def _keywords_args(argv, environ):
         defaults = config.load_defaults(environ)
     except config.ConfigError as exc:
         _err(exc.line() + "\n")
-        return None, 2
+        return None, 2, []
     if defaults is None:
         first.parser.say(first.message)
     injected = []
@@ -1464,10 +1518,8 @@ def _keywords_args(argv, environ):
         if flag in names:
             injected += [flag, defaults.path(name)]
     args = _build_parser().parse_args(argv[:2] + injected + argv[2:])
-    for flag, name in _KEYWORDS_DEFAULTS:
-        if flag in names:
-            _err(defaults.using(name) + "\n")
-    return args, None
+    notices = [defaults.using(name) + "\n" for flag, name in _KEYWORDS_DEFAULTS if flag in names]
+    return args, None, notices
 
 
 def _target_is_new(path):
@@ -1492,9 +1544,12 @@ def _write_demand(out, text, was_new):
 
 
 def _main_keywords(argv, environ):
-    args, failed = _keywords_args(argv, environ)
+    args, failed, notices = _keywords_args(argv, environ)
     if failed:
         return failed
+    if args.mode == "demand":
+        for notice in notices:
+            _err(notice)
     out_was_new = False
     if args.mode == "demand" and args.out:
         out_was_new = _target_is_new(args.out)
@@ -1514,6 +1569,9 @@ def _main_keywords(argv, environ):
         else:
             result = keywords.run("report", terms=terms, postings=args.postings,
                                   copy=args.copy, keep_notes=args.keep_notes)
+    if args.mode != "demand" and not result.pdf_copy_error:
+        for notice in notices:
+            _err(notice)
     if result.ran and args.mode == "demand" and args.out:
         try:
             _write_demand(args.out, result.text[:-1], out_was_new)

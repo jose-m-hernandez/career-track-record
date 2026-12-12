@@ -1062,6 +1062,36 @@ def _freeze_problems(plan_path, plan, file_prompt_digest):
         return problems
 
 
+def _prompt_fields(plan):
+    fields = {"READ"}
+    for lens in plan.lenses:
+        if lens.criteria:
+            fields.update(CRITERION + name for name in lens.criteria)
+        else:
+            fields.add("SCORE")
+    return sorted(fields)
+
+
+def _check_inputs(plan_path, plan):
+    folder = harness.folder_of(plan_path)
+    harness.validate_prompt(plan_path, plan, _prompt_fields(plan))
+    yield plan.posting, harness.check_input_text(folder, plan.posting), True
+    for document in (VERSION,) + ANCHORS:
+        path = plan.document_path(document)
+        yield path, harness.check_input_text(folder, path), False
+    for lens in plan.lenses:
+        yield lens.path, harness.check_input_text(folder, lens.path, read=lens_text), True
+    for criteria in dict.fromkeys(lens.criteria for lens in plan.lenses):
+        label = criteria_label(criteria) if criteria else PROMPT_LABEL
+        yield label, prompt_of(criteria), True
+
+
+def check(plan_path, names, control_name, live, emit, disclose):
+    return harness.check(plan_path, names, control_name, live, emit, disclose, parse,
+                         _check_inputs, (READ_POSTING, READ_LENS, READ_DOCUMENT),
+                         _inputs, _freeze_problems)
+
+
 def freeze(plan_path):
     """Read the plan, hash it and every input it names, and write the freeze file beside it.
     Every plan problem is found here."""
@@ -1069,13 +1099,7 @@ def freeze(plan_path):
     try:
         plan = parse(plan_path)
         if plan.prompt is not None:
-            fields = {"READ"}
-            for lens in plan.lenses:
-                if lens.criteria:
-                    fields.update(CRITERION + name for name in lens.criteria)
-                else:
-                    fields.add("SCORE")
-            file_prompt_digest = harness.validate_prompt(plan_path, plan, sorted(fields))
+            file_prompt_digest = harness.validate_prompt(plan_path, plan, _prompt_fields(plan))
     except PlanError as exc:
         return Result(2, False, error="\n".join(exc.problems))
     problems = _freeze_problems(plan_path, plan, file_prompt_digest)
@@ -1354,12 +1378,15 @@ def _run(plan_path, live):
     earlier = _earlier_revision(plan_path)
     if earlier is not None:
         return earlier
-    plan, problems, recorded, freeze_hash = _verify(plan_path, with_prompt=True)
+    plan, problems, recorded, freeze_hash, programs = _verify(plan_path, with_prompt=True)
     if plan is not None:
         problems += _document_problems(plan, plan_path)
     problems += harness.run_folder_problems(folder)
     if plan is not None:
         problems += _first_run_problems(plan_path, plan)
+    if not problems:
+        for reader in plan.readers:
+            problems += harness.program_changes(reader, programs)
     if problems:
         return Result(2, False, error="\n".join(problems))
     planned = _planned_reads(plan)
@@ -1395,18 +1422,18 @@ def _run(plan_path, live):
         return fake_reply(read, plan.fake_rules, texts[read.document])
 
     stopped = harness.run_reads(folder, planned, plan.readers, plan.spend_ceiling,
-                                plan.read_timeout, key_text, prepare, reply_of)
-    return harness.scored_after_run(
-        stopped, lambda: _score_and_write(plan_path, plan, recorded, freeze_hash))
+                                plan.read_timeout, key_text, prepare, reply_of, programs)
+    return harness.scored_after_run(stopped, lambda: _score_and_write(
+        plan_path, plan, recorded, freeze_hash, programs))
 
 
 def score(plan_path):
     """Score the replies in the run folder again, against the frozen plan. Writes a new result."""
-    def write(plan, recorded, freeze_hash):
+    def write(plan, recorded, freeze_hash, programs):
         problems = _first_run_problems(plan_path, plan)
         if problems:
             return Result(2, False, error="\n".join(problems))
-        return _score_and_write(plan_path, plan, recorded, freeze_hash)
+        return _score_and_write(plan_path, plan, recorded, freeze_hash, programs)
 
     earlier = _earlier_revision(plan_path)
     if earlier is not None:
@@ -1720,9 +1747,9 @@ def judge(plan, rule, states, counted):
     return Outcome(verdict, reasons, recs, counts, m, possible)
 
 
-def _score_and_write(plan_path, plan, recorded, freeze_hash):
+def _score_and_write(plan_path, plan, recorded, freeze_hash, programs):
     with harness.unlimited_int_digits():
-        return _score_and_write_unlimited(plan_path, plan, recorded, freeze_hash)
+        return _score_and_write_unlimited(plan_path, plan, recorded, freeze_hash, programs)
 
 
 def _load_records(folder, plan, log):
@@ -1882,7 +1909,7 @@ def _standing(plan, reads, records, not_blind, failed_calibration=()):
     return standing
 
 
-def _score_and_write_unlimited(plan_path, plan, recorded, freeze_hash):
+def _score_and_write_unlimited(plan_path, plan, recorded, freeze_hash, programs):
     folder = harness.folder_of(plan_path)
     log = harness.load_log(folder)
     stopped = log.get("stopped")
@@ -1930,6 +1957,7 @@ def _score_and_write_unlimited(plan_path, plan, recorded, freeze_hash):
         for criteria in plan.criteria_forms():
             out.append("prompt sha256 (criteria %s): %s" % (
                 ",".join(criteria), _show(recorded.get(criteria_label(criteria), "unknown"))))
+    out.extend(harness.program_result_lines(plan.readers, programs))
     if plan.replicate_of is not None:
         out.append("replicate of: %s" % _show(recorded.get(plan.replicate_of, "unknown")))
     if ext is not None:

@@ -787,7 +787,7 @@ class ExampleCase(Runs):
         result = s.freeze()
         self.assertEqual((result.exit_code, result.error), (0, ""))
         self.assertTrue(s.exists("plan.txt.freeze"))
-        self.assertEqual(s.read("plan.txt.freeze").splitlines()[-1], "revision: 4")
+        self.assertIn("revision: 4", s.read("plan.txt.freeze").splitlines())
 
 
 if __name__ == "__main__":

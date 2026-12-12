@@ -1,4 +1,4 @@
-"""Help text: only three lines change, and every other command's help is as it was.
+"""Help text changes against the captured output from before setup.
 
 The expected texts of the other commands are the help the code printed before the config
 existed (tests/fixtures/resolution/base-help.json, captured once from that code on each
@@ -91,9 +91,27 @@ TOP_HELP = {
     "3.14": _top_help(23, False, "options"),
 }
 
-UNCHANGED = ("keywords", "keywords demand", "keywords coverage", "keywords report", "record",
-             "drafts", "ab", "ab freeze", "ab run", "ab score", "panel", "panel freeze",
-             "panel run", "panel score")
+UNCHANGED = ("keywords", "keywords demand", "record",
+             "drafts")
+
+READER_HELP_CHANGES = {
+    "": ("check the plan and hash it with every file it names",
+         "check and hash the plan, its inputs and live reader programs"),
+    " freeze": ("Read the plan, check every file it names, and write the freeze file beside it. "
+                "Every\nplan problem is found here, and no reader runs.",
+                "Read the plan, check its inputs and write the freeze beside it. Record hashes "
+                "of live\nreader programs and absolute file arguments. A missing program gives "
+                "a warning."),
+    " run": ("starts nothing, until you add --live.",
+             "starts nothing, until you add --live.\n"
+             "Check recorded reader programs even for a preview, and again just before each "
+             "live read.\nA change during the run stops it and scores the reads already made."),
+    " score": ("Check the freeze and score the replies in the run folder again, into a new "
+               "result file.",
+               "Check the freeze and score the replies in the run folder again, into a new "
+               "result file.\nReport reader program hashes from the freeze without checking "
+               "the programs."),
+}
 
 
 def help_of(command):
@@ -123,6 +141,36 @@ class HelpLines(unittest.TestCase):
         for command in UNCHANGED:
             with self.subTest(command=command):
                 self.assertEqual(help_of(command), self.base[command])
+
+    def test_keywords_copy_arguments_add_pdf_help(self):
+        description = "UTF-8 text or .pdf copy files (PDFs require pdftotext)\n"
+        changes = {
+            "keywords coverage": ("\n  FILE\n", "\n  FILE          " + description),
+            "keywords report": ("\n  --copy FILE [FILE ...]\n",
+                                "\n  --copy FILE [FILE ...]\n" + " " * 24 + description),
+        }
+        for command, (before, after) in changes.items():
+            with self.subTest(command=command):
+                self.assertEqual(self.base[command].count(before), 1)
+                self.assertEqual(help_of(command), self.base[command].replace(before, after))
+
+    def test_reader_help_changes_only_for_reader_programs_and_check(self):
+        for tool in ("ab", "panel"):
+            for subcommand, (old, new) in READER_HELP_CHANGES.items():
+                command = tool + subcommand
+                with self.subTest(command=command):
+                    before = self.base[command]
+                    self.assertEqual(before.count(old), 1)
+                    expected = before.replace(old, new)
+                    if not subcommand:
+                        check_usage = ("usage: track-record %s check PLAN --name TEXT "
+                                       "[--name TEXT]... [--control-name TEXT] [--live]\n" % tool)
+                        expected = check_usage + expected.replace("usage:", "      ", 1)
+                        expected = expected.replace(
+                            "  freeze PLAN", "  check PLAN         scan for names and optionally "
+                            "probe the readers before freezing\n  freeze PLAN", 1)
+                        expected += "For check exit codes, see check --help.\n"
+                    self.assertEqual(help_of(command), expected)
 
     def test_s39_the_three_new_lines_are_there_and_the_three_old_are_gone(self):
         for command in ("barred", "tone", "claims"):

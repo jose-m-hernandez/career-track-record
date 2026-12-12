@@ -23,6 +23,9 @@ def run_reader_command(args, folder, timeout):
     A program that exits with a non-zero code is not an error here."""
     if not (isinstance(args, list) and args and all(isinstance(a, str) for a in args)):
         raise TypeError("the reader command must be a non-empty list of str")
+    # A subprocess selector may store its timeout in signed 32-bit milliseconds.
+    if timeout is not None and timeout > (2**31 - 1) // 1000:
+        raise ReaderCommandError("failed")
     try:
         done = subprocess.run(args, stdin=subprocess.DEVNULL, capture_output=True,
                               timeout=timeout, check=False, cwd=folder)
@@ -30,6 +33,6 @@ def run_reader_command(args, folder, timeout):
         raise ReaderCommandError("not found")
     except subprocess.TimeoutExpired:
         raise ReaderCommandError("timed out")
-    except (OSError, ValueError):
+    except (OSError, ValueError, OverflowError):
         raise ReaderCommandError("failed")
     return done

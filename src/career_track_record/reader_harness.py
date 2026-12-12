@@ -19,6 +19,7 @@ import re
 import shlex
 import shutil
 import sys
+import tempfile
 from fractions import Fraction
 
 from career_track_record import ab_reader_command, barred, pdf_text
@@ -55,6 +56,8 @@ QUOTED = r'"(.+)"'
 LINE_BREAK = re.compile(r"\r\n|\r|\n")
 _SPACES = re.compile(r"[ \t]+")
 _WHOLE = re.compile(r"-?[0-9]+\Z")
+_PROGRAM_LINE = re.compile(r"reader-program: ([A-Za-z0-9-]+) ([1-9][0-9]*) "
+                           r"([0-9a-fA-F]{64}|none)\Z")
 
 
 class Result(object):
@@ -403,7 +406,10 @@ def folder_of(plan_path):
 def sha256_file(path):
     try:
         with open(path, "rb") as handle:
-            return hashlib.sha256(handle.read()).hexdigest()
+            digest = hashlib.sha256()
+            for chunk in iter(lambda: handle.read(65536), b""):
+                digest.update(chunk)
+            return digest.hexdigest()
     except (OSError, ValueError):
         return None
 
@@ -497,14 +503,9 @@ def _freeze(plan_path, parse, inputs, prompt_digest, prompt_forms, record_lines,
         plan = parse(plan_path)
     except PlanError as exc:
         return Result(2, False, error="\n".join(exc.problems))
-    problems = []
     folder = folder_of(plan_path)
-    hashes = []
-    for label, path in inputs(plan, plan_path):
-        digest = sha256_file(path) if os.path.isfile(path) else None
-        if digest is None:
-            problems.append("missing input: %s" % show(label))
-        hashes.append((label, digest))
+    hashes = input_hashes(inputs(plan, plan_path))
+    problems = missing_inputs(hashes)
     prompt = getattr(plan, "prompt", None)
     if prompt is not None and dict(hashes).get(prompt) != file_prompt_digest:
         problems.append("changed while freezing: %s" % show(prompt))
@@ -521,36 +522,95 @@ def _freeze(plan_path, parse, inputs, prompt_digest, prompt_forms, record_lines,
     if problems:
         return Result(2, False, error="\n".join(problems))
     name = os.path.basename(plan_path) + FREEZE_SUFFIX
+    readers = plan.readers
+    commands = {reader.name: reader_arguments(reader) for reader in readers
+                if reader.kind == "live"}
+    programs = {name: reader_programs(args) for name, args in commands.items()}
     write_new(folder, os.path.join(folder, name),
               "".join("%s  %s\n" % (digest, label) for label, digest in hashes)
-              + "".join("%s\n" % line for line in record_lines))
+              + "".join("%s\n" % line for line in record_lines)
+              + "".join("reader-program: %s %d %s\n" % (reader, number, digest)
+                        for reader, words in programs.items()
+                        for number, digest in words.items()))
     return Result(0, True, text="freeze written: %s\n" % show(name),
-                  warnings=reader_warnings(getattr(plan, "readers", ())))
+                  warnings=reader_warnings(readers, commands, programs))
 
 
-def reader_warnings(readers):
-    """One warning line for each live reader whose program cannot be started: an absolute
-    path that is not an executable file, a bare name that is not on PATH, or an absolute
-    ``.py`` argument that is not a file. A warning only: the freeze is written either way
-    and nothing here reaches the freeze file."""
+def input_hashes(inputs):
+    return [(label, sha256_file(path) if os.path.isfile(path) else None)
+            for label, path in inputs]
+
+
+def missing_inputs(hashes):
+    return ["missing input: %s" % show(label) for label, digest in hashes if digest is None]
+
+
+def reader_arguments(reader):
+    """Resolve word 1 to the path used for hashing and launching, or to None."""
+    program, *arguments = shlex.split(reader.command)
+    if os.path.isabs(program):
+        # Keep the executable's spelling for readers that depend on argv[0].
+        path = program
+    else:
+        path = shutil.which(program)
+        # Preserve components such as a symlink followed by ".." from the PATH entry.
+        if path is not None and not os.path.isabs(path):
+            path = os.path.join(os.getcwd(), path)
+    return [path, *arguments]
+
+
+def reader_programs(args):
+    """Fingerprints keyed by the 1-based word positions in a live reader's command."""
+    program, *arguments = args
+    digest = sha256_file(program) if program is not None and os.path.isfile(program) else None
+    recorded = {1: digest or "none"}
+    for number, word in enumerate(arguments, 2):
+        if os.path.isabs(word) and os.path.isfile(word):
+            recorded[number] = sha256_file(word) or "none"
+    return recorded
+
+
+def program_changes(reader, programs, args=None):
+    """One refusal reason per changed word, in command order."""
+    frozen = programs.get(reader.name)
+    if reader.kind == "fake" or not frozen:
+        return []
+    current = reader_programs(reader_arguments(reader) if args is None else args)
+    return ["changed since the freeze: reader %s program (word %d)" % (reader.name, number)
+            for number in sorted(frozen.keys() | current.keys())
+            if frozen.get(number) != current.get(number)]
+
+
+def program_result_lines(readers, programs):
+    for reader in readers:
+        if reader.kind == "fake":
+            continue
+        words = programs.get(reader.name)
+        if not words:
+            yield "reader-program %s: not recorded" % reader.name
+            continue
+        for number, digest in sorted(words.items()):
+            description = "not found at freeze" if digest == "none" else "sha256 " + digest
+            yield "reader-program %s word %d: %s" % (reader.name, number, description)
+
+
+def reader_warnings(readers, commands, programs):
+    """Warn about unusable programs, missing scripts and unreadable file arguments."""
     lines = []
     for reader in readers:
         if reader.command == FAKE:
             continue
-        try:
-            words = shlex.split(reader.command)
-        except ValueError:
-            continue
-        if not words:
-            continue
+        words = shlex.split(reader.command)
         program, found = words[0], None
         if os.path.isabs(program):
             if not os.path.isfile(program):
                 found = "the program does not exist: %s" % show(program)
             elif not os.access(program, os.X_OK):
                 found = "the program is not executable: %s" % show(program)
-        elif "/" not in program and shutil.which(program) is None:
+        elif commands[reader.name][0] is None:
             found = "the program is not on PATH: %s" % show(program)
+        if found is None and programs[reader.name][1] == "none":
+            found = "the program cannot be read: %s" % show(program)
         if found is None:
             for word in words[1:]:
                 if os.path.isabs(word) and word.endswith(".py") and not os.path.isfile(word):
@@ -559,6 +619,11 @@ def reader_warnings(readers):
         if found is not None:
             lines.append("warning: reader %s: %s; a live run would fail on it\n"
                          % (reader.name, found))
+        for number, digest in programs[reader.name].items():
+            if number > 1 and digest == "none":
+                lines.append("warning: reader %s: word %d cannot be read: %s; "
+                             "a live run may fail on it\n"
+                             % (reader.name, number, show(words[number - 1])))
     return "".join(lines)
 
 
@@ -631,32 +696,54 @@ def replicate_problems(plan_path, plan, hashes, parse):
 
 def read_freeze(path):
     """The freeze file's (label, digest) pairs, in file order."""
-    entries = []
     with open(path, encoding="utf-8") as handle:
-        for line in handle.read().split("\n"):
-            if line and not line.startswith("#") and "  " in line:
-                digest, label = line.split("  ", 1)
-                entries.append((label, digest))
+        return _freeze_hashes(handle.read().split("\n"))
+
+
+def _freeze_hashes(lines):
+    entries = []
+    for line in lines:
+        if line and not line.startswith("#") and "  " in line:
+            digest, label = line.split("  ", 1)
+            entries.append((label, digest))
     return entries
+
+
+def _freeze_programs(lines):
+    programs = {}
+    for line in lines:
+        match = _PROGRAM_LINE.fullmatch(line)
+        if match is not None:
+            reader, word, digest = match.groups()
+            try:
+                number = int(word)
+            except ValueError:
+                continue
+            programs.setdefault(reader, {})[number] = digest.lower()
+    return programs
 
 
 def verify(plan_path, parse, inputs, prompt_digest, with_prompt, prompt_forms=()):
     """Check the freeze against the files. Returns (plan or None, problems, recorded hashes
-    by label, hash of the freeze file). The plan is parsed only when its own hash matches
-    the freeze, so a plan edited after the freeze is named and never read. Each of
-    ``prompt_forms`` (label, digest) is compared as the prompt is."""
+    by label, hash of the freeze file, recorded reader programs). The plan is parsed only
+    when its own hash matches the freeze, so an edited plan is named and never read. Each
+    of ``prompt_forms`` (label, digest) is compared as the prompt is."""
     folder = folder_of(plan_path)
     forms = dict(prompt_forms)
     freeze_path = plan_path + FREEZE_SUFFIX
     freeze_name = os.path.basename(freeze_path)
     if not os.path.isfile(freeze_path):
-        return None, ["no freeze file: %s" % show(freeze_name)], {}, None
+        return None, ["no freeze file: %s" % show(freeze_name)], {}, None, {}
     try:
-        entries = read_freeze(freeze_path)
+        with open(freeze_path, "rb") as handle:
+            data = handle.read()
+        lines = LINE_BREAK.split(data.decode("utf-8"))
     except (OSError, UnicodeDecodeError):
-        return None, ["cannot read the freeze file: %s" % show(freeze_name)], {}, None
+        return None, ["cannot read the freeze file: %s" % show(freeze_name)], {}, None, {}
+    entries = _freeze_hashes(lines)
     recorded = dict(entries)
-    freeze_hash = sha256_file(freeze_path)
+    freeze_hash = hashlib.sha256(data).hexdigest()
+    programs = _freeze_programs(lines)
     plan_label = os.path.basename(plan_path)
     problems = []
 
@@ -682,11 +769,11 @@ def verify(plan_path, parse, inputs, prompt_digest, with_prompt, prompt_forms=()
             problems.append("not covered by the freeze: %s" % show(plan_label))
         for label, digest in entries:
             compare(label, digest)
-        return None, problems, recorded, freeze_hash
+        return None, problems, recorded, freeze_hash, programs
     try:
         plan = parse(plan_path)
     except PlanError as exc:
-        return None, list(exc.problems), recorded, freeze_hash
+        return None, list(exc.problems), recorded, freeze_hash, programs
     expected = inputs(plan, plan_path)
     file_prompt = getattr(plan, "prompt", None)
     for label, _path in expected:
@@ -706,7 +793,7 @@ def verify(plan_path, parse, inputs, prompt_digest, with_prompt, prompt_forms=()
     for label in sorted(recorded):
         if label not in labels:
             problems.append("the freeze names a file the plan does not: %s" % show(label))
-    return plan, problems, recorded, freeze_hash
+    return plan, problems, recorded, freeze_hash, programs
 
 
 def run_folder_problems(folder):
@@ -838,19 +925,13 @@ def live_preview(readers, spend_ceiling, planned):
     return "".join("%s\n" % line for line in lines)
 
 
-def live_read(folder, reader, where, timeout):
+def live_read(folder, args, where, timeout):
     """Run one live read in its folder. Returns None for a read that gave a reply, else the
     reason it failed. A reader that has written REPLY.txt or STDERR.txt itself is a failed
     read: the tool writes neither file for it and leaves what the reader wrote as it is."""
-    try:
-        done = ab_reader_command.run_reader_command(shlex.split(reader.command), where,
-                                                    timeout)
-    except ab_reader_command.ReaderCommandError as exc:
-        return {"not found": "reader command not found",
-                "timed out": "timed out"}.get(exc.reason, "reader command could not run")
-    for name in (READ_REPLY, READ_STDERR):
-        if os.path.lexists(os.path.join(where, name)):
-            return "the reader wrote %s into its folder" % name
+    done, reason = _reader_reply(args, where, timeout)
+    if reason is not None:
+        return reason
     write_new(folder, os.path.join(where, READ_STDERR), done.stderr)
     if done.returncode != 0:
         return "exit status %d" % done.returncode
@@ -858,8 +939,269 @@ def live_read(folder, reader, where, timeout):
     return None
 
 
+def _reader_reply(args, where, timeout):
+    if args[0] is None:
+        return None, "reader command not found"
+    try:
+        done = ab_reader_command.run_reader_command(args, where, timeout)
+    except ab_reader_command.ReaderCommandError as exc:
+        return None, {"not found": "reader command not found",
+                      "timed out": "timed out"}.get(exc.reason, "reader command could not run")
+    for name in (READ_REPLY, READ_STDERR):
+        if os.path.lexists(os.path.join(where, name)):
+            return None, "the reader wrote %s into its folder" % name
+    return done, None
+
+
+# ------------------------------------------------------------------ pre-freeze reader check
+
+CHECK_PROMPT = """Do you already know anything about the person named below? Use only what
+you knew before reading this. Do not search. Answer on standard output only.
+If you know nothing about this person, write exactly: KNOWS: nothing
+Otherwise write KNOWS: and then what you know.
+
+Name: %s
+"""
+
+_CHECK_DISCLOSURE = "Live probes send the supplied names to each reader's provider.\n"
+
+
+def _name_count(needle, text):
+    """Count whole-word occurrences in the same folded text used by ``parse``."""
+    count = 0
+    start = 0
+    while True:
+        at = text.find(needle, start)
+        if at < 0:
+            return count
+        end = at + len(needle)
+        if ((at == 0 or barred._is_boundary(text[at - 1]))
+                and (end == len(text) or barred._is_boundary(text[end]))):
+            count += 1
+            start = end
+        else:
+            start = at + 1
+
+
+def check_input_text(folder, label, read=read_text):
+    """Read a scan input with the same regular-file requirement as freeze."""
+    path = os.path.join(folder, label)
+    if not os.path.isfile(path):
+        raise RunFolderError("read", label, "missing or not a regular file")
+    try:
+        return read(path)
+    except Unreadable as exc:
+        raise RunFolderError("read", label, str(exc))
+
+
+def _probe(args, name, placeholder_files, timeout, temp_parent):
+    """Return the failure reason and whether the reply said exactly 'nothing'."""
+    if temp_parent is None:
+        return "could not use the probe folder", None
+    try:
+        with tempfile.TemporaryDirectory(prefix="track-record-check-", dir=temp_parent) as where:
+            write_new(where, os.path.join(where, READ_PROMPT), CHECK_PROMPT % name)
+            for label in placeholder_files:
+                write_new(where, os.path.join(where, label), "(not used in this check)\n")
+            done, reason = _reader_reply(args, where, timeout)
+            if reason is not None:
+                return reason, None
+            if done.returncode != 0:
+                return "exit status %d" % done.returncode, None
+            fields, _, _ = split_fields(done.stdout.decode("utf-8", errors="replace"),
+                                        ("KNOWS",))
+            knows = fields.get("KNOWS")
+            return None, None if knows is None else knows == "nothing"
+    except (OSError, RunFolderError):
+        return "could not use the probe folder", None
+
+
+def _probe_state(reader, args, names, control_name, placeholder_files, timeout, temp_parent):
+    questions = names if control_name is None else (*names, control_name)
+    probes = [_probe(args, name, placeholder_files, timeout, temp_parent) for name in questions]
+    for reason, _ in probes:
+        if reason is not None:
+            return "not available: " + reason, True
+    answers = [answer for _, answer in probes]
+    if None in answers:
+        return "unreadable reply", True
+    known = [str(i) for i, nothing in enumerate(answers[:len(names)], 1) if not nothing]
+    if known:
+        state = "knows name " + ", ".join(known)
+        if reader.not_blind:
+            return state + " (already marked not-blind)", False
+        return state, True
+    if control_name is not None and answers[-1]:
+        return "control failed", True
+    return "said nothing", False
+
+
+def _probe_parent(plan_path):
+    # gettempdir() writes a test file when its cache is empty. Use its candidate order
+    # without that write, then give TemporaryDirectory the verified absolute directory.
+    candidates = ([os.fsdecode(tempfile.tempdir)] if tempfile.tempdir is not None
+                  else tempfile._candidate_tempdir_list())
+    folder = os.path.normcase(os.path.realpath(folder_of(plan_path)))
+    for candidate in candidates:
+        parent = os.path.realpath(candidate)
+        if not os.path.isdir(parent) or not os.access(parent, os.W_OK | os.X_OK):
+            continue
+        try:
+            inside = os.path.commonpath([folder, os.path.normcase(parent)]) == folder
+        except ValueError:  # Windows paths on different drives
+            inside = False
+        if inside:
+            raise PlanError(["temporary directory is inside the plan folder"])
+        return parent
+    return None
+
+
+def _file_identity(path):
+    try:
+        info = os.stat(path)
+    except (OSError, ValueError):
+        return None
+    return info.st_dev, info.st_ino
+
+
+def _probe_input_word(reader, args, input_ids, temp_parent):
+    """Return the position of the first word that names an input."""
+    # Relative arguments can name an input from the caller or from the probe's cwd.
+    probe_folder = None if temp_parent is None else os.path.join(temp_parent, "track-record-check-")
+    for number, word in enumerate(shlex.split(reader.command), 1):
+        values = [word]
+        if word.startswith("-") and "=" in word:
+            values.append(word.partition("=")[2])
+        if number == 1 and args[0] is not None:
+            values.append(args[0])
+        for value in values:
+            if not value or "\0" in value:
+                continue
+            candidates = [value]
+            if probe_folder is not None and not os.path.isabs(value):
+                candidates.append(os.path.realpath(os.path.join(probe_folder, value)))
+            if any(_file_identity(path) in input_ids for path in candidates):
+                return number
+    return None
+
+
+def _private_check_text(names, control_name):
+    """Build a redactor for dynamic diagnostics and labels printed by check."""
+    supplied = names if control_name is None else (*names, control_name)
+    forms = {form for name in supplied for form in (name, show(name))}
+    pattern = re.compile("|".join(re.escape(form) for form in sorted(forms, key=len, reverse=True)),
+                         re.IGNORECASE)
+    return lambda text: pattern.sub("[name withheld]", text)
+
+
+def check(plan_path, names, control_name, live, emit, disclose, parse, scan_inputs,
+          placeholder_files, inputs, freeze_problems):
+    """Scan plan inputs and optionally probe live readers, without freezing or writing results."""
+    if not names:
+        return Result(2, False, error="check needs at least one --name")
+    needles = [barred.prepare(name) for name in names]
+    if not all(needles) or (control_name is not None and not barred.prepare(control_name)):
+        return Result(2, False, error="a name is empty")
+    redact = _private_check_text(names, control_name)
+    try:
+        plan = parse(plan_path)
+        sources = [(label, barred.prepare(text), finding)
+                   for label, text, finding in scan_inputs(plan_path, plan)]
+        items = inputs(plan, plan_path)
+        hashes = input_hashes(items)
+        problems = missing_inputs(hashes)
+        if not problems:
+            file_prompt_digest = dict(hashes).get(plan.prompt)
+            problems = freeze_problems(plan_path, plan, file_prompt_digest)
+            if plan.replicate_of is not None:
+                problems += replicate_problems(plan_path, plan, hashes, parse)
+        if problems:
+            raise PlanError(problems)
+    except PlanError as exc:
+        return Result(2, False, error=redact("\n".join(exc.problems)))
+    except RunFolderError as exc:
+        # The field containing a filename has the same exception as scan labels.
+        line = "cannot %s %s: %s" % (exc.action, show(exc.name), redact(show(exc.reason)))
+        return Result(2, False, error=line)
+
+    live_readers = [reader for reader in plan.readers if reader.kind == "live"]
+    per_reader = len(names) + (control_name is not None)
+    spend = per_reader * sum(reader.cost for reader in live_readers)
+    ceiling = plan.spend_ceiling
+    over_ceiling = ceiling is not None and spend > ceiling
+    probed = bool(live_readers and live and not over_ceiling)
+    if probed:
+        try:
+            temp_parent = _probe_parent(plan_path)
+        except PlanError as exc:
+            return Result(2, False, error=redact("\n".join(exc.problems)))
+        references = (plan.amends, plan.replicate_of, plan.extends,
+                      getattr(plan, "calibration", None), *getattr(plan, "aa_pool", ()))
+        folder = folder_of(plan_path)
+        paths = [path for _, path in items]
+        paths.extend(os.path.join(folder, ref[:-len(FREEZE_SUFFIX)])
+                     for ref in references if ref is not None)
+        if getattr(plan, "series", None) is not None:
+            paths.append(os.path.join(folder, plan.series))
+        input_ids = {_file_identity(path) for path in paths}
+        input_ids.discard(None)
+        commands = {reader.name: reader_arguments(reader) for reader in live_readers}
+        for reader in live_readers:
+            word = _probe_input_word(reader, commands[reader.name], input_ids, temp_parent)
+            if word is not None:
+                return Result(2, False, error="reader %s: command word %d names a plan input"
+                              % (redact(reader.name), word))
+
+    findings = []
+    for i, needle in enumerate(needles, 1):
+        for label, text, finding in sources:
+            count = _name_count(needle, text)
+            emit("name %d in %s: %d\n" % (i, show(label), count))
+            if count and finding:
+                findings.append("finding: name %d is in %s\n" % (i, show(label)))
+    emit("".join(findings))
+
+    if live_readers and not live:
+        emit(_CHECK_DISCLOSURE)
+        with unlimited_int_digits():
+            emit("planned probes: %d\n" % (per_reader * len(live_readers)))
+            emit("estimated spend: %d (the sum of the planned probes' declared costs; "
+                 "the tool cannot see real spend)\n" % spend)
+            emit("spend ceiling: %s\n" % ("none" if ceiling is None else ceiling))
+    if over_ceiling and live:
+        return Result(2, False, error="planned probes exceed the spend ceiling")
+
+    if probed:
+        try:
+            disclose(_CHECK_DISCLOSURE)
+        except OSError:
+            return Result(2, False, error="cannot write the live probe disclosure")
+    said_nothing = with_findings = 0
+    for reader in plan.readers:
+        if reader.kind == "fake":
+            state, finding = "fake, not probed", False
+        elif not live:
+            state, finding = "not probed (add --live)", False
+        else:
+            state, finding = _probe_state(reader, commands[reader.name], names, control_name,
+                                          placeholder_files, plan.read_timeout, temp_parent)
+        emit("reader %s: %s\n" % (redact(reader.name), state))
+        said_nothing += state == "said nothing"
+        with_findings += finding
+    if probed and control_name is None:
+        emit("control: none given; a reader that always answers nothing would pass\n")
+    emit('check: readers %d, said nothing %d, with findings %d. '
+         '"said nothing" does not show that a reader is blind.\n' %
+         (len(plan.readers), said_nothing, with_findings))
+    if over_ceiling:
+        return Result(2, False, error="planned probes exceed the spend ceiling")
+    if live_readers and not live:
+        return Result(2, False, error="live readers were not probed (add --live)")
+    return Result(int(bool(findings or with_findings)), True)
+
+
 def run_reads(folder, planned, readers, spend_ceiling, read_timeout, key_text, prepare,
-              fake_reply):
+              fake_reply, programs):
     """Write the key, then run every planned read in order, and always write the run log.
 
     Each read has ``arm``, ``number``, ``reader`` and ``id``. ``prepare(where, read)`` writes
@@ -891,7 +1233,15 @@ def run_reads(folder, planned, readers, spend_ceiling, read_timeout, key_text, p
             if reader.kind == "fake":
                 write_new(folder, os.path.join(where, READ_REPLY), fake_reply(read))
             else:
-                reason = live_read(folder, reader, where, read_timeout)
+                if programs.get(reader.name):
+                    args = reader_arguments(reader)
+                    changes = program_changes(reader, programs, args)
+                    if changes:
+                        stopped = changes[0]
+                        break
+                else:
+                    args = shlex.split(reader.command)
+                reason = live_read(folder, args, where, read_timeout)
                 if reason is not None:
                     failures.append((read.id, reason))
             spent += costs[read.reader]
@@ -1007,11 +1357,10 @@ def key_problems(folder, width):
 def score(plan_path, parse, inputs, prompt_digest, key_width, score_and_write,
           prompt_forms=()):
     """Score the replies in the run folder again, against the frozen plan: the checks every
-    ``score`` subcommand makes, then ``score_and_write(plan, recorded, freeze_hash)``."""
+    ``score`` subcommand makes, then calls the command's scorer with the frozen records."""
     try:
-        plan, problems, recorded, freeze_hash = verify(plan_path, parse, inputs,
-                                                       prompt_digest, with_prompt=False,
-                                                       prompt_forms=prompt_forms)
+        plan, problems, recorded, freeze_hash, programs = verify(
+            plan_path, parse, inputs, prompt_digest, with_prompt=False, prompt_forms=prompt_forms)
         folder = folder_of(plan_path)
         if plan is not None and not problems:
             for name in (KEY_FILE, RUN_LOG):
@@ -1021,7 +1370,7 @@ def score(plan_path, parse, inputs, prompt_digest, key_width, score_and_write,
             problems += key_problems(folder, key_width)
         if problems:
             return Result(2, False, error="\n".join(problems))
-        return score_and_write(plan, recorded, freeze_hash)
+        return score_and_write(plan, recorded, freeze_hash, programs)
     except RunFolderError as exc:
         return Result(2, False, error=exc.line)
 

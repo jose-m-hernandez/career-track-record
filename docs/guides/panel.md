@@ -31,13 +31,18 @@ fake-reader:
 
 Each reader reads the version three times per lens and each anchor twice, unless the plan says otherwise. A rule names its lens, or `overall` for every counted lens, and tests scores or flagged fields: a field such as `DOUBTS` is flagged when the reader wrote anything there but `none`. The reader sees the posting, the lens and one document, and nothing says whether that document is an anchor or your version.
 
-The tool has the same three subcommands as `ab`:
+The tool has the same four subcommands as `ab`:
 
+    track-record panel check plan.txt --name "Robin Example" [--control-name "A Public Person"] [--live]
     track-record panel freeze plan.txt
     track-record panel run plan.txt [--live]
     track-record panel score plan.txt
 
 The `--live` rule, the spend ceiling, the `fake` reader and the exit codes are those of `ab`, and `run` and `score` also exit 2 for a plan frozen under an earlier revision. The spec is signed (revision 4). How far to trust a score: [scoring](scoring.md). Spec: [docs/specs/reader-panel.md](../specs/reader-panel.md).
+
+`check` follows the same [pre-freeze reader check as A/B](ab.md#check-readers-before-freezing). The panel scans its posting, version, both anchors, every lens and each built-in prompt form the lenses use. Hits in the version or either anchor are reported as counts. Hits in the posting, a lens or a built-in prompt are findings. Each live probe gets `PROMPT.txt` with the name and placeholder `POSTING.txt`, `LENS.txt` and `DOCUMENT.txt` files.
+
+The panel uses the same [reader program checks as A/B](ab.md#what-the-freeze-records-for-a-live-reader). With `reader-2 | /opt/example/my-reader.sh --model small | cost 3`, the freeze records word 1 beside `revision: 4`. Fields such as `cost` and `reader-group` are outside the command. A changed program stops a preview or live run with exit 2. If it changes between live reads, the result includes the reads already made. Both `run` and `score` print the frozen program records after all prompt hashes, including criteria prompt hashes.
 
 ## Five lenses and a confirming pass
 
