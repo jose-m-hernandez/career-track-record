@@ -129,6 +129,35 @@ def pdftotext_call_problems(source):
     return []
 
 
+PDFTOTEXT_ARGUMENTS = "['pdftotext', path, '-', *(['-layout'] if layout else [])]"
+PDFTOTEXT_KEYWORDS = {
+    "stdin": "subprocess.DEVNULL if data is None else None",
+    "input": "data",
+    "capture_output": "True",
+    "timeout": "timeout",
+    "check": "False",
+}
+
+
+def pdftotext_shape_problems(source):
+    """Empty only when the one pdftotext call has exactly the pinned argument list and exactly
+    the pinned keywords, each with its exact value. A changed flag, a changed input= value or
+    an added keyword is a problem."""
+    found = pdftotext_call_problems(source)
+    if found:
+        return found
+    call = subprocess_calls(source)[0]
+    problems = []
+    if len(call.args) != 1:
+        problems.append("%d positional arguments to run" % len(call.args))
+    elif ast.unparse(call.args[0]) != PDFTOTEXT_ARGUMENTS:
+        problems.append("argument list is %s" % ast.unparse(call.args[0]))
+    got = {k.arg: ast.unparse(k.value) for k in call.keywords}
+    if got != PDFTOTEXT_KEYWORDS:
+        problems.append("keywords are %s" % sorted(got.items()))
+    return problems
+
+
 GIT_ENV_FUNCTION = "scrubbed_environment"
 
 
@@ -307,6 +336,27 @@ class NoNetworkCase(unittest.TestCase):
 
     def test_pdf_text_makes_exactly_one_pdftotext_call(self):
         self.assertEqual(pdftotext_call_problems(pdf_text_source()), [])
+
+    def test_pdftotext_call_has_the_pinned_shape(self):
+        self.assertEqual(pdftotext_shape_problems(pdf_text_source()), [])
+
+    def test_a_changed_pdftotext_flag_fails_the_shape_pin(self):
+        source = pdf_text_source()
+        self.assertIn('"-layout"', source)
+        planted = source.replace('"-layout"', '"-nopgbrk"', 1)
+        self.assertNotEqual(pdftotext_shape_problems(planted), [])
+
+    def test_a_changed_keyword_value_fails_the_shape_pin(self):
+        source = pdf_text_source()
+        for old, new in (("input=data,", "input=None,"),
+                         ("capture_output=True,", "capture_output=False,"),
+                         ("timeout=timeout,", "timeout=None,"),
+                         ("check=False)", "check=True)"),
+                         ("check=False)", "check=False, text=True)")):
+            with self.subTest(new):
+                self.assertIn(old, source)
+                planted = source.replace(old, new, 1)
+                self.assertNotEqual(pdftotext_shape_problems(planted), [])
 
     def test_a_second_subprocess_call_is_caught(self):
         extra = pdf_text_source() + '\nsubprocess.run(["pdftotext", "x", "-"])\n'
