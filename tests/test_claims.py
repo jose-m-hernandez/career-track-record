@@ -36,7 +36,8 @@ L1 = (
 
 HELP = (
     "usage: track-record claims --list FILE --control TEXT [--control TEXT]...\n"
-    "    [--stale-check] [--check-sources] [--require-local-sources] FILE...\n"
+    "    [--stale-check] [--check-sources] [--require-local-sources]\n"
+    "    [--require-approval-record] FILE...\n"
     "\n"
     "Fail on any sentence your claims list has not approved.\n"
     "\n"
@@ -48,13 +49,18 @@ HELP = (
     "  --require-local-sources\n"
     "                   like --check-sources, and fail an approved quote it could not check\n"
     "                   or an approved entry with no source\n"
+    "  --require-approval-record\n"
+    "                   fail an approved entry with no approval record, or with its approval "
+    "withdrawn\n"
     "  -h, --help       show this summary and exit\n"
     "\n"
     "exit: 0 every sentence approved, 1 a sentence not approved, "
     "2 a DEAD file or cannot run;\n"
     "    with --check-sources, also 1 a quote not found, 2 a source that cannot be read;\n"
     "    with --require-local-sources, also 1 an approved quote unverified\n"
-    "        or an approved entry with no source\n"
+    "        or an approved entry with no source;\n"
+    "    with --require-approval-record, also 1 an approved entry with no approval record\n"
+    "        or withdrawn\n"
 )
 
 SIX = "Led a team of six engineers at Example Corp."

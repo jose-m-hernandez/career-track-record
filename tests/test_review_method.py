@@ -11,7 +11,9 @@ import io
 import os
 import re
 import sys
+import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
@@ -331,6 +333,20 @@ class ReviewMethodTest(unittest.TestCase):
 
     def test_r2_the_file_as_shipped_has_no_problem(self):
         self.assertEqual(all_problems(self.text), [])
+
+    def test_ready_reads_the_documented_checks(self):
+        with tempfile.TemporaryDirectory() as folder:
+            sheet = os.path.join(folder, "sheet.md")
+            with open(sheet, "w", encoding="utf-8") as handle:
+                handle.write(example_sheet(self.text) + "\n")
+            out, err = io.StringIO(), io.StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                code = cli.main(["ready", sheet], environ={"CTR_CONFIG_DIR": folder})
+        self.assertEqual(err.getvalue(), "")
+        self.assertNotIn("no result line", out.getvalue())
+        self.assertIn("FAIL  form questions: the value is empty or a placeholder",
+                      out.getvalue().splitlines())
+        self.assertEqual(code, 1)
 
     def test_the_tables_are_read_from_the_command_line(self):
         table = tables()

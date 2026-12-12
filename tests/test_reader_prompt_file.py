@@ -9,6 +9,8 @@ from unittest.mock import patch
 
 from tests import test_ab, test_ab_rev5_series, test_panel
 
+from career_track_record import reader_harness
+
 
 AB_PROMPT = "READ: none\r\nSCORE-A: 4\r\nSCORE-B: 5\r\nPREFER: TIE\r\nRésumé"
 PANEL_PROMPT = "READ: none\r\nSCORE: 7\r\nRésumé"
@@ -156,9 +158,16 @@ class PromptFileCase(unittest.TestCase):
                 link = os.path.join("..", Path(first.folder).name, "plan.txt.freeze")
                 options = dict(options, **{key: [link] if key == "aa_pool" else link})
                 name = "inputs/review.txt" if key == "replicate_of" else "inputs/renamed.txt"
-                followed, _path = self.setup_plan(
+                followed, prompt_path = self.setup_plan(
                     setup, data if match else data + b"\n", name=name, **options)
-                result = followed.freeze()
+                with patch.object(reader_harness, "sha256_file",
+                                  wraps=reader_harness.sha256_file) as hash_file:
+                    result = followed.freeze()
+                prompt_hashes = [call for call in hash_file.call_args_list
+                                 if Path(call.args[0]) == prompt_path]
+                expected_hashes = 1 if match or key == "replicate_of" else 0
+                self.assertTrue(len(prompt_hashes) == expected_hashes,
+                                "freeze must not rehash the prompt for compatibility")
                 if match:
                     self.assertTrue(result.exit_code == 0, "matching prompt hashes must freeze")
                 else:

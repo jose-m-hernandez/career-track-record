@@ -12,7 +12,7 @@ from career_track_record import config, record_folder
 from career_track_record.barred import printed_path
 
 LAYOUT = (
-    ("sources", "old résumés, letters and notes you collect here; no command looks here yet"),
+    ("sources", "old résumés, letters and notes you collect here; approve reads them"),
     ("postings", "saved job postings; keywords looks here"),
     ("drafts", "your own document versions, kept here if you like; no command looks here yet"),
     ("plans", "frozen plans for ab and panel, kept here if you like; no command looks here "

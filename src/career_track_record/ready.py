@@ -100,7 +100,7 @@ def _read_names(path):
 
 def _read_sheet(path):
     """(the result lines of every ``## Checks`` section, the names of the Resume and Attachment
-    lines outside them), each in order."""
+    lines outside them, the captured sheet bytes)."""
     data = _read_bytes(path)
     if data is None:
         raise _Cannot("ready: cannot read the sheet: %s" % printed_path(path))
@@ -125,7 +125,7 @@ def _read_sheet(path):
                 entries.append(Entry(name, name.casefold(), value.strip()))
             elif name.casefold() in FILE_NAMES:
                 outside.append(name)
-    return entries, outside
+    return entries, outside, data
 
 
 def _wholly_inside(value, opening, closing):
@@ -176,7 +176,7 @@ def _sums_agree(label, folder, name, digest):
     return listed
 
 
-def _file_problems(label, path):
+def _file_problems(label, path, captured):
     """The problems of one existing regular file."""
     problems = []
     real = os.path.realpath(path)
@@ -188,7 +188,9 @@ def _file_problems(label, path):
               (os.path.dirname(real), os.path.basename(real))]
     if not any(held(os.path.join(folder, SUMS_FILE)) for folder, _name in places):
         return problems
-    data = _read_bytes(path)
+    if path not in captured:
+        captured[path] = _read_bytes(path)
+    data = captured[path]
     if data is None:
         raise _Cannot("ready: cannot read the %s file" % label)
     digest = hashlib.sha256(data).hexdigest()
@@ -201,7 +203,8 @@ def _file_problems(label, path):
 def _judge(sheet, names, list_path, controls):
     """(exit code, standard output)."""
     required = _read_names(names)
-    entries, outside = _read_sheet(sheet)
+    entries, outside, data = _read_sheet(sheet)
+    captured = {sheet: data}
     counts = collections.OrderedDict()
     for entry in entries:
         counts.setdefault(entry.key, [entry.name, 0])[1] += 1
@@ -229,7 +232,7 @@ def _judge(sheet, names, list_path, controls):
                 problems.append("%s: not an existing regular file" % shown)
                 continue
             files.append(path)
-            problems += _file_problems(shown, path)
+            problems += _file_problems(shown, path, captured)
         elif skip is not None:
             reason = (skip.group("reason") or "").strip()
             if is_placeholder(reason):
@@ -251,8 +254,11 @@ def _judge(sheet, names, list_path, controls):
         barred_text = "barred: not run (no list configured)\n"
         unchecked = _UNCHECKED
     else:
+        for path in files:
+            if path not in captured:
+                captured[path] = _read_bytes(path)
         result = barred.run(list_path=list_path, files=[sheet] + files, controls=controls,
-                            min_chars=1)
+                            min_chars=1, captured=captured, require_regular_list=True)
         if not result.ran:
             raise _Cannot(result.error[len("cannot run: "):])
         if result.exit_code not in (0, 1):

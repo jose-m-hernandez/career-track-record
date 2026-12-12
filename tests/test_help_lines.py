@@ -29,12 +29,30 @@ NEW = {
     "claims": "  --list FILE      the claims list (required unless claims-list.txt is in your "
               "record folder)\n",
 }
+# What claims.md revision 5 added to claims' help after the base was captured, as
+# (base text, text now). The base file stays as captured.
+ADDED = {
+    "claims": (
+        ("[--require-local-sources] FILE...\n",
+         "[--require-local-sources]\n    [--require-approval-record] FILE...\n"),
+        ("  -h, --help       show",
+         "  --require-approval-record\n"
+         "                   fail an approved entry with no approval record, or with its "
+         "approval withdrawn\n"
+         "  -h, --help       show"),
+        ("unverified\n        or an approved entry with no source\n",
+         "unverified\n        or an approved entry with no source;\n"
+         "    with --require-approval-record, also 1 an approved entry with no approval record\n"
+         "        or withdrawn\n"),
+    ),
+}
 _TOP_HEAD = "usage: track-record [-h] [--version] command ...\n\npositional arguments:\n  command\n"
 _TOP_ROWS = (
     ("keywords", "scan saved job postings for terms"),
     ("barred", "report wording from your own barred list"),
     ("tone", "flag hype, hedges and filler in your copy"),
     ("ab", "compare two versions of your copy with test readers"),
+    ("approve", "approve or refuse proposed claims"),
     ("claims", "fail on sentences your claims list hasn't approved"),
     ("panel", "read one version blind through named lenses"),
     ("record", "check your record's tables against rules you declare"),
@@ -115,14 +133,18 @@ class HelpLines(unittest.TestCase):
                 self.assertIn(OLD[command], self.base[command])
 
     def test_s39_the_three_commands_change_only_that_one_line(self):
+        """Claims also carries the additions listed in ADDED, each at exactly one place."""
         for command in ("barred", "tone", "claims"):
             with self.subTest(command=command):
-                self.assertEqual(help_of(command),
-                                 self.base[command].replace(OLD[command], NEW[command]))
+                expected = self.base[command].replace(OLD[command], NEW[command])
+                for before, after in ADDED.get(command, ()):
+                    self.assertEqual(expected.count(before), 1)
+                    expected = expected.replace(before, after)
+                self.assertEqual(help_of(command), expected)
 
     def test_s39_the_top_level_help_adds_setup_parse_and_wrapped_compounds_and_nothing_else(self):
-        """Four lines are added to the eight of the base: setup, then (above it) ready, then
-        parse, then wrapped-compounds. The name wrapped-compounds is longer than any other,
+        """Four lines are added after the eight of the base: setup, then (above it) ready, then
+        parse, then wrapped-compounds; approve stands above claims. The name wrapped-compounds is longer than any other,
         so argparse widens the description column of every line and, on 3.9, wraps its own
         line: the spaces change, the words do not. The exact text is pinned per interpreter in TOP_HELP, and the
         words alone (spaces collapsed) must be the base's words with the new entries."""
@@ -138,6 +160,9 @@ class HelpLines(unittest.TestCase):
         absence = "    absence   " + _ABSENCE + "\n"
         expected_words = before.replace(eight[-2] + "\n", eight[-2] + "\n" + absence)
         expected_words = expected_words.replace(eight[-1] + "\n", eight[-1] + "\n" + added)
+        claims_line = [line for line in eight if line.startswith("    claims ")][0]
+        expected_words = expected_words.replace(
+            claims_line, "    approve   approve or refuse proposed claims\n" + claims_line)
         # The top-level --version flag adds one usage word and one option line.
         expected_words = (expected_words.replace("[-h] command", "[-h] [--version] command")
                           + "  --version  show program's version number and exit\n")

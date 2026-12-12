@@ -10,7 +10,7 @@ The tool has no terms of its own and chooses none, so whoever writes the table c
     track-record keywords coverage --terms terms.tsv resume.md
     track-record keywords report   --postings postings/ --terms terms.tsv --copy resume.md
 
-It reports gaps and never rewrites your copy or sets a keyword-score target. A `chosen` term is labelled as yours in the report, and the scan never suggests dropping or replacing one your copy uses. Spec: [docs/specs/keyword-scan.md](../specs/keyword-scan.md). If your copy comes from a PDF, run [wrapped-compounds](wrapped-compounds.md) first: a word split at its hyphen can read as `crossfunctional` there and show as a gap.
+It reports gaps and never rewrites your copy or sets a keyword-score target. It ends with the patterns it searched for each family, so a wrong pattern can be told from a real gap. A `chosen` term is labelled as yours in the report, and the scan never suggests dropping or replacing one your copy uses. Spec: [docs/specs/keyword-scan.md](../specs/keyword-scan.md). If your copy comes from a PDF, run [wrapped-compounds](wrapped-compounds.md) first: a word split at its hyphen can read as `crossfunctional` there and show as a gap. A PDF copy file is refused (exit 2) and not read, so give it the text instead, for example the output of `pdftotext FILE -`.
 
 ## A worked example
 
@@ -61,4 +61,4 @@ A posting with neither a header nor a sidecar is refused, and the error says so.
     track-record keywords coverage --terms examples/keywords/terms.tsv examples/keywords/resume.txt
     track-record keywords report   --postings examples/keywords/postings --terms examples/keywords/terms.tsv --copy examples/keywords/resume.txt
 
-Each exits 0. The report ends with `Keywords: reply-templates (100% of postings, 0 in copy)`: both postings ask for reply templates and the copy never says so.
+Each exits 0. The report's summary line is `Keywords: reply-templates (100% of postings, 0 in copy)`: both postings ask for reply templates and the copy never says so.

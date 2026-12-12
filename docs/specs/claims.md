@@ -2,7 +2,7 @@
 
 Status: accepted.
 Date: 2026-12-11.
-Revision: 4. The signed spec (sha256 2bf488738fc0aaa18836905498feedb6ff079535e4c585f3e5be48162ad91a6a) is reproduced below verbatim. The maintainer signed it on 2026-12-10. It is revision 3's signed text (sha256 501ba425adf6270ac0578ab7ff625a87ff2dce6115cf7cd96f1842aa13b54837) with the changes its own Revision line lists. On 2026-12-10 the maintainer also signed the addition of `--control "build"` to row 9.51; the previous signed hash of revision 4 was 718bcc7be098ed39c85c6b501f69010cfac5ff3efb6eace873de4ac0826ce2b7. The whole of this file before this revision has sha256 8cf1bbc15a4b68501538fb27fe2e270819fb87ff11b97b879a7f6069cdf24691. The build readings of revision 1 follow the signed spec and still apply.
+Revision: 5. The signed spec (sha256 2bf488738fc0aaa18836905498feedb6ff079535e4c585f3e5be48162ad91a6a) is reproduced below verbatim. The maintainer signed it on 2026-12-10. It is revision 3's signed text (sha256 501ba425adf6270ac0578ab7ff625a87ff2dce6115cf7cd96f1842aa13b54837) with the changes its own Revision line lists. On 2026-12-10 the maintainer also signed the addition of `--control "build"` to row 9.51; the previous signed hash of revision 4 was 718bcc7be098ed39c85c6b501f69010cfac5ff3efb6eace873de4ac0826ce2b7. The whole of this file before this revision has sha256 8cf1bbc15a4b68501538fb27fe2e270819fb87ff11b97b879a7f6069cdf24691. The build readings of revision 1 follow the signed spec and still apply.
 
 ## Signed spec
 
@@ -364,3 +364,81 @@ Revision 1 edits no sentence of the signed spec. It reads points of sections 4 t
 9. **The PDF wrap limit is the claim gate's own (2026-11-05).** Section 3.2 reads a PDF in `pdftotext`'s default mode "as barred.md section 3.2 says, with the same known limit for wraps inside a page". Since barred.md revision 7 the barred check reads each PDF a second time with `-layout` and finds a hyphenated entry wrapped inside a page; the claim gate keeps the default read, and so keeps that limit, though the barred check no longer has it.
 10. **Section 10's cli.md revision number (2026-11-19).** The signed section 10 says "cli.md revision 7 notes `--require-local-sources`". cli.md's revision 7 added `<cli> drafts`; the revision that carries this note is the next one after the one in the tree when this spec is built, which is revision 11. The signed text is not edited. cli.md's Revision line names revision 11, and its section 2 and section 5 sentences are the ones section 10 gives.
 11. **The `--list` help line (2026-11-20).** Section 3.4 gives the line `  --list FILE      the claims list (required)`. Since 0.11.0, when `track-record setup` added record-folder defaults, the command has printed `  --list FILE      the claims list (required unless claims-list.txt is in your record folder)`, and that is the line it prints. The signed text is not edited: the summary is section 3.4's text with that one line changed, byte for byte.
+
+## Revision 5 (signed 2026-12-11)
+
+The maintainer signed this section on 2026-12-11: sha256 3bd20da0c13045cbe9b6ff1dc07431cfc0b9a0563363c916295b90bccf12d8f9 of this file with the heading reading `## Revision 5 (draft, not signed)` and this paragraph absent.
+
+This draft adds `--require-approval-record`, an opt-in flag, so that an approved entry counts only when `approvals.tsv` holds a matching approval row (approve.md, revision 1). Nothing above is edited. The `Revision:` header stays at 4 until the owner signs this section. Where this section and sections 3 to 9 disagree once it is signed, this section governs the flag only.
+
+**R5.1 The option.** Section 3.0 gains one row:
+
+| Option | Meaning |
+|---|---|
+| `--require-approval-record` | Also fail an `approved` entry that has no matching row with the decision `approved` or `withdrawn` in `approvals.tsv` beside the list, or whose last such row is `withdrawn` (R5.4). Repeating it changes nothing. Without it, `approvals.tsv` is not read at all. |
+
+**R5.2 The help summary.** Section 3.4's text changes only as below. The `--list` line is the one build reading 11 gives. The wording of the new lines is as R5.3 gives it.
+
+```text
+usage: track-record claims --list FILE --control TEXT [--control TEXT]...
+    [--stale-check] [--check-sources] [--require-local-sources]
+    [--require-approval-record] FILE...
+
+Fail on any sentence your claims list has not approved.
+
+  --list FILE      the claims list (required unless claims-list.txt is in your record folder)
+  --control TEXT   a string each file must hold (repeatable, any one counts)
+  --stale-check    also report approved entries no file uses
+  --check-sources  also check each quote against the source file it cites
+  --require-local-sources
+                   like --check-sources, and fail an approved quote it could not check
+                   or an approved entry with no source
+  --require-approval-record
+                   fail an approved entry with no approval record, or with its approval withdrawn
+  -h, --help       show this summary and exit
+
+exit: 0 every sentence approved, 1 a sentence not approved, 2 a DEAD file or cannot run;
+    with --check-sources, also 1 a quote not found, 2 a source that cannot be read;
+    with --require-local-sources, also 1 an approved quote unverified
+        or an approved entry with no source;
+    with --require-approval-record, also 1 an approved entry with no approval record
+        or withdrawn
+```
+
+**R5.3 Output and exit status.** With the flag, each `approved` entry that fails under R5.4 gains one line, named by its entry number only. Two forms:
+
+```text
+approved, entry #<N>: no approval record
+approval withdrawn, entry #<N>
+```
+
+The second form is the one approve.md section 6 gives. The second form is given when the last matching row that is `approved` or `withdrawn` is `withdrawn`. The first form is given when no matching row is `approved` or `withdrawn`. The lines come in entry order after the stale lines of section 6 and before the quote lines. A failing entry makes the exit `1`, under the rule of section 6 that `2` beats `1`. Without the flag, no line of this kind is printed and the exit status is as before. The lines hold no key, no hash, no path and no sentence.
+
+If `approvals.tsv` exists but cannot be read, is not UTF-8, or holds a line that is not four tab-separated fields with a decision of `approved`, `refused` or `withdrawn`, the run cannot go ahead (section 7): exit `2`, with the line `cannot run: cannot read approvals.tsv`. A missing file is not an error: each approved entry then has no record and fails.
+
+**R5.4 The matching rule.** An entry's `key` is as approve.md section 8 defines it, from the entry's prepared sentence, source field and quote as the reader returns them. Its matching rows are the rows of `approvals.tsv` with that key, and a row with another key never matches. Under the flag an `approved` entry:
+
+- fails when no matching row has the decision `approved` or `withdrawn`, with the first line of R5.3;
+- fails when the last matching row that is `approved` or `withdrawn` is `withdrawn`, with the second line of R5.3;
+- passes otherwise.
+
+A `refused` row is ignored: it neither makes an approval fail nor undoes one. So `approved` then `refused` passes, and `approved`, `withdrawn`, `refused` fails (R5.10, R5.11). Only a `withdrawn` row undoes an approval.
+
+**R5.5 Known answers.** Invented data: a list L5 of one approved entry, `approved<TAB>Led forty engineers.<TAB>sources/resume-2019.txt`, with `quote<TAB>Led forty engineers` on the next line, and the source holding `Led forty engineers at Example Corp.` The key of that entry is `465d4a9fda95f77d7d5e4d2cde0074f8c83bea4eb49eeb56849dd1a92f366f10`.
+
+| # | Input | Expected |
+|---|---|---|
+| R5.1 | L5 with `--require-approval-record`, and `approvals.tsv` holding one `approved` row with that key | the output without the flag; exit `0` |
+| R5.2 | L5 with the flag and no `approvals.tsv` | `approved, entry #1: no approval record`; exit `1`; no key, hash or path printed |
+| R5.3 | L5 with its source field changed to `sources/resume-2020.txt` (that file holds the same line), with the flag, and `approvals.tsv` holding the `approved` row whose key is L5's key | the same as R5.2: no approval record; exit `1`. The key differs from L5's, because the source field is part of it |
+| R5.4 | L5 with the flag, `approvals.tsv` holding `approved` then `withdrawn` for the key | `approval withdrawn, entry #1`; exit `1` |
+| R5.5 | as R5.4, with a further `approved` row for the key after the `withdrawn` one | exit `0`: the last matching row that is `approved` or `withdrawn` is `approved`. The tool writes this row after the person deletes the claim's lines, proposes the sentence again and says yes (`approve.md` section 6) |
+| R5.6 | L5 with the flag and `approvals.tsv` holding one `refused` row for the key | the same as R5.2; exit `1`: no `approved` row exists |
+| R5.7 | the known answers of revision 4, section 9, run without the flag | unchanged, to the byte; `approvals.tsv` is not opened |
+| R5.8 | R5.2 with `--require-approval-record` given twice | the output of R5.2; exit `1`: repeating the option changes nothing |
+| R5.9 | the output of R5.1 to R5.8 | contains none of the key, a `shown` hash, the path of `approvals.tsv` or the sentence of L5's entry, except where the input file holds that sentence |
+| R5.10 | L5 with the flag and `approvals.tsv` holding `approved` then `refused` for the key | the output of R5.1; exit `0`: a `refused` row does not undo an `approved` row |
+| R5.11 | L5 with the flag and `approvals.tsv` holding `approved`, then `withdrawn`, then `refused` for the key | `approval withdrawn, entry #1`; exit `1`: the `refused` row is ignored, and the last `approved` or `withdrawn` row is `withdrawn` |
+| R5.12 | L5 with the flag and `approvals.tsv` holding only one `withdrawn` row for the key | `approval withdrawn, entry #1`; exit `1` |
+
+**R5.6 Limit.** The flag reads `approvals.tsv`, which the owner's own app can write. A row forged by hand or by the app passes. This is the limit stated in approve.md section 11, and it is stated beside R5.5 as well.

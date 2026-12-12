@@ -725,10 +725,9 @@ def _inputs(plan, plan_path, include_prompt=True):
     return harness.unique_inputs(items)
 
 
-def _matching_prompt(plan, folder, old, recorded):
+def _matching_prompt(plan, digest, old, recorded):
     """Compare effective prompt bytes when either plan uses a prompt file."""
     if plan.prompt is not None:
-        digest = harness.sha256_file(os.path.join(folder, plan.prompt))
         if old.prompt is not None:
             return digest == recorded.get(old.prompt)
         return all(digest == recorded.get(criteria_label(lens.criteria) if lens.criteria
@@ -893,7 +892,7 @@ def _calibration_problems(plan_path, plan):
     return problems
 
 
-def _amendment_problems(plan_path, plan):
+def _amendment_problems(plan_path, plan, file_prompt_digest):
     """The problems of an amendment against the plan it amends, in order. An amendment may
     change the read counts, never a threshold or a rule's bars: each count in a rule keeps its
     share of the reads the rule counts, as an exact fraction, and a share with no whole count
@@ -907,7 +906,7 @@ def _amendment_problems(plan_path, plan):
     if old is None:
         return problems
     if (plan.prompt is not None or old.prompt is not None) and (
-            not _matching_prompt(plan, folder, old, recorded)):
+            not _matching_prompt(plan, file_prompt_digest, old, recorded)):
         problems.append("an amendment may not change the prompt from the plan it amends")
     for key, attribute in THRESHOLDS:
         if getattr(old, attribute) != getattr(plan, attribute):
@@ -969,7 +968,7 @@ def _structure_of(path):
     return harness.structure(state, harness.plan_text(path), _LIST_KEYS, _SCALAR_KEYS)
 
 
-def _extension_problems(plan_path, plan):
+def _extension_problems(plan_path, plan, file_prompt_digest):
     """The problems of an extension against its first run, in order. An extension may change
     the sample size only: the reads per reader and the number of readers of each model."""
     if plan.extends is None or not plan.extends.endswith(FREEZE_SUFFIX):
@@ -1012,7 +1011,7 @@ def _extension_problems(plan_path, plan):
         if recorded.get(label) != harness.sha256_file(path):
             problems.append("changed since the first freeze: %s" % _show(label))
     if plan.prompt is not None or first.prompt is not None:
-        if not _matching_prompt(plan, folder, first, recorded):
+        if not _matching_prompt(plan, file_prompt_digest, first, recorded):
             problems.append("changed since the first freeze: %s" %
                             _show(plan.prompt or PROMPT_LABEL))
     else:
@@ -1044,7 +1043,7 @@ def _extension_problems(plan_path, plan):
     return problems
 
 
-def _freeze_problems(plan_path, plan):
+def _freeze_problems(plan_path, plan, file_prompt_digest):
     """What the plan names that no revision 4 freeze can stand behind, found before the
     harness's own checks: a replicate's first freeze must record revision 4, a calibration
     must be a calibration-only run whose lens files the plan keeps, an amendment keeps every
@@ -1058,8 +1057,8 @@ def _freeze_problems(plan_path, plan):
                 problems.append("frozen under an earlier revision: %s"
                                 % _show(plan.replicate_of))
         problems += _calibration_problems(plan_path, plan)
-        problems += _amendment_problems(plan_path, plan)
-        problems += _extension_problems(plan_path, plan)
+        problems += _amendment_problems(plan_path, plan, file_prompt_digest)
+        problems += _extension_problems(plan_path, plan, file_prompt_digest)
         return problems
 
 
@@ -1079,7 +1078,7 @@ def freeze(plan_path):
             file_prompt_digest = harness.validate_prompt(plan_path, plan, sorted(fields))
     except PlanError as exc:
         return Result(2, False, error="\n".join(exc.problems))
-    problems = _freeze_problems(plan_path, plan)
+    problems = _freeze_problems(plan_path, plan, file_prompt_digest)
     if problems:
         return Result(2, False, error="\n".join(problems))
     return harness.freeze(plan_path, parse, _inputs, prompt_sha256(),

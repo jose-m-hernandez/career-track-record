@@ -836,9 +836,9 @@ def _plan_prompt_sha256(plan_path):
         return prompt_sha256()
 
 
-def _prompt_digest(plan, folder):
+def _prompt_digest(plan, file_prompt_digest):
     if plan.prompt is not None:
-        return harness.sha256_file(os.path.join(folder, plan.prompt))
+        return file_prompt_digest
     return prompt_sha256(plan.document)
 
 
@@ -917,7 +917,7 @@ def _freeze_entries(folder, named):
         return freeze_path, None
 
 
-def amendment_problems(plan_path, plan):
+def amendment_problems(plan_path, plan, file_prompt_digest):
     """The problems of an amendment against the plan it amends, in order; none when the plan
     amends nothing or the amended freeze is not there (the freeze reports it missing). An
     amendment may change the read count, never a threshold: each count rule keeps its share
@@ -942,7 +942,7 @@ def amendment_problems(plan_path, plan):
         return ["the amended plan cannot be read under revision 4: %s" % _show(named)]
     problems = []
     if (plan.prompt is not None or old.prompt is not None) and (
-            recorded.get(old.prompt or PROMPT_LABEL) != _prompt_digest(plan, folder)):
+            recorded.get(old.prompt or PROMPT_LABEL) != _prompt_digest(plan, file_prompt_digest)):
         problems.append("an amendment may not change the prompt from the plan it amends")
     for setting, attribute in SETTINGS:
         if getattr(old, attribute) != getattr(plan, attribute):
@@ -1026,7 +1026,7 @@ def _scaled_rules(plan, first):
     return hypotheses, mechanisms, problems
 
 
-def extension_problems(plan_path, plan):
+def extension_problems(plan_path, plan, file_prompt_digest):
     """The problems of an extension against its first run, in order. An extension may change
     the sample size only."""
     if plan.extends is None or not plan.extends.endswith(harness.FREEZE_SUFFIX):
@@ -1075,7 +1075,7 @@ def extension_problems(plan_path, plan):
             continue
         if recorded.get(label) != harness.sha256_file(path):
             problems.append("changed since the first freeze: %s" % _show(label))
-    if recorded.get(first.prompt or PROMPT_LABEL) != _prompt_digest(plan, folder):
+    if recorded.get(first.prompt or PROMPT_LABEL) != _prompt_digest(plan, file_prompt_digest):
         problems.append("changed since the first freeze: %s" % _show(plan.prompt or PROMPT_LABEL))
     problems += _scaled_rules(plan, first)[2]
     # one extension for each first run: look beside this run folder for another
@@ -1101,7 +1101,7 @@ def extension_problems(plan_path, plan):
     return problems
 
 
-def pool_problems(plan_path, plan):
+def pool_problems(plan_path, plan, file_prompt_digest):
     """The problems of each ``aa-pool`` item, in order. A pooled run must share with this one,
     by hash, the prompt, the reader commands, the A/A version file and the posting."""
     folder = harness.folder_of(plan_path)
@@ -1134,7 +1134,7 @@ def pool_problems(plan_path, plan):
         pooled_aa = pooled.version_path(pooled.effective_aa_version())
         posting_path = os.path.join(folder, plan.posting)
         differs = []
-        if recorded.get(pooled.prompt or PROMPT_LABEL) != _prompt_digest(plan, folder):
+        if recorded.get(pooled.prompt or PROMPT_LABEL) != _prompt_digest(plan, file_prompt_digest):
             differs.append("the prompt")
         if [r.command for r in pooled.readers] != [r.command for r in plan.readers]:
             differs.append("the reader commands")
@@ -1176,8 +1176,9 @@ def freeze(plan_path, now=None, environ=None):
                 plan_path, plan, ("READ", "SCORE-A", "SCORE-B", "PREFER"))
         except PlanError as exc:
             return Result(2, False, error="\n".join(exc.problems))
-        problems = (amendment_problems(plan_path, plan) + extension_problems(plan_path, plan)
-                    + pool_problems(plan_path, plan)
+        problems = (amendment_problems(plan_path, plan, file_prompt_digest)
+                    + extension_problems(plan_path, plan, file_prompt_digest)
+                    + pool_problems(plan_path, plan, file_prompt_digest)
                     + series.plan_problems(plan, plan_path, now))
         if problems:
             return Result(2, False, error="\n".join(problems))

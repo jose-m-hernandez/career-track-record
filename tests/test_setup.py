@@ -27,7 +27,7 @@ from tests.test_record_folder import git, git_env, make_repo, write  # noqa: E40
 CMD = [sys.executable, "-m", "career_track_record", "setup"]
 LAYOUT = ("sources", "postings", "drafts", "plans")
 SUMMARY_TAIL = (
-    "  sources/   old résumés, letters and notes you collect here; no command looks here yet\n"
+    "  sources/   old résumés, letters and notes you collect here; approve reads them\n"
     "  postings/  saved job postings; keywords looks here\n"
     "  drafts/    your own document versions, kept here if you like; no command looks here yet\n"
     "  plans/     frozen plans for ab and panel, kept here if you like; no command looks here "
@@ -602,8 +602,7 @@ class SummaryCases(SetupCase):
             "Setup done.\n"
             "config: %s\n"
             "record folder: %s\n"
-            "  sources/   old résumés, letters and notes you collect here; no command looks "
-            "here yet\n"
+            "  sources/   old résumés, letters and notes you collect here; approve reads them\n"
             "  postings/  saved job postings; keywords looks here\n"
             "  drafts/    your own document versions, kept here if you like; no command looks "
             "here yet\n"
@@ -1148,6 +1147,8 @@ class HelpCases(SetupCase):
         base = EIGHT.splitlines()
         eight = " ".join(" ".join(base[:-1]).split() + ["absence show that your listed terms "
                          "appear nowhere in the files you declare"] + " ".join(base[-1:]).split())
+        eight = eight.replace(" claims fail on ",
+                              " approve approve or refuse proposed claims claims fail on ")
         self.assertIn(eight + " wrapped-compounds find hyphenated words "
                       "split across two lines in a PDF parse check what a text extractor gets from your résumé PDF "
                       "ready check that each pre-send check is recorded or skipped "

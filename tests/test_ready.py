@@ -7,6 +7,7 @@ import io
 import json
 import os
 import re
+import signal
 import sys
 import tempfile
 import unittest
@@ -469,6 +470,44 @@ class Barred(Case):
             (1, self.not_ready_out(path, ["barred: wording from your list was found"],
                                    barred=barred), ""))
 
+    def test_the_barred_scan_uses_the_bytes_that_matched_the_manifest(self):
+        self.use_env_list()
+        original = b"Dana Example\nzebra-word\n"
+        resume = self.write("resume.txt", original)
+        self.write("SHA256SUMS", digest(original) + "  resume.txt\n")
+        path = self.sheet(FULL + "- Resume: resume.txt\n")
+        hash_bytes = hashlib.sha256
+
+        def replace_attachment(data):
+            self.write("resume.txt", "Dana Example")
+            return hash_bytes(data)
+
+        with mock.patch.object(ready.hashlib, "sha256", side_effect=replace_attachment) as sha:
+            code, out, err = self.run_ready("--control", "Dana", path)
+        sha.assert_called_once_with(original)
+        self.assertEqual((code, err), (1, ""))
+        self.assertIn("barred: wording from your list was found", out)
+        self.assertIn(resume + ":2: entry #2", out)
+
+    @unittest.skipUnless(hasattr(os, "mkfifo") and hasattr(signal, "SIGALRM"),
+                         "requires POSIX FIFOs and alarms")
+    def test_a_record_folder_fifo_list_cannot_be_read(self):
+        self.configure()
+        os.mkfifo(self.path("record", "barred-list.txt"))
+
+        def timed_out(_signum, _frame):
+            raise TimeoutError("ready blocked opening a FIFO list")
+
+        previous = signal.signal(signal.SIGALRM, timed_out)
+        try:
+            signal.alarm(2)
+            self.expect_cannot(["--control", "Dana", self.sheet(FULL)],
+                               "the list file cannot be read",
+                               self.using("barred-list.txt"))
+        finally:
+            signal.alarm(0)
+            signal.signal(signal.SIGALRM, previous)
+
     def test_the_record_folder_list_is_used_and_announced(self):
         self.configure()
         self.write("record/barred-list.txt", LIST)
@@ -536,6 +575,13 @@ class Barred(Case):
 
 
 class CannotJudge(Case):
+    def test_control_does_not_consume_an_option_or_separator(self):
+        path = self.sheet(FULL)
+        self.expect_cannot(["--control", "--bogus", path], "unknown option --bogus")
+        self.expect_cannot(["--control", "--", path], "--control needs a value")
+        for args in (["--control=-x", path], ["--control", "-", path]):
+            self.assertEqual(self.run_ready(*args), (0, self.ready_out(path), ""))
+
     def test_a_missing_sheet(self):
         path = self.path("absent.md")
         self.expect_cannot([path], "ready: cannot read the sheet: " + path)

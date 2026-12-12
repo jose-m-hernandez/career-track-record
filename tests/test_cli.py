@@ -36,6 +36,13 @@ REPORT_11_4 = (
     "\n"
     "Keywords: python (67% of postings, 0 in copy); field-notes (33% of postings, 0 in copy); "
     "knowledge-graph (33% of postings, 0 in copy)\n"
+    "\n"
+    "Patterns searched:\n"
+    "agents: `agents`\n"
+    "evals: `evals`\n"
+    "python: `python`\n"
+    "field-notes (chosen): `field notes`\n"
+    "knowledge-graph: `knowledge graph`\n"
 )
 
 
@@ -156,7 +163,14 @@ class ReportCli(CliBase):
         self.assertEqual((code, err), (0, ""))
         self.assertTrue(out.endswith(
             "Keywords: field-notes (33% of postings, 0 in copy); "
-            "knowledge-graph (33% of postings, 0 in copy)\n"))
+            "knowledge-graph (33% of postings, 0 in copy)\n"
+            "\n"
+            "Patterns searched:\n"
+            "agents: `agents`\n"
+            "evals: `evals`\n"
+            "python: `python`\n"
+            "field-notes (chosen): `field notes`\n"
+            "knowledge-graph: `knowledge graph`\n"))
 
     def test_11_6_edges(self):
         for folder, summary in (("postings-e10", "Keywords: python (30% of postings, 0 in copy)"),
@@ -166,7 +180,10 @@ class ReportCli(CliBase):
                                    os.path.join(K, folder), "--terms", T1,
                                    "--copy", os.path.join(K, "copy4.txt"))
             self.assertEqual((code, err), (0, ""), folder)
-            self.assertTrue(out.endswith("\n\n" + summary + "\n"), (folder, out))
+            self.assertTrue(out.endswith(
+                "\n\n" + summary + "\n\nPatterns searched:\n"
+                "agents: `agents`\npython: `python`\nevals: `evals`\n"
+                "field-notes (chosen): `field notes`\nknowledge-graph: `knowledge graph`\n"), (folder, out))
 
     def test_11_9(self):
         code, out, err = track("keywords", "report", "--postings",
@@ -174,7 +191,8 @@ class ReportCli(CliBase):
                                "--copy", os.path.join(K, "copy3.txt"))
         self.assertEqual((code, err), (0, ""))
         self.assertIn("| field-notes (chosen) | 0/2 (0%) | 1 |  |\n", out)
-        summary = out.strip().split("\n")[-1]
+        # The summary is the last line before the appended patterns block.
+        summary = out.split("Patterns searched:")[0].strip().split("\n")[-1]
         self.assertIn("python", summary)
         self.assertNotIn("field-notes", summary)
 

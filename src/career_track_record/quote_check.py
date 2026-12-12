@@ -29,7 +29,7 @@ check has found it, word for word, in the source it cites. ``track-record claims
 
 import unicodedata
 
-from career_track_record import barred, claims
+from career_track_record import barred, claims, pdf_text
 
 FOUND = "found"
 NOT_FOUND = "not found"
@@ -52,7 +52,13 @@ def _number_goes_on(s, i, total):
 
 
 def _search(q, s):
-    """True when ``q`` occurs in ``s`` with the boundaries of rule 4 holding.
+    """True when ``q`` occurs in ``s`` with the boundaries of rule 4 holding."""
+    return next(_match_ends(q, s), None) is not None
+
+
+def _match_ends(q, s):
+    """The index in ``s`` of the last character of each place ``q`` occurs with the boundaries
+    of rule 4 holding, in order, overlapping places included.
 
     One Knuth-Morris-Pratt scan: the prefix function of ``q`` is built once and ``s`` is read
     once, and each full match tests its two boundaries in constant time, so the cost is linear
@@ -83,13 +89,84 @@ def _search(q, s):
             if (not need_start) or start == 0 or not is_word(s[start - 1]):
                 if (not need_end) or i + 1 == total or not is_word(s[i + 1]):
                     if not (need_number_end and _number_goes_on(s, i, total)):
-                        return True
+                        yield i
             k = fail[k - 1]
-    return False
 
 
-def check_quote(quote, path):
-    """Return (status, reason). reason is "" unless status is DEAD."""
+def _source_text(path, data=None):
+    """(text, "") for a source that could be read, else (None, the reason it is DEAD).
+
+    With ``data``, the source's bytes as the caller read them, nothing is read from ``path``:
+    its name only says whether the bytes are a PDF. A PDF then goes to pdftotext on standard
+    input, so that the program cannot be given a different file under the same name."""
+    if path.lower().endswith(".pdf"):
+        if data is not None:
+            try:
+                return (pdf_text.pdf_text("-", errors="replace", data=data), "")
+            except pdf_text.PdfTextError as error:
+                return (None, "pdftotext " + error.reason)
+        try:
+            return (barred._read_text(path, False), "")
+        except barred._Dead as dead:
+            return (None, dead.args[0])
+    if data is None:
+        try:
+            with open(path, "rb") as handle:
+                data = handle.read()
+        except (OSError, ValueError, TypeError):
+            return (None, "cannot read")
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        return (None, "not UTF-8")
+    if text.startswith(chr(0xFEFF)):
+        text = text[1:]
+    return (text, "")
+
+
+def _squash_with_lines(text):
+    """``claims._squash(text)``, and for each of its characters the source line it came from,
+    counted from 1. It folds line by line so that the line numbers survive; a line feed never
+    composes with its neighbours, so the text is the same as folding the whole."""
+    folded, lines = barred._fold_with_lines(text)
+    joined, lines = claims._keep_hyphen(folded.translate(claims._EXTRA_FOLDS), lines)
+    chars = []
+    where = []
+    space = None
+    for ch, line in zip(joined, lines):
+        if ch.isspace():
+            if chars and space is None:
+                space = line
+            continue
+        if space is not None:
+            chars.append(" ")
+            where.append(space)
+            space = None
+        chars.append(ch)
+        where.append(line)
+    return "".join(chars), where
+
+
+def places(quote, path, data=None):
+    """Where ``check_quote`` finds ``quote`` in the source at ``path``, or in ``data`` when
+    given (see ``_source_text``).
+
+    Returns ((source lines, runs), "") or (None, the reason the source is DEAD). The lines are
+    the source's, without their line breaks; a run is (first line, last line), counted from 1,
+    one for each place found, and there are none when the quote is not found. It raises as the
+    reading and folding do, and the caller turns that into a refusal."""
+    text, reason = _source_text(path, data)
+    if text is None:
+        return (None, reason)
+    q = claims.prepare(quote)
+    s, where = _squash_with_lines(text)
+    runs = [(where[end - len(q) + 1], where[end]) for end in _match_ends(q, s)]
+    return ((claims._LINE_BREAK.split(text), runs), "")
+
+
+def check_quote(quote, path, data=None):
+    """Return (status, reason). reason is "" unless status is DEAD. ``data`` is as for
+    ``_source_text``."""
     try:
         if not isinstance(quote, str):
             return (DEAD, "no quote")
@@ -98,23 +175,9 @@ def check_quote(quote, path):
             return (DEAD, "no quote")
         if not isinstance(path, str):
             return (DEAD, "cannot read")
-        if path.lower().endswith(".pdf"):
-            try:
-                text = barred._read_text(path, False)
-            except barred._Dead as dead:
-                return (DEAD, dead.args[0])
-        else:
-            try:
-                with open(path, "rb") as handle:
-                    data = handle.read()
-            except (OSError, ValueError, TypeError):
-                return (DEAD, "cannot read")
-            try:
-                text = data.decode("utf-8")
-            except UnicodeDecodeError:
-                return (DEAD, "not UTF-8")
-            if text.startswith("\ufeff"):
-                text = text[1:]
+        text, reason = _source_text(path, data)
+        if text is None:
+            return (DEAD, reason)
         s = claims._squash(text)
         if _search(q, s):
             return (FOUND, "")

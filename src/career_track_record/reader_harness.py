@@ -506,13 +506,13 @@ def _freeze(plan_path, parse, inputs, prompt_digest, prompt_forms, record_lines,
             problems.append("missing input: %s" % show(label))
         hashes.append((label, digest))
     prompt = getattr(plan, "prompt", None)
+    if prompt is not None and dict(hashes).get(prompt) != file_prompt_digest:
+        problems.append("changed while freezing: %s" % show(prompt))
+    if getattr(plan, "replicate_of", None) is not None:
+        problems += replicate_problems(plan_path, plan, hashes, parse)
     if prompt is None:
         hashes.append((PROMPT_LABEL, prompt_digest))
         hashes.extend(prompt_forms)
-    elif dict(hashes).get(prompt) != file_prompt_digest:
-        problems.append("changed while freezing: %s" % show(prompt))
-    if getattr(plan, "replicate_of", None) is not None:
-        problems += replicate_problems(plan_path, plan, inputs, parse)
     for name in freeze_files(folder):
         problems.append("a freeze file already exists: %s (one plan per folder, so put %s in "
                         "its own folder)" % (show(name), show(os.path.basename(plan_path))))
@@ -578,7 +578,7 @@ def _without_replicate_line(data):
     return data
 
 
-def replicate_problems(plan_path, plan, inputs, parse):
+def replicate_problems(plan_path, plan, hashes, parse):
     """The problems of a replicate plan against its first run's freeze file, in order. It
     writes nothing. Names are shown as the plan writes them, relative to this folder."""
     folder = folder_of(plan_path)
@@ -593,10 +593,10 @@ def replicate_problems(plan_path, plan, inputs, parse):
     except (OSError, UnicodeDecodeError):
         return ["cannot read the freeze file: %s" % show(named)]
     problems = []
-    for index, (label, path) in enumerate(inputs(plan, plan_path)):
-        if index == 0 or label == named or not os.path.isfile(path):
+    for index, (label, digest) in enumerate(hashes):
+        if index == 0 or label == named or digest is None:
             continue
-        if recorded.get(label) != sha256_file(path):
+        if recorded.get(label) != digest:
             problems.append("changed since the first freeze: %s" % show(label))
     first_name = named[:-len(FREEZE_SUFFIX)]
     first_path = os.path.join(folder, first_name)

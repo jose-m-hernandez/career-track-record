@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 372" width="880" height="372" role="img" aria-labelledby="ttl">
+<title id="ttl">An invented résumé and job posting become a draft; one drafted line she never approved is flagged for her to approve or cut, then two versions are read side by side.</title>
+<style>
+  text { font-family: Inter, system-ui, -apple-system, sans-serif; }
+  .t { fill: #222222; }
+  .s { fill: #6d6d6d; }
+  .bg { fill: oklch(0.992 0 0); }
+  .card { fill: oklch(1 0 0); stroke: oklch(0.922 0 0); }
+  .bar { fill: oklch(0.922 0 0); }
+  .tint { fill: oklch(0.96 0.03 115); }
+  .rule { stroke: oklch(0.52 0.08 115); stroke-width: 3; fill: none; }
+  .edge { stroke: oklch(0.556 0 0); stroke-width: 1.5; fill: none; }
+  .head { fill: oklch(0.556 0 0); }
+  .dash { stroke-dasharray: 4 3; }
+  .lbl { font-size: 14px; font-weight: 500; }
+  .body { font-size: 14px; }
+  .small { font-size: 12px; }
+  .c { text-anchor: middle; }
+</style>
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path class="head" d="M0 0L8 4L0 8z"/></marker></defs>
+<rect x="0" y="0" width="880" height="372" rx="10" class="bg"/>
+
+<text x="16" y="28" class="t lbl">1  In</text>
+<text x="236" y="28" class="t lbl">2  Draft</text>
+<text x="456" y="28" class="t lbl">3  Claim check</text>
+<text x="676" y="28" class="t lbl">4  Read</text>
+
+<rect x="16" y="44" width="188" height="104" rx="8" class="card"/>
+<text x="28" y="64" class="s small">Dana Example, résumé 2019</text>
+<text x="28" y="88" class="t body">• Cut supplier costs</text>
+<text x="28" y="110" class="t body">• Trained 4 new hires</text>
+<text x="28" y="132" class="t body">• Ran weekly reports</text>
+<rect x="16" y="160" width="188" height="100" rx="8" class="card"/>
+<text x="28" y="180" class="s small">Job posting</text>
+<text x="28" y="204" class="t body" font-weight="500">Operations lead</text>
+<text x="28" y="226" class="t body">• Vendor management</text>
+<text x="28" y="248" class="t body">• Team training</text>
+
+<rect x="236" y="44" width="188" height="216" rx="8" class="card"/>
+<text x="248" y="64" class="s small">Your agent's draft</text>
+<text x="248" y="92" class="t body">• Managed vendor costs</text>
+<text x="248" y="116" class="t body">• Trained 4 new hires</text>
+<rect x="242" y="126" width="176" height="22" rx="4" class="edge dash"/>
+<text x="248" y="142" class="t body">• Led a team of 12</text>
+
+<rect x="456" y="44" width="188" height="216" rx="8" class="tint"/>
+<path d="M464 45.5H636" class="rule"/>
+<text x="550" y="72" class="s small c">Not in anything</text>
+<text x="550" y="88" class="s small c">she approved</text>
+<rect x="472" y="100" width="156" height="40" rx="6" class="card"/>
+<text x="550" y="125" class="t body c">Led a team of 12</text>
+<text x="550" y="176" class="t body c">You approve it,</text>
+<text x="550" y="196" class="t body c">or cut it.</text>
+
+<rect x="684" y="60" width="80" height="184" rx="8" class="card"/>
+<text x="724" y="82" class="s small c">Version A</text>
+<rect x="694" y="96" width="60" height="6" rx="3" class="bar"/><rect x="694" y="110" width="50" height="6" rx="3" class="bar"/>
+<rect x="694" y="124" width="56" height="6" rx="3" class="bar"/><rect x="694" y="138" width="40" height="6" rx="3" class="bar"/>
+<rect x="776" y="60" width="80" height="184" rx="8" class="card"/>
+<text x="816" y="82" class="s small c">Version B</text>
+<rect x="786" y="96" width="54" height="6" rx="3" class="bar"/><rect x="786" y="110" width="60" height="6" rx="3" class="bar"/>
+<rect x="786" y="124" width="44" height="6" rx="3" class="bar"/><rect x="786" y="138" width="56" height="6" rx="3" class="bar"/>
+
+<path d="M208 152H230" class="edge" marker-end="url(#a)"/>
+<path d="M428 152H450" class="edge" marker-end="url(#a)"/>
+<path d="M648 152H670" class="edge" marker-end="url(#a)"/>
+
+<text x="110" y="288" class="s body c">Tailoring tools</text>
+<text x="110" y="308" class="s body c">can invent claims.</text>
+<text x="330" y="288" class="s body c">Fitted to the posting.</text>
+<text x="550" y="288" class="t body c" font-weight="500">A line she never</text>
+<text x="550" y="308" class="t body c" font-weight="500">approved is flagged.</text>
+<text x="770" y="288" class="s body c">Read side by side.</text>
+
+<text x="16" y="348" class="s small">Dana Example and the posting are invented samples.</text>
+</svg>

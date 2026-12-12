@@ -225,6 +225,9 @@ class NoConfigMeansNoChange(Sandbox):
         self.assertEqual([code, out, err.replace(self.tmp, "<T>")], [expected[0], "", expected[2]])
         self.assertEqual(code, 2)
 
+    # keywords-report re-recorded 2026-12-11 for the unsigned section 6.3 revision:
+    # the patterns block is appended after the summary line; table and summary unchanged.
+    # keywords-report-bare is not re-recorded: it is the argparse error path and has no report.
     def test_s2_every_command_with_all_paths_as_flags_and_no_config(self):
         os.makedirs(self.cfg_dir)
         with open(BASE_OUTPUTS, encoding="utf-8") as handle:
