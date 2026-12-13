@@ -647,7 +647,9 @@ The optional `prompt: <file>` key resolves like `posting`. The file's bytes beco
 
 Series follow-ups use the same prompt checks as ordinary follow-ups.
 
-## Prompt file with any document (draft, not signed)
+## Prompt file with any document (signed 2026-12-13)
+
+The maintainer signed this section on 2026-12-13: sha256 a9c705e02fdf04ec341f696c8c7f16888ac74e9ec5c299e70a0ac8952a636689 of this file at commit 7770cdb, where the heading reads ## Prompt file with any document (draft, not signed) and this paragraph is absent.
 
 Date: 2026-12-13
 
