@@ -1,5 +1,6 @@
-"""Write one page that shows what a draft changed or added, what its saved posting asks for that
-the draft does not say, and the choices made for the person (``track-record change-page``).
+"""Write one page that shows what a draft changed or added, which searched terms from the saved
+postings the draft does not say, and some of the choices made for the person
+(``track-record change-page``).
 
 The page is put together only from what already exists: the unapproved lines that ``claims``
 prints (run with --require-local-sources and --require-approval-record) and the closest approved
@@ -42,6 +43,8 @@ DOES_NOT_SHOW = (
     "did not list.",
     "Who said yes. A row in `approvals.tsv` shows that a yes or no was written down, not who "
     "gave it.",
+    "Which old résumé lines your app did not propose, which approved sentences it left out of "
+    "the draft, or why it ordered them as it did.",
 )
 
 
@@ -306,7 +309,7 @@ def _page(*, paths, claims_status, findings, other, scanned, listed, draft_text,
     add("")
     add("`track-record change-page` wrote this page from what `claims %s` and "
         "`keywords report` printed, from your claims list and `approvals.tsv`, and from the "
-        "placeholder list your app wrote. It adds nothing of its own, and it does not say "
+        "placeholder list your app wrote. It runs no check of its own, and it does not say "
         "whether any sentence is true." % CLAIMS_FLAGS)
     add("")
 
@@ -352,7 +355,7 @@ def _page(*, paths, claims_status, findings, other, scanned, listed, draft_text,
         out.extend(_fence(other))
         add("")
 
-    add("## What the posting asks for that the draft does not say")
+    add("## Searched terms the postings use that the draft does not say")
     add("")
     head, _sep, block = scanned.text.partition(_PATTERNS)
     summary = head.rsplit("\n", 1)[-1]

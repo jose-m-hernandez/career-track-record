@@ -2,7 +2,7 @@
 
 Draft: `draft.txt`. Claims list: `claims-list.txt`. Postings: `postings`. Term table: `terms.tsv`. Placeholder list: `placeholders.txt`.
 
-`track-record change-page` wrote this page from what `claims --require-local-sources --require-approval-record` and `keywords report` printed, from your claims list and `approvals.tsv`, and from the placeholder list your app wrote. It adds nothing of its own, and it does not say whether any sentence is true.
+`track-record change-page` wrote this page from what `claims --require-local-sources --require-approval-record` and `keywords report` printed, from your claims list and `approvals.tsv`, and from the placeholder list your app wrote. It runs no check of its own, and it does not say whether any sentence is true.
 
 ## Sentences changed or added
 
@@ -28,7 +28,7 @@ sources, approved: 0 no source
 sources, proposed: 0 no source
 ```
 
-## What the posting asks for that the draft does not say
+## Searched terms the postings use that the draft does not say
 
 The keyword scan printed: `Keywords: reporting (100% of postings, 0 in copy)`
 
@@ -94,3 +94,4 @@ Each row of `approvals.tsv`, in file order:
 - Whether a sentence answers a requirement of the posting. The keyword scan counts the terms in your term table and nothing else, so a requirement your table has no term for is not on this page.
 - Whether your app's placeholder list is complete. No command finds a placeholder your app did not list.
 - Who said yes. A row in `approvals.tsv` shows that a yes or no was written down, not who gave it.
+- Which old résumé lines your app did not propose, which approved sentences it left out of the draft, or why it ordered them as it did.
