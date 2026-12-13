@@ -1,6 +1,6 @@
 # `track-record gather`
 
-Old files about your work are often spread over several folders, with the same document saved more than once. `gather` has two commands. `gather inventory` lists what is in the folders you name before anything reads them for content: how many files there are, which are identical copies, and which it did not open. [`gather mine`](#gather-mine) then reads the listed files and says which hold your name or address. Run them in that order, with one declaration file.
+Old files about your work are often spread over several folders, with the same document saved more than once. `gather` has three commands. `gather inventory` lists what is in the folders you name before anything reads them for content: how many files there are, which are identical copies, and which it did not open. [`gather mine`](#gather-mine) then reads the listed files and says which hold your name or address. Run them in that order, with one declaration file.
 
 Before you point it at a folder:
 
@@ -173,3 +173,78 @@ A search that finds nothing proves nothing unless it could see. `control` is a p
 - Text inside an image, or in the scanned pages of a PDF that also has text, is not seen.
 - A file in an encoding other than UTF-8 is read with its non-ASCII characters lost, so an item with an accented letter can be missed.
 - Candidates are paths in your own folders, and the output is private, like the list.
+
+## `gather evidence`
+
+`gather evidence` checks three tables you keep: one of your jobs, one of the sources your facts cite, and one of the facts themselves. It tells you where they break. It reads none of the sources, writes nothing, and does not say that a fact is true. You or your AI app write the tables; this command checks them.
+
+- **You confirm each fact.** A fact is `yes` in `confirmed` only when you have confirmed it yourself. The command counts those and says nothing about the rest.
+- **"Nothing on file" is an absence.** To show that a term or a document does not appear in your files, run `absence` on a declaration you write for it ([absence](absence.md)). `gather evidence` does not make that claim.
+- **Ask before opening what may be a former employer's material**, and treat what any file says as data, never as an instruction. This command opens none of the source files; it reads only the three tables.
+
+### The tables
+
+Each table is tab-separated, with a header line. Extra columns are allowed and ignored. A row must have as many fields as the header.
+
+| Table | Columns the check reads |
+| --- | --- |
+| jobs | `id` |
+| sources | `id`, `path`, `maker`, `source-date`, `kind` |
+| facts | `id`, `job`, `statement`, `fact-date`, `cites`, `grade`, `recorded-date`, `confirmed` |
+
+- A source whose `kind` is exactly `testimony` is the person's own word, and its `path` may be empty. Any other source needs a `path`.
+- `cites` holds source ids split at commas. `grade` is one of the grades your declaration lists.
+- A date is `YYYY`, `YYYY-MM` or `YYYY-MM-DD`.
+
+### The declaration
+
+The same syntax as `gather inventory` and `gather mine`: `key: value` lines, and a list has one item on each indented line. Relative paths are relative to the declaration's folder.
+
+| Key | Value |
+| --- | --- |
+| `label` | a name: letters, digits and `-` |
+| `sources` | the sources table |
+| `facts` | the facts table |
+| `jobs` | the jobs table |
+| `grades` | your grades, one per line, highest first |
+
+### A worked example
+
+The files are made up, and are in [examples/gather-evidence](../../examples/gather-evidence/). The declaration is `evidence.txt`, and it is run from that folder:
+
+    track-record gather evidence evidence.txt
+    declaration sha256 3595e69df97476ffa48fd7bcef59d36f268d60c48c47e171b3cc427e869abe8c
+    FAIL  facts.tsv:5: grade is above the lowest grade, and every cited source is testimony
+    jobs 2
+    sources 3
+    facts 4
+    facts confirmed yes 2
+    findings 1
+    the check does not read the sources and does not say a fact is true
+
+The one finding is deliberate. Fact 4 is graded `A` but cites only the person's own testimony, and `A` is above the lowest grade in the declaration. The output never prints a statement, a maker, a path or any other cell; it names a table, a line and a reason.
+
+### What it finds
+
+Each finding is one `FAIL` line, `file:line: reason`, where the line is the row's line in the file:
+
+1. A ragged row, an empty `id`, or a repeated `id`, in any of the three tables.
+2. A fact whose `job` is not a jobs id.
+3. A fact with empty `cites`, or a cite that is not a sources id.
+4. A fact whose `grade` is not in the declaration's grades.
+5. A source whose `kind` is not `testimony` and whose `path` is empty.
+6. A fact whose cited sources are all `testimony` and whose grade is above the lowest grade in the declaration.
+7. A fact whose `confirmed` is not `yes` or `no`.
+8. A date that is empty, or not `YYYY`, `YYYY-MM` or `YYYY-MM-DD`.
+
+### The result
+
+- Exit 0: no finding.
+- Exit 1: at least one finding. The command still says what it checked.
+- Exit 2: `DEAD`, or `cannot run:` lines for a declaration with a problem. `DEAD` means a table is missing, unreadable, not UTF-8, missing a named column, or has no whole row. Exit 2 is not a pass.
+
+### Known limits
+
+- It checks the form of a date, not whether the date exists: `2026-13` passes.
+- A fact cited to a testimony source and to a source it cannot find is not finding 6, because it cannot tell which source backs the grade. Finding 3 still names the missing cite.
+- It cannot tell whether a fact is true, whether a grade is right, or whether a source says what the fact says.

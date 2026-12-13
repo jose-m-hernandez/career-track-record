@@ -6,6 +6,12 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-13
+
+### Added
+
+- `gather evidence` checks three tables you write, of jobs, sources and facts, and prints one FAIL line per finding by file and line: breaks in the references between them, empty or repeated ids, grades outside your list, testimony-only facts graded above the lowest grade, a confirmed value that is not yes or no, and dates of the wrong form. It reads none of the sources, prints no cell, writes nothing, and a clean run does not say a fact is true.
+
 ## [0.21.0] - 2026-12-13
 
 ### Added

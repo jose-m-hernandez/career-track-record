@@ -20,19 +20,23 @@ from career_track_record import cli, gather_inventory, gather_mine  # noqa: E402
 HELP = """\
 usage: track-record gather inventory DECLARATION
        track-record gather mine DECLARATION
+       track-record gather evidence DECLARATION
 
-Find out what is in the folders the declaration names.
+Find out what is in the folders the declaration names, and check your evidence tables.
 
   inventory   count and list the files and group identical copies; it writes one
               new file, the list, and changes nothing else
   mine        read the listed files and say which hold your declared names,
               bylines, addresses or domains; it writes nothing
+  evidence    check the three tables you keep of jobs, sources and facts: that they
+              point at each other, and that each fact is confirmed and graded; it
+              writes nothing and reads no source
 
 Files whose names suggest a credential are never opened.
 
   -h, --help  show this summary and exit
 
-exit: 0 complete, 1 complete but a file was not read,
+exit: 0 complete, 1 complete but a file was not read or a table has a finding,
       2 DEAD or cannot run
 """
 
