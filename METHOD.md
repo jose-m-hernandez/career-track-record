@@ -58,7 +58,7 @@ The six rules hold at every stage. The stages are the order of work, from your o
 | Aim | match your proof to one posting | `keywords` | [tailoring](docs/guides/tailoring.md), [keywords](docs/guides/keywords.md) |
 | Write | word the lines and set the page | `approve`, `claims`, `drafts` | [writing](docs/guides/writing.md), [composition](docs/guides/composition.md) |
 | Check | check the draft before a reader does | `barred`, `tone`, `claims`, `keywords`, `absence`, `parse`, `wrapped-compounds`, `page-budget` | [review](docs/review.md) |
-| Test | see what a reader takes from it | `ab`, `panel`, `ready` | [structure read](docs/guides/structure-read.md), [ab](docs/guides/ab.md), [panel](docs/guides/panel.md) |
+| Test | see what a reader takes from it | `ab`, `panel`, `packet`, `ready` | [structure read](docs/guides/structure-read.md), [ab](docs/guides/ab.md), [panel](docs/guides/panel.md), [packet](docs/guides/packet.md) |
 
 A command covers only part of a stage. The rest is judged by you or your AI app, and a judged step should never be reported as checked. [The walking skill](skills/walk-the-method/SKILL.md) is one instruction file your AI app can follow through all six stages; it marks each step as checked, judged, approved or not run.
 

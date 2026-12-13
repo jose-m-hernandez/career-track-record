@@ -136,19 +136,25 @@ class Lens(object):
 class FakeRule(object):
     """One rule of the fake reader. ``lenses`` names the arms it applies to (l1, l2, ...)
     and ``documents`` the documents (strong, weak, version); None means every one.
-    ``on_reads`` is a set of read numbers counted across the lens."""
+    ``on_reads`` is a set of read numbers counted across the lens. ``role`` (the packet
+    command only) limits a score rule to the score of one part."""
 
     KINDS = ("score", "score-containing", "write", "omit")
+    FIELDS = LABELS
+    FIELD_PREFIXES = (CRITERION,)
+    DOCUMENT_NAMES = DOCUMENTS
 
     def __init__(self, kind, score=None, text=None, field=None, lenses=None,
-                 documents=None, on_reads=None):
+                 documents=None, on_reads=None, role=None):
         if kind not in self.KINDS:
             raise ValueError("unknown rule kind %r" % (kind,))
-        if field is not None and field not in LABELS and not (
-                field.startswith(CRITERION) and len(field) > len(CRITERION)):
+        if field is not None and field not in self.FIELDS and not any(
+                field.startswith(prefix) and len(field) > len(prefix)
+                for prefix in self.FIELD_PREFIXES):
             raise ValueError("unknown field %r" % (field,))
-        if documents is not None and not set(documents) <= set(DOCUMENTS):
+        if documents is not None and not set(documents) <= set(self.DOCUMENT_NAMES):
             raise ValueError("unknown document in %r" % (documents,))
+        self.role = role
         self.kind = kind
         self.score = score
         self.text = text
@@ -179,16 +185,19 @@ class Clause(object):
     "at most" (a score against ``threshold``), or "flagged" or "not flagged" (of ``field``).
     It holds in K of N reads (n given) or in K or more (n is None)."""
 
-    def __init__(self, kind, k, n=None, threshold=None, field=None):
+    def __init__(self, kind, k, n=None, threshold=None, field=None, role=None):
         self.kind = kind
         self.k = k
         self.n = n
         self.threshold = threshold
         self.field = field
+        # The part whose score a packet rule tests; None for a panel's one score.
+        self.role = role
 
     def test(self):
         if self.kind in ("at least", "at most"):
-            return "score %s %d" % (self.kind, self.threshold)
+            name = "score" if self.role is None else "score-%s" % self.role
+            return "%s %s %d" % (name, self.kind, self.threshold)
         return "%s %s" % (self.field, self.kind)
 
     def text(self):
@@ -197,10 +206,10 @@ class Clause(object):
         return "%s in %d of %d" % (self.test(), self.k, self.n)
 
     def holds_for(self, reply):
-        if self.kind == "at least":
-            return reply.score >= self.threshold
-        if self.kind == "at most":
-            return reply.score <= self.threshold
+        if self.kind in ("at least", "at most"):
+            score = reply.score if self.role is None else reply.scores[self.role]
+            return (score >= self.threshold if self.kind == "at least"
+                    else score <= self.threshold)
         flagged = self.field in reply.flagged
         return flagged if self.kind == "flagged" else not flagged
 
@@ -296,9 +305,19 @@ _SCALAR_KEYS = ("posting", "version", "reads-per-reader", "anchor-reads-per-read
                 "replicate-of", "read-timeout", "sidedness", "min-valid-reads",
                 "calibration-only", "calibration", "extends", "prompt")
 _NAME = harness.NAME
-_CLAUSE = re.compile(r"(PASS|FAIL) if (?:score at (least|most) (-?[0-9]+)"
-                     r"|([A-Z-]+|CRITERION-[A-Za-z0-9-]+) (flagged|not flagged)) in "
-                     r"(?:([0-9]+) of ([0-9]+)|([0-9]+) or more)\Z")
+
+
+def clause_pattern(score):
+    """The pattern of one rule clause. ``score`` is the pattern of the score's name, with a
+    group ``role`` that is empty for a panel."""
+    return re.compile(r"(?P<verdict>PASS|FAIL) if (?:" + score +
+                      r" at (?P<side>least|most) (?P<threshold>-?[0-9]+)"
+                      r"|(?P<field>[A-Z-]+|CRITERION-[A-Za-z0-9-]+) "
+                      r"(?P<flag>flagged|not flagged)) in "
+                      r"(?:(?P<k>[0-9]+) of (?P<m>[0-9]+)|(?P<more>[0-9]+) or more)\Z")
+
+
+_CLAUSE = clause_pattern(r"score(?P<role>)")
 _FAMILY = re.compile(r"[A-Za-z0-9-]+\Z")
 _EXTRAS = ("a lens's extra fields may be max <n>, author-edited-version yes or no, and "
            "criteria <names>, each at most once: %s")
@@ -436,9 +455,62 @@ def _parse_text(text):
                 state.bad(number, "an anchor's last field may be note <text>: %s"
                           % _short(last))
 
-    # lenses
+    lenses = parse_lenses(state, lists.get("lenses", []), RESERVED, strong_at_least)
+    arms = dict((lens.name, lens.arm) for lens in lenses)
+
+    # readers
+    readers = harness.parse_readers(state, lists.get("readers", []))
+
+    # rules
+    rules = parse_rules(state, lists.get("rules", []), arms, strong_at_least)
+
+    # the fake reader
+    has_fake = any(r.kind == "fake" for r in readers)
+    reads = len(readers) * (2 * anchor_reads + reads_per_reader)
+    criteria_of = dict((lens.arm, lens.criteria) for lens in lenses)
+    fake_rules, rule_lines = [], []
+    for number, item in lists.get("fake-reader", []):
+        rule = _fake_rule(state, number, item, arms, reads, criteria_of)
+        if rule is not None:
+            fake_rules.append(rule)
+            rule_lines.append(number)
+    if fake_rules and not has_fake:
+        state.bad(rule_lines[0], "fake-reader rules, but the plan has no fake reader")
+
+    # what the plan must have
+    if posting is None:
+        state.problems.append("the plan names no posting")
+    if version is None:
+        state.problems.append("the plan names no version")
+    for anchor in ANCHORS:
+        if anchor not in anchors:
+            state.problems.append("the plan names no %s anchor" % anchor)
+    if not lenses:
+        state.problems.append("the plan names no lens")
+    if not readers and not [1 for number, _item in lists.get("readers", [])]:
+        state.problems.append("the plan has no reader")
+    if strong_at_least is None and "anchor-strong-at-least" not in scalars:
+        state.problems.append("the plan sets no anchor-strong-at-least")
+    if weak_at_most is None and "anchor-weak-at-most" not in scalars:
+        state.problems.append("the plan sets no anchor-weak-at-most")
+    if state.problems:
+        raise PlanError(state.problems)
+    prompt_line, prompt = scalars.get("prompt", (None, None))
+    return Plan(posting, version, anchors, lenses, readers, strong_at_least, weak_at_most,
+                fake_rules=fake_rules, reads_per_reader=reads_per_reader,
+                anchor_reads_per_reader=anchor_reads, rules=rules, spend_ceiling=ceiling,
+                amends=amends, read_timeout=timeout, sidedness=sidedness,
+                min_valid_reads=min_valid_reads, replicate_of=replicate_of,
+                written_by=written_by, notes=notes, calibration_only=calibration_only,
+                calibration=calibration, extends=extends, prompt=prompt,
+                prompt_line=prompt_line)
+
+
+def parse_lenses(state, items, reserved, strong_at_least=None, since=" (revision 4)"):
+    """The Lenses of a plan's ``lenses`` items, in plan order. ``reserved`` holds the words a
+    lens may not be named."""
     lenses, lens_names = [], []
-    for number, item in lists.get("lenses", []):
+    for number, item in items:
         parts = state.fields(number, item)
         if parts is None:
             continue
@@ -485,25 +557,26 @@ def _parse_text(text):
             continue
         if not _NAME.match(parts[0]):
             state.bad(number, "a name holds letters, digits and - only: %s" % _short(parts[0]))
-        elif parts[0] in RESERVED:
+        elif parts[0] in reserved:
             state.bad(number, "a lens may not be named %s" % parts[0])
         elif parts[0] in lens_names:
             state.bad(number, "the lens %s is named twice" % parts[0])
         else:
             if author_edited is None and "author-edited-version" not in seen:
-                state.bad(number, "a lens needs author-edited-version yes or no "
-                          "(revision 4): %s" % parts[0])
+                state.bad(number, "a lens needs author-edited-version yes or no"
+                          "%s: %s" % (since, parts[0]))
             lens_names.append(parts[0])
             lenses.append(Lens(parts[0], parts[1], "l%d" % (len(lenses) + 1), max=lens_max,
                                author_edited=author_edited, criteria=criteria))
-    arms = dict((lens.name, lens.arm) for lens in lenses)
+    return lenses
 
-    # readers
-    readers = harness.parse_readers(state, lists.get("readers", []))
 
-    # rules
+def parse_rules(state, items, arms, strong_at_least=None, clauses_of=None):
+    """The Rules of a plan's ``rules`` items. ``arms`` maps each lens name to its arm;
+    ``clauses_of(state, number, text)`` reads a rule's clauses."""
+    clauses_of = clauses_of or _rule_clauses
     rules = []
-    for number, item in lists.get("rules", []):
+    for number, item in items:
         parts = state.fields(number, item)
         if parts is None:
             continue
@@ -521,7 +594,7 @@ def _parse_text(text):
             state.bad(number, "a rule is written: <lens> | <rule>, or overall | <rule>, "
                       "with the lens written as in lenses")
             continue
-        clauses = _rule_clauses(state, number, parts[1])
+        clauses = clauses_of(state, number, parts[1])
         if clauses is not None and strong_at_least is not None:
             for verdict, clause in clauses:
                 if (verdict == "PASS" and clause.kind == "at least"
@@ -536,56 +609,16 @@ def _parse_text(text):
             lens = None if parts[0] == "overall" else arms[parts[0]]
             rules.append(Rule("r%d" % (len(rules) + 1), lens, clauses,
                               null_share=null_share, null_share_text=null_share_text))
-
-    # the fake reader
-    has_fake = any(r.kind == "fake" for r in readers)
-    reads = len(readers) * (2 * anchor_reads + reads_per_reader)
-    criteria_of = dict((lens.arm, lens.criteria) for lens in lenses)
-    fake_rules, rule_lines = [], []
-    for number, item in lists.get("fake-reader", []):
-        rule = _fake_rule(state, number, item, arms, reads, criteria_of)
-        if rule is not None:
-            fake_rules.append(rule)
-            rule_lines.append(number)
-    if fake_rules and not has_fake:
-        state.bad(rule_lines[0], "fake-reader rules, but the plan has no fake reader")
-
-    # what the plan must have
-    if posting is None:
-        state.problems.append("the plan names no posting")
-    if version is None:
-        state.problems.append("the plan names no version")
-    for anchor in ANCHORS:
-        if anchor not in anchors:
-            state.problems.append("the plan names no %s anchor" % anchor)
-    if not lenses:
-        state.problems.append("the plan names no lens")
-    if not readers and not [1 for number, _item in lists.get("readers", [])]:
-        state.problems.append("the plan has no reader")
-    if strong_at_least is None and "anchor-strong-at-least" not in scalars:
-        state.problems.append("the plan sets no anchor-strong-at-least")
-    if weak_at_most is None and "anchor-weak-at-most" not in scalars:
-        state.problems.append("the plan sets no anchor-weak-at-most")
-    if state.problems:
-        raise PlanError(state.problems)
-    prompt_line, prompt = scalars.get("prompt", (None, None))
-    return Plan(posting, version, anchors, lenses, readers, strong_at_least, weak_at_most,
-                fake_rules=fake_rules, reads_per_reader=reads_per_reader,
-                anchor_reads_per_reader=anchor_reads, rules=rules, spend_ceiling=ceiling,
-                amends=amends, read_timeout=timeout, sidedness=sidedness,
-                min_valid_reads=min_valid_reads, replicate_of=replicate_of,
-                written_by=written_by, notes=notes, calibration_only=calibration_only,
-                calibration=calibration, extends=extends, prompt=prompt,
-                prompt_line=prompt_line)
+    return rules
 
 
-def _written_by(text):
-    """The stored form of a written-by field, or None when it is not one: ``user``,
-    ``third-party``, ``unknown``, or one or more ``model <family>`` joined by a comma and a
-    space, each family lower-cased and kept once."""
-    if not text.startswith("written-by "):
+def _written_by(text, word="written-by"):
+    """The stored form of a written-by field (``word`` names it), or None when it is not one:
+    ``user``, ``third-party``, ``unknown``, or one or more ``model <family>`` joined by a
+    comma and a space, each family lower-cased and kept once."""
+    if not text.startswith(word + " "):
         return None
-    who = text[len("written-by "):].strip()
+    who = text[len(word) + 1:].strip()
     if who in ("user", "third-party", "unknown"):
         return who
     families = []
@@ -598,8 +631,10 @@ def _written_by(text):
     return ", ".join("model " + family for family in families)
 
 
-def _rule_clauses(state, number, rule):
-    """The ordered (verdict, Clause) list of a rule, or None."""
+def _rule_clauses(state, number, rule, pattern=_CLAUSE, free_text=FREE_TEXT_FIELDS,
+                  score_word="score", roles=None):
+    """The ordered (verdict, Clause) list of a rule, or None. With ``roles`` (the packet
+    command) a score clause names one of them."""
     pieces = rule.split("; ")
     if pieces[-1] != "otherwise INCONCLUSIVE":
         state.bad(number, "a rule ends with: otherwise INCONCLUSIVE")
@@ -607,40 +642,50 @@ def _rule_clauses(state, number, rule):
     clauses = []
     ok = True
     for piece in pieces[:-1]:
-        match = _CLAUSE.match(piece)
+        match = pattern.match(piece)
         if not match:
-            state.bad(number, "a clause is written: PASS (or FAIL) if score at least (or "
+            state.bad(number, "a clause is written: PASS (or FAIL) if %s at least (or "
                       "at most) <n> in <k> of <m> (or <k> or more), or <FIELD> flagged "
-                      "(or not flagged) in <k> of <m> (or <k> or more): %s" % _short(piece))
+                      "(or not flagged) in <k> of <m> (or <k> or more): %s"
+                      % (score_word, _short(piece)))
             ok = False
             continue
-        verdict = match.group(1)
-        if match.group(4) is not None:
-            if match.group(4) not in FREE_TEXT_FIELDS:
+        verdict = match.group("verdict")
+        role = None
+        if match.group("field") is not None:
+            if match.group("field") not in free_text:
                 state.bad(number, "not a reply field a rule can test: %s"
-                          % _short(match.group(4)))
+                          % _short(match.group("field")))
                 ok = False
                 continue
-            kind, threshold, field = match.group(5), None, match.group(4)
+            kind, threshold, field = match.group("flag"), None, match.group("field")
         else:
-            kind, threshold, field = "at " + match.group(2), int(match.group(3)), None
-        if match.group(8) is not None:
-            clauses.append((verdict, Clause(kind, int(match.group(8)), threshold=threshold,
-                                            field=field)))
-        elif int(match.group(6)) > int(match.group(7)):
+            kind, field = "at " + match.group("side"), None
+            threshold = int(match.group("threshold"))
+            if roles is not None:
+                role = match.group("role")
+                if role not in roles:
+                    state.bad(number, "not a part of the plan: %s" % _short(role))
+                    ok = False
+                    continue
+        if match.group("more") is not None:
+            clauses.append((verdict, Clause(kind, int(match.group("more")),
+                                            threshold=threshold, field=field, role=role)))
+        elif int(match.group("k")) > int(match.group("m")):
             state.bad(number, "%s of %s asks for more reads than it counts"
-                      % (match.group(6), match.group(7)))
+                      % (match.group("k"), match.group("m")))
             ok = False
         else:
-            clauses.append((verdict, Clause(kind, int(match.group(6)), int(match.group(7)),
-                                            threshold=threshold, field=field)))
+            clauses.append((verdict, Clause(kind, int(match.group("k")), int(match.group("m")),
+                                            threshold=threshold, field=field, role=role)))
     if ok and not clauses:
         state.bad(number, "a rule needs at least one PASS or FAIL clause")
         return None
     return clauses if ok else None
 
 
-def _fake_rule(state, number, item, arms, reads, criteria_of=None):
+def _fake_rule(state, number, item, arms, reads, criteria_of=None, make=FakeRule,
+               roles=()):
     """One FakeRule from a fake-reader item, ``[<lens> |] [<document> |] <rule>
     [| read <k>]``, or None with a problem recorded."""
     parts = state.fields(number, item)
@@ -651,7 +696,7 @@ def _fake_rule(state, number, item, arms, reads, criteria_of=None):
         if parts[0] != "all":
             lenses = [arms[parts[0]]]
         parts = parts[1:]
-    if len(parts) > 1 and (parts[0] == "all" or parts[0] in DOCUMENTS):
+    if len(parts) > 1 and (parts[0] == "all" or parts[0] in make.DOCUMENT_NAMES):
         if parts[0] != "all":
             documents = [parts[0]]
         parts = parts[1:]
@@ -661,18 +706,28 @@ def _fake_rule(state, number, item, arms, reads, criteria_of=None):
         return None
     mods = dict(lenses=lenses, documents=documents,
                 on_reads=None if on_read is None else [on_read])
-    match = re.match(r"score (-?[0-9]+)\Z", rule_text)
-    if match:
+    match = re.match(r"score(?:-([A-Za-z0-9-]+))? (-?[0-9]+)\Z", rule_text)
+    if match and (match.group(1) is None or roles):
+        if match.group(1) is not None and match.group(1) not in roles:
+            state.bad(number, "not a part of the plan: %s" % _short(match.group(1)))
+            return None
         with harness.unlimited_int_digits():
-            return FakeRule.score_of(int(match.group(1)), **mods)
-    match = re.match(r"score containing " + _QUOTED + r" (-?[0-9]+)\Z", rule_text)
-    if match:
+            return make.score_of(int(match.group(2)), role=match.group(1), **mods)
+    match = re.match(r"score(?:-([A-Za-z0-9-]+))? containing " + _QUOTED + r" (-?[0-9]+)\Z",
+                     rule_text)
+    if match and (match.group(1) is None or roles):
+        if match.group(1) is not None and match.group(1) not in roles:
+            state.bad(number, "not a part of the plan: %s" % _short(match.group(1)))
+            return None
         with harness.unlimited_int_digits():
-            return FakeRule.score_containing(match.group(1), int(match.group(2)), **mods)
+            return make.score_containing(match.group(2), int(match.group(3)),
+                                         role=match.group(1), **mods)
     named = r"([A-Z-]+|CRITERION-[A-Za-z0-9-]+)\Z"
+    if roles:
+        named = r"([A-Z-]+|SCORE-[A-Za-z0-9-]+)\Z"
 
     def known(field):
-        if field in LABELS:
+        if field in make.FIELDS or field in ["SCORE-%s" % role for role in roles]:
             return True
         if not field.startswith(CRITERION) or lenses is None:
             return False
@@ -683,13 +738,13 @@ def _fake_rule(state, number, item, arms, reads, criteria_of=None):
         if not known(match.group(2)):
             state.bad(number, "not a reply field: %s" % _short(match.group(2)))
             return None
-        return FakeRule.write(match.group(2), match.group(1), **mods)
+        return make.write(match.group(2), match.group(1), **mods)
     match = re.match(r"omit " + named, rule_text)
     if match:
         if not known(match.group(1)):
             state.bad(number, "not a reply field: %s" % _short(match.group(1)))
             return None
-        return FakeRule.omit(match.group(1), **mods)
+        return make.omit(match.group(1), **mods)
     state.bad(number, "not a fake-reader rule: %s" % _short(rule_text))
     return None
 
@@ -789,7 +844,7 @@ def _freeze_entries(folder, named):
         return freeze_path, None
 
 
-def _named_plan(folder, text, missing, cannot):
+def _named_plan(folder, text, missing, cannot, read=None, revision_problem=None):
     """(Plan or None, freeze path, recorded hashes, problems) of the earlier plan whose freeze
     file the plan names as ``text`` (in ``amends``, ``calibration`` or ``extends``). No problem
     and no plan when the freeze file is not there (the freeze reports it as a missing input).
@@ -806,9 +861,9 @@ def _named_plan(folder, text, missing, cannot):
         return None, freeze_path, recorded, ["%s: %s" % (missing, _show(named))]
     if recorded.get(os.path.basename(plan_file)) != harness.sha256_file(plan_file):
         return None, freeze_path, recorded, ["changed since the freeze: %s" % _show(named)]
-    if _revision_problem(freeze_path) is not None:
+    if (revision_problem or _revision_problem)(freeze_path) is not None:
         return None, freeze_path, recorded, ["frozen under an earlier revision: %s" % _show(text)]
-    earlier = _read_plan(plan_file)
+    earlier = (read or _read_plan)(plan_file)
     if earlier is None:
         return None, freeze_path, recorded, ["%s: %s" % (cannot, _show(named))]
     return earlier, freeze_path, recorded, []
@@ -1538,21 +1593,29 @@ def _completions(rule, recs, m):
     """(the possible verdicts, whether a PASS among them is reached by a ``score at least``
     clause) of ``rule`` over ``recs`` and ``m`` more reads."""
     clauses = [clause for _kind, clause in rule.clauses]
-    thresholds = [c.threshold for c in clauses if c.kind in ("at least", "at most")]
-    scores = sorted(set(t + d for t in thresholds for d in (-1, 0, 1))) if thresholds else [0]
+    thresholds = {}
+    for c in clauses:
+        if c.kind in ("at least", "at most"):
+            thresholds.setdefault(c.role, []).append(c.threshold)
+    # every combination of the scores the clauses tell apart, one for each scored part
+    scorings = [{}]
+    for role, found_at in thresholds.items():
+        near = sorted(set(t + d for t in found_at for d in (-1, 0, 1)))
+        scorings = [dict(scoring, **{role or "": value})
+                    for scoring in scorings for value in near]
     fields = sorted(set(c.field for c in clauses if c.kind in ("flagged", "not flagged")))
     flag_sets = [[]]
     for field in fields:
         flag_sets = flag_sets + [s + [field] for s in flag_sets]
     vectors = set()
-    for score in scores:
+    for scoring in scorings:
         for flags in flag_sets:
             vector = []
             for c in clauses:
                 if c.kind == "at least":
-                    vector.append(1 if score >= c.threshold else 0)
+                    vector.append(1 if scoring[c.role or ""] >= c.threshold else 0)
                 elif c.kind == "at most":
-                    vector.append(1 if score <= c.threshold else 0)
+                    vector.append(1 if scoring[c.role or ""] <= c.threshold else 0)
                 elif c.kind == "flagged":
                     vector.append(1 if c.field in flags else 0)
                 else:

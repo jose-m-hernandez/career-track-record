@@ -1,7 +1,7 @@
 # Series file: behaviour spec
 
 Date: 2026-11-18.
-Revision: 1. The public edition of the signed spec (signed by the method owner; text sha256 aca76ec47091352ab291613a861e0efaacffcf0e00a562cc19639da400a8a037) is reproduced below verbatim. It is a new spec and adds the keys `series` and `series-note`; it does not change `reader-ab.md` revision 4.
+Revision: 2. Adds the signed Packet rows revision below. The public edition of revision 1 (signed by the method owner; text sha256 aca76ec47091352ab291613a861e0efaacffcf0e00a562cc19639da400a8a037) is reproduced below verbatim. Revision 1 added the keys `series` and `series-note` without changing `reader-ab.md` revision 4.
 
 In the signed text, `tie-spec-r1.7.md` is this repository's `docs/specs/reader-ab-aa-band.md`, and `series-row-spec-r1.md` is `docs/specs/series.md`.
 
@@ -229,3 +229,43 @@ Revision 1 is the signed text above and is not edited. These readings fill point
 5. **The clock is a parameter.** The date of a row comes from an optional keyword that defaults to the real UTC time. No plan key, environment variable or command-line option sets it; tests pass it.
 6. **The series write is checked against the setup record folder.** `freeze`, `run` and `score` check the series file, its lock file and its temporary file before any read and before anything is written, and a refusal that comes only after the result exists keeps the result and exits 1.
 7. **A `series-note` without `series` is refused at freeze.** Exit status 2, naming the plan line: `series-note is set but the plan names no series file; add a series line, or remove series-note`. Without it the note would be dropped without a word.
+
+## Packet rows revision (accepted and signed 2026-12-13)
+
+Jose accepted and signed this section on 2026-12-13. The pre-edit file at commit e4a4d52 has sha256 99e8207989979f89bbda5e5695fcccca0cf5e2ef24246c8e02b50659123fb6e5. Every example is invented.
+
+### Keys
+
+A `packet` plan takes `series` and `series-note` as section 4 gives them. The draft id is the plan's `packet` name. There is no comparison, so the one-comparison rule does not apply.
+
+### The parts manifest
+
+Freeze refuses a plan with no rules, whether or not it names a series.
+
+The run folder's `manifest.tsv` path is reserved. Freeze and the checks before reads refuse any plan input that names that path or aliases it, including through a symbolic link or hard link. An actual run creates the standalone manifest exclusively, before scoring. If the path already exists before the run, including as a file or symbolic link, `run` refuses with exit `2` before any read. A preview writes nothing.
+
+The manifest has one UTF-8 line per part in plan order, with its role, one tab, the lowercase SHA-256 digest of the bytes given to the reader for that part of the real packet, and one LF. For a PDF, hash the extracted text as in section 3. The manifest digest is the SHA-256 of the complete manifest bytes.
+
+Before writing a result, `score` verifies the run's freeze and inputs as packet.md § 2 requires, derives the expected manifest from the verified packet parts, and compares it byte for byte with the file in the run folder. It refuses a missing or mismatched manifest with exit `2`. Rescoring reuses the manifest the run wrote.
+
+### Rows and items
+
+- An admitting round creates one row for the packet. Its `draft` is the packet name, its `parent` is empty, and its `file_sha256` is the admitting manifest's digest. Its `posting_sha256`, `round`, `plan_sha256`, `date` and `note` follow section 3. The first item in `result` is `<round>@<plan64>: <verdicts>`.
+- A follow-up appends `<round>@<plan64> follows <manifest64>: <verdicts>` to that row's `result`, using section 5's item separator. `<manifest64>` is the full lowercase hexadecimal digest of the follow-up's own manifest. All other cells retain their admitting values.
+- `<verdicts>` lists each rule in plan order as `<rule> <VERDICT>`, joined by `, `. Rules are numbered `r1`, `r2` and so on, and the verdicts are `PASS`, `FAIL` or `INCONCLUSIVE`.
+
+### Round identity and checks
+
+For packet rounds, use the normalized run folder relative to the series file's folder, the full plan digest and the full freeze digest as the round identity. The freeze binds the frozen inputs. The entry supplies the folder and plan digest, and the run record in that folder supplies the freeze digest it recorded at run time. Verify that digest against the freeze and check the entry's manifest digest against the round's verified manifest. The admitting entry takes its manifest digest from `file_sha256`. Byte-identical plans in different folders identify separate rounds.
+
+Use the same identity to resolve `follows`. The named freeze must match the freeze digest in the run record for an entry on the same packet's row, with the folder and plan digest matching that entry. An earlier follow-up qualifies once its item is recorded. Refuse a target that cannot be matched and name the `follows` key and the packet row.
+
+For packets, this check replaces section 5's once-per-plan test, including the repeat under the series lock. Rescoring an already recorded round writes a new numbered result and reports `series: no change` for the series file. This applies to the admitting round and to every follow-up. A different admitting round that uses a recorded packet name is refused.
+
+Section 6 check 1 accepts the packet verdict grammar and the `ab` verdict grammar in separate rows. Every packet row must have an empty `parent`, an admitting item matching its `round` and `plan_sha256`, and only `follows` items after it. Each `follows` item must have a full manifest digest. Section 6 checks 2 and 5's parent and draft-file comparisons do not apply to packet rows.
+
+In packet.md case R8, “the series row for the round” means the round's series entry. The follow-up appends one `follows` item to the existing packet row's `result`. This is the item append allowed by packet.md § 2 (“one row or one item”), outside the prohibition on rewriting an earlier series row in § 4. No other cell of the earlier row changes. Rescoring it appends no duplicate item.
+
+### What is recorded
+
+A stopped run writes no series entry, at `run` or at any later `score`. A dead run, a run with a failed read and a run cut by the spend ceiling are recorded with the verdicts they gave.

@@ -24,8 +24,7 @@ FILES = (
     ("tone-rules.json", "your tone rules (tone; the shipped rules are used without it)"),
     ("terms.tsv", "your keyword terms (keywords)"),
 )
-NEXT = ('next: write barred-list.txt in your record folder, then run: track-record barred '
-        '--control "Your Name" FILE; see docs/guides/barred.md')
+NEXT = "next: list the folders you want to gather from. See docs/guides/gather.md"
 OPTION_2_WARNING = ('Files in this folder stay private only while git ignores it. '
                     'Do not run "git add -f" or "git clean -x" on it, and a fresh clone '
                     'will not carry it.')

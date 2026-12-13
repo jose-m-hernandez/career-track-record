@@ -6,9 +6,22 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-13
+
+### Added
+
+- `track-record packet freeze`, `run` and `score` read the documents you send for one posting together, through lenses you write, with a weak control for each part a score rule tests, and a planted-repeat control when a rule tests REPEATS (`docs/specs/packet.md`, revision 2). A reader line may carry `family <token>`, which is recorded and changes no verdict. A reply without `REPEATS` is a failed read. Each actual run writes a parts manifest. Plans with `series` record the admitting round and append follow-up verdicts under the series lock (series.md revision 2). Rescoring verifies the manifest and records each round only once.
+- After an interrupt, `packet run` tries to score the replies already saved.
+
 ### Changed
 
+- The ab guide says not to edit the series file while `run` or `score` is running.
+- The gather guide clarifies where the inventory goes, how to handle identical copies and letters others wrote about you, and when to use `fact-date` and `recorded-date`.
 - The walking skill and five guides now answer the questions a first walk had to guess at. The skill asks at step 1.1 for the names, addresses and control phrase that `gather mine` needs, says how to log `gather mine`, the copy into `sources/` and `gather evidence`, has the app propose the record check's rules in plain words at step 1.9, says how a spoken answer reaches `sources/` so `approve` can quote it, gives stage 4 its own proposals file and says how to build the files for steps 4.10 and 4.11, asks for the absence declaration's place and control, and warns that one panel reader cannot reach PASS without three strong-anchor reads and that the review sheet must hold the `--control` phrase. The approve guide says it works in the record folder and writes `claims-list.txt` there; the gather guide says what date to give an undated source; the number-questions guide says how an answer becomes a quotable file; the keywords guide says to test each pattern on your own copy; the panel guide gives the anchor reads a single reader needs.
+- `setup` now ends by pointing to the gather guide, the first step of the method, not to `barred`.
+- `ready` says `the value is empty` for a blank result and `the check is still incomplete` for `not done`; both are still problems.
+- The sheet example in `docs/review.md` has a heading with an invented name, so `ready --control` can find a name in a copy of it.
+- The tests use a temporary home, so your own configuration no longer changes their results.
 - The README's install section says how to get the files without git, as the latest release's source zip, and that a `career-track-record` folder left by a git clone that stopped partway may be deleted only if that clone created it; if unsure, get the files into a new folder with a different name. The first run points there instead of to the Code button's Download ZIP.
 - `ready` now says NOT READY when the sheet's `Fresh reader` result starts with `inconclusive` or `preview`, also in bold or other Markdown emphasis; before, both passed. A skip whose reason says either word still passes as a skip, and other lines are not read for them. This follows revision 2 of the `ready` spec, which the maintainer signed on 2026-12-13 and which lists the values that pass.
 

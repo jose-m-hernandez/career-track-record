@@ -38,8 +38,7 @@ SUMMARY_TAIL = (
     "  claims-list.txt   your approved claims (claims)\n"
     "  tone-rules.json   your tone rules (tone; the shipped rules are used without it)\n"
     "  terms.tsv         your keyword terms (keywords)\n"
-    'next: write barred-list.txt in your record folder, then run: track-record barred '
-    '--control "Your Name" FILE; see docs/guides/barred.md\n')
+    "next: list the folders you want to gather from. See docs/guides/gather.md\n")
 TITLE = "Where should your record folder be?\n"
 ASKED = "; re-run setup and choose 1"
 TRACKED_ASKED = ASKED
@@ -615,11 +614,11 @@ class SummaryCases(SetupCase):
             "  tone-rules.json   your tone rules (tone; the shipped rules are used without "
             "it)\n"
             "  terms.tsv         your keyword terms (keywords)\n"
-            "next: write barred-list.txt in your record folder, then run: track-record "
-            "barred --control \"Your Name\" FILE; see docs/guides/barred.md\n") % (self.cfg, folder))
+            "next: list the folders you want to gather from. See docs/guides/gather.md\n"
+        ) % (self.cfg, folder))
 
     def test_s42_the_next_line_points_at_a_guide_that_exists(self):
-        self.assertTrue(os.path.isfile(os.path.join(ROOT, "docs", "guides", "barred.md")))
+        self.assertTrue(os.path.isfile(os.path.join(ROOT, "docs", "guides", "gather.md")))
 
     def test_s42_the_question_and_the_prompts_stay_on_standard_error(self):
         folder = os.path.join(self.home, "career-record")
@@ -628,7 +627,7 @@ class SummaryCases(SetupCase):
         self.assertNotIn("Choice", done.out)
         self.assertNotIn("Where should", done.out)
         self.assertTrue(done.out.startswith("Setup done.\n"))
-        self.assertTrue(done.out.endswith("; see docs/guides/barred.md\n"))
+        self.assertTrue(done.out.endswith(". See docs/guides/gather.md\n"))
 
     def test_s42_no_text_the_person_reads_says_your_files(self):
         done = self.run_setup("-h", writes=[])
@@ -1149,6 +1148,8 @@ class HelpCases(SetupCase):
                          "appear nowhere in the files you declare"] + " ".join(base[-1:]).split())
         eight = eight.replace(" claims fail on ",
                               " approve approve or refuse proposed claims claims fail on ")
+        eight = eight.replace(" record check your ", " packet read a whole packet of documents "
+                              "through named lenses record check your ")
         self.assertIn(eight + " wrapped-compounds find hyphenated words "
                       "split across two lines in a PDF parse check what a text extractor gets from your résumé PDF "
                       "ready check that each pre-send check is recorded or skipped "

@@ -2,7 +2,7 @@
 
 Your career record: yours to own, and to present as well as you can. It lives in plain files you keep, with commands that help you prove, check and test what you say about yourself.
 
-Fourteen checks for the career copy you send, an inventory of your old files, a change page for a draft, and a setup command. Open the repository in your own AI agent and ask in plain words. To try one now, go to [First run](#first-run).
+Fifteen checks for the career copy you send, three tools for gathering evidence, a change page for a draft, and a setup command. Open the repository in your own AI agent and ask in plain words. To try one now, go to [First run](#first-run).
 
 To go from your old résumés and a job posting to a checked draft, paste this sentence into your AI app with the repository open:
 
@@ -19,7 +19,7 @@ Gather → Prove → Aim → Write → Check → Test
 3. **Aim** at a role. `keywords` shows which of the terms you list your saved postings ask for and your copy never uses. You save the postings and choose the terms. No command finds roles or picks one for you.
 4. **Write** the draft. No command writes the draft for you: you write it, or your AI app does. You keep the versions in one file, and `drafts` checks that file and copies out the version you name. Planned: building a résumé from one source file.
 5. **Check** the draft. `barred` finds wording you ruled out, `tone` flags hype, `claims` finds sentences you haven't approved, and `absence` searches every file you list for a term you ruled out. For a PDF, `parse` and `wrapped-compounds` check the text a program gets from it. `page-budget` checks a PDF against the page and bullet-length limits you set. `ready` checks that each required check on your review sheet has a recorded result or a stated skip, not that it was done well. `change-page` puts on one page the draft's sentences you haven't approved, which searched terms from your saved postings it doesn't say, and some of the choices made for you on the way. [The review method](docs/review.md) sets the order. Judging the draft's structure is still yours.
-6. **Test** it on readers. `ab` puts two versions to readers and `panel` puts one, through lenses you write, both under a plan you freeze first. The package ships no live reader (there is an example script in `examples/readers/`): you name the command, and it runs only with `--live`. A result is what those readers said. An employer may read it differently.
+6. **Test** it on readers. `ab` compares two versions, `panel` reads one, and `packet` reads the documents you send together for one posting. Each uses lenses you write and a plan you freeze first. The package ships no live reader (the example script in `examples/readers/` reads `ab` and `panel` folders, not packets): you name the command, and it runs only with `--live`. A result is what those readers said. An employer may read it differently.
 
 ![Your agent drafts from an invented résumé and job posting; one line she never approved is flagged for her to approve or cut, then two versions are read side by side.](docs/readme-visual.svg)
 
@@ -38,6 +38,7 @@ The [tailoring guide](docs/guides/tailoring.md) works an invented records-clerk 
 | `track-record record` | Do the tables of my record still point at each other? | [record](docs/guides/record.md) |
 | `track-record drafts` | Which version of this letter is the current one, and is the file that keeps them still in order? | [drafts](docs/guides/drafts.md) |
 | `track-record panel` | How does this one draft read to a recruiter, and to the hiring manager? | [panel](docs/guides/panel.md) |
+| `track-record packet` | Do the documents I send together hold up as one packet? | [packet](docs/guides/packet.md) |
 | `track-record wrapped-compounds` | Does my PDF split a hyphenated word across two lines, so a text search misses it? | [wrapped-compounds](docs/guides/wrapped-compounds.md) |
 | `track-record parse` | What text comes out of my résumé PDF when a program reads it? | [parse](docs/guides/parse.md) |
 | `track-record absence` | Does a term I ruled out appear nowhere in these files, and did the search look at all of them? | [absence](docs/guides/absence.md) |
@@ -131,7 +132,7 @@ You should see this:
 
 `clean.txt` passes. `two.txt` uses two of the five entries on the list, so it fails. `nocontrol.txt` lacks the control phrase, so the check says DEAD and does not vouch for it: a file read as blank or garbled cannot pass as clean. The run exits 2 because of that one DEAD file. The three demo files are `clean.txt`, `two.txt` and `nocontrol.txt`. The run also reads the list `list-l1.txt`. The remaining files in `tests/fixtures/barred` are for the repository's own tests. If `track-record` is not found, see Install.
 
-Then point it at your own files: `track-record barred --list your-list.txt --control "Your Name" your-file.md`. The list format, with its comments and whole-word flag, is in [the barred guide](docs/guides/barred.md). `barred` needs each file to hold at least 500 characters; a shorter file is DEAD. `--min-chars N` sets another minimum. The other fifteen tools are under [The tools](#the-tools).
+Then point it at your own files: `track-record barred --list your-list.txt --control "Your Name" your-file.md`. The list format, with its comments and whole-word flag, is in [the barred guide](docs/guides/barred.md). `barred` needs each file to hold at least 500 characters; a shorter file is DEAD. `--min-chars N` sets another minimum. The other tools are under [The tools](#the-tools).
 
 New to the reader tests or the keyword scan? Try [Your first A/B test](docs/guides/ab.md#your-first-ab-test) and the [keywords worked example](docs/guides/keywords.md#a-worked-example), which come with invented files under `examples/`.
 
@@ -149,6 +150,7 @@ Every tool exits 0, 1 or 2; what each means per tool:
 - `track-record record`: Exit 0 means every check is OK (or, with `--report-only`, none is DEAD), 1 means a check found a problem, and 2 means a check is DEAD or the check couldn't run.
 - `track-record drafts`: Exit 0 means every rule holds, 1 means a fault that `check` reports or `extract` refuses, and 2 means a DEAD check or that the command could not run.
 - `track-record panel`: The exit codes for `freeze`, `run` and `score` are those of `ab`. For `check`, exit 0 means no findings, 1 means a finding, and 2 means the check was refused or a live reader was left unprobed.
+- `track-record packet`: exit 0 means the run was scored, whatever the verdicts, or was a live preview; 1 means a read failed, the run was cut, no read was valid or the series write failed; 2 means it was refused or stopped early.
 - `track-record wrapped-compounds`: Exit 0 means no split hyphenated word needs a fix, 1 means at least one finding, and 2 means a file is DEAD or the command could not run. 2 is not a pass.
 - `track-record parse`: Exit 0 means every file is OK, 1 means at least one finding and no file is DEAD, and 2 means a file is DEAD or the command could not run. 2 is not a pass.
 - `track-record absence`: Exit 0 means CLEAN, 1 means a term was found, and 2 means the search is DEAD or the command could not run. 2 is not a pass. A list entry that occurs inside one of the verdict words (`CLEAN`, `FOUND`, `DEAD`, `control found`) is refused unless it has the `word` flag and does not match there as a whole word.
@@ -201,7 +203,7 @@ track-record barred: a list, a control, your files
 - **No network library in the package.** No tool under `src/` imports a network or mail library, and a [test](tests/test_no_network.py), which scans `src/` only, fails if one does. The example reader under `examples/` is outside the package and outside that test.
 - **The rules are fixed before the answer.** A Reader A/B or reader panel plan is frozen by hash before the first read, and a run refuses anything that has changed since.
 
-The tools start only three kinds of outside program: `pdftotext`, to read a PDF; `git`, which `track-record setup` and the check that runs before a command writes into your record folder use to ask whether git tracks or ignores that folder; and, in `track-record ab` and `track-record panel` only, a reader command you name yourself. That command runs only when you add `--live`, and the package ships no live reader (the built-in `fake` reader only tests a plan). The example reader under `examples/readers/` is not part of the package: it starts `codex`, or `claude` only when you name it (as the first argument or in `MODEL_READER_CLI`), and either reaches the network and spends your own plan. A reader command can do whatever its program does, including reaching the network, so choose it with care. Apart from that command, the tools can't submit an application, publish a post or send a message for you. None of this covers what your AI agent does on its own or what you share with your AI provider.
+The tools start only three kinds of outside program: `pdftotext`, to read a PDF; `git`, which `track-record setup` and the check that runs before a command writes into your record folder use to ask whether git tracks or ignores that folder; and, in `track-record ab`, `track-record panel` and `track-record packet`, a reader command you name yourself. That command runs only when you add `--live`, and the package ships no live reader (the built-in `fake` reader only tests a plan). The example reader under `examples/readers/` is not part of the package: it starts `codex`, or `claude` only when you name it (as the first argument or in `MODEL_READER_CLI`), and either reaches the network and spends your own plan. A reader command can do whatever its program does, including reaching the network, so choose it with care. Apart from that command, the tools can't submit an application, publish a post or send a message for you. None of this covers what your AI agent does on its own or what you share with your AI provider.
 
 Notice for 0.10.2 through 0.10.4: If you use the example reader from 0.10.2 through 0.10.4 with the `claude` option and your Claude Code has claude.ai connectors, don't run it on text you don't trust; upgrade to 0.10.5, or don't use that option. If you already ran it on untrusted text with connectors on, review your connectors' recent activity.
 

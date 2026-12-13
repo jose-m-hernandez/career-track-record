@@ -28,6 +28,7 @@ FILE_NAMES = ("resume", "attachment")
 _LINE_BREAK = re.compile(r"\r\n|\r|\n")
 _FIRST_WORD = re.compile(
     r"(?:tbc|tbd|todo|pending|running|n/a|not\s+(?:run|yet|done|checked))(?!\w)")
+_NOT_DONE = re.compile(r"not\s+done(?!\w)")
 _PLACEHOLDERS = frozenset(["", "?", "??", "???", chr(0x2026), "-", "na", "none", "xxx"])
 _MEANS = "READY means the checks are recorded, not that the sheet may be sent."
 _UNCHECKED = "; barred: NOT CHECKED (no list configured)"
@@ -251,6 +252,10 @@ def _judge(sheet, names, list_path, controls):
             problems.append("%s: the result says it failed" % shown)
         elif entry.key == _FRESH_READER and _NOT_A_PASS.match(words.casefold()):
             problems.append("%s: the result is inconclusive or a preview, not a pass" % shown)
+        elif not words:
+            problems.append("%s: the value is empty" % shown)
+        elif _NOT_DONE.match(words.casefold()):
+            problems.append("%s: the check is still incomplete" % shown)
         elif is_placeholder(words):
             problems.append("%s: the value is empty or a placeholder" % shown)
 

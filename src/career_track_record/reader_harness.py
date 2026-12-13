@@ -482,23 +482,24 @@ def reply_files(folder):
 
 
 def freeze(plan_path, parse, inputs, prompt_digest, prompt_forms=(), record_lines=(),
-           file_prompt_digest=None):
+           file_prompt_digest=None, program_check=None):
     """Read the plan with ``parse``, hash it and every input ``inputs(plan, plan_path)`` names
     (ordered (label, path) pairs), and write the freeze file beside it. Every plan problem is
     found here. ``prompt_digest`` is the sha256 of the command's built-in prompt.
     ``prompt_forms`` are further (label, digest) pairs written after the prompt's own line,
     and ``record_lines`` are lines written after them. Plans with a prompt file use its
     ordinary input hash instead of built-in hashes. ``file_prompt_digest`` is the hash
-    of the bytes checked by ``validate_prompt``."""
+    of the bytes checked by ``validate_prompt``. An optional ``program_check`` returns
+    problems for the reader fingerprints that would be written."""
     try:
         return _freeze(plan_path, parse, inputs, prompt_digest, prompt_forms, record_lines,
-                       file_prompt_digest)
+                       file_prompt_digest, program_check)
     except RunFolderError as exc:
         return Result(2, False, error=exc.line)
 
 
 def _freeze(plan_path, parse, inputs, prompt_digest, prompt_forms, record_lines,
-            file_prompt_digest):
+            file_prompt_digest, program_check):
     try:
         plan = parse(plan_path)
     except PlanError as exc:
@@ -519,13 +520,17 @@ def _freeze(plan_path, parse, inputs, prompt_digest, prompt_forms, record_lines,
                         "its own folder)" % (show(name), show(os.path.basename(plan_path))))
     for name in reply_files(folder):
         problems.append("the run folder already holds a reply: %s" % show(name))
-    if problems:
+    if problems and program_check is None:
         return Result(2, False, error="\n".join(problems))
     name = os.path.basename(plan_path) + FREEZE_SUFFIX
     readers = plan.readers
     commands = {reader.name: reader_arguments(reader) for reader in readers
                 if reader.kind == "live"}
     programs = {name: reader_programs(args) for name, args in commands.items()}
+    if program_check is not None:
+        problems = program_check(programs) + problems
+    if problems:
+        return Result(2, False, error="\n".join(problems))
     write_new(folder, os.path.join(folder, name),
               "".join("%s  %s\n" % (digest, label) for label, digest in hashes)
               + "".join("%s\n" % line for line in record_lines)
@@ -1201,12 +1206,14 @@ def check(plan_path, names, control_name, live, emit, disclose, parse, scan_inpu
 
 
 def run_reads(folder, planned, readers, spend_ceiling, read_timeout, key_text, prepare,
-              fake_reply, programs):
+              fake_reply, programs, after_read=None):
     """Write the key, then run every planned read in order, and always write the run log.
 
     Each read has ``arm``, ``number``, ``reader`` and ``id``. ``prepare(where, read)`` writes
     the read folder's input files; ``fake_reply(read)`` is the fake reader's reply text. The
     spend ceiling stops the run between reads once the tally of declared costs reaches it.
+    ``after_read(read, reason)`` is called after each read that ran, ``reason`` being why it
+    failed or None.
     Returns the escaped ``stopped`` reason when the loop ended early for any reason other than
     the ceiling, else None; an interrupt or unexpected error is re-raised after the log."""
     costs = costs_of(readers)
@@ -1230,6 +1237,7 @@ def run_reads(folder, planned, readers, spend_ceiling, read_timeout, key_text, p
                 raise RunFolderError("write", relative(folder, where), reason_of(exc))
             prepare(where, read)
             reader = by_name[read.reader]
+            reason = None
             if reader.kind == "fake":
                 write_new(folder, os.path.join(where, READ_REPLY), fake_reply(read))
             else:
@@ -1246,6 +1254,8 @@ def run_reads(folder, planned, readers, spend_ceiling, read_timeout, key_text, p
                     failures.append((read.id, reason))
             spent += costs[read.reader]
             ran += 1
+            if after_read is not None:
+                after_read(read, reason)
     except RunFolderError as exc:
         stopped = exc.line
     except BaseException as exc:

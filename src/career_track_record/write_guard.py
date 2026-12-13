@@ -90,8 +90,9 @@ def next_result(folder):
     return os.path.join(folder, "%s%d.txt" % (reader_harness.RESULT_STEM, number))
 
 
-def plan_targets(sub, plan_path):
-    """Every path ``ab`` or ``panel`` ``sub`` (freeze, run or score) creates in the plan's
+def plan_targets(sub, plan_path, run_files=()):
+    """Every path a plan command's ``sub`` (freeze, run or score; ``run_files`` are further
+    files its run creates) creates in the plan's
     folder, as complete paths, the files and the folder the command makes there first and the
     plan's folder itself last (so a refusal names the file when it can). Everything beneath
     ``reads`` is made new by the run, so ``reads`` itself stands for it: a run refuses to
@@ -103,5 +104,6 @@ def plan_targets(sub, plan_path):
     if sub == "run":
         return [os.path.join(folder, reader_harness.KEY_FILE),
                 os.path.join(folder, reader_harness.RUN_LOG),
-                os.path.join(folder, reader_harness.READS_DIR), next_result(folder), folder]
+                os.path.join(folder, reader_harness.READS_DIR), next_result(folder)] + [
+                    os.path.join(folder, name) for name in run_files] + [folder]
     return [next_result(folder), folder]

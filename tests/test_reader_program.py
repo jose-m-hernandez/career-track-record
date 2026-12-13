@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests import test_ab, test_ab_live, test_panel
+from tests import TEST_HOME, test_ab, test_ab_live, test_panel
 from career_track_record import reader_harness
 
 
@@ -18,7 +18,8 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def track(*args, path=os.defpath):
-    env = {"PATH": path, "PYTHONPATH": str(ROOT / "src"), "PYTHONDONTWRITEBYTECODE": "1"}
+    env = {"PATH": path, "HOME": TEST_HOME, "PYTHONPATH": str(ROOT / "src"),
+           "PYTHONDONTWRITEBYTECODE": "1"}
     done = subprocess.run([sys.executable, "-m", "career_track_record", *args],
                           cwd=ROOT, env=env, stdin=subprocess.DEVNULL, capture_output=True)
     return done.returncode, done.stdout.decode("utf-8"), done.stderr.decode("utf-8")
