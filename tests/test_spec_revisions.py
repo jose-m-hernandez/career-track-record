@@ -16,7 +16,7 @@ SPEC_REVISIONS = {
     "approve.md": "1",
     "barred.md": "8",
     "claims.md": "5",
-    "cli.md": "17",
+    "cli.md": "18",
     "drafts.md": "1",
     "keyword-scan.md": EXEMPT,
     "parse.md": "5",

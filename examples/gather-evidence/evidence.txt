@@ -1,0 +1,9 @@
+label: evidence-demo
+sources: sources.tsv
+facts: facts.tsv
+jobs: jobs.tsv
+grades:
+  A
+  B
+  C
+  D

@@ -6,9 +6,9 @@ import re
 import sys
 
 from career_track_record import (ab, absence, approve, barred, change_page, claims, config,
-                                 drafts, gather_inventory, gather_mine, keywords, page_budget,
-                                 panel, parse, reader_harness, ready, record_check, setup_cmd,
-                                 tone, write_guard, wrapped_compounds)
+                                 drafts, gather_evidence, gather_inventory, gather_mine, keywords,
+                                 page_budget, panel, parse, reader_harness, ready, record_check,
+                                 setup_cmd, tone, write_guard, wrapped_compounds)
 from career_track_record import __version__
 
 
@@ -461,19 +461,23 @@ exit: 0 page written and every sentence approved, 1 page written and the claims
 _GATHER_HELP = """\
 usage: track-record gather inventory DECLARATION
        track-record gather mine DECLARATION
+       track-record gather evidence DECLARATION
 
-Find out what is in the folders the declaration names.
+Find out what is in the folders the declaration names, and check your evidence tables.
 
   inventory   count and list the files and group identical copies; it writes one
               new file, the list, and changes nothing else
   mine        read the listed files and say which hold your declared names,
               bylines, addresses or domains; it writes nothing
+  evidence    check the three tables you keep of jobs, sources and facts: that they
+              point at each other, and that each fact is confirmed and graded; it
+              writes nothing and reads no source
 
 Files whose names suggest a credential are never opened.
 
   -h, --help  show this summary and exit
 
-exit: 0 complete, 1 complete but a file was not read,
+exit: 0 complete, 1 complete but a file was not read or a table has a finding,
       2 DEAD or cannot run
 """
 
@@ -1374,7 +1378,7 @@ def _parse_gather(args):
     if _asks_for_help(args):
         return {"help": True}
     if not args:
-        raise _OptionError("gather needs a subcommand: inventory or mine")
+        raise _OptionError("gather needs a subcommand: inventory, mine or evidence")
     if args[0] not in _GATHER_SUBCOMMANDS:
         if args[0].startswith("-") and args[0] != "-":
             raise _OptionError("unknown option %s"
@@ -1399,7 +1403,8 @@ def _parse_gather(args):
     return {"subcommand": args[0], "declaration": declarations[0]}
 
 
-_GATHER_SUBCOMMANDS = {"inventory": gather_inventory, "mine": gather_mine}
+_GATHER_SUBCOMMANDS = {"inventory": gather_inventory, "mine": gather_mine,
+                       "evidence": gather_evidence}
 
 
 def _main_gather(args, environ):
