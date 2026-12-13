@@ -5,11 +5,12 @@ repository. This file is your instructions. It applies to every task here.
 
 ## Status
 
-Fifteen tools ship: `track-record barred`, `track-record keywords`,
+Sixteen tools ship: `track-record barred`, `track-record keywords`,
 `track-record tone`, `track-record ab`, `track-record claims`,
 `track-record approve`, `track-record panel`, `track-record record`, `track-record absence`,
 `track-record drafts`, `track-record wrapped-compounds`, `track-record parse`,
-`track-record ready`, `track-record gather inventory` and `track-record page-budget`,
+`track-record ready`, `track-record gather inventory`, `track-record page-budget` and
+`track-record change-page`,
 and a setup command
 (see README.md). If the person asks for something these tools don't do, say so plainly instead of
 improvising it.

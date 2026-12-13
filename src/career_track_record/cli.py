@@ -5,8 +5,8 @@ import os
 import re
 import sys
 
-from career_track_record import (ab, absence, approve, barred, claims, config, drafts,
-                                 gather_inventory, keywords, page_budget, panel, parse,
+from career_track_record import (ab, absence, approve, barred, change_page, claims, config,
+                                 drafts, gather_inventory, keywords, page_budget, panel, parse,
                                  reader_harness, ready, record_check, setup_cmd, tone,
                                  write_guard, wrapped_compounds)
 from career_track_record import __version__
@@ -133,6 +133,11 @@ def _build_parser():
     # Listed for --help only: main() hands "page-budget" to its own parser
     # (_parse_page_budget).
     top.add_parser("page-budget", help="check a PDF's pages and bullet lengths against limits",
+                   add_help=False)
+    # Listed for --help only: main() hands "change-page" to its own parser
+    # (_parse_change_page).
+    top.add_parser("change-page",
+                   help="write one page of a draft's changes, gaps and choices",
                    add_help=False)
     # Listed for --help only: main() hands "setup" to its own parser (_parse_setup).
     top.add_parser("setup", help="choose your record folder", add_help=False)
@@ -425,6 +430,31 @@ Show that your listed terms appear nowhere in the files you declare.
   -h, --help  show this summary and exit
 
 exit: 0 clean, 1 a term found, 2 DEAD or cannot run
+"""
+
+
+_CHANGE_PAGE_HELP = """\
+usage: track-record change-page --list FILE --control TEXT [--control TEXT]...
+    --postings DIR --terms FILE --placeholders FILE --out FILE DRAFT
+
+Write one page that shows what a draft changed or added, what the saved posting
+asks for that it does not say, and the choices made for you: the terms searched,
+your app's placeholders, how old lines were split into claims, and what was
+approved. It runs claims with --require-local-sources and
+--require-approval-record, and keywords report. It writes one new file, the
+page, and changes nothing else. It never says which approved entry covers a
+line that passes.
+
+  --list FILE          your claims list; approvals.tsv is read beside it
+  --control TEXT       a string the draft must hold (repeatable, any one counts)
+  --postings DIR       the folder of saved postings
+  --terms FILE         the term table
+  --placeholders FILE  the placeholders your app used, one per line; empty if none
+  --out FILE           the page to write; it must not exist
+  -h, --help           show this summary and exit
+
+exit: 0 page written and every sentence approved, 1 page written and the claims
+    check found a problem, 2 cannot run (no page is written)
 """
 
 
@@ -1269,6 +1299,70 @@ def _main_absence(args, environ):
     return result.exit_code
 
 
+_CHANGE_PAGE_SINGLE = ("--list", "--postings", "--terms", "--placeholders", "--out")
+_CHANGE_PAGE_VALUE_OPTIONS = ("--control",) + _CHANGE_PAGE_SINGLE
+
+
+def _parse_change_page(args):
+    """Parse the options of ``change-page``. Raises _OptionError on any problem."""
+    if _asks_for_help(args, _CHANGE_PAGE_VALUE_OPTIONS, _CHANGE_PAGE_VALUE_OPTIONS):
+        return {"help": True}
+    found = {"controls": [], "drafts": []}
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        i += 1
+        if arg == "--":
+            found["drafts"].extend(args[i:])
+            break
+        if not arg.startswith("-") or arg == "-":
+            found["drafts"].append(arg)
+            continue
+        name, equals, value = arg.partition("=")
+        if name not in _CHANGE_PAGE_VALUE_OPTIONS:
+            raise _OptionError("unknown option %s" % barred.printed_path(arg))
+        if not equals:
+            if i >= len(args) or args[i] in _CHANGE_PAGE_VALUE_OPTIONS:
+                raise _OptionError("%s needs a value" % name)
+            value = args[i]
+            i += 1
+        if name == "--control":
+            found["controls"].append(value)
+            continue
+        if name in found:
+            raise _OptionError("%s given twice" % name)
+        found[name] = value
+    for name in _CHANGE_PAGE_SINGLE:
+        if name not in found:
+            raise _OptionError("change-page needs %s" % name)
+    if not found["controls"]:
+        raise _OptionError("change-page needs --control")
+    if len(found["drafts"]) != 1:
+        raise _OptionError("change-page takes one DRAFT file")
+    return found
+
+
+def _main_change_page(args, environ):
+    """The record folder's config is read only to re-check the write of the page."""
+    try:
+        opts = _parse_change_page(args)
+    except _OptionError as exc:
+        _err("cannot run: %s\n" % exc)
+        return 2
+    if opts.get("help"):
+        _out(_CHANGE_PAGE_HELP)
+        return 0
+    result = change_page.run(
+        draft=opts["drafts"][0], list_path=opts["--list"], controls=opts["controls"],
+        postings=opts["--postings"], terms=opts["--terms"],
+        placeholders=opts["--placeholders"], out=opts["--out"], environ=environ)
+    if not result.ran:
+        _err(result.error + "\n")
+        return result.exit_code
+    _out(result.text)
+    return result.exit_code
+
+
 def _parse_gather(args):
     """Parse the command line of ``gather``. Raises _OptionError on any problem."""
     if _asks_for_help(args):
@@ -1645,6 +1739,8 @@ def _main(argv, environ):
         return _main_parse(argv[1:])
     if argv and argv[0] == "page-budget":
         return _main_page_budget(argv[1:])
+    if argv and argv[0] == "change-page":
+        return _main_change_page(argv[1:], os.environ if environ is None else environ)
     if argv and argv[0] == "ready":
         return _main_ready(argv[1:], os.environ if environ is None else environ)
     if argv and argv[0] == "setup":
