@@ -6,6 +6,12 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The README opens with what the project is and six stages, Gather to Test, with what each does today and what is planned. "Coming" no longer lists tracking applications and contacts.
+- The README says the PYTHONPATH form is for a macOS or Linux shell, and that `setup --folder PATH` asks no questions.
+- METHOD.md says `--require-local-sources` fails an approved entry with no source.
+
 ## [0.19.1] - 2026-12-12
 
 ### Changed

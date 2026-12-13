@@ -1,10 +1,23 @@
 # career-track-record
 
-Thirteen checks for the career copy you send, and a setup command. Open the repository in your own AI agent and ask in plain words. To try one now, go to [First run](#first-run).
+Your career record: yours to own, and to present as well as you can. It lives in plain files you keep, with commands that help you prove, check and test what you say about yourself.
 
-![An invented résumé and job posting become a draft; one drafted line she never approved is flagged for her to approve or cut, then two versions are read side by side.](docs/readme-visual.svg)
+Thirteen tools for your record and the copy you send, and a setup command. Open the repository in your own AI agent and ask in plain words. To try one now, go to [First run](#first-run).
 
-The [tailoring guide](docs/guides/tailoring.md) works an invented records-clerk example: two approved sentences answer two requirements, a third stays open, and AI readers can compare the two draft orders.
+## Six stages
+
+Gather → Prove → Aim → Write → Check → Test
+
+1. **Gather** your history. Planned: no command gathers it today. Your AI app reads old résumés you already have, and `approve` checks what it quotes from them (PDF or text files, not Word).
+2. **Prove** what you say. Your AI app proposes sentences from your old documents; `approve` shows each one beside the old text it quotes and saves your yes or no. `claims` fails a sentence your claims list hasn't approved. `record` checks that the tables of your record still point at each other. No command can tell whether a sentence is true: you judge that.
+3. **Aim** at a role. `keywords` shows which of the terms you list your saved postings ask for and your copy never uses. You save the postings and choose the terms. No command finds roles or picks one for you.
+4. **Write** the draft. No command writes text: you write it, or your AI app does. You keep the versions in one file, and `drafts` checks that file and copies out the version you name. Planned: building a résumé from one source file.
+5. **Check** the draft. `barred` finds wording you ruled out, `tone` flags hype, `claims` finds sentences you haven't approved, and `absence` searches every file you list for a term you ruled out. For a PDF, `parse` and `wrapped-compounds` check the text a program gets from it. `ready` checks that each required check on your review sheet has a recorded result or a stated skip, not that it was done well. [The review method](docs/review.md) sets the order. Judging the draft's structure is still yours.
+6. **Test** it on readers. `ab` puts two versions to readers and `panel` puts one, through lenses you write, both under a plan you freeze first. The package ships no live reader (there is an example script in `examples/readers/`): you name the command, and it runs only with `--live`. A result is what those readers said. An employer may read it differently.
+
+![Your agent drafts from an invented résumé and job posting; one line she never approved is flagged for her to approve or cut, then two versions are read side by side.](docs/readme-visual.svg)
+
+The [tailoring guide](docs/guides/tailoring.md) works an invented records-clerk example: two approved sentences answer two requirements, a third stays open, and AI readers you name can compare the two draft orders.
 
 ## The tools
 
@@ -37,7 +50,7 @@ The two reader tools measure their readers rather than prove them, and each resu
 
 Tested in a desktop AI agent app: none yet.
 
-The method behind the tools, and which parts are built so far, is in [METHOD.md](METHOD.md). To review one draft before you send it, follow [the review method](docs/review.md).
+The method behind the tools, and which parts are built so far, is in [METHOD.md](METHOD.md).
 
 ## Install
 
@@ -58,7 +71,7 @@ In Windows Command Prompt, use these three lines to set up the environment, then
     .venv\Scripts\activate
     python -m pip install .
 
-Without an install, from the clone's top folder, run the same tool with the PYTHONPATH form instead of `track-record`:
+Without an install, in a macOS or Linux shell, run the same tool from the clone's top folder with the PYTHONPATH form instead of `track-record`:
 
     PYTHONPATH=src python3 -m career_track_record --help
 
@@ -89,7 +102,7 @@ Then point it at your own files: `track-record barred --list your-list.txt --con
 
 New to the reader tests or the keyword scan? Try [Your first A/B test](docs/guides/ab.md#your-first-ab-test) and the [keywords worked example](docs/guides/keywords.md#a-worked-example), which come with invented files under `examples/`.
 
-To set up your record folder without a terminal, run `track-record setup --folder PATH`, with PATH replaced by the folder you keep your files in. In a terminal, `track-record setup` alone asks you for it.
+To set up your record folder without being asked questions, run `track-record setup --folder PATH`, with PATH replaced by the folder you keep your files in. In a terminal, `track-record setup` alone asks you for it.
 
 ## Exit codes
 
@@ -167,7 +180,7 @@ Notice for 0.10.2 through 0.10.4: If you use the example reader from 0.10.2 thro
 
 ## Coming
 
-Later: more default rules for the voice and tone check, building and reviewing a résumé from one source file, tracking applications and contacts, and keeping a dated record of what you did each week. Each arrives with its own spec and tests.
+Later: more default rules for the voice and tone check, and building and reviewing a résumé from one source file. Each arrives with its own spec and tests.
 
 ## Maintainer
 
@@ -191,6 +204,8 @@ Run the tests from the repository root:
 The barred-strings scan, `ci/barred_strings.py` (a maintainer check on this repository's history, not the `barred` tool), runs in CI on every push and pull request against a private list held in a repository secret. It checks committed history, not uncommitted edits. To run it locally, keep a list file outside the repository and run:
 
     BARRED_STRINGS_PATH=/path/to/list python3 ci/barred_strings.py
+
+`barred` also reads `BARRED_STRINGS_PATH` as the default for its `--list`, so setting it for this scan also changes the list that `barred` uses when you leave `--list` out.
 
 The first entry in the list must be a canary: `barred-strings-canary-` followed by at least 8 letters or digits. Run locally, the scan prints each hit's entry number and where it was found; in CI it prints only the number of hits. It never prints the matched text. Exit 0 means clean, 1 a hit, 2 the scan could not run.
 

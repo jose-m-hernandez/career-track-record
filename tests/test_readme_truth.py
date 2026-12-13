@@ -139,9 +139,9 @@ class ReadmeTruthTest(unittest.TestCase):
 
     def test_the_public_counts_agree(self):
         self.assertTrue(read(README).startswith("# "))
-        self.assertIn("\nThirteen checks for the career copy you send, and a setup command.", read(README))
+        self.assertIn("\nThirteen tools for your record and the copy you send, and a setup command.", read(README))
         self.assertIn("The other twelve tools are under", read(README))
-        self.assertIn("\nTo set up your record folder without a terminal, run `track-record setup "
+        self.assertIn("\nTo set up your record folder without being asked questions, run `track-record setup "
                       "--folder PATH`, with PATH replaced by the folder you keep your files in. "
                       "In a terminal, `track-record setup` alone asks you for it.\n\n## Exit codes",
                       read(README))
