@@ -5,9 +5,10 @@ import os
 import re
 import sys
 
-from career_track_record import (ab, absence, approve, barred, claims, config, drafts, keywords,
-                                 panel, parse, reader_harness, ready, record_check, setup_cmd,
-                                 tone, write_guard, wrapped_compounds)
+from career_track_record import (ab, absence, approve, barred, claims, config, drafts,
+                                 gather_inventory, keywords, page_budget, panel, parse,
+                                 reader_harness, ready, record_check, setup_cmd, tone,
+                                 write_guard, wrapped_compounds)
 from career_track_record import __version__
 
 
@@ -125,6 +126,13 @@ def _build_parser():
                    add_help=False)
     # Listed for --help only: main() hands "ready" to its own parser (_parse_ready).
     top.add_parser("ready", help="check that each pre-send check is recorded or skipped",
+                   add_help=False)
+    # Listed for --help only: main() hands "gather" to its own parser (_parse_gather).
+    top.add_parser("gather", help="count and list the files in folders you name",
+                   add_help=False)
+    # Listed for --help only: main() hands "page-budget" to its own parser
+    # (_parse_page_budget).
+    top.add_parser("page-budget", help="check a PDF's pages and bullet lengths against limits",
                    add_help=False)
     # Listed for --help only: main() hands "setup" to its own parser (_parse_setup).
     top.add_parser("setup", help="choose your record folder", add_help=False)
@@ -260,6 +268,36 @@ exit: 0 no finding, 1 a finding, 2 no verdict (a file is DEAD, or the command
       could not run); 2 is not a pass
 """
 
+_PAGE_BUDGET_HELP = """\
+usage: track-record page-budget --control TEXT [--control TEXT]...
+    [--max-pages N] [--max-bullet-lines N] [--warn-bullet-lines N]
+    [--mark CHAR]... FILE...
+
+Counts a PDF's pages and the lines of each bullet, and compares them with the
+limits you give. There is no default limit: give at least one of the three.
+Line counts come from pdftotext's word positions and can differ from what the
+eye sees. It never changes the file.
+
+A file is DEAD when its layout cannot be judged, as with two columns, or when a
+bullet may go on past a header, a wide space or a piece at the right edge. It
+can still miss a few such shapes; docs/guides/page-budget.md lists them.
+
+  --control TEXT         text that must appear in the file, such as your name;
+                         repeatable; if none appears the file is reported DEAD
+                         (it could not be checked), never OK
+  --max-pages N          more pages than N is a finding
+  --max-bullet-lines N   a bullet of more than N lines is a finding
+  --warn-bullet-lines N  list a bullet of N lines or more that is not a
+                         finding; the exit code does not change
+  --mark CHAR            a character that begins a bullet; repeatable; any
+                         --mark replaces the defaults, which are the bullet,
+                         white bullet and small square characters, - and *
+  -h, --help             show this summary and exit
+
+exit: 0 within the limits, 1 over a limit, 2 no verdict (a file is DEAD, or
+      the command could not run); 2 is not a pass
+"""
+
 _PARSE_HELP = """\
 usage: track-record parse --name TEXT [--contact TEXT]... [--sections LIST]
                           [--min-page-chars N] FILE...
@@ -387,6 +425,20 @@ Show that your listed terms appear nowhere in the files you declare.
   -h, --help  show this summary and exit
 
 exit: 0 clean, 1 a term found, 2 DEAD or cannot run
+"""
+
+
+_GATHER_HELP = """\
+usage: track-record gather inventory DECLARATION
+
+Count and list the files in the folders the declaration names, and group identical
+copies. Files whose names suggest a credential are counted and never opened. It
+writes one new file, the list, and changes nothing else.
+
+  -h, --help  show this summary and exit
+
+exit: 0 complete, 1 complete but a file is unreadable or not downloaded,
+      2 DEAD or cannot run (no list is written)
 """
 
 
@@ -765,6 +817,66 @@ def _main_wrapped(args):
         _out(_WRAPPED_HELP)
         return 0
     result = wrapped_compounds.run(files=opts["files"], controls=opts["controls"])
+    if not result.ran:
+        _err(result.error + "\n")
+        return result.exit_code
+    _out(result.text)
+    return result.exit_code
+
+
+_PAGE_BUDGET_LIMITS = ("--max-pages", "--max-bullet-lines", "--warn-bullet-lines")
+_PAGE_BUDGET_VALUE_OPTIONS = ("--control", "--mark") + _PAGE_BUDGET_LIMITS
+
+
+def _parse_page_budget(args):
+    """Parse the options of ``page-budget``; a limit given twice is refused, as ``parse``
+    refuses a repeated single option. The values are checked by the run. Raises _OptionError
+    on any problem."""
+    # "-" and "*" are marks, so a value may be a lone "-"; only another option is no value.
+    if _asks_for_help(args, _PAGE_BUDGET_VALUE_OPTIONS, _PAGE_BUDGET_VALUE_OPTIONS):
+        return {"help": True}
+    found = {"controls": [], "marks": [], "files": [], "max_pages": None,
+             "max_bullet_lines": None, "warn_bullet_lines": None}
+    seen = set()
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        i += 1
+        if arg == "--":
+            found["files"].extend(args[i:])
+            break
+        if not arg.startswith("-") or arg == "-":
+            found["files"].append(arg)
+            continue
+        name, equals, value = arg.partition("=")
+        if name not in _PAGE_BUDGET_VALUE_OPTIONS:
+            raise _OptionError("unknown option %s" % barred.printed_path(arg))
+        if not equals:
+            if i >= len(args) or args[i] in _PAGE_BUDGET_VALUE_OPTIONS:
+                raise _OptionError("%s needs a value" % name)
+            value = args[i]
+            i += 1
+        if name in ("--control", "--mark"):
+            found[name[2:] + "s"].append(value)
+            continue
+        if name in seen:
+            raise _OptionError("%s given twice" % name)
+        seen.add(name)
+        found[name[2:].replace("-", "_")] = value
+    return found
+
+
+def _main_page_budget(args):
+    """No configuration is read: the only inputs are the arguments and the files."""
+    try:
+        opts = _parse_page_budget(args)
+    except _OptionError as exc:
+        _err("cannot run: %s\n" % exc)
+        return 2
+    if opts.get("help"):
+        _out(_PAGE_BUDGET_HELP)
+        return 0
+    result = page_budget.run(**opts)
     if not result.ran:
         _err(result.error + "\n")
         return result.exit_code
@@ -1157,6 +1269,57 @@ def _main_absence(args, environ):
     return result.exit_code
 
 
+def _parse_gather(args):
+    """Parse the command line of ``gather``. Raises _OptionError on any problem."""
+    if _asks_for_help(args):
+        return {"help": True}
+    if not args:
+        raise _OptionError("gather needs a subcommand: inventory")
+    if args[0] != "inventory":
+        if args[0].startswith("-") and args[0] != "-":
+            raise _OptionError("unknown option %s"
+                               % barred.printed_path(args[0].partition("=")[0]))
+        raise _OptionError("unknown gather subcommand %s" % barred.printed_path(args[0]))
+    declarations = []
+    i = 1
+    while i < len(args):
+        arg = args[i]
+        i += 1
+        if arg == "--":
+            declarations.extend(args[i:])
+            break
+        if not arg.startswith("-") or arg == "-":
+            declarations.append(arg)
+            continue
+        raise _OptionError("unknown option %s" % barred.printed_path(arg.partition("=")[0]))
+    if not declarations:
+        raise _OptionError("gather inventory needs a DECLARATION file")
+    if len(declarations) > 1:
+        raise _OptionError("gather inventory takes one DECLARATION file, not several")
+    return {"declaration": declarations[0]}
+
+
+def _main_gather(args, environ):
+    try:
+        opts = _parse_gather(args)
+    except _OptionError as exc:
+        _err("cannot run: %s\n" % exc)
+        return 2
+    if opts.get("help"):
+        _out(_GATHER_HELP)
+        return 0
+    try:
+        result = gather_inventory.run(opts["declaration"], environ)
+    except KeyboardInterrupt:
+        _err("cannot run: gather inventory: interrupted\n")
+        return 2
+    if not result.ran:
+        _err(result.error + "\n")
+        return result.exit_code
+    _out(result.text)
+    return result.exit_code
+
+
 _DRAFTS_VALUE_OPTIONS = {"check": ("--earlier",), "extract": ("--earlier", "--out")}
 
 
@@ -1472,12 +1635,16 @@ def _main(argv, environ):
         return _main_record(argv[1:])
     if argv and argv[0] == "absence":
         return _main_absence(argv[1:], os.environ if environ is None else environ)
+    if argv and argv[0] == "gather":
+        return _main_gather(argv[1:], os.environ if environ is None else environ)
     if argv and argv[0] == "drafts":
         return _main_drafts(argv[1:], os.environ if environ is None else environ)
     if argv and argv[0] == "wrapped-compounds":
         return _main_wrapped(argv[1:])
     if argv and argv[0] == "parse":
         return _main_parse(argv[1:])
+    if argv and argv[0] == "page-budget":
+        return _main_page_budget(argv[1:])
     if argv and argv[0] == "ready":
         return _main_ready(argv[1:], os.environ if environ is None else environ)
     if argv and argv[0] == "setup":

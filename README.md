@@ -1,6 +1,6 @@
 # career-track-record
 
-Thirteen checks for the career copy you send, and a setup command. Open the repository in your own AI agent and ask in plain words. To try one now, go to [First run](#first-run).
+Fourteen checks for the career copy you send, an inventory of your old files, and a setup command. Open the repository in your own AI agent and ask in plain words. To try one now, go to [First run](#first-run).
 
 ![An invented résumé and job posting become a draft; one drafted line she never approved is flagged for her to approve or cut, then two versions are read side by side.](docs/readme-visual.svg)
 
@@ -23,6 +23,8 @@ The [tailoring guide](docs/guides/tailoring.md) works an invented records-clerk 
 | `track-record parse` | What text comes out of my résumé PDF when a program reads it? | [parse](docs/guides/parse.md) |
 | `track-record absence` | Does a term I ruled out appear nowhere in these files, and did the search look at all of them? | [absence](docs/guides/absence.md) |
 | `track-record ready` | Does each pre-send check on my sheet have a recorded result or a stated skip? | [ready](docs/guides/ready.md) |
+| `track-record gather inventory` | What is in these folders, which files are identical copies, and which were not opened? | [gather](docs/guides/gather.md) |
+| `track-record page-budget` | Is my PDF within the pages and bullet lengths I set? | [page-budget](docs/guides/page-budget.md) |
 | `track-record setup` | Where do my files live, so `keywords`, `barred`, `tone` and `claims` find them without a path? It asks in a terminal; without one, give `--folder PATH`. | [setup](docs/guides/setup.md) |
 
 The approved list that `claims` reads can come from your old résumés: `approve` shows each sentence it can offer beside the old text it quotes and records your yes or no, and `claims --require-local-sources --require-approval-record` then fails an approved sentence with no source, one whose quote's source is not a file, and one with no yes on record.
@@ -85,7 +87,7 @@ You should see this:
 
 `clean.txt` passes. `two.txt` uses two of the five entries on the list, so it fails. `nocontrol.txt` lacks the control phrase, so the check says DEAD and does not vouch for it: a file read as blank or garbled cannot pass as clean. The run exits 2 because of that one DEAD file. The three demo files are `clean.txt`, `two.txt` and `nocontrol.txt`. The run also reads the list `list-l1.txt`. The remaining files in `tests/fixtures/barred` are for the repository's own tests. If `track-record` is not found, see Install.
 
-Then point it at your own files: `track-record barred --list your-list.txt --control "Your Name" your-file.md`. The list format, with its comments and whole-word flag, is in [the barred guide](docs/guides/barred.md). `barred` needs each file to hold at least 500 characters; a shorter file is DEAD. `--min-chars N` sets another minimum. The other twelve tools are under [The tools](#the-tools).
+Then point it at your own files: `track-record barred --list your-list.txt --control "Your Name" your-file.md`. The list format, with its comments and whole-word flag, is in [the barred guide](docs/guides/barred.md). `barred` needs each file to hold at least 500 characters; a shorter file is DEAD. `--min-chars N` sets another minimum. The other fourteen tools are under [The tools](#the-tools).
 
 New to the reader tests or the keyword scan? Try [Your first A/B test](docs/guides/ab.md#your-first-ab-test) and the [keywords worked example](docs/guides/keywords.md#a-worked-example), which come with invented files under `examples/`.
 
@@ -107,7 +109,8 @@ Every tool exits 0, 1 or 2; what each means per tool:
 - `track-record parse`: Exit 0 means every file is OK, 1 means at least one finding and no file is DEAD, and 2 means a file is DEAD or the command could not run. 2 is not a pass.
 - `track-record absence`: Exit 0 means CLEAN, 1 means a term was found, and 2 means the search is DEAD or the command could not run. 2 is not a pass. A list entry that occurs inside one of the verdict words (`CLEAN`, `FOUND`, `DEAD`, `control found`) is refused unless it has the `word` flag and does not match there as a whole word.
 - `track-record ready`: Exit 0 means ready, 1 means not ready, and 2 means it cannot judge. 2 is not a pass. Ready means each required check has a recorded result or a stated skip, not that a check was done well.
-
+- `track-record gather inventory`: Exit 0 means the list is complete, 1 means it is written but a file or folder is unreadable or not downloaded, and 2 means no list was written.
+- `track-record page-budget`: Exit 0 means within the limits you gave, 1 means over a limit, and 2 means a file is DEAD or the command could not run. 2 is not a pass. It reads one column, and can still count wrong for some second columns, for a two-line bullet set with wide spacing, for a bullet whose last line sits at the right edge, and for a heading that reads like a wrapped line; the [known limits](docs/guides/page-budget.md#known-limits) say which.
 ## Why you can trust a result
 
 - **A check that finds nothing shows it was looking.** Every barred-wording run names a control phrase that must be in each file. A file too short or lacking it is DEAD, never OK. The reader tools are different: their readers can't be checked the same way. Reader A/B runs an A/A control in every run, which shows how often a reader picks a side when the drafts are the same. It doesn't show that a reader noticed your change.
