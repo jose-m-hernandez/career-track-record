@@ -18,6 +18,8 @@ A new entry in your own words, dated, marked as your own account. Grade it lower
 
 "I don't remember" is a full answer. The line stays without a number.
 
+`approve` offers a sentence only with a quote from a file in your record folder's `sources/` ([approve](approve.md)), and an answer given in a chat is in no file. For an answer to reach the page, write it into a dated file in `sources/` in your own words, or have your app save its word-for-word transcript there once you have read it and said yes. The file is your own account, and it grades as one.
+
 ## What the asker must not do
 
 - Estimate, or offer a figure for you to accept.

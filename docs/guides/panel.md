@@ -29,7 +29,7 @@ fake-reader:
   version | score 7
 ```
 
-Each reader reads the version three times per lens and each anchor twice, unless the plan says otherwise. A rule names its lens, or `overall` for every counted lens, and tests scores or flagged fields: a field such as `DOUBTS` is flagged when the reader wrote anything there but `none`. The reader sees the posting, the lens and one document, and nothing says whether that document is an anchor or your version.
+Each reader reads the version three times per lens and each anchor twice, unless the plan says otherwise. A rule names its lens, or `overall` for every counted lens, and tests scores or flagged fields: a field such as `DOUBTS` is flagged when the reader wrote anything there but `none`. The reader sees the posting, the lens and one document, and nothing says whether that document is an anchor or your version. With a single reader, set `anchor-reads-per-reader: 3` or more: the headroom check ("Plan keys added in revision 4", below) needs three valid strong-anchor reads, and without them a rule's `PASS` through `score at least` is INCONCLUSIVE whatever your version scores.
 
 The tool has the same four subcommands as `ab`:
 

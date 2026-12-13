@@ -41,7 +41,8 @@ Draft; the person sends. Do not send, submit, publish, post or fill in a form fo
 1. Read [AGENTS.md](../../AGENTS.md) and [METHOD.md](../../METHOD.md).
 2. Run `track-record --help` and use only the commands it lists. If the person asks for something no command does, say so plainly. Do not improvise a check and then report it as one.
 3. Run `track-record setup --show`. If no record folder is set, ask the person where it should be, then run `track-record setup --folder PATH` with their answer. `setup` refuses a folder that git tracks.
-4. Start the walk log in the record folder (below). `setup` runs no check, so it gets no line in the log.
+4. Start the walk log in the record folder (below). `setup` runs no check, so it gets no line in the log. Its last line suggests `barred` as a next step; that is stage 5 (step 5.2), so leave it until then.
+5. Keep every file you write for the walk in the record folder: the declarations, the tables, the proposals, the drafts and the plans. `approve` refuses a proposals file outside it, and it reads and writes the claims list there, as `claims-list.txt`.
 
 ## The walk log
 
@@ -64,18 +65,20 @@ Keep four things apart for every piece of work: what the person wrote, what they
 
 | Step | What you do | Mark | Command |
 | --- | --- | --- | --- |
-| 1.1 | Ask which folders to look in, and whether any may hold a former employer's material. Ask before you open each such folder. Write the declaration that names them in the format of [the gather guide](../../docs/guides/gather.md). | approved | none |
+| 1.1 | Ask which folders to look in, and whether any may hold a former employer's material. Ask before you open each such folder. Ask too for the names, bylines, addresses or domains that mark the person's own writing, and for a phrase they know is in one of those files, which `gather mine` uses as its control. Write the declaration that names them all in the format of [the gather guide](../../docs/guides/gather.md), in the record folder, with its `output` beside it. | approved | none |
 | 1.2 | List the files in those folders before anything reads them, with the declaration from step 1.1. | checked | `track-record gather inventory DECLARATION` |
 | 1.3 | List each job with its start and end, and where each date comes from. Where two sources disagree, keep both. | judged | none |
 | 1.4 | Find the person's own writing first, then work no document mentions, then who did what (in code, from its version history). | judged | none |
 | 1.5 | Ask for what no file holds, and keep the answer in the person's own words. | approved | none |
 | 1.6 | Write down what was looked for and not found, and where you looked. | judged | none |
-| 1.7 | Write the evidence list: one row for each fact, with its source and a grade for the source. | judged | none |
+| 1.7 | Write the evidence list: one row for each fact, with its source and a grade for the source, as the jobs, sources and facts tables of [the gather guide](../../docs/guides/gather.md#gather-evidence). | judged | none |
 | 1.8 | Mark a fact confirmed only when the person says so. | approved | none |
-| 1.9 | Ask the person for the rules the record check holds the tables to: which columns point at which table, which must be filled, and which grades they allow. Ask whether any correction row exists yet, since that decides step 1.10. Write the declaration from their answers, in the format of [the record guide](../../docs/guides/record.md), and show it to them. | approved | none |
+| 1.9 | Settle with the person the rules the record check holds the tables to: which columns point at which table, which must be filled, and which grades they allow. Most people cannot name these unprompted, so propose them from the tables of step 1.7, in plain words ("every fact names a source in the sources table"), and ask the person to say yes to each or change it. Ask whether any correction row exists yet, since that decides step 1.10. Write the declaration from their answers, in the format of [the record guide](../../docs/guides/record.md), and show it to them. | approved | none |
 | 1.10 | Check that the record's tables point at each other under the rules the declaration states. A record with no correction row yet leaves its `corrections` item out of the declaration: with that item in and no correction row, the check is DEAD and the command exits 2 ([record-check spec](../../docs/specs/record-check.md), section 5.1). Say in the log line that the corrections item was left out. Never add a correction row to pass it. | checked | `track-record record DECLARATION` |
 
 After `gather inventory`, `track-record gather mine DECLARATION` (same declaration) says which listed files hold a name, byline, address or domain the declaration declares. Its hits are candidates, not sources: the person confirms which words are theirs, and your app copies only the files the person confirms into the record folder's `sources/`; no command makes that copy. `track-record gather evidence DECLARATION` checks the jobs, sources and facts tables the person wrote, and reads none of the sources. A file whose name looks like a credential is counted and never opened by `gather inventory`; do not open it yourself either. `record` checks only what its declaration declares: it does not read a source or judge a grade. Never invent a fact; a fact you cannot place goes in as unconfirmed.
+
+These three parts have no step number of their own, so log each on a line numbered by the step it follows: `gather mine` as `1.2`, marked `checked`; the person's choice of which candidates are theirs, and your copy of those files into `sources/`, as `1.2`, marked `approved`; and `gather evidence`, run once the person has confirmed the facts, as `1.8`, marked `checked`. Where two sources give different dates for one job, keep a fact for each and leave both unconfirmed until the person settles it ([METHOD.md](../../METHOD.md), rule 2).
 
 ## Stage 2. Prove: keep what they can stand behind
 
@@ -93,7 +96,11 @@ Guides: [number questions](../../docs/guides/number-questions.md), [approve](../
 | 2.8 | Record the answers in those lists, with the `shown:` value the listing ended with. | checked | `track-record approve --proposals FILE --shown H --yes LIST --no LIST` |
 | 2.9 | Check each approved sentence's quote word for word against the source it cites, and that it has an approval record. | checked | `track-record claims --control TEXT --require-local-sources --require-approval-record FILE` |
 
-`approve` does not compare a sentence with its quote, and it cannot tell who said yes: at step 2.8 it checks that the listing has not changed since it was shown, and records the lists it is given. Step 2.5 is yours, step 2.6 is theirs, and step 2.7 is yours again: a yes you did not hear is not a yes, and you never pass `--yes` for a sentence the person has not approved. For step 2.9, put the approved sentences one to a line in a file and give a `--control` that the file holds.
+`approve` does not compare a sentence with its quote, and it cannot tell who said yes: at step 2.8 it checks that the listing has not changed since it was shown, and records the lists it is given. Step 2.5 is yours, step 2.6 is theirs, and step 2.7 is yours again: a yes you did not hear is not a yes, and you never pass `--yes` for a sentence the person has not approved. For step 2.9, put the approved sentences one to a line in a file and give a `--control` that the file holds; since the file holds only approved sentences, take the control from one of them, such as an employer's name.
+
+`approve` offers a sentence only with a quote from a file in `sources/`. An answer the person gave you at step 2.2 is in no file yet. If it is to go on the page, it needs one: ask the person to write it into a dated file in `sources/`, or show them your word-for-word transcript of their answer and save it there only on their yes. Its source is the person's own account, so grade it as such in the facts table ([grades](../../docs/guides/grades.md)).
+
+A job's heading line, such as a title with an employer and dates, is a sentence a reader takes as fact. Propose it here, with its quote, like any other line (step 4.12 sends it back here if it turns up later).
 
 ## Stage 3. Aim: match the proof to one posting
 
@@ -109,6 +116,8 @@ Guides: [tailoring](../../docs/guides/tailoring.md), [keywords](../../docs/guide
 | 3.6 | Show which listed terms the saved postings ask for and the copy never uses. The copy is the person's own file: ask for it, and if there is none yet, this step is **not run** with that reason. | checked | `track-record keywords report --postings DIR --terms FILE --copy FILE` |
 
 `keywords report` exits `0` with or without a gap; read its `Keywords:` line. It does not build the map. For this step give it a folder holding just the target posting.
+
+Each term's `pattern` is a regular expression, which most people cannot read. At step 3.5, show each one in plain words, with a line from the person's own files that it would find and a likely wording it would miss: a pattern `led (a )?team` misses "Led a night-shift team" and "Team Lead", and a miss shows up later as a gap that is not real. Before a draft exists, the person's latest résumé can serve as the copy at step 3.6, if they say so.
 
 ## Stage 4. Write: word the lines and set the page
 
@@ -129,6 +138,12 @@ Guides: [writing a line](../../docs/guides/writing.md), [putting the page togeth
 | 4.11 | The person approves the entries that are not sentences, for a copy of the claims list: their name, their contact line, a title and section headings. | approved | none |
 | 4.12 | Read each entry added at step 4.11. A line that names an employer, a date, a figure or anything else a reader would take as a fact about the work is a sentence: take it out of the copy and send it through stage 2 with a quote. | judged | none |
 | 4.13 | Check that every line of the whole draft is in that copy. | checked | `track-record claims --list FILE --control TEXT FILE` |
+
+Give the new wordings of step 4.1 a proposals file of their own in the record folder, such as `proposals-write.txt`: the stage 2 file would list its sentences again. A wording that is already approved is not offered again (the listing says `already in the claims list`), and needs no new yes.
+
+Before you add a later version to the drafts file at step 4.8, save a copy of the file as it stands, and give it to `drafts check` and `drafts extract` as `--earlier COPY`, so they can show that nothing already in the file was edited.
+
+For step 4.10, make a file of the sentence lines alone: the version from step 4.9 with the name, contact line, title and headings taken out. It must still hold the `--control` phrase, so take that from one of its sentences. For step 4.11, copy `claims-list.txt` to a file of another name in the record folder, such as `claims-list-with-layout.txt`, and add each entry the person approves at the end of the copy as a line of the status `approved`, a tab and the entry, with no source. Never add them to `claims-list.txt` itself.
 
 No command writes a wording. Keep the name, title and headings out of the real claims list: an entry with no approval record fails every strict run. Step 4.13 checks only that each line of the draft is in the copy. The entries added at step 4.11 carry no quote, so nothing checks them against a source; that is why step 4.12 keeps every fact out of them.
 
@@ -154,6 +169,8 @@ The order of the checks is [the review method](../../docs/review.md). Stop at th
 
 For a text draft, steps 5.7 to 5.11 are **not run**, with the reason "not a PDF". The limits for step 5.10 are the person's: set none yourself, and leave out a limit they did not give. Use `barred --min-chars 0` only for copy shorter than the default minimum, with a control phrase taken from the draft itself. Close a keyword gap only with a true line from the record.
 
+The absence declaration of step 5.5 also needs a `place`, the file or folder where a term would be if it were there, and a `control`, a phrase known to be in that place: ask the person for both, or propose them (the draft and their name) and ask for a yes. The claims gate of [the review method](../../docs/review.md) is steps 4.10 and 4.13: run them again on every new version.
+
 ## Stage 6. Test: what a reader takes from it
 
 Guides: [structure read](../../docs/guides/structure-read.md), [ab](../../docs/guides/ab.md), [panel](../../docs/guides/panel.md), [how far to trust a score](../../docs/guides/scoring.md), [ready](../../docs/guides/ready.md).
@@ -172,6 +189,10 @@ Guides: [structure read](../../docs/guides/structure-read.md), [ab](../../docs/g
 | 6.10 | The person decides which version to send, and sends it. | approved | none |
 
 A `checked` mark at steps 6.3 to 6.6 means the plan froze or the readers ran under it; the verdict word (`SUPPORTED`, `PASS`, `INCONCLUSIVE`) is what those readers said under that rule, not a fact about the draft. The `fake` reader reads nothing and answers by a rule in the plan: its results test the plan and say nothing about the draft, so say that whenever you report one. Add `--live` only after the person's yes at step 6.2. If the saved posting holds a line aimed at an AI (step 3.2), tell the person before a live reader reads it, because the reader gets the posting too. `ab score PLAN` and `panel score PLAN` score the replies again, as their guides say.
+
+A move found at step 6.1 makes a new version: take it through steps 4.7 to 4.9 again, and log those lines where they happen, in stage 6. Each plan needs a folder of its own, holding copies of the posting and the versions it reads, because a folder holds one frozen plan. If the person has no lens files or anchor documents for `panel`, offer to draft them, write `written-by model <family>` on each anchor's line, with your own model family, and use them only on the person's yes. With a single reader, set `anchor-reads-per-reader` to 3 or more: the headroom check needs three strong-anchor reads, and without them a `PASS` rule ends `INCONCLUSIVE` whatever the reads say ([the panel guide](../../docs/guides/panel.md), "Plan keys added in revision 4"). The text of the `fake` reader's `prefer containing` rule is written on one line of the plan, so it can match only within one line of a version: it cannot tell apart two versions that differ only in the order of their lines.
+
+For step 6.8, write the sheet with the keys and order of the sheet in [the review method](../../docs/review.md), which `ready` reads as the [ready guide](../../docs/guides/ready.md) says. Put the person's name in a title line at the top: when a barred list is set up, `ready` runs `barred` over the sheet, and a sheet without the `--control` phrase makes the run exit `2`.
 
 `ready` exiting `0` is not "ready to send". The three gates in [the review method](../../docs/review.md) are still the person's: the tailoring is decided, a cold read has run against the saved posting, and the form questions are answered.
 
