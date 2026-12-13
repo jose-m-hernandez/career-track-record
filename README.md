@@ -72,7 +72,7 @@ You can get the files without git, as one zip file:
 1. Open https://github.com/jose-m-hernandez/career-track-record/releases/latest in your browser.
 2. Under Assets, click Source code (zip).
 3. Unzip the file into a folder you choose. It holds one folder named `career-track-record-` and the version number, such as `career-track-record-0.22.1`. On Windows, Extract All can put that folder inside another one of the same name; use the one that holds `README.md`.
-4. Open that folder in your AI app, or open a terminal in it and run the commands below, starting at `python3 -m venv .venv`. You can delete the zip file afterwards.
+4. Open that folder in your AI app, or open a terminal in it and run the install commands below for your system (Windows Command Prompt has its own lines). You can delete the zip file afterwards.
 
 A download that stops leaves at most an unfinished zip file, not a half-made folder: delete it and download it again. The unzipped folder has no `.git` folder, so git commands such as `git pull` do not work in it; to get a newer version, download the zip again into a new folder.
 
