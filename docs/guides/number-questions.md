@@ -1,0 +1,39 @@
+# Number questions
+
+A line shows an effect and carries no figure. Is there a number you can stand behind? These questions are for the Prove stage. You can ask them of yourself, or have your AI app ask. No command asks them or checks the answer.
+
+## How to ask
+
+Ask one question at a time and wait for the answer.
+
+- **Scale.** How many people, teams, repositories, customers, requests or dollars did this touch?
+- **Before and after.** What was the number before you started, and after?
+- **Time.** How long did it take, and how long did it take before?
+- **Frequency.** How often did it run or ship?
+- **Whose number is it,** yours or the team's? The answer decides the verb.
+
+## What an answer becomes
+
+A new entry in your own words, dated, marked as your own account. Grade it lower than any record made at the time ([grades](grades.md)). It is not approved wording until you approve it ([approve](approve.md)).
+
+"I don't remember" is a full answer. The line stays without a number.
+
+## What the asker must not do
+
+- Estimate, or offer a figure for you to accept.
+- Invent a range.
+- Round or shave a figure to feel safe.
+- Assign a share of the work, as a percentage, that nobody measured.
+- Turn a team's number into yours.
+- Fill a gap because the line reads better with a number.
+
+## An invented example
+
+The line is "Wrote the first set of reply templates the team still uses."
+
+> App: "How many people use them?"
+> Jordan: "Five or six, I think."
+
+The answer is recorded as said, with its date, "I think" kept. A wording may say no more than that, or it waits for a message or a log that shows the figure.
+
+Before a number goes into a sentence, test it: is it relevant to this reader, is it scaled, and can you say where it came from ([the review method](../review.md), gate 2)?

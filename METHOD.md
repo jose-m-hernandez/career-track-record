@@ -47,6 +47,21 @@ Changes to a tool are measured against a fixed set of invented cases with known 
 
 Testing a reviewer on planted flaws: [docs/guides/testing-a-review.md](docs/guides/testing-a-review.md). How far to trust a reader's score: [docs/guides/scoring.md](docs/guides/scoring.md). Reading a draft through five hiring viewpoints and confirming each flag: [docs/guides/panel.md](docs/guides/panel.md). Memory as a test, of your record and of a reader: [docs/guides/recall.md](docs/guides/recall.md).
 
+## The six stages
+
+The six rules hold at every stage. The stages are the order of work, from your old files to a draft a reader has seen. [The walkthrough](docs/guides/walkthrough.md) takes an invented person through all six, and says at each what a command does, what you or your AI app judge, what you approve and what is planned.
+
+| Stage | What you do | Commands | Guides |
+| --- | --- | --- | --- |
+| Gather | find what you did | `gather inventory`, `record` | [gather](docs/guides/gather.md), [grades](docs/guides/grades.md) |
+| Prove | keep what you can stand behind | `approve`, `claims` | [number questions](docs/guides/number-questions.md), [approve](docs/guides/approve.md) |
+| Aim | match your proof to one posting | `keywords` | [tailoring](docs/guides/tailoring.md), [keywords](docs/guides/keywords.md) |
+| Write | word the lines and set the page | `approve`, `claims`, `drafts` | [writing](docs/guides/writing.md), [composition](docs/guides/composition.md) |
+| Check | check the draft before a reader does | `barred`, `tone`, `claims`, `keywords`, `absence`, `parse`, `wrapped-compounds`, `page-budget` | [review](docs/review.md) |
+| Test | see what a reader takes from it | `ab`, `panel`, `ready` | [structure read](docs/guides/structure-read.md), [ab](docs/guides/ab.md), [panel](docs/guides/panel.md) |
+
+A command covers only part of a stage. The rest is judged by you or your AI app, and a judged step should never be reported as checked.
+
 ## What this method doesn't do
 
 It doesn't decide for you. When the evidence won't settle a conflict, the record says so and shows each candidate with its sources. Picking one is yours.
