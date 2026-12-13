@@ -476,9 +476,9 @@ def _parse_text(text):
             document = value
         else:
             state.bad(number, "document is résumé, cover letter, essay or profile")
+    # A prompt file supplies every read's PROMPT.txt whatever the document: ``document`` then
+    # changes no prompt and is only printed in the result.
     prompt_line, prompt = scalars.get("prompt", (None, None))
-    if prompt is not None and document != RESUME:
-        state.bad(prompt_line, "prompt requires document to be résumé")
     aa_band = False
     if "aa-band" in scalars:
         number, value = scalars["aa-band"]

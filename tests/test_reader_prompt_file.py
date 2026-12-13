@@ -14,6 +14,44 @@ from career_track_record import reader_harness
 
 AB_PROMPT = "READ: none\r\nSCORE-A: 4\r\nSCORE-B: 5\r\nPREFER: TIE\r\nRésumé"
 PANEL_PROMPT = "READ: none\r\nSCORE: 7\r\nRésumé"
+# An invented cover letter in three drafts, and prompts written for it. No real person,
+# employer or posting is in them.
+COVER_PLAIN = """Dear hiring team,
+
+I am writing about the platform engineer opening on your team. For six years
+I have run the build and release systems for a small product group at Fernhollow
+Works, an invented company, and I would like to bring that work to yours.
+
+Last year I moved our nightly builds onto a shared scheduler and wrote the
+runbook the on-call rotation now uses. I enjoy the quiet parts of the job:
+tidy pipelines, short design notes and handing a system over in good order.
+
+Thank you for reading. I would be glad to talk about the role.
+
+Tamsin Orlo
+"""
+COVER_IN_SHORT = COVER_PLAIN.replace(
+    "Dear hiring team,\n",
+    "Dear hiring team,\n\nIn short: six years of build and release work, one scheduler "
+    "move, one runbook.\n")
+COVER_WEAK = """Dear hiring team,
+
+I saw your posting and I am interested. I have done many things with computers
+and I learn fast. Please let me know.
+
+Tamsin Orlo
+"""
+COVER_AB_PROMPT = ("You are reading a cover letter for a job. Compare A.txt and B.txt against "
+                   "POSTING.txt.\nREAD: none\nPRIOR: nothing\nSCORE-A: 1 to 10\n"
+                   "SCORE-B: 1 to 10\nPREFER: A, B or TIE\n")
+COVER_PANEL_PROMPT = ("You are reading one cover letter for a job, in the role LENS.txt "
+                      "gives you.\nREAD: none\nPRIOR: nothing\nSCORE: on the lens's "
+                      "scale\n")
+COVER_VERSIONS = ["plain | plain.txt | drafted-by user",
+                  "in-short | in-short.txt | drafted-by user"]
+COVER_SIX = ("SUPPORTED if in-short preferred in 6 of 6; REFUTED if plain preferred in 4 or "
+             "more; otherwise INCONCLUSIVE")
+PREFER_IN_SHORT = 'prefer containing "In short:"'
 CASES = (
     (test_ab.Setup, AB_PROMPT, "hypothesis h1 verdict: SUPPORTED",
      dict(fake_reader=[test_ab.PREFER_GLANCE], hypotheses=[test_ab.SIX]),
@@ -106,12 +144,59 @@ class PromptFileCase(unittest.TestCase):
         plan, _path = self.setup_plan(test_panel.Setup, data, lenses=lenses)
         self.assertTrue(plan.freeze().exit_code == 0, "a criteria-only prompt must freeze")
 
-    def test_freeze_refuses_non_resume_with_custom_ab_prompt(self):
+    def test_custom_ab_prompt_freezes_with_every_document(self):
         for document in ("cover letter", "essay", "profile"):
             with self.subTest(document=document):
                 plan, _path = self.setup_plan(test_ab.Setup, AB_PROMPT.encode("utf-8"),
                                               document=document)
-                self.verify_refusal(plan.freeze(), plan, "résumé")
+                result = plan.freeze()
+                self.assertTrue(result.exit_code == 0, "a custom prompt must freeze with "
+                                                       "any document")
+
+    def test_ab_prompt_file_reads_cover_letters(self):
+        data = COVER_AB_PROMPT.encode("utf-8")
+        plan, _path = self.setup_plan(
+            test_ab.Setup, data, document="cover letter", fake_reader=[PREFER_IN_SHORT],
+            hypotheses=[COVER_SIX], versions=COVER_VERSIONS, comparisons=["plain vs in-short"],
+            aa_version="in-short", change_scope=["^In short:"])
+        plan.write("plain.txt", COVER_PLAIN)
+        plan.write("in-short.txt", COVER_IN_SHORT)
+        self.assertTrue(plan.freeze().exit_code == 0, "a cover letter plan must freeze")
+        self.assertTrue(plan.run().exit_code == 0, "a cover letter plan must run")
+        paths = list(Path(plan.folder).glob("reads/*/*/PROMPT.txt"))
+        self.assertTrue(paths, "the fake run must write prompts")
+        for path in paths:
+            self.assertTrue(path.read_bytes() == data, "every read must get the prompt file")
+            slots = path.parent.joinpath("A.txt").read_text(encoding="utf-8")
+            self.assertTrue("Dear hiring team" in slots, "the reads must hold the letters")
+        result = "\n".join(plan.result_lines(1))
+        self.assertTrue("hypothesis h1 verdict: SUPPORTED" in result,
+                        "the fake reader must decide the cover letter comparison")
+        self.assertTrue("prompt sha256: " + hashlib.sha256(data).hexdigest() in result,
+                        "the result must print the prompt file's hash")
+        self.assertTrue("document: cover letter" in result,
+                        "the result must name the kind of document")
+
+    def test_panel_prompt_file_reads_a_cover_letter(self):
+        data = COVER_PANEL_PROMPT.encode("utf-8")
+        plan, _path = self.setup_plan(test_panel.Setup, data, fake_reader=test_panel.RANK,
+                                      rules=["recruiter | " + test_panel.SIX_PASS])
+        plan.write("version.txt", COVER_IN_SHORT)
+        plan.write("anchor-strong.txt", COVER_PLAIN)
+        plan.write("anchor-weak.txt", COVER_WEAK)
+        self.assertTrue(plan.freeze().exit_code == 0, "a cover letter panel must freeze")
+        self.assertTrue(plan.run().exit_code == 0, "a cover letter panel must run")
+        paths = list(Path(plan.folder).glob("reads/*/*/PROMPT.txt"))
+        self.assertTrue(paths, "the fake run must write prompts")
+        for path in paths:
+            self.assertTrue(path.read_bytes() == data, "every read must get the prompt file")
+            document = path.parent.joinpath("DOCUMENT.txt").read_text(encoding="utf-8")
+            self.assertTrue("Dear hiring team" in document, "the reads must hold a letter")
+        result = "\n".join(plan.result_lines(1))
+        self.assertTrue("rule r1 (l1) verdict: PASS" in result,
+                        "the fake reader must decide the cover letter rule")
+        self.assertTrue("prompt sha256: " + hashlib.sha256(data).hexdigest() in result,
+                        "the result must print the prompt file's hash")
 
     def test_run_refuses_changed_or_missing_prompt(self):
         for setup, text, _verdict, _options, _digest in CASES:
