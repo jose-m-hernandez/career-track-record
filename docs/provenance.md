@@ -43,7 +43,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | docs/decisions/2026-12-13-the-walking-skill-is-read-only-when-pointed-at.md | not recorded | not recorded | not recorded |
 | docs/guides/ab.md | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-13 |
 | docs/guides/absence.md | claude-code | claude-sonnet-5-5 | 2026-12-04 |
-| docs/guides/approve.md | claude-code | claude-haiku-5-5 | 2026-12-12 |
+| docs/guides/approve.md | claude-code | claude-haiku-5-5 | 2026-12-13 |
 | docs/guides/barred.md | claude-code | claude-sonnet-5-5 | 2026-11-20 |
 | docs/guides/change-page.md | claude-code | claude-haiku-5-5 | 2026-12-13 |
 | docs/guides/claims.md | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-12 |
@@ -51,7 +51,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | docs/guides/drafts.md | claude-code | claude-sonnet-5-5 | 2026-11-16 |
 | docs/guides/gather.md | claude-code | claude-haiku-5-5, claude-sonnet-5-5 | 2026-12-13 |
 | docs/guides/grades.md | claude-code | claude-sonnet-5-5 | 2026-11-20 |
-| docs/guides/keywords.md | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-12 |
+| docs/guides/keywords.md | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-13 |
 | docs/guides/number-questions.md | claude-code | claude-sonnet-5-5 | 2026-12-13 |
 | docs/guides/page-budget.md | claude-code | claude-sonnet-5-5 | 2026-12-13 |
 | docs/guides/panel.md | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-13 |

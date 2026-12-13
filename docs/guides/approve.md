@@ -4,6 +4,8 @@ Your AI app reads your old résumés and proposes sentences for your next one. `
 
 Your AI app runs the command for you. You read the listing it shows you, and you say yes or no to it.
 
+`approve` works in the record folder that `track-record setup` named ([the setup guide](setup.md)). The proposals file must be inside that folder, each source is a file under its `sources/`, and your claims list is its `claims-list.txt`, which `approve` writes, with `approvals.tsv` beside it. `approve` takes no `--list`.
+
 ## Before you start
 
 - Your AI app and the company that runs it receive what this command prints, and they can read the files in `sources/`. Treat the listing as shared with them.

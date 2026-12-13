@@ -4,7 +4,7 @@ Keep a folder of job postings you've saved yourself, and a table of the terms yo
 
 Each posting is a `.txt` file whose short header, or `.meta.json` sidecar, records its SHA-256; a posting that no longer matches is refused. [keyword-scan.md § 4](../specs/keyword-scan.md) shows both formats. The term table is a tab-separated file with the columns `family`, `pattern` and `note`. In `demand` and `report`, mark at least one family `must-find` in its note, so a run that can't see the postings stops instead of reporting zeros. Mark a term `chosen` when it's your own choice of word.
 
-The tool has no terms of its own and chooses none, so whoever writes the table chooses them. If an assistant drafts the table for you, read and change it before you rely on the result. In the table `report` prints, the `family` column names every family in your file, including one found in no posting and no copy. The patterns appear below the table and summary.
+The tool has no terms of its own and chooses none, so whoever writes the table chooses them. If an assistant drafts the table for you, read and change it before you rely on the result. A pattern is a regular expression, so ask the assistant to say in plain words what each one finds, and run `coverage` on your own copy: a pattern that misses your own wording, such as `led (a )?team` against "Led a night-shift team", can report a gap that is not there. In the table `report` prints, the `family` column names every family in your file, including one found in no posting and no copy. The patterns appear below the table and summary.
 
     track-record keywords demand   --postings postings/ --terms terms.tsv
     track-record keywords coverage --terms terms.tsv resume.md
