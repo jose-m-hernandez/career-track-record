@@ -95,3 +95,22 @@ Nothing is ready by default: a sheet with no `## Checks` section is missing ever
 - A failure is seen only when the value starts with `fail`, `failed`, `fails`, `not passed` or `did not pass`. `exit 1, not approved` reads as a result.
 - A `## Checks` line inside a fenced code block or a comment is read like any other, and so are the lines under it. A `- Resume:` or `- Attachment:` line in a code block or a comment outside the section is a problem like any other.
 - Only the placeholder forms listed in section 5 are refused.
+
+## Revision 2 (draft, not signed)
+
+Drafted on 2026-12-13 for the maintainer's signature. Nothing above is edited. The `Revision:` header stays at 1 until the maintainer signs this section. Revision 1, as signed, is the whole of this file before this section was added (sha256 0af7b77e3cc92f16463aa88d648fc3cd4edc2f7f1e323387b2e9e31dcd0bdd28). Once it is signed, where this section and sections 5, 8 and 10 disagree, this section governs the `Fresh reader` line only. Until then the code follows this draft, and on the two words of R2.2 it departs from revision 1.
+
+**R2.1 What passes under revision 1.** On any result line other than `Resume` and `Attachment`, a value passes unless it is empty or a placeholder, starts with a failure word, or starts with the word `skipped` without being `skipped: <reason>` with a reason (section 5). Every other value passes, whatever it says, so on the `Fresh reader` line `pass`, `passed`, `ok`, `INCONCLUSIVE`, `inconclusive (exit 0, panel INCONCLUSIVE)`, `preview`, `preview (no reads made)`, `panel FAIL` and `exit 1, not approved` all pass. `skipped: <reason>` with a reason that is not a placeholder passes as a skip.
+
+**R2.2 The rule.** Section 5 gains one problem: on a result line named `Fresh reader` (names compare after trimming, ignoring case), a value whose first word is `inconclusive` or `preview` (case ignored, whole words, judged on the copy that "How a value is read" describes) is not a pass. Its line is `FAIL  <name>: the result is inconclusive or a preview, not a pass`. The rule applies to that line whether or not the required names include it. Other lines are not read for these words. A skip's reason is not read for them, so `skipped: preview only` is a passing skip and is printed. A value is one problem at most: one that starts with a failure word is reported as failed.
+
+**R2.3 What passes under revision 2.** On the `Fresh reader` line, a value passes when it is not empty or a placeholder, does not start with a failure word, does not start with `skipped` unless it is `skipped: <reason>` with a reason, and does not start with `inconclusive` or `preview`. These pass: `pass (exit 0, panel PASS, recruiter and hiring-manager lenses)`, the form [docs/review.md](../review.md) gives; `pass`; `passed`; `ok`; and `skipped: the posting closes today`, as a skip. These are now problems: `INCONCLUSIVE`, `inconclusive (exit 0, panel INCONCLUSIVE)`, `**INCONCLUSIVE**`, `preview`, `Preview (no reads made)` and `_preview_`. Every other line is read as revision 1 reads it.
+
+**R2.4 Output and exit.** The new problem is one more `FAIL` line in section 8, in sheet order with the other problems of result values, and it counts toward `<m>`. The value is not printed.
+
+**R2.5 Known limits.** Section 10 gains:
+
+- Only the first word is read: `pass (exit 0, panel INCONCLUSIVE)` and `exit 0, panel INCONCLUSIVE` still pass, and so do `previewed` and `previews`.
+- A skip whose reason says inconclusive or preview passes as a skip, and is printed.
+
+**This changes an answer:** a sheet whose `Fresh reader` line starts with `inconclusive` or `preview` was `READY` (exit `0`) under revision 1 and is `NOT READY` (exit `1`) under revision 2. No other sheet changes its answer.

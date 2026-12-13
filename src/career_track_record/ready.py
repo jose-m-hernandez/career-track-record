@@ -2,8 +2,9 @@
 
 The behaviour is stated in docs/specs/ready.md. In short: read the ``## Checks`` section of
 one sheet, look for each required name, refuse empty and placeholder values, values that start with
-fail, failed, fails, not passed or did not pass, and skips without a reason, check the Resume and
-Attachment files the section names, and run the barred check over the sheet and those files when a
+fail, failed, fails, not passed or did not pass, a Fresh reader result that starts with
+inconclusive or preview, and skips without a reason, check the Resume and Attachment files the
+section names, and run the barred check over the sheet and those files when a
 barred list is configured; when none is, the verdict line says the check did not run. A Resume or
 Attachment line outside the section is a problem, and its file is not opened. Markdown emphasis
 characters are not read when a value is judged. A READY verdict is followed by one line saying what
@@ -33,6 +34,8 @@ _UNCHECKED = "; barred: NOT CHECKED (no list configured)"
 _MARKS = str.maketrans("", "", "*_`~")  # removed from the copy of a value that is judged
 _ENDS = "*_`~ "  # stripped from the ends only of the skip reason that is printed
 _FAILED = re.compile(r"(?:fail|failed|fails|not\s+passed|did\s+not\s+pass)(?!\w)")
+_FRESH_READER = "fresh reader"
+_NOT_A_PASS = re.compile(r"(?:inconclusive|preview)(?!\w)")  # Fresh reader only (draft rev. 2)
 _SKIPPED = re.compile(r"skipped(?!\w)")
 _SKIP = re.compile(r"skipped\s*(?::(?P<reason>.*)|[\s.]*)\Z", re.IGNORECASE)
 _SUM_LINE = re.compile(r"([0-9a-fA-F]{64}) [ *](.+)")
@@ -246,6 +249,8 @@ def _judge(sheet, names, list_path, controls):
             problems.append("%s: a skip needs a reason" % shown)
         elif _FAILED.match(words.casefold()):
             problems.append("%s: the result says it failed" % shown)
+        elif entry.key == _FRESH_READER and _NOT_A_PASS.match(words.casefold()):
+            problems.append("%s: the result is inconclusive or a preview, not a pass" % shown)
         elif is_placeholder(words):
             problems.append("%s: the value is empty or a placeholder" % shown)
 

@@ -6,6 +6,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- `ready` now says NOT READY when the sheet's `Fresh reader` result starts with `inconclusive` or `preview`, also in bold or other Markdown emphasis; before, both passed. A skip whose reason says either word still passes as a skip, and other lines are not read for them. This follows revision 2 of the `ready` spec, which is drafted and not yet signed, and which lists the values that pass.
+
 ## [0.22.1] - 2026-12-13
 
 ### Changed
