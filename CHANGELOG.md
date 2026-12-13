@@ -10,6 +10,13 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - `gather inventory` lists the files in folders you name, counts them by bucket, groups identical copies by sha256 and writes one tab-separated list. It never opens a file whose name suggests a credential or a cloud file that is not downloaded, follows no link, and changes nothing in the folders. The guide is `docs/guides/gather.md`.
 - `track-record page-budget --control TEXT FILE...` checks a PDF's page count and the number of lines in each bullet against limits you give (`--max-pages`, `--max-bullet-lines`, `--warn-bullet-lines`), and reports a layout it cannot judge, such as most two-column pages, as DEAD. It also says DEAD when a bullet mark stands in the middle of a line or a bullet may go on past a header, a wide space or a piece at the right edge. Line counts come from `pdftotext` word positions.
+
+### Changed
+
+- The README opens with what the project is and six stages, Gather to Test, with what each does today and what is planned. "Coming" no longer lists tracking applications and contacts, or a dated weekly record.
+- The README says the PYTHONPATH form is for a macOS or Linux shell, and that `setup --folder PATH` asks no questions.
+- METHOD.md says `--require-local-sources` fails an approved entry with no source.
+
 ## [0.19.1] - 2026-12-12
 
 ### Changed

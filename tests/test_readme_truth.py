@@ -142,7 +142,7 @@ class ReadmeTruthTest(unittest.TestCase):
         self.assertIn("\nFourteen checks for the career copy you send, an inventory of your old "
                       "files, and a setup command.", read(README))
         self.assertIn("The other fourteen tools are under", read(README))
-        self.assertIn("\nTo set up your record folder without a terminal, run `track-record setup "
+        self.assertIn("\nTo set up your record folder without being asked questions, run `track-record setup "
                       "--folder PATH`, with PATH replaced by the folder you keep your files in. "
                       "In a terminal, `track-record setup` alone asks you for it.\n\n## Exit codes",
                       read(README))
