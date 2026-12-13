@@ -40,6 +40,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | docs/decisions/2026-11-14-no-file-ships-with-a-sentence-still-to-be-worded.md | claude-code | claude-sonnet-5-5 | 2026-11-14 |
 | docs/decisions/2026-12-11-freeze-custom-reader-prompts-by-file-hash.md | claude-code, codex | claude-haiku-5-5, gpt-6 | 2026-12-12 |
 | docs/decisions/2026-12-13-the-change-page-shows-only-what-existing-output-says.md | not recorded | not recorded | not recorded |
+| docs/decisions/2026-12-13-the-walking-skill-is-read-only-when-pointed-at.md | not recorded | not recorded | not recorded |
 | docs/guides/ab.md | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-13 |
 | docs/guides/absence.md | claude-code | claude-sonnet-5-5 | 2026-12-04 |
 | docs/guides/approve.md | claude-code | claude-haiku-5-5 | 2026-12-12 |
@@ -111,6 +112,8 @@ This ledger lists every file in the repository once, with the harness and model 
 | examples/readers/model_reader.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-11-19 |
 | pyproject.toml | not recorded | not recorded | not recorded |
 | setup.cfg | claude-code | claude-sonnet-5-5 | 2026-11-19 |
+| skills/walk-the-method/SKILL.md | not recorded | not recorded | not recorded |
+| skills/walk-the-method/example-walk-log.md | not recorded | not recorded | not recorded |
 | src/career_track_record/__init__.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-12 |
 | src/career_track_record/__main__.py | not recorded | not recorded | not recorded |
 | src/career_track_record/ab.py | claude-code, codex | claude-fable-5-1, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-13 |
@@ -394,6 +397,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | tests/test_test_hygiene.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-11-23 |
 | tests/test_tone.py | claude-code | claude-sonnet-5-5 | 2026-11-18 |
 | tests/test_tone_pdf.py | not recorded | not recorded | not recorded |
+| tests/test_walk_skill.py | not recorded | not recorded | not recorded |
 | tests/test_wrapped_compounds.py | claude-code | claude-sonnet-5-5 | 2026-11-19 |
 | tests/test_wrapped_compounds_pdf.py | claude-code | claude-sonnet-5-5 | 2026-11-19 |
 | tests/test_write_recheck.py | claude-code | claude-sonnet-5-5 | 2026-11-18 |

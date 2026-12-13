@@ -18,7 +18,7 @@ Ask it to do these:
 - ask you before it opens a folder that may hold a former employer's material;
 - never send, submit or publish anything. You do.
 
-**Planned:** one instruction file your AI app follows through all six stages. Until then, give it this page.
+Or give it [the walking skill](../../skills/walk-the-method/SKILL.md): one instruction file it follows from stage 1 to stage 6, which asks it to do all four. It keeps a walk log that marks each step as checked by a command, judged by the app, approved by you, or not run.
 
 ## Before you start
 
