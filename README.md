@@ -67,14 +67,36 @@ The method behind the tools, and which parts are built so far, is in [METHOD.md]
 
 The tool runs on Python 3.9 or later. Installing from source requires setuptools 70.1 or later. The default pip command downloads it if needed. Reading a PDF also requires `pdftotext` (from Poppler) on your `PATH`.
 
+You can get the files without git, as one zip file:
+
+1. Open https://github.com/jose-m-hernandez/career-track-record/releases/latest in your browser.
+2. Under Assets, click Source code (zip).
+3. Unzip the file into a folder you choose. It holds one folder named `career-track-record-` and the version number, such as `career-track-record-0.22.1`. On Windows, Extract All can put that folder inside another one of the same name; use the one that holds `README.md`.
+4. Open that folder in your AI app, or open a terminal in it and run the install commands below for your system (Windows Command Prompt has its own lines). You can delete the zip file afterwards.
+
+A download that stops leaves at most an unfinished zip file, not a half-made folder: delete it and download it again. The unzipped folder has no `.git` folder, so git commands such as `git pull` do not work in it; to get a newer version, download the zip again into a new folder.
+
+If a git clone stopped partway, it can leave a folder named `career-track-record` that is missing files. Delete it only if you can tell that this clone created it, because the folder was not there before you tried. If you are not sure, leave it alone and get the files into a new folder with a different name, such as the unzipped folder above. To delete it, first close any app or terminal that is using the folder; if it still will not delete, restart the computer and try again. From the folder that holds it, in a macOS or Linux shell:
+
+    rm -rf career-track-record
+
+In Windows Command Prompt:
+
+    rmdir /s /q career-track-record
+
+With git, the files come from a clone instead:
+
     git clone https://github.com/jose-m-hernandez/career-track-record.git
     cd career-track-record
+
+Then, in the unzipped folder or the clone:
+
     python3 -m venv .venv
     .venv/bin/python -m pip install .
     . .venv/bin/activate
     track-record --help
 
-The install keeps `track-record` apart from your other Python programs. In each new terminal, run `. .venv/bin/activate` again from the repository folder before using `track-record`.
+The install keeps `track-record` apart from your other Python programs. In each new terminal, run `. .venv/bin/activate` again from the unzipped folder or the clone before using `track-record`.
 
 In Windows Command Prompt, use these three lines to set up the environment, then run `track-record --help`.
 
@@ -82,7 +104,7 @@ In Windows Command Prompt, use these three lines to set up the environment, then
     .venv\Scripts\activate
     python -m pip install .
 
-Without an install, in a macOS or Linux shell, run the same tool from the clone's top folder with the PYTHONPATH form instead of `track-record`:
+Without an install, in a macOS or Linux shell, run the same tool from the top folder (the one that holds `README.md`) with the PYTHONPATH form instead of `track-record`:
 
     PYTHONPATH=src python3 -m career_track_record --help
 
@@ -90,7 +112,7 @@ To install with no network, activate the environment first and make sure it alre
 
 ## First run
 
-The repository ships invented files to try the tools on. You do not need git to get them: on the GitHub page for the repository, use the Code button and Download ZIP, then unzip the file into a folder you choose. That leaves no partial clone behind if an app cannot finish a git clone. From the top folder of your clone, or of the unzipped folder:
+The repository ships invented files to try the tools on. You do not need git to get them: [Install](#install) says how to download them as one zip file, and what to delete if a git clone stopped partway. From the top folder of the unzipped folder or of your clone:
 
     cd tests/fixtures/barred
     track-record barred --list list-l1.txt --control "Example Corp" clean.txt two.txt nocontrol.txt
