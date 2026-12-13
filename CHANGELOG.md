@@ -6,6 +6,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The README's install section says how to get the files without git, as the latest release's source zip, and that a `career-track-record` folder left by a git clone that stopped partway may be deleted only if that clone created it; if unsure, get the files into a new folder with a different name. The first run points there instead of to the Code button's Download ZIP.
+
 ## [0.22.1] - 2026-12-13
 
 ### Changed
