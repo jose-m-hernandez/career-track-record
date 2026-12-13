@@ -1,0 +1,11 @@
+approved	Dana Example, Oakland, California	sources/resume-2023.txt
+quote	Dana Example, Oakland, California
+approved	Support Coordinator, Example Health Clinic, 2019 to 2023	sources/resume-2023.txt
+quote	Support Coordinator, Example Health Clinic, 2019 to 2023
+approved	Answered patient calls and booked about 40 appointments a day.	sources/resume-2023.txt
+quote	Answered patient calls and booked about 40 appointments a day, and kept the front desk schedule
+refused	Kept the front desk schedule.
+approved	Trained two new front desk staff on the booking system.	sources/resume-2023.txt
+quote	Trained two new front desk staff on the booking system
+approved	Wrote reply templates for common billing questions.	sources/resume-2023.txt
+quote	Wrote reply templates for common billing questions
