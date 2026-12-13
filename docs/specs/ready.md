@@ -2,7 +2,7 @@
 
 Status: accepted. The maintainer signed it on 2026-12-11.
 Date: 2026-12-11.
-Revision: 1.
+Revision: 2.
 
 `<cli>` is the command name until it is settled. This release names it `track-record`.
 
@@ -96,7 +96,9 @@ Nothing is ready by default: a sheet with no `## Checks` section is missing ever
 - A `## Checks` line inside a fenced code block or a comment is read like any other, and so are the lines under it. A `- Resume:` or `- Attachment:` line in a code block or a comment outside the section is a problem like any other.
 - Only the placeholder forms listed in section 5 are refused.
 
-## Revision 2 (draft, not signed)
+## Revision 2 (signed 2026-12-13)
+
+The maintainer signed this section on 2026-12-13: sha256 d9a605ec8c1f88f55476f879f82d28c8059dcf8cbfe275dda97906daa223633c of this file as it reads at commit d6f5407cd7ccc6805ec678d27616941ebf46fdf0, with the heading reading `## Revision 2 (draft, not signed)`, the header reading `Revision: 1.` and this paragraph absent.
 
 Drafted on 2026-12-13 for the maintainer's signature. Nothing above is edited. The `Revision:` header stays at 1 until the maintainer signs this section. Revision 1, as signed, is the whole of this file before this section was added (sha256 0af7b77e3cc92f16463aa88d648fc3cd4edc2f7f1e323387b2e9e31dcd0bdd28). Once it is signed, where this section and sections 5, 8 and 10 disagree, this section governs the `Fresh reader` line only. Until then the code follows this draft, and on the two words of R2.2 it departs from revision 1.
 
