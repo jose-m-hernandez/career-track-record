@@ -92,6 +92,16 @@ class ExampleCase(Case):
         self.assertIn("help-desk: `help desk`\n", page)
         self.assertIn("reporting: `report(ing)?`\n", page)
 
+    def test_a_term_only_in_a_sentence_not_approved_is_a_gap(self):
+        # "help desk" is in the draft only on line 6, which is not approved. The booking
+        # system is on line 5, which is approved, so it is not a gap.
+        # Known limit: a match that runs from one sentence into the next is in neither sentence.
+        self.run_cli(ARGS)
+        page = self.page()
+        self.assertIn("- `help-desk`: in 100% of the postings, and in the draft only in line 6, "
+                      "a sentence you have not approved\n", page)
+        self.assertNotIn("- `booking-system`:", page)
+
     def test_one_old_line_shows_the_sentences_made_from_it(self):
         self.run_cli(ARGS)
         page = self.page()

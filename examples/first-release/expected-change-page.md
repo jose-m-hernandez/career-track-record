@@ -32,9 +32,11 @@ sources, proposed: 0 no source
 
 The keyword scan printed: `Keywords: reporting (100% of postings, 0 in copy)`
 
+- `help-desk`: in 100% of the postings, and in the draft only in line 6, a sentence you have not approved
+- `reply-templates`: in 100% of the postings, and in the draft only in line 6, a sentence you have not approved
 - `reporting`: in 100% of the postings, 0 times in the draft
 
-A gap is a term family that the keyword scan found in at least 30% of the postings and nowhere in the draft.
+A gap is a term family that the keyword scan found in at least 30% of the postings and that the draft either does not use or uses only in sentences you have not approved. The keyword scan's own line above counts only the first kind.
 
 ## Choices made for you
 

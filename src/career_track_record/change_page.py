@@ -4,9 +4,10 @@ the draft does not say, and the choices made for the person (``track-record chan
 The page is put together only from what already exists: the unapproved lines that ``claims``
 prints (run with --require-local-sources and --require-approval-record) and the closest approved
 sentence it prints under each; the gaps and the patterns searched that ``keywords report``
-prints; the claims list and ``approvals.tsv`` beside it; and the placeholder list the person's
-app wrote. It never says which approved entry covers a line that passes, because ``claims``
-does not say. What it cannot show, it says it cannot show.
+prints, with, as a gap too, a term family that the draft uses only inside the sentences
+``claims`` printed as not approved; the claims list and ``approvals.tsv`` beside it; and the
+placeholder list the person's app wrote. It never says which approved entry covers a line that
+passes, because ``claims`` does not say. What it cannot show, it says it cannot show.
 
 It writes one new file, the page, and changes nothing else. It starts no outside program: the
 draft must be UTF-8 text, not a PDF. Behaviour: docs/guides/change-page.md.
@@ -100,6 +101,7 @@ def _run(draft, list_path, controls, postings, terms, placeholders, out, environ
         paths=(draft, list_path, postings, terms, placeholders),
         claims_status=status, findings=findings, other=other,
         scanned=scanned, listed=listed, draft_text=draft_text,
+        unapproved_only=_unapproved_only(scanned, rows, postings, findings, draft_text),
         entries=entries, quotes=quotes, sentences=sentences, sources=sources, record=record)
     if not _write(out, page.encode("utf-8")):
         return _cannot("cannot write the page")
@@ -203,6 +205,52 @@ def _parse_claims(text, label):
     return status, findings, other
 
 
+def _squashed(text):
+    return " ".join(text.split())
+
+
+def _unapproved_only(scanned, rows, postings, findings, draft_text):
+    """The term families the draft uses only inside sentences that are not approved, as a dict
+    of family name to the line numbers ``claims`` printed for those sentences.
+
+    A family counts when the postings use it often enough to be a gap, the keyword scan found
+    it in the draft, and every match of the term table's patterns in the draft is inside a
+    sentence that ``claims`` printed as not approved. ``claims`` prints a sentence with its
+    line breaks and runs of spaces as single spaces, so the draft is counted the same way."""
+    if not findings:
+        return {}
+    total = len(keywords._list_postings(postings))
+    patterns = dict((entry["family"], [v["regex"] for v in entry["variants"]])
+                    for entry in keywords._build_families(rows))
+    whole = _squashed(draft_text)
+    found = {}
+    for family in scanned.families:
+        if family["gap"] or sum(family["copy"].values()) == 0:
+            continue
+        if not keywords._is_gap(family["demand"], total, 0):
+            continue
+        regexes = patterns[family["family"]]
+        in_draft = sum(keywords._count(regex, whole) for regex in regexes)
+        inside = 0
+        lines = []
+        for line, _kind, _entry, sentence, _close in findings:
+            hits = sum(keywords._count(regex, _squashed(sentence)) for regex in regexes)
+            if hits:
+                inside += hits
+                if line not in lines:
+                    lines.append(line)
+        if inside and inside >= in_draft:
+            found[family["family"]] = lines
+    return found
+
+
+def _lines_named(lines):
+    if len(lines) == 1:
+        return "line %d, a sentence" % lines[0]
+    named = ", ".join("%d" % line for line in lines[:-1]) + " and %d" % lines[-1]
+    return "lines %s, sentences" % named
+
+
 def _write(out, data):
     """Create ``out`` (which must not exist) holding ``data``; on a failure remove the partial
     file this call created, so that no short page passes for a whole one."""
@@ -246,8 +294,8 @@ def _code(text):
     return fence + pad + text + pad + fence
 
 
-def _page(*, paths, claims_status, findings, other, scanned, listed, draft_text, entries,
-          quotes, sentences, sources, record):
+def _page(*, paths, claims_status, findings, other, scanned, listed, draft_text,
+          unapproved_only, entries, quotes, sentences, sources, record):
     draft, list_path, postings, terms, placeholders = paths
     out = []
     add = out.append
@@ -310,17 +358,25 @@ def _page(*, paths, claims_status, findings, other, scanned, listed, draft_text,
     summary = head.rsplit("\n", 1)[-1]
     add("The keyword scan printed: %s" % _code(summary))
     add("")
-    gaps = [f for f in scanned.families if f["gap"]]
+    gaps = [f for f in scanned.families if f["gap"] or f["family"] in unapproved_only]
     if gaps:
         for family in gaps:
             name = family["family"] + (" (chosen)" if family["chosen"] else "")
-            add("- %s: in %d%% of the postings, 0 times in the draft"
-                % (_code(name), family["percent"]))
+            if family["gap"]:
+                add("- %s: in %d%% of the postings, 0 times in the draft"
+                    % (_code(name), family["percent"]))
+            else:
+                add("- %s: in %d%% of the postings, and in the draft only in %s you have not "
+                    "approved" % (_code(name), family["percent"],
+                                  _lines_named(unapproved_only[family["family"]])))
     else:
-        add("No gap: no term family that the postings use is missing from the draft.")
+        add("No gap: no term family that the postings use is missing from the draft or found "
+            "in it only in sentences you have not approved.")
     add("")
     add("A gap is a term family that the keyword scan found in at least %d%% of the postings "
-        "and nowhere in the draft." % keywords.GAP_PERCENT)
+        "and that the draft either does not use or uses only in sentences you have not "
+        "approved. The keyword scan's own line above counts only the first kind."
+        % keywords.GAP_PERCENT)
     add("")
 
     add("## Choices made for you")
