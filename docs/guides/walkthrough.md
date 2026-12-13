@@ -51,7 +51,7 @@ Work in this order. Keep four things apart for every piece of work: what you wro
 8. **What you did not find.** Write down what you did not build and what you looked for and could not find. "Not found" names where you searched.
 9. **One evidence list.** One line for each fact, with its source, its grade ([grades](grades.md)) and whether you confirmed it.
 
-**A command does:** step 2, with [`gather inventory`](gather.md). It lists each file with its size, hashes the files it reads, groups identical copies and never opens a file whose name looks like a credential. Then `gather mine` says which listed files hold your name or address; these are candidates, and you confirm which words are yours. `gather evidence` checks the jobs, sources and facts tables you write, and reads none of the sources. Once you have written the evidence list as tables, [`record`](record.md) checks that they point at each other.
+**A command does:** step 2, with [`gather inventory`](gather.md). It lists each file with its size, hashes the files it reads, groups identical copies and never opens a file whose name looks like a credential. Then `gather mine` says which listed files hold your name or address; these are candidates, and you confirm which words are yours. Your AI app copies the files you confirm into your record folder's `sources/`; no command does that copy. `gather evidence` checks the jobs, sources and facts tables you write, and reads none of the sources. Once you have written the evidence list as tables, [`record`](record.md) checks that they point at each other.
 
 **You judge:** every other step, including which files are about your work and who did what.
 
@@ -81,7 +81,7 @@ printf 'job\tstart\tend\tsource\n' > jobs.tsv
 printf 'northwind\t2021\t\tS1\n' >> jobs.tsv
 printf 'harbor\t2018\t2021\tS1\n' >> jobs.tsv
 printf 'source\tpath\tmaker\tdated\tkind\n' > sources.tsv
-printf 'S1\told-work/resume-2021.txt\tJordan\t2021-05-01\town-document\n' >> sources.tsv
+printf 'S1\tsources/resume-2021.txt\tJordan\t2021-05-01\town-document\n' >> sources.tsv
 printf 'S2\t\tJordan\t2026-01-15\ttestimony\n' >> sources.tsv
 printf 'fact\tjob\tstatement\tcites\tgrade\trecorded\tconfirmed\n' > facts.tsv
 printf 'F1\tnorthwind\tCut median first reply time from nine hours to three.\tS1\tC\t2026-01-15\tyes\n' >> facts.tsv
