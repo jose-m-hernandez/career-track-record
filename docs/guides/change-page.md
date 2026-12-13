@@ -3,8 +3,10 @@
 You give your AI app your old résumés and a job posting. Your app proposes sentences from the old résumés, you approve the ones you will stand behind, and your app writes a draft for the posting. `change-page` then writes one page for you to read before you use the draft:
 
 - the sentences in the draft that are changed or added, so not approved by you;
-- what the posting asks for that the draft does not say, or says only in sentences you have not approved;
-- every choice made for you on the way: the terms searched, any placeholder your app used, how your old lines were split into separate claims, and what was approved.
+- which searched terms from your saved postings the draft does not say, or says only in sentences you have not approved;
+- these choices made for you on the way: the terms searched, any placeholder your app used, how your old lines were split into separate claims, and what was approved.
+
+It does not show what your app left out, or why it ordered the draft as it did.
 
 The page holds only what `claims`, `keywords report`, your claims list, `approvals.tsv` and your app's placeholder list already say. It adds no check of its own, and it never says whether a sentence is true.
 
@@ -52,7 +54,7 @@ The first line is the claims check's own status line, the second is the keyword 
 ## What the page shows, and where each part comes from
 
 - **Sentences changed or added** come from the lines `claims` prints for sentences that are not approved. A sentence with a close approved sentence is listed as changed, with that closest sentence and how many words differ. A sentence with none close is listed as added. The closest sentence is shown only; it approves nothing.
-- **What the posting asks for that the draft does not say** lists the gaps. A gap is a term family that `keywords report` found in at least 30% of the postings and that the draft either does not use at all or uses only in sentences you have not approved. The first kind is what `keywords report` prints as a gap. For the second kind, the page counts your term table's patterns in the sentences `claims` prints as not approved, and lists the family when every match in the draft is in one of them, with the line each of those sentences starts on. Such a family is a gap because using the draft as it stands would claim it with wording you have not approved. `keywords report`'s own summary line counts only the first kind, so it can name fewer gaps than the page.
+- **Searched terms the postings use that the draft does not say** lists the gaps. A gap is a term family that `keywords report` found in at least 30% of the postings and that the draft either does not use at all or uses only in sentences you have not approved. The first kind is what `keywords report` prints as a gap. For the second kind, the page counts your term table's patterns in the sentences `claims` prints as not approved, and lists the family when every match in the draft is in one of them, with the line each of those sentences starts on. Such a family is a gap because using the draft as it stands would claim it with wording you have not approved. `keywords report`'s own summary line counts only the first kind, so it can name fewer gaps than the page.
 - **Terms searched** are the patterns `keywords report` prints from your term table.
 - **Placeholders** are your app's list, each marked as found in the draft or not.
 - **How old résumé lines were split into claims** comes from your claims list: each quote, with the sentences whose entries carry it.
