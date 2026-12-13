@@ -1152,6 +1152,8 @@ class HelpCases(SetupCase):
         self.assertIn(eight + " wrapped-compounds find hyphenated words "
                       "split across two lines in a PDF parse check what a text extractor gets from your résumé PDF "
                       "ready check that each pre-send check is recorded or skipped "
+                      "gather count and list the files in folders you name "
+                      "page-budget check a PDF's pages and bullet lengths against limits "
                       "setup choose your record folder ", words)
         self.assertEqual(text.count("\n    setup "), 1)
 

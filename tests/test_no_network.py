@@ -129,7 +129,8 @@ def pdftotext_call_problems(source):
     return []
 
 
-PDFTOTEXT_ARGUMENTS = "['pdftotext', path, '-', *(['-layout'] if layout else [])]"
+PDFTOTEXT_ARGUMENTS = ("['pdftotext', path, '-', *(['-layout'] if layout else []), "
+                       "*(['-bbox-layout'] if bbox else [])]")
 PDFTOTEXT_KEYWORDS = {
     "stdin": "subprocess.DEVNULL if data is None else None",
     "input": "data",
@@ -344,6 +345,9 @@ class NoNetworkCase(unittest.TestCase):
         source = pdf_text_source()
         self.assertIn('"-layout"', source)
         planted = source.replace('"-layout"', '"-nopgbrk"', 1)
+        self.assertNotEqual(pdftotext_shape_problems(planted), [])
+        self.assertIn('"-bbox-layout"', source)
+        planted = source.replace('"-bbox-layout"', '"-htmlmeta"', 1)
         self.assertNotEqual(pdftotext_shape_problems(planted), [])
 
     def test_a_changed_keyword_value_fails_the_shape_pin(self):
