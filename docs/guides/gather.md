@@ -214,7 +214,7 @@ Each table is tab-separated, with a header line. Extra columns are allowed and i
 - For a source that is a file, `path` names the copy in the record folder's `sources/` folder, relative to the record folder, as `sources/offer-letter.txt`. That is where `approve` looks for it. `gather evidence` checks that the `path` is filled, not that the file is there.
 - `cites` holds source ids split at commas. `grade` is one of the grades your declaration lists.
 - A date is `YYYY`, `YYYY-MM` or `YYYY-MM-DD`.
-- Every source needs a `source-date`, and an empty one is a finding. For a source that carries no date, such as an undated letter, give the coarsest date you can support (the year its text points to, say) and write in an extra column how you got it. If nothing supports even a year, the source cannot pass this check as it stands: tell the person, and do not make a date up.
+- Every source needs a `source-date`, and an empty one is a finding. It is when the source itself was written, signed or recorded, not when the things in it happened. A year the text mentions is only the earliest it could have been written. For a source that carries no date, such as an undated letter, give only as much of a date as the evidence about its writing supports, and say in an extra column how you got it and that it is inferred. If nothing supports even a year, leave `source-date` empty, tell the person and report the finding; do not make a date up.
 
 ### The declaration
 
