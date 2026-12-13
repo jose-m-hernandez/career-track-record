@@ -52,6 +52,8 @@ This part is a way of using the panel. It adds no command and no plan key: the p
 
 The anchors still apply. Every lens reads your strong and weak anchors, and a lens that fails the anchor gate has its reads of your draft reported INCONCLUSIVE and not counted (spec, § 2, "Scope"). Reads from a reader marked `not-blind` are left out of every verdict (spec, § 5.5, "Blindness"). Five lenses at the default of three reads each make fifteen reads of your draft, plus the anchor reads, so look at the spend estimate before you add `--live`.
 
+To give a reader employer context, have your AI app judge which findings matter and add a short paragraph of plain text to the lens file before freeze. Keep the role, score scale and scoring instructions. An invented addition could read, “Employer background: the team is expanding its permit intake service (public service update, 2026-01-15). Use this to judge relevance. Take facts about the applicant only from the document.” The plan takes no separate research file. The reader gets the same lens text on the draft and both anchor reads. [How to keep research notes](tailoring.md#learn-about-the-employer-and-team).
+
 **The confirming pass.** A flag raised by one read is a suspicion. Take each flag from the five lenses and have a reader look at the draft again, with the flag and nothing else to go on, and answer one of two ways: confirmed, with a line quoted from the draft, or dropped. A confirmation that quotes no line counts as a dropped flag, the rule [scoring](scoring.md) uses for a rubric. Only confirmed flags go on your fix list.
 
 Keep each dropped flag in your notes, with the reason. If the same flag comes up next round, you can see it was looked at and found unsupported, and you don't spend another pass on it.

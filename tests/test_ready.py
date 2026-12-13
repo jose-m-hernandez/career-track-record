@@ -174,7 +174,7 @@ class Sheet(Case):
         self.expect_problems(path, [TWICE % ("Claims", 2)])
 
     def test_each_placeholder_form_is_a_problem(self):
-        values = ("", "   ", ".", "TBD", "tbd.", "TBD, soon", "todo", "ToDo: run it", "pending",
+        values = (".", "TBD", "tbd.", "TBD, soon", "todo", "ToDo: run it", "pending",
                   "Pending review...", "running", "running now", "?", "-", "...", "n/a", "N/A.",
                   "na", "none", "None .", "xxx", "not run", "Not run.", "not yet", "<result>",
                   "<a <b> c>", "<>", "[result]", "[see [1]]", "[]", "<result>.",
@@ -183,6 +183,13 @@ class Sheet(Case):
             with self.subTest(value=value):
                 self.expect_problems(self.sheet(sheet_with(keywords=value)),
                                      [EMPTY % "Keywords"])
+        for value, problem in (("", "the value is empty"),
+                               ("   ", "the value is empty"),
+                               ("not done", "the check is still incomplete"),
+                               ("**Not done.**", "the check is still incomplete")):
+            with self.subTest(value=value):
+                self.expect_problems(self.sheet(sheet_with(keywords=value)),
+                                     ["Keywords: " + problem])
 
     def test_values_that_only_look_like_placeholders_are_results(self):
         values = ("tbdx", "tbcx", "runningly", "no", "nonexistent", "none found",

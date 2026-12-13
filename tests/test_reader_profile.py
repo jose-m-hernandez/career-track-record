@@ -18,9 +18,14 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 READER = os.path.join(ROOT, "examples", "readers", "model_reader.py")
+
+
+from tests import REAL_HOME
+
 CODEX = shutil.which("codex")
 RUBY = "/usr/bin/ruby"
 FILES = {"PROMPT.txt": "invented prompt text", "POSTING.txt": "invented posting text",
@@ -93,6 +98,10 @@ def names_of(output):
 
 def setUpModule():
     """Print the codex version once per run, so the record of the run carries it."""
+    # `codex sandbox` refuses a home under a temporary folder, so these rows keep the real one.
+    patched = mock.patch.dict(os.environ, {"HOME": REAL_HOME} if REAL_HOME else {})
+    patched.start()
+    unittest.addModuleCleanup(patched.stop)
     if not CODEX:
         return
     done = subprocess.run([CODEX, "--version"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,

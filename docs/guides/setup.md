@@ -26,7 +26,7 @@ One config file, which names the record folder, and the folders below. The confi
       claims-list.txt   your approved claims (claims)
       tone-rules.json   your tone rules (tone; the shipped rules are used without it)
       terms.tsv         your keyword terms (keywords)
-    next: write barred-list.txt in your record folder, then run: track-record barred --control "Your Name" FILE; see docs/guides/barred.md
+    next: list the folders you want to gather from. See docs/guides/gather.md
 
 Besides the config, `setup` makes the four folders and no file. The four files at the end are the ones you write yourself, in the record folder, when you need them.
 

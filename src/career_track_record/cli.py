@@ -2,13 +2,15 @@
 
 import argparse
 import os
+from pathlib import Path
 import re
 import sys
 
-from career_track_record import (ab, absence, approve, barred, change_page, claims, config,
+from career_track_record import (ab, absence, approve, barred, build, change_page, claims, config,
                                  drafts, gather_evidence, gather_inventory, gather_mine, keywords,
-                                 page_budget, panel, parse, reader_harness, ready, record_check,
-                                 setup_cmd, tone, write_guard, wrapped_compounds)
+                                 page_budget, packet, panel, parse, reader_harness, ready,
+                                 posting_file, record_check, setup_cmd, tone, try_cmd, write_guard,
+                                 wrapped_compounds)
 from career_track_record import __version__
 
 
@@ -106,6 +108,11 @@ def _build_parser():
     # Listed for --help only: main() hands "panel" to its own parser (_parse_plan_command).
     top.add_parser("panel", help="read one version blind through named lenses",
                    add_help=False)
+    # Listed for --help only: main() hands "packet" to its own parser (_parse_plan_command).
+    top.add_parser("packet", help="read a whole packet of documents through named lenses",
+                   add_help=False)
+    top.add_parser("try", help="prepare and test a résumé against a saved posting",
+                   add_help=False)
     # Listed for --help only: main() hands "record" to its own parser (_parse_record).
     top.add_parser("record", help="check your record's tables against rules you declare",
                    add_help=False)
@@ -138,6 +145,9 @@ def _build_parser():
     # (_parse_change_page).
     top.add_parser("change-page",
                    help="write one page of a draft's changes, gaps and choices",
+                   add_help=False)
+    # Listed for --help only: main() hands "build" to its own parser (_main_build).
+    top.add_parser("build", help="build and check a PDF from one Markdown source",
                    add_help=False)
     # Listed for --help only: main() hands "setup" to its own parser (_parse_setup).
     top.add_parser("setup", help="choose your record folder", add_help=False)
@@ -655,8 +665,70 @@ exit: 0 it completed, 1 a read failed or the run was cut, 2 it cannot run
 _PANEL_HELPS = {"panel": _PANEL_HELP, "check": _CHECK_HELP.format(command="panel"),
                 "freeze": _PANEL_FREEZE_HELP, "run": _PANEL_RUN_HELP, "score": _PANEL_SCORE_HELP}
 
-# The two plan commands share a command line and option parser.
-_PLAN_COMMANDS = {"ab": (ab, _AB_HELPS), "panel": (panel, _PANEL_HELPS)}
+_PACKET_HELPS = {"packet": """\
+usage: track-record packet freeze PLAN
+       track-record packet run PLAN [--live]
+       track-record packet score PLAN
+
+Read a packet, the documents you send together for one posting, through lenses you write.
+Each lens also reads control packets; it counts for a rule only when the controls that
+rule needs fired.
+
+For a fake plan, use a reader line and fake-reader rules like these:
+
+  readers:
+    reader-1 | fake | cost 1
+  fake-reader:
+    score-letter 8
+    score-letter containing "Dear Tollgate Ferry crew office," 3
+    repeat | write "letter repeats the resume's scheduling claim" in REPEATS
+
+A fake plan runs without --live. See docs/guides/packet.md for the complete example.
+With series, a scored round records its verdicts in the named series file.
+
+  freeze PLAN  check the plan and hash it with every file it names
+  run PLAN     run the readers, score the replies and write a result
+  score PLAN   score the replies in the run folder again
+
+  -h, --help   show this summary and exit
+""", "freeze": """\
+usage: track-record packet freeze PLAN
+
+Read the plan, check its inputs and write the freeze beside it. Record hashes of live
+reader programs and absolute file arguments. A missing program gives a warning. The plan
+must have at least one rule.
+
+  -h, --help  show this summary and exit
+
+exit: 0 the freeze was written, 2 it cannot run
+""", "run": """\
+usage: track-record packet run PLAN [--live]
+
+Check the freeze, run the readers and score their replies. A plan with a live reader (a
+command you name) only prints that command and the spend estimate, says "not run", and
+starts and writes nothing, until you add --live. A fake plan runs without --live.
+An actual run creates manifest.tsv from the parts it reads.
+
+  --live      start the live readers
+  -h, --help  show this summary and exit
+
+exit: 0 it completed or was a preview, 1 a read failed, the run was cut, no read was
+valid or a series write failed, 2 it was refused or stopped early
+""", "score": """\
+usage: track-record packet score PLAN
+
+Check the freeze, run record and manifest.tsv, and score the replies again into a new
+result file. A round already recorded in the series file leaves the series as it was.
+
+  -h, --help  show this summary and exit
+
+exit: 0 it completed, 1 a read failed, the run was cut, no read was valid or a series
+write failed, 2 it was refused or the run had stopped early
+"""}
+
+# The plan commands share a command line and option parser.
+_PLAN_COMMANDS = {"ab": (ab, _AB_HELPS), "panel": (panel, _PANEL_HELPS),
+                  "packet": (packet, _PACKET_HELPS)}
 
 
 def _asks_for_help(args, value_options=(), not_values=()):
@@ -921,6 +993,27 @@ def _main_page_budget(args):
         _err(result.error + "\n")
         return result.exit_code
     _out(result.text)
+    return result.exit_code
+
+
+def _main_build(args, environ):
+    parser = _Parser(prog="track-record build", allow_abbrev=False,
+                     description="Build and check a PDF from one Markdown source.")
+    parser.add_argument("source", metavar="SOURCE.md")
+    parser.add_argument("--out", required=True, metavar="FILE.pdf",
+                        help="write the PDF to this path")
+    parser.add_argument("--max-pages", metavar="N", help="check the PDF against a page limit")
+    parser.add_argument("--force", action="store_true", help="allow replacing existing output")
+    try:
+        opts = parser.parse_args(args)
+    except SystemExit as exc:
+        return exc.code
+    result = build.run(source=opts.source, out=opts.out, max_pages=opts.max_pages,
+                       force=opts.force, environ=environ)
+    if result.text:
+        _out(result.text)
+    if result.error:
+        _err(result.error + "\n")
     return result.exit_code
 
 
@@ -1373,6 +1466,46 @@ def _main_change_page(args, environ):
     return result.exit_code
 
 
+def _main_try(args, environ):
+    parser = _Parser(prog="track-record try",
+                     description="Prepare a redacted reader run. Readers start only with --live.")
+    parser.add_argument("resume", type=Path, help="build source (.md) or plain-text résumé")
+    parser.add_argument("posting", type=Path, help="saved posting")
+    parser.add_argument("--out", required=True, type=Path, help="new run directory")
+    parser.add_argument("--letter", type=Path, help="optional cover letter for the panel")
+    parser.add_argument("--alternate", type=Path, help="optional second résumé for A/B")
+    parser.add_argument("--name", action="append", help="candidate name or alias, repeatable")
+    parser.add_argument("--contact", action="append", default=[],
+                        help="extra contact text to strip, repeatable")
+    parser.add_argument("--control-name", default="Ada Lovelace", help="public name for the probe")
+    parser.add_argument("--strong-anchor", type=Path, help="replacement strong anchor text")
+    parser.add_argument("--weak-anchor", type=Path, help="replacement weak anchor text")
+    parser.add_argument("--lenses", type=Path, help="directory with both replacement lens files")
+    parser.add_argument("--lens-author-edited-version", dest="lens_author", choices=("yes", "no"),
+                        help="whether a replacement lens author edited the version")
+    parser.add_argument("--reader", choices=("model", "fake"), default="model",
+                        help="isolated model reader or synthetic fake replies")
+    parser.add_argument("--model", default="gpt-4.1-mini", help="OpenAI API model ID")
+    parser.add_argument("--live", action="store_true", help="check, run and score the readers")
+    try:
+        options = parser.parse_args(args)
+    except SystemExit as exc:
+        return exc.code
+    try:
+        return try_cmd.run(options, environ, _out, _err_strict)
+    except write_guard.Refusal as exc:
+        _err(exc.line + "\n")
+        return exc.code
+    except reader_harness.RunFolderError as exc:
+        _err(exc.line + "\n")
+    except (try_cmd.TryError, build.BuildError, posting_file.PostingError,
+            reader_harness.PlanError, OSError, UnicodeError) as exc:
+        _err("cannot run: %s\n" % exc)
+    except KeyboardInterrupt:
+        _err("cannot run: stopped: interrupted\n")
+    return 2
+
+
 def _parse_gather(args):
     """Parse the command line of ``gather``. Raises _OptionError on any problem."""
     if _asks_for_help(args):
@@ -1613,12 +1746,15 @@ def _main_tone(args, environ):
 def _parse_plan_command(command, args):
     """Parse the command line of ``ab`` or ``panel`` (``command``). Returns a dict, or raises
     _OptionError with the first problem."""
-    sub = args[0] if args and args[0] in _AB_SUBCOMMANDS else None
+    # packet has no check
+    subcommands = [x for x in _AB_SUBCOMMANDS if command != "packet" or x != "check"]
+    listed = "freeze, run or score" if command == "packet" else "check, freeze, run or score"
+    sub = args[0] if args and args[0] in subcommands else None
     value_options = ("--name", "--control-name") if sub == "check" else ()
     if _asks_for_help(args[1:] if sub else args, value_options, ("--",)):
         return {"help": sub or command}
     if not args:
-        raise _OptionError("%s needs a subcommand: check, freeze, run or score" % command)
+        raise _OptionError("%s needs a subcommand: %s" % (command, listed))
     if sub is None:
         if args[0].startswith("-") and args[0] != "-":
             raise _OptionError("unknown option %s"
@@ -1681,12 +1817,13 @@ def _main_plan_command(command, args, environ):
         _out(helps[opts["help"]])
         return 0
     if opts["sub"] != "check":
-        refused = _write_refused(write_guard.plan_targets(opts["sub"], opts["plan"]), environ)
+        records = (packet.RUN_RECORD, packet.MANIFEST) if command == "packet" else ()
+        refused = _write_refused(
+            write_guard.plan_targets(opts["sub"], opts["plan"], records), environ)
         if refused is not None:
             return refused
-    # ab checks its series file against the record folder with the same environment; panel
-    # has no series file and takes none
-    extra = {"environ": environ} if command == "ab" else {}
+    # The series writers check their paths against the same record-folder configuration.
+    extra = {"environ": environ} if command in ("ab", "packet") else {}
     try:
         if opts["sub"] == "check":
             result = module.check(opts["plan"], opts["names"], opts["control_name"],
@@ -1706,7 +1843,10 @@ def _main_plan_command(command, args, environ):
         _err(result.refusal + "\n")
         return result.exit_code
     if not result.ran:
-        _err("".join("cannot run: %s\n" % line for line in result.error.split("\n")))
+        reasons = result.error.split("\n")
+        if command == "packet":
+            reasons = ["; ".join(reasons)]
+        _err("".join("cannot run: %s\n" % line for line in reasons))
         return result.exit_code
     if opts["sub"] != "check":
         _out(result.text)
@@ -1755,8 +1895,12 @@ def _main(argv, environ):
         return _main_page_budget(argv[1:])
     if argv and argv[0] == "change-page":
         return _main_change_page(argv[1:], os.environ if environ is None else environ)
+    if argv and argv[0] == "try":
+        return _main_try(argv[1:], os.environ if environ is None else environ)
     if argv and argv[0] == "ready":
         return _main_ready(argv[1:], os.environ if environ is None else environ)
+    if argv and argv[0] == "build":
+        return _main_build(argv[1:], os.environ if environ is None else environ)
     if argv and argv[0] == "setup":
         return _main_setup(argv[1:], os.environ if environ is None else environ)
     return _main_keywords(argv, os.environ if environ is None else environ)

@@ -537,6 +537,10 @@ def _check_file(path, controls, limits, marks):
 
 # ---------------------------------------------------------------- the run
 
+def valid_limit(value):
+    return _WHOLE_NUMBER.fullmatch(value) is not None
+
+
 def run(*, files, controls, max_pages=None, max_bullet_lines=None, warn_bullet_lines=None,
         marks=()):
     """The limits arrive as the strings given on the command line, or None."""
@@ -562,7 +566,7 @@ def _run(files, controls, given, marks):
         return _cannot("no usable --control given")
     values = []
     for name, value in given:
-        if value is not None and not _WHOLE_NUMBER.match(value):
+        if value is not None and not valid_limit(value):
             return _cannot("%s needs a whole number of 1 or more" % name)
         values.append(None if value is None else int(value))
     if values == [None, None, None]:

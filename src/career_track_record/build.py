@@ -1,0 +1,273 @@
+"""Turn a small Markdown source into a PDF and run the existing checks."""
+
+from dataclasses import dataclass
+from html import escape
+import os
+from pathlib import Path
+import re
+import shutil
+import stat
+import tempfile
+
+from career_track_record import barred, chrome_print, claims, config, page_budget, parse, write_guard
+
+
+_DATE = r"[0-9]{4}(?:-(?:0[1-9]|1[0-2]))?"
+_ROLE = re.compile(r"([^|]+) \| (" + _DATE + r"(?:(?: – | - )(?:" + _DATE + r"|Present))?)")
+_INLINE = re.compile(r"[\[\]`*\\]|~~|(?<!\w)_{1,2}\S.*?_{1,2}(?!\w)|"
+                     r"<(?:[A-Za-z/!?]|[^<>\s]+@[^<>]*>)|&(?:\w+|#\w+);")
+_BLOCK = re.compile(r"^(?:[#>+|]|[-=~]{2}|-(?:$| )|\d+[.)](?:$| )|:{2,})")
+_CLOSING_HEADING = re.compile(r" +#+$")
+_CLAIMS_LIST = "claims-list.txt"
+_STYLE = """\
+@page { size: letter; margin: 0.65in; }
+body { font: 11pt/1.4 Arial, sans-serif; color: #111; overflow-wrap: anywhere; }
+header { break-inside: avoid; break-after: avoid; }
+h1 { font-size: 22pt; margin: 0 0 0.12in; }
+h2 { font-size: 14pt; margin: 0.22in 0 0.07in; }
+h3 { font-size: 11pt; margin: 0.14in 0 0.04in; }
+h2, h3 { break-after: avoid; }
+p, ul { margin: 0 0 0.10in; }
+header p { margin: 0 0 0.04in; }
+ul { padding-left: 0; list-style: none; }
+li { margin: 0 0 0.04in 0.23in; text-indent: -0.14in; }
+@media screen { body { max-width: 7.2in; margin: 0.65in auto; padding: 0 1em; } }
+"""
+
+
+class BuildError(Exception):
+    """The source or output cannot be used."""
+
+
+@dataclass(frozen=True)
+class SourceLine:
+    number: int
+    kind: str
+    text: str
+
+
+def _source_line(number, raw):
+    if raw != raw.strip() or any(ord(ch) < 32 or 127 <= ord(ch) <= 159 for ch in raw):
+        raise BuildError("line %d: indentation, trailing space or control character" % number)
+    for marker, kind in (("### ", "role"), ("## ", "section"), ("# ", "name"),
+                         ("Contact: ", "contact"), ("- ", "bullet")):
+        if raw.startswith(marker):
+            value = raw[len(marker):]
+            if value.startswith(" "):
+                raise BuildError("line %d: use one space after the marker" % number)
+            break
+    else:
+        kind, value = "paragraph", raw
+    if (not value or _INLINE.search(value) or _BLOCK.match(value)
+            or ("|" in value and kind != "role") or raw == "Contact:"):
+        raise BuildError("line %d: unsupported Markdown syntax" % number)
+    if kind in ("name", "section", "role") and _CLOSING_HEADING.search(value):
+        raise BuildError("line %d: omit closing # markers" % number)
+    if kind == "role" and not _ROLE.fullmatch(value):
+        raise BuildError("line %d: use ### Role | YYYY or a date range" % number)
+    if kind in ("name", "contact") and not barred.prepare(value):
+        raise BuildError("line %d: %s needs searchable text" % (number, kind))
+    return SourceLine(number, kind, value)
+
+
+def parse_source(text):
+    """Validate the source and keep each visible line with its original line number."""
+    lines = []
+    previous = None
+    has_section = False
+    has_contact = False
+    for number, raw in enumerate(text.split("\n"), 1):
+        if not raw:
+            previous = None
+            continue
+        line = _source_line(number, raw)
+        kind = line.kind
+        if not lines and kind != "name":
+            raise BuildError("line %d: start with # Name" % number)
+        if lines and kind == "name":
+            raise BuildError("line %d: the name can only appear once at the start" % number)
+        if kind == "contact":
+            if lines[-1].kind not in ("name", "contact"):
+                raise BuildError("line %d: put contact lines directly after the name" % number)
+            has_contact = True
+        elif lines and not has_contact:
+            raise BuildError("line %d: add a Contact: line before the body" % number)
+        if kind == "role" and not has_section:
+            raise BuildError("line %d: put a ## section before a role" % number)
+        if kind == previous == "paragraph":
+            raise BuildError("line %d: put a blank line between paragraphs" % number)
+        has_section |= kind == "section"
+        lines.append(line)
+        previous = kind
+    if not lines:
+        raise BuildError("line 1: start with # Name")
+    if lines[-1].kind in ("name", "contact"):
+        raise BuildError("line %d: add %s after this line" % (
+            lines[-1].number, "a body" if has_contact else "a Contact: line and a body"))
+    return lines
+
+
+def render_html(lines):
+    tags = {"name": "h1", "contact": "p", "section": "h2",
+            "role": "h3", "bullet": "li", "paragraph": "p"}
+    markup = ["<!doctype html>", '<html lang="en">', '<meta charset="utf-8">',
+              '<meta http-equiv="Content-Security-Policy" '
+              'content="default-src \'none\'; style-src \'unsafe-inline\'">',
+              "<title>%s</title>" % escape(lines[0].text), "<style>",
+              _STYLE.rstrip(), "</style>", "<body>", "<header>"]
+    previous = None
+    for line in lines:
+        kind = line.kind
+        if previous == "contact" and kind != "contact":
+            markup.append("</header>")
+        if previous == "bullet" and kind != "bullet":
+            markup.append("</ul>")
+        if kind == "bullet" and previous != "bullet":
+            markup.append("<ul>")
+        tag = tags[kind]
+        # The mark is text, so page-budget and other PDF readers can find each bullet.
+        mark = "\u2022 " if kind == "bullet" else ""
+        markup.append("<%s>%s%s</%s>" % (tag, mark, escape(line.text), tag))
+        previous = kind
+    if previous == "bullet":
+        markup.append("</ul>")
+    return "\n".join(markup + ["</body>", "</html>", ""])
+
+
+def _read_source(source):
+    try:
+        if not source.is_file():
+            raise BuildError("source is not a regular file")
+        data = source.read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+        return parse_source(data.decode("utf-8-sig"))
+    except UnicodeDecodeError as exc:
+        number = data[:exc.start + (3 if data.startswith(b"\xef\xbb\xbf") else 0)].count(b"\n") + 1
+        raise BuildError("line %d: source is not UTF-8" % number) from None
+    except OSError as exc:
+        raise BuildError("cannot read source (%s)" % exc.strerror) from None
+
+
+def _check_target(target, source, force):
+    try:
+        mode = target.lstat().st_mode
+    except FileNotFoundError:
+        return
+    if not force:
+        raise BuildError("%s already exists (use --force)" % barred.printed_path(str(target)))
+    if not stat.S_ISREG(mode):
+        raise BuildError("%s is not a regular output file" % barred.printed_path(str(target)))
+    if target.samefile(source):
+        raise BuildError("%s is the source file" % barred.printed_path(str(target)))
+
+
+def _publish(staged, target, source, force):
+    # Publication needs a same-filesystem temporary file, even when the browser's
+    # scratch directory is on a different filesystem from the destination.
+    with tempfile.NamedTemporaryFile(dir=target.parent, prefix=".track-record-",
+                                     delete=False) as copy:
+        temporary = Path(copy.name)
+        try:
+            with staged.open("rb") as original:
+                shutil.copyfileobj(original, copy)
+            copy.close()
+            _check_target(target, source, force)
+            if force:
+                os.replace(temporary, target)
+            else:
+                os.link(temporary, target)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def _check_claims(lines, defaults):
+    if defaults is None:
+        return 0, "claims: skipped (no configured claims list)\n"
+    list_path = Path(defaults.path(_CLAIMS_LIST))
+    try:
+        list_path.lstat()
+    except FileNotFoundError:
+        return 0, "claims: skipped (no configured claims list)\n"
+    if not list_path.is_file():
+        raise claims.ListError("the list file cannot be read")
+    findings = claims.check_source_lines(list_path, ((line.number, line.text) for line in lines))
+    if not findings:
+        return 0, "claims: OK, all source lines approved\n"
+    report = ["claims: FAIL, source lines without approval"]
+    for number, reason, text in findings:
+        report.append("  line %d: %s: %s" % (number, reason, text))
+    return 1, "\n".join(report) + "\n"
+
+
+def run(*, source, out, max_pages, force, environ):
+    """Build once, then report PDF and source checks with their highest exit code."""
+    source, out = Path(source), Path(out)
+    report = []
+    error = ""
+    try:
+        if out.suffix.lower() != ".pdf":
+            raise BuildError("--out needs a .pdf filename")
+        sidecar = out.with_suffix(".html")
+        if max_pages is not None and not page_budget.valid_limit(max_pages):
+            raise BuildError("--max-pages needs a whole number from 1 to 999999999")
+        for target in (out, sidecar):
+            _check_target(target, source, force)
+        lines = _read_source(source)
+        defaults = config.load_defaults(environ)
+        write_guard.recheck([str(out), str(sidecar)], environ)
+        with tempfile.TemporaryDirectory(prefix="track-record-build-") as scratch:
+            folder = Path(scratch).resolve()
+            html_path, pdf_path = folder / "source.html", folder / "printed.pdf"
+            html_path.write_text(render_html(lines), encoding="utf-8")
+            try:
+                chrome_print.print_pdf(html_path, pdf_path, environ)
+            except chrome_print.PrintError as exc:
+                error = "cannot run: " + str(exc)
+                _publish(html_path, sidecar, source, force)
+                report.append("HTML saved: %s\n" % barred.printed_path(str(sidecar)))
+            else:
+                _publish(pdf_path, out, source, force)
+                report.append("PDF written: %s\n" % barred.printed_path(str(out)))
+    except write_guard.Refusal as exc:
+        return barred.Result(2, False, error=exc.line)
+    except config.ConfigError as exc:
+        return barred.Result(2, False, error=exc.line())
+    except (OSError, ValueError, BuildError) as exc:
+        reason = exc.strerror if isinstance(exc, OSError) else str(exc)
+        errors = "\n".join(filter(None, (error, "cannot run: " + reason)))
+        return barred.Result(2, False, error=errors)
+
+    if error:
+        code = 2
+        report.append("parse: skipped (no PDF written)\n")
+        if max_pages is not None:
+            report.append("page-budget: skipped (no PDF written)\n")
+    else:
+        code, pdf_report = _check_pdf(out, lines, max_pages)
+        report.append(pdf_report)
+    try:
+        claims_code, claims_report = _check_claims(lines, defaults)
+    except claims.ListError as exc:
+        claims_code = 2
+        claims_report = "claims: cannot run: %s\n" % exc
+    except OSError:
+        claims_code = 2
+        claims_report = "claims: cannot run: the configured list cannot be read\n"
+    report.append(claims_report)
+    return barred.Result(max(code, claims_code), True, text="".join(report), error=error)
+
+
+def _check_pdf(out, lines, max_pages):
+    name = lines[0].text
+    contacts = [line.text for line in lines if line.kind == "contact"]
+    try:
+        status, findings = parse.check_file(str(out), name, contacts, [], 1)
+        code = {"OK": 0, "FAIL": 1, "DEAD": 2}[status]
+        report = "parse:\n" + "\n".join(findings) + "\n"
+    except parse.ListError:
+        code = 2
+        report = "parse: cannot run: the shipped section list is missing or damaged\n"
+    if max_pages is not None:
+        result = page_budget.run(files=[str(out)], controls=[name], max_pages=max_pages)
+        code = max(code, result.exit_code)
+        report += "page-budget:\n" + (result.text if result.ran else result.error + "\n")
+    return code, report

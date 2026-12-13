@@ -1,0 +1,97 @@
+"""Redaction, preview and a complete fake-reader run with invented data."""
+
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from career_track_record import cli, try_cmd
+
+
+ROOT = Path(__file__).resolve().parents[1]
+FIXTURE = ROOT / "tests" / "fixtures" / "packet"
+
+
+def invoke(*args):
+    out, err = StringIO(), StringIO()
+    with redirect_stdout(out), redirect_stderr(err):
+        code = cli.main([str(arg) for arg in args], environ={})
+    return code, out.getvalue(), err.getvalue()
+
+
+class TryCase(unittest.TestCase):
+    def test_redaction_strips_contact_patterns_and_preserves_work(self):
+        text = (
+            "# Robin Example\n"
+            "Contact: Robin@example.invalid | 212-555-0142\n"
+            "E-MAIL: robin.old@example.invalid\n"
+            "  Portfolio: cases.example.invalid/robin\n"
+            "[Website](https://example.invalid/robin) | (+44)\n"
+            "Volunteer Lead | RObin\tExample | (415) 555-0123\n"
+            "Wrote the onboarding guide. robin@work.invalid\n"
+            "10 Sparrow Road\n"
+            "Signed\nRobin\nExample\n"
+        )
+        # Known limit: unlabelled postal addresses need an explicit --contact value.
+        clean, counts = try_cmd.redact(text, ["Robin Example"], ["10 Sparrow Road"])
+        self.assertIn("Wrote the onboarding guide.", clean)
+        self.assertIn("Volunteer Lead", clean)
+        for identity in ("robin", "555", "sparrow", "example.invalid", "work.invalid"):
+            self.assertNotIn(identity, clean.casefold())
+        self.assertEqual(counts["name"], 3)
+        self.assertEqual(counts["contact line"], 3)
+        self.assertGreaterEqual(counts["email"], 3)
+        self.assertGreaterEqual(counts["link"], 2)
+        self.assertGreaterEqual(counts["phone"], 2)
+
+    def test_preview_freezes_without_starting_either_reader(self):
+        posting = FIXTURE / "postings" / "alder-fen-volunteer-coordinator.txt"
+        for reader in ("model", "fake"):
+            with self.subTest(reader=reader), tempfile.TemporaryDirectory() as tmp:
+                folder = Path(tmp) / "preview"
+                with patch.object(try_cmd.panel, "run") as run, patch.object(try_cmd.panel, "check") as check:
+                    code, out, err = invoke("try", ROOT / "examples" / "build" / "resume.md",
+                                            posting, "--out", folder, "--reader", reader)
+                    run.assert_not_called()
+                    check.assert_not_called()
+                self.assertEqual((code, err), (0, ""))
+                self.assertIn("Estimated model requests:", out)
+                self.assertNotIn("Mira Tern", out)
+                self.assertTrue((folder / "panel" / "plan.txt.freeze").is_file())
+                plan = (folder / "panel" / "plan.txt").read_text(encoding="utf-8")
+                self.assertEqual("not-blind" in plan, reader == "model")
+                self.assertFalse((folder / "panel" / "reads").exists())
+                self.assertFalse((folder / "SUMMARY.md").exists())
+
+    def test_fake_run_scores_both_plans_and_deduplicates_doubts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "run"
+            alternate = Path(tmp) / "alternate.txt"
+            alternate.write_text("Priya Vandermolen\n- Trained and scheduled 45 lifeguards.\n",
+                                 encoding="utf-8")
+            code, out, err = invoke(
+                "try", FIXTURE / "parts" / "resume.txt",
+                FIXTURE / "postings" / "alder-fen-volunteer-coordinator.txt",
+                "--letter", FIXTURE / "parts" / "letter.txt", "--alternate", alternate,
+                "--name", "Priya Vandermolen", "--out", folder, "--reader", "fake", "--live",
+            )
+            self.assertEqual((code, err), (0, ""), out)
+            summary = (folder / "SUMMARY.md").read_text(encoding="utf-8")
+            self.assertIn("rule r1 (l1) verdict: PASS", summary)
+            self.assertIn("rule r2 (l2) verdict: PASS", summary)
+            self.assertIn("hypothesis h1 verdict: INCONCLUSIVE", summary)
+            self.assertIn("scores l1 version:", summary)
+            self.assertEqual(summary.count("Give an example of training a new volunteer."), 1)
+            panel_copy = (folder / "panel" / "version.txt").read_text(encoding="utf-8")
+            self.assertIn("COVER LETTER", panel_copy)
+            self.assertNotIn("Priya", panel_copy)
+            self.assertNotIn("555-0142", panel_copy)
+            for name in ("panel", "ab"):
+                self.assertTrue((folder / name / "plan.txt.freeze").is_file())
+                self.assertTrue((folder / name / "result-1.txt").is_file())
+
+
+if __name__ == "__main__":
+    unittest.main()

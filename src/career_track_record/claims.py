@@ -502,6 +502,32 @@ def _check_text(text, by_sentence, longest, most_stops):
     return result
 
 
+def _match_index(entries):
+    by_sentence = dict((prepared, (number, status)) for number, status, prepared in entries)
+    longest = max([len(prepared) for _n, _s, prepared in entries] or [0])
+    most_stops = max([sum(prepared.count(c) for c in ".!?") for _n, _s, prepared in entries]
+                     or [0])
+    return by_sentence, longest, most_stops
+
+
+def check_source_lines(list_path, numbered_lines):
+    """Return claims findings for each visible source line, keeping its source number."""
+    by_sentence, longest, most_stops = _match_index(load_list(list_path))
+    findings = []
+    for number, text in numbered_lines:
+        result = _check_text(text, by_sentence, longest, most_stops)
+        findings.extend((number, reason, shown) for _, reason, shown in result.findings)
+        if result.checked == 0:
+            key = prepare(text)
+            entry = by_sentence.get(key)
+            if entry is None:
+                findings.append((number, "unlisted", printed_path(text)))
+            elif entry[1] != "approved":
+                findings.append((number, "%s, entry #%d" % (entry[1], entry[0]),
+                                 printed_path(text)))
+    return findings
+
+
 # ---------------------------------------------------------------- the closest approved sentence
 
 def _words(prepared):
@@ -729,10 +755,7 @@ def _run(list_path, files, controls, stale_check, check_sources, require_local_s
         return _cannot(str(exc))
     approved = [(number, _words(prepared), printed_path(" ".join(sentences[number].split())))
                 for number, status, prepared in entries if status == "approved"]
-    by_sentence = dict((prepared, (number, status)) for number, status, prepared in entries)
-    longest = max([len(prepared) for _n, _s, prepared in entries] or [0])
-    most_stops = max([sum(prepared.count(c) for c in ".!?") for _n, _s, prepared in entries]
-                     or [0])
+    by_sentence, longest, most_stops = _match_index(entries)
     lines = []
     kinds = set()
     used = set()
