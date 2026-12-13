@@ -32,3 +32,5 @@ Before you write a new sentence, write two short lists: what it may say, and wha
 A tailored draft selects and reorders. It makes no new fact. Choosing which approved claim comes first, which wording suits the posting among the approved wordings, and which claims to leave out are all tailoring. Adding a figure, a tool or a scope that no claim holds is not.
 
 You can check this with a shipped command. Run the claim gate on the finished draft: it fails any sentence that your list hasn't approved, and a changed sentence is a new sentence ([claims](claims.md); [docs/specs/claims.md](../specs/claims.md), § 4, "Sentences, folding and matching", under "Matching", "Covering" and "Results", and § 8, decision 3). That check is on the words of the draft. Whether a sentence answers a posting's requirement is yours to judge.
+
+For where each claim goes on the page, see [putting the page together](composition.md).
