@@ -53,7 +53,7 @@ The six rules hold at every stage. The stages are the order of work, from your o
 
 | Stage | What you do | Commands | Guides |
 | --- | --- | --- | --- |
-| Gather | find what you did | `gather inventory`, `record` | [gather](docs/guides/gather.md), [grades](docs/guides/grades.md) |
+| Gather | find what you did | `gather inventory`, `gather mine` (its hits are candidates you confirm), `record` | [gather](docs/guides/gather.md), [grades](docs/guides/grades.md) |
 | Prove | keep what you can stand behind | `approve`, `claims` | [number questions](docs/guides/number-questions.md), [approve](docs/guides/approve.md) |
 | Aim | match your proof to one posting | `keywords` | [tailoring](docs/guides/tailoring.md), [keywords](docs/guides/keywords.md) |
 | Write | word the lines and set the page | `approve`, `claims`, `drafts` | [writing](docs/guides/writing.md), [composition](docs/guides/composition.md) |

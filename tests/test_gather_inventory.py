@@ -22,15 +22,21 @@ DECLARATION = "label: invented\nfolders:\n  notes\noutput: list.tsv\n"
 HEADER = "bucket\tpath\tsize\tmodified\tsha256\tcopy-group"
 HELP = """\
 usage: track-record gather inventory DECLARATION
+       track-record gather mine DECLARATION
 
-Count and list the files in the folders the declaration names, and group identical
-copies. Files whose names suggest a credential are counted and never opened. It
-writes one new file, the list, and changes nothing else.
+Find out what is in the folders the declaration names.
+
+  inventory   count and list the files and group identical copies; it writes one
+              new file, the list, and changes nothing else
+  mine        read the listed files and say which hold your declared names,
+              bylines, addresses or domains; it writes nothing
+
+Files whose names suggest a credential are never opened.
 
   -h, --help  show this summary and exit
 
-exit: 0 complete, 1 complete but a file is unreadable or not downloaded,
-      2 DEAD or cannot run (no list is written)
+exit: 0 complete, 1 complete but a file was not read,
+      2 DEAD or cannot run
 """
 
 
@@ -390,7 +396,7 @@ class CommandLine(Case):
 
     def test_usage_errors(self):
         cases = (
-            (("gather",), "gather needs a subcommand: inventory"),
+            (("gather",), "gather needs a subcommand: inventory or mine"),
             (("gather", "other"), "unknown gather subcommand other"),
             (("gather", "--bogus"), "unknown option --bogus"),
             (("gather", "inventory"), "gather inventory needs a DECLARATION file"),

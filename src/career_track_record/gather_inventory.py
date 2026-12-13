@@ -16,8 +16,11 @@ import time
 
 from career_track_record import (absence, barred, reader_harness, record_check, write_guard)
 
-_SCALAR_KEYS = ("label", "output")
-_LIST_KEYS = ("folders", "credential-patterns")
+# One declaration serves every gather subcommand, so the keys only ``mine`` reads are accepted
+# here too and left alone by ``inventory``.
+ITEM_KEYS = ("names", "bylines", "addresses", "domains")
+_SCALAR_KEYS = ("label", "output", "control")
+_LIST_KEYS = ("folders", "credential-patterns") + ITEM_KEYS
 _BOM = b"\xef\xbb\xbf"
 _CHUNK = 1024 * 1024
 # macOS SF_DATALESS: a cloud file whose bytes are not on this disk. Reading it would download
@@ -54,6 +57,8 @@ class _Declaration(object):
         self.output = None
         self.folders = []
         self.patterns = []
+        self.control = None
+        self.items = {}    # an ITEM_KEYS key -> [(declaration line, text)]
 
 
 class _Row(object):
@@ -85,6 +90,10 @@ def _parse_declaration(text):
             state.bad(number, "the label holds letters, digits and - only")
     if "output" in scalars:
         decl.output = scalars["output"][1]
+    if "control" in scalars:
+        decl.control = scalars["control"][1]
+    # An item is a whole line: a byline may hold " | ", so it is not split into fields.
+    decl.items = dict((key, lists.get(key, [])) for key in ITEM_KEYS)
     for key, into, what in (("folders", decl.folders, "a folders item is one path"),
                             ("credential-patterns", decl.patterns,
                              "a credential-patterns item is one pattern")):
@@ -112,13 +121,15 @@ def _is_credential(name, patterns):
                for pattern in _CREDENTIAL_PATTERNS + tuple(patterns))
 
 
+# O_NOFOLLOW and the fstat type check after the open cover an entry swapped after its lstat;
+# O_NONBLOCK keeps a swapped-in pipe from hanging the run.
+_READ_FLAGS = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+
+
 def _hash(path):
-    """(bucket, sha256) of a file that lstat showed to be regular. O_NOFOLLOW and the second
-    type check cover an entry swapped after that lstat; O_NONBLOCK keeps a swapped-in pipe
-    from hanging the run."""
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    """(bucket, sha256) of a file that lstat showed to be regular."""
     try:
-        descriptor = os.open(path, flags)
+        descriptor = os.open(path, _READ_FLAGS)
         try:
             if not stat.S_ISREG(os.fstat(descriptor).st_mode):
                 return "unreadable", ""
@@ -135,17 +146,26 @@ def _hash(path):
         return ("placeholder" if error.errno == errno.EDEADLK else "unreadable"), ""
 
 
-def _entry(path, name, opened, info, patterns):
-    """The row of one entry that is not a folder. The order of the tests is the point: all
-    but the last are decided from lstat and the name, before anything opens the file."""
+def _never_opened(name, info, patterns):
+    """The bucket of an entry that must not be opened, or None for a file that may be read.
+    Decided from lstat and the name alone, in this order. Every gather subcommand asks this
+    before it opens a file."""
     if stat.S_ISLNK(info.st_mode):
-        return _Row("link", path, info)
+        return "link"
     if not stat.S_ISREG(info.st_mode):
-        return _Row("special", path, info)
+        return "special"
     if _is_credential(name, patterns):
-        return _Row("credential", path, info)
+        return "credential"
     if getattr(info, "st_flags", 0) & _DATALESS:
-        return _Row("placeholder", path, info)
+        return "placeholder"
+    return None
+
+
+def _entry(path, name, opened, info, patterns):
+    """The row of one entry that is not a folder."""
+    bucket = _never_opened(name, info, patterns)
+    if bucket is not None:
+        return _Row(bucket, path, info)
     bucket, digest = _hash(opened)
     return _Row(bucket, path, info, digest)
 

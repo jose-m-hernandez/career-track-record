@@ -6,6 +6,12 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-13
+
+### Added
+
+- `gather mine` reads the files `gather inventory` listed and says which hold a name, byline, address or domain you declare, by key and position, never by their text. It opens no link, credential-named file or placeholder, lists what it could not search, writes nothing, and calls a result with no candidate DEAD unless your declared control phrase was found.
+
 ## [0.20.0] - 2026-12-13
 
 ### Added
