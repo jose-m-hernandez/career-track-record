@@ -12,6 +12,13 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `track-record page-budget --control TEXT FILE...` checks a PDF's page count and the number of lines in each bullet against limits you give (`--max-pages`, `--max-bullet-lines`, `--warn-bullet-lines`), and reports a layout it cannot judge, such as most two-column pages, as DEAD. It also says DEAD when a bullet mark stands in the middle of a line or a bullet may go on past a header, a wide space or a piece at the right edge. Line counts come from `pdftotext` word positions.
 - `track-record change-page` writes one page for a draft: the sentences `claims` reports as not approved, as changed (beside the closest approved sentence) or added; the term families the saved postings ask for that the draft does not say; and the choices made on the way, which are the terms searched, the placeholders the app listed, each old résumé quote with the sentences made from it, and the rows of `approvals.tsv`. It runs `claims --require-local-sources --require-approval-record` and `keywords report`, adds no check of its own, and says on the page what it cannot show. The README gives the sentence to paste into an AI app to start the path, and `examples/first-release/` holds an invented record and its page. The guide is `docs/guides/change-page.md`.
 - The change page lists as a gap a term family that the draft uses only in sentences you have not approved, with the line each starts on, instead of counting it as covered. The guide says the page command runs from the record folder and that each header line ends with a period, and the invented example draft now does.
+
+### Changed
+
+- The README opens with what the project is and six stages, Gather to Test, with what each does today and what is planned. "Coming" no longer lists tracking applications and contacts, or a dated weekly record.
+- The README says the PYTHONPATH form is for a macOS or Linux shell, and that `setup --folder PATH` asks no questions.
+- METHOD.md says `--require-local-sources` fails an approved entry with no source.
+
 ## [0.19.1] - 2026-12-12
 
 ### Changed
