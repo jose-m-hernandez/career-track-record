@@ -9,6 +9,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - The README's install section says how to get the files without git, as the latest release's source zip, and that a `career-track-record` folder left by a git clone that stopped partway may be deleted only if that clone created it; if unsure, get the files into a new folder with a different name. The first run points there instead of to the Code button's Download ZIP.
+- `ready` now says NOT READY when the sheet's `Fresh reader` result starts with `inconclusive` or `preview`, also in bold or other Markdown emphasis; before, both passed. A skip whose reason says either word still passes as a skip, and other lines are not read for them. This follows revision 2 of the `ready` spec, which the maintainer signed on 2026-12-13 and which lists the values that pass.
 
 ## [0.22.1] - 2026-12-13
 

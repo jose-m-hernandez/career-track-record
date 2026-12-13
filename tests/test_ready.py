@@ -617,6 +617,68 @@ class CannotJudge(Case):
             self.expect_cannot([self.sheet(FULL)], "ready: interrupted")
 
 
+NOT_A_PASS = "Fresh reader: the result is inconclusive or a preview, not a pass"
+
+
+class FreshReaderNotAPass(Case):
+    """Draft revision 2 of docs/specs/ready.md: a Fresh reader result whose first word is
+    inconclusive or preview is not a pass."""
+
+    # Known limit: only the first word is read, so `pass (exit 0, panel INCONCLUSIVE)`,
+    # `previewed` and `previews` still pass (draft revision 2, R2.5).
+    # Known limit: a skip's reason is not read, so `skipped: preview only` passes as a skip.
+    def test_an_inconclusive_or_preview_result_is_not_ready(self):
+        for value in ("INCONCLUSIVE", "inconclusive", "Inconclusive.", "**INCONCLUSIVE**",
+                      "`inconclusive`", "inconclusive (exit 0, panel INCONCLUSIVE)",
+                      "INCONCLUSIVE: 2 reads left out", "preview", "PREVIEW", "_preview_",
+                      "Preview (no reads made)", "preview: 4 probes, spend 8",
+                      "  preview  "):
+            with self.subTest(value=value):
+                self.expect_problems(self.sheet(sheet_with(reader=value)), [NOT_A_PASS])
+
+    def test_the_name_is_matched_ignoring_case_and_spaces(self):
+        path = self.sheet(FULL.replace("- Fresh reader: passed\n",
+                                       "-  fresh READER : INCONCLUSIVE\n"))
+        self.expect_problems(path, ["fresh READER: the result is inconclusive or a preview, "
+                                    "not a pass"])
+
+    def test_the_line_counts_when_ready_checks_txt_does_not_require_it(self):
+        self.configure()
+        self.write("record/ready-checks.txt", "Claims\n")
+        path = self.sheet("## Checks\n- Claims: passed\n- Fresh reader: preview\n")
+        self.assertEqual(self.run_ready(path),
+                         (1, self.not_ready_out(path, [NOT_A_PASS]),
+                          self.using("ready-checks.txt")))
+
+    def test_other_lines_are_not_read_for_these_words(self):
+        path = self.sheet(sheet_with(claims="inconclusive at first, then passed",
+                                     wording="preview read aloud, two lines changed"))
+        self.expect_ready(path)
+
+    def test_the_values_that_passed_before_still_pass(self):
+        for value in ("passed", "pass", "PASS", "ok",
+                      "pass (exit 0, panel PASS, recruiter and hiring-manager lenses)",
+                      "pass (exit 0, panel INCONCLUSIVE)", "previewed", "previews",
+                      "exit 0, panel INCONCLUSIVE"):
+            with self.subTest(value=value):
+                self.expect_ready(self.sheet(sheet_with(reader=value)))
+
+    def test_a_skip_whose_reason_says_preview_still_passes_as_a_skip(self):
+        for reason in ("preview only", "INCONCLUSIVE"):
+            with self.subTest(reason=reason):
+                path = self.sheet(sheet_with(reader="skipped: " + reason))
+                self.expect_ready(path, recorded=3, skipped=1,
+                                  extra="SKIP  Fresh reader: %s\n" % reason)
+
+    def test_a_failure_word_is_still_reported_as_a_failure(self):
+        self.expect_problems(self.sheet(sheet_with(reader="failed, panel INCONCLUSIVE")),
+                             [FAILED % "Fresh reader"])
+
+    def test_the_value_is_not_printed(self):
+        code, out, err = self.run_ready(self.sheet(sheet_with(reader="INCONCLUSIVE-zebra")))
+        self.assertEqual((code, "zebra" in out, err), (1, False, ""))
+
+
 class Help(Case):
     def test_help_is_fixed_text_and_reads_no_config(self):
         self.write("cfg/config.json", "not json")
