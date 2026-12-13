@@ -22,6 +22,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - METHOD.md says `--require-local-sources` fails an approved entry with no source.
 - `ab` accepts a `prompt` file with every `document` (`cover letter`, `essay` and `profile`, as well as `résumé`), so a cover letter or other document can be read with a prompt written for it. `freeze` used to refuse a prompt file unless the document was `résumé`. With a prompt file, `document` changes no prompt and is printed in the result. The ab and panel guides say so; `panel` already took a prompt file and reads any career document.
 - CI no longer runs the maintainer barred-strings scan and no longer reads its private lists; the owner scans each open pull request from their own machine.
+- The walking skill says how `track-record` is installed, names the format guide for each input a step first needs (the gather and record declarations, the posting sidecar, the term table, the copy, the drafts file, the barred list, the absence declaration, the ab and panel plans and the review sheet), and says what to do at step 1.10 when a record has no correction row: leave the `corrections` item out of the declaration, not add a correction.
 
 ## [0.19.1] - 2026-12-12
 
