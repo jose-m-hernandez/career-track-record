@@ -647,6 +647,12 @@ The optional `prompt: <file>` key resolves like `posting`. The file's bytes beco
 
 Series follow-ups use the same prompt checks as ordinary follow-ups.
 
+## Prompt file with any document (draft, not signed)
+
+Date: 2026-12-13
+
+This section is drafted for the maintainer's signature. It edits the prompt file revision above in one place: its sentence "Use this key with the default `document: résumé`." no longer holds. A plan may name `prompt` together with any `document` value, and `freeze` no longer refuses that pair. The prompt file's bytes are every read's `PROMPT.txt` whatever the `document`, and the freeze and the result record the file's SHA-256 as before. With a prompt file, `document` changes no prompt: the result prints `document: <kind>` for a kind other than `résumé`, as it does without a prompt file. Without a prompt file nothing changes. No verdict, exit status or built-in prompt changes.
+
 ## Reader program revision (signed 2026-12-11)
 
 The maintainer signed this section on 2026-12-11: sha256 c566fed81356a71d3b198a839bdb2f63f46f5adf3138165bddb40110bd1ac04d of this file at commit `ae2d279`, where the heading reads `## Reader program revision (draft, not signed)` and this paragraph is absent. The maintainer took the recommended answer to each open question; those answers were written into the text after that commit.

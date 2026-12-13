@@ -10,6 +10,11 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - `gather inventory` lists the files in folders you name, counts them by bucket, groups identical copies by sha256 and writes one tab-separated list. It never opens a file whose name suggests a credential or a cloud file that is not downloaded, follows no link, and changes nothing in the folders. The guide is `docs/guides/gather.md`.
 - `track-record page-budget --control TEXT FILE...` checks a PDF's page count and the number of lines in each bullet against limits you give (`--max-pages`, `--max-bullet-lines`, `--warn-bullet-lines`), and reports a layout it cannot judge, such as most two-column pages, as DEAD. It also says DEAD when a bullet mark stands in the middle of a line or a bullet may go on past a header, a wide space or a piece at the right edge. Line counts come from `pdftotext` word positions.
+
+### Changed
+
+- `ab` accepts a `prompt` file with every `document` (`cover letter`, `essay` and `profile`, as well as `résumé`), so a cover letter or other document can be read with a prompt written for it. `freeze` used to refuse a prompt file unless the document was `résumé`. With a prompt file, `document` changes no prompt and is printed in the result. The ab and panel guides say so; `panel` already took a prompt file and reads any career document.
+
 ## [0.19.1] - 2026-12-12
 
 ### Changed
