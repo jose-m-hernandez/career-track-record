@@ -23,3 +23,5 @@ A two-line message, a one-paragraph profile summary or a short reply needs the f
 ## Order of work
 
 Do the structure read before the line edit, the tone check and the claim gate. The structure read can move a sentence into a different place, and then the others would run on text that changes. The tone check and the claim gate are shipped commands ([tone](tone.md); [claims](claims.md)). The structure read has no command.
+
+Rules to test when you put the page together are in [composition](composition.md).

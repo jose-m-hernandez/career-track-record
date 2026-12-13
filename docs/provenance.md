@@ -44,10 +44,12 @@ This ledger lists every file in the repository once, with the harness and model 
 | docs/guides/approve.md | claude-code | claude-haiku-5-5 | 2026-12-12 |
 | docs/guides/barred.md | claude-code | claude-sonnet-5-5 | 2026-11-20 |
 | docs/guides/claims.md | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-12 |
+| docs/guides/composition.md | claude-code | claude-sonnet-5-5 | 2026-12-13 |
 | docs/guides/drafts.md | claude-code | claude-sonnet-5-5 | 2026-11-16 |
 | docs/guides/gather.md | claude-code | claude-sonnet-5-5 | 2026-12-13 |
 | docs/guides/grades.md | claude-code | claude-sonnet-5-5 | 2026-11-20 |
 | docs/guides/keywords.md | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-12 |
+| docs/guides/number-questions.md | claude-code | claude-sonnet-5-5 | 2026-12-13 |
 | docs/guides/page-budget.md | claude-code | claude-sonnet-5-5 | 2026-12-13 |
 | docs/guides/panel.md | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-12 |
 | docs/guides/parse.md | claude-code | claude-sonnet-5-5 | 2026-11-19 |
@@ -56,11 +58,13 @@ This ledger lists every file in the repository once, with the harness and model 
 | docs/guides/record.md | claude-code | claude-sonnet-5-5 | 2026-11-18 |
 | docs/guides/scoring.md | claude-code | claude-sonnet-5-5 | 2026-11-20 |
 | docs/guides/setup.md | claude-code | claude-haiku-5-5, claude-sonnet-5-5 | 2026-12-12 |
-| docs/guides/structure-read.md | claude-code | claude-sonnet-5-5 | 2026-11-18 |
-| docs/guides/tailoring.md | claude-code | claude-sonnet-5-5 | 2026-11-20 |
+| docs/guides/structure-read.md | claude-code | claude-sonnet-5-5 | 2026-12-13 |
+| docs/guides/tailoring.md | claude-code | claude-sonnet-5-5 | 2026-12-13 |
 | docs/guides/testing-a-review.md | claude-code | claude-sonnet-5-5 | 2026-11-20 |
 | docs/guides/tone.md | claude-code | claude-sonnet-5-5 | 2026-11-16 |
+| docs/guides/walkthrough.md | claude-code | claude-sonnet-5-5 | 2026-12-13 |
 | docs/guides/wrapped-compounds.md | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-12 |
+| docs/guides/writing.md | claude-code | claude-sonnet-5-5 | 2026-12-13 |
 | docs/provenance.md | claude-code, codex | claude-fable-5-1, claude-fable-5-2, claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-13 |
 | docs/readme-visual.svg | claude-code, codex | claude-haiku-5-5, gpt-6 | 2026-12-12 |
 | docs/record-model.md | claude-code | claude-sonnet-5-5 | 2026-11-16 |

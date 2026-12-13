@@ -8,6 +8,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A written method for the six stages, Gather to Test: METHOD.md lists them, and `docs/guides/walkthrough.md` takes an invented person through all six, saying at each what a command does, what you or your AI app judge, what you approve and what is planned. New guides: number questions, writing a line, and putting the page together, whose rules are labelled as things to test.
 - `gather inventory` lists the files in folders you name, counts them by bucket, groups identical copies by sha256 and writes one tab-separated list. It never opens a file whose name suggests a credential or a cloud file that is not downloaded, follows no link, and changes nothing in the folders. The guide is `docs/guides/gather.md`.
 - `track-record page-budget --control TEXT FILE...` checks a PDF's page count and the number of lines in each bullet against limits you give (`--max-pages`, `--max-bullet-lines`, `--warn-bullet-lines`), and reports a layout it cannot judge, such as most two-column pages, as DEAD. It also says DEAD when a bullet mark stands in the middle of a line or a bullet may go on past a header, a wide space or a piece at the right edge. Line counts come from `pdftotext` word positions.
 
