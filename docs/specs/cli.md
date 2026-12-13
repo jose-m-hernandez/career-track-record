@@ -2,7 +2,7 @@
 
 Status: accepted.
 Date: 2026-10-22.
-Revision: 15. Adds `<cli> gather inventory` and `<cli> page-budget`, with their fixed help text (sections 1, 2, 4 and 5). Revision 14 added `<cli> approve` (sections 1, 2, 4 and 5). Revision 13 added `<cli> ready` (sections 1, 2, 4 and 5). Revision 12 added `<cli> absence`, with its fixed help text (sections 1, 2, 4 and 5). Revision 11. Notes that `<cli> claims` takes `--require-local-sources` and lists it in its fixed help text (sections 2 and 5). Revision 10 added `<cli> parse`, with its fixed help text (sections 1, 2, 4 and 5). Revision 9 lists `setup` in the help list and fixes the command count (sections 1, 2, 4 and 5). Revision 8 added `<cli> wrapped-compounds`, with its fixed help text (sections 1, 2, 4 and 5). Revision 7 added `<cli> drafts` and its subcommands `check` and `extract`, with its fixed help text (sections 1, 2, 4 and 5). Revision 6 added `<cli> record`, with its fixed help text (sections 1, 2, 4 and 5). Revision 5 noted that `<cli> claims` takes `--check-sources` and lists it in its fixed help text (sections 2 and 5). Revision 4 added `<cli> panel`, with its fixed help text (sections 2, 4 and 5). Revision 3 added `<cli> claims`.
+Revision: 16. Adds <cli> change-page (sections 1, 2, 4 and 5). Revision 15 added `<cli> gather inventory` and `<cli> page-budget`, with their fixed help text (sections 1, 2, 4 and 5). Revision 14 added `<cli> approve` (sections 1, 2, 4 and 5). Revision 13 added `<cli> ready` (sections 1, 2, 4 and 5). Revision 12 added `<cli> absence`, with its fixed help text (sections 1, 2, 4 and 5). Revision 11. Notes that `<cli> claims` takes `--require-local-sources` and lists it in its fixed help text (sections 2 and 5). Revision 10 added `<cli> parse`, with its fixed help text (sections 1, 2, 4 and 5). Revision 9 lists `setup` in the help list and fixes the command count (sections 1, 2, 4 and 5). Revision 8 added `<cli> wrapped-compounds`, with its fixed help text (sections 1, 2, 4 and 5). Revision 7 added `<cli> drafts` and its subcommands `check` and `extract`, with its fixed help text (sections 1, 2, 4 and 5). Revision 6 added `<cli> record`, with its fixed help text (sections 1, 2, 4 and 5). Revision 5 noted that `<cli> claims` takes `--check-sources` and lists it in its fixed help text (sections 2 and 5). Revision 4 added `<cli> panel`, with its fixed help text (sections 2, 4 and 5). Revision 3 added `<cli> claims`.
 
 `<cli>` is the command name until it is settled. This release names it `track-record`.
 
@@ -61,7 +61,9 @@ This draft lists `<cli> approve`, as approve.md (revision 1, draft, not signed) 
 
 Nothing else in cli.md changes.
 
-## Proposed revision (draft, not signed)
+## Proposed revision (signed 2026-12-13)
+
+The maintainer signed this section on 2026-12-13: sha256 764827367e816b77ee6318d42926289f67b3525109ab7e709949978cc737472d of this file at commit 7f82153, where the heading reads ## Proposed revision (draft, not signed) and this paragraph is absent.
 
 This draft lists `<cli> change-page`, which docs/guides/change-page.md describes. The body of this file already carries the edits listed here, because the help-list test reads the body; the `Revision:` line is not edited, and becomes 16 when the owner signs this section.
 
