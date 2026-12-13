@@ -39,10 +39,12 @@ This ledger lists every file in the repository once, with the harness and model 
 | docs/decisions/2026-11-14-every-date-a-change-writes-is-the-utc-day.md | claude-code | claude-sonnet-5-5 | 2026-11-14 |
 | docs/decisions/2026-11-14-no-file-ships-with-a-sentence-still-to-be-worded.md | claude-code | claude-sonnet-5-5 | 2026-11-14 |
 | docs/decisions/2026-12-11-freeze-custom-reader-prompts-by-file-hash.md | claude-code, codex | claude-haiku-5-5, gpt-6 | 2026-12-12 |
+| docs/decisions/2026-12-13-the-change-page-shows-only-what-existing-output-says.md | not recorded | not recorded | not recorded |
 | docs/guides/ab.md | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-12 |
 | docs/guides/absence.md | claude-code | claude-sonnet-5-5 | 2026-12-04 |
 | docs/guides/approve.md | claude-code | claude-haiku-5-5 | 2026-12-12 |
 | docs/guides/barred.md | claude-code | claude-sonnet-5-5 | 2026-11-20 |
+| docs/guides/change-page.md | not recorded | not recorded | not recorded |
 | docs/guides/claims.md | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-12 |
 | docs/guides/drafts.md | claude-code | claude-sonnet-5-5 | 2026-11-16 |
 | docs/guides/gather.md | claude-code | claude-sonnet-5-5 | 2026-12-13 |
@@ -86,6 +88,16 @@ This ledger lists every file in the repository once, with the harness and model 
 | examples/ab-first/posting.txt | claude-code | claude-sonnet-5-5 | 2026-11-17 |
 | examples/ab-first/resume-base.txt | claude-code | claude-sonnet-5-5 | 2026-11-17 |
 | examples/ab-first/resume-skills-top.txt | claude-code | claude-sonnet-5-5 | 2026-11-17 |
+| examples/first-release/approvals.tsv | not recorded | not recorded | not recorded |
+| examples/first-release/claims-list.txt | not recorded | not recorded | not recorded |
+| examples/first-release/draft.txt | not recorded | not recorded | not recorded |
+| examples/first-release/expected-change-page.md | not recorded | not recorded | not recorded |
+| examples/first-release/placeholders.txt | not recorded | not recorded | not recorded |
+| examples/first-release/postings/support-coordinator.txt | not recorded | not recorded | not recorded |
+| examples/first-release/postings/support-coordinator.txt.meta.json | not recorded | not recorded | not recorded |
+| examples/first-release/proposals.txt | not recorded | not recorded | not recorded |
+| examples/first-release/sources/resume-2023.txt | not recorded | not recorded | not recorded |
+| examples/first-release/terms.tsv | not recorded | not recorded | not recorded |
 | examples/good.pdf | claude-code | claude-sonnet-5-5 | 2026-11-19 |
 | examples/keywords/postings/care-manager.txt | claude-code | claude-sonnet-5-5 | 2026-11-17 |
 | examples/keywords/postings/care-manager.txt.meta.json | claude-code | claude-sonnet-5-5 | 2026-11-17 |
@@ -102,6 +114,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | src/career_track_record/absence.py | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-04 |
 | src/career_track_record/approve.py | claude-code | claude-sonnet-5-5 | 2026-12-12 |
 | src/career_track_record/barred.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-12 |
+| src/career_track_record/change_page.py | not recorded | not recorded | not recorded |
 | src/career_track_record/claims.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-12-12 |
 | src/career_track_record/cli.py | claude-code, codex | claude-fable-5-1, claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-13 |
 | src/career_track_record/config.py | claude-code | claude-sonnet-5-5 | 2026-11-18 |
@@ -317,6 +330,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | tests/test_barred_pdf_layout.py | claude-code | claude-opus-5-5 | 2026-11-05 |
 | tests/test_barred_soft_hyphen.py | claude-code | claude-sonnet-5-5 | 2026-11-14 |
 | tests/test_barred_strings.py | claude-code | claude-sonnet-5-5 | 2026-11-21 |
+| tests/test_change_page.py | not recorded | not recorded | not recorded |
 | tests/test_claims.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-12-12 |
 | tests/test_claims_approval_record.py | claude-code | claude-sonnet-5-5 | 2026-12-12 |
 | tests/test_claims_lines.py | claude-code | claude-sonnet-5-5 | 2026-12-11 |

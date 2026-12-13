@@ -1154,6 +1154,7 @@ class HelpCases(SetupCase):
                       "ready check that each pre-send check is recorded or skipped "
                       "gather count and list the files in folders you name "
                       "page-budget check a PDF's pages and bullet lengths against limits "
+                      "change-page write one page of a draft's changes, gaps and choices "
                       "setup choose your record folder ", words)
         self.assertEqual(text.count("\n    setup "), 1)
 
