@@ -6,6 +6,12 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.22.1] - 2026-12-13
+
+### Changed
+
+- The gather guide now has a step after `gather mine`: your AI app copies the files you confirm into the record folder's `sources/`, never moves or overwrites, and never copies a credential-named file. No command does the copy. The guide also says where the list goes, that one declaration serves inventory and mine, and which file types `approve` reads. The README and the stage 1 guides say the same in one clause.
+
 ## [0.22.0] - 2026-12-13
 
 ### Added
