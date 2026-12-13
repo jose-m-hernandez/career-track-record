@@ -7,20 +7,10 @@ on:
 permissions:
   contents: read
 
+# No maintainer barred-strings scan job: CI never holds the private list, because a
+# branch's own script could print it. The owner scans each open PR from their machine
+# with dev-harness scripts/pr_private_scan.py --repo OWNER/NAME --pr N.
 jobs:
-  barred-strings:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Barred-strings scan
-        env:
-          BARRED_STRINGS: ${{ secrets.BARRED_STRINGS }}
-          BARRED_ALLOW: ${{ secrets.BARRED_ALLOW }}
-        run: python3 ci/barred_strings.py
-
   tests:
     runs-on: ${{ matrix.os }}
     strategy:

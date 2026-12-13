@@ -21,6 +21,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The README says the PYTHONPATH form is for a macOS or Linux shell, and that `setup --folder PATH` asks no questions.
 - METHOD.md says `--require-local-sources` fails an approved entry with no source.
 - `ab` accepts a `prompt` file with every `document` (`cover letter`, `essay` and `profile`, as well as `résumé`), so a cover letter or other document can be read with a prompt written for it. `freeze` used to refuse a prompt file unless the document was `résumé`. With a prompt file, `document` changes no prompt and is printed in the result. The ab and panel guides say so; `panel` already took a prompt file and reads any career document.
+- CI no longer runs the maintainer barred-strings scan and no longer reads its private lists; the owner scans each open pull request from their own machine.
 
 ## [0.19.1] - 2026-12-12
 

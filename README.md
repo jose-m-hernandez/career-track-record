@@ -212,12 +212,12 @@ Run the tests from the repository root:
 
     python3 -m unittest discover -s tests -t . -v
 
-The barred-strings scan, `ci/barred_strings.py` (a maintainer check on this repository's history, not the `barred` tool), runs in CI on every push and pull request against a private list held in a repository secret. It checks committed history, not uncommitted edits. To run it locally, keep a list file outside the repository and run:
+The barred-strings scan, `ci/barred_strings.py` (a maintainer check on this repository's history, not the `barred` tool), is not run by CI, and CI never holds its private list, because a branch's own script could print it. The owner scans each open pull request from their own machine. It checks committed history, not uncommitted edits. To run it locally, keep a list file outside the repository and run:
 
     BARRED_STRINGS_PATH=/path/to/list python3 ci/barred_strings.py
 
 `barred`, `absence` (when its declaration names no list) and `ready` also read `BARRED_STRINGS_PATH`, so setting it for this scan also changes the list those commands use when you don't name one.
 
-The first entry in the list must be a canary: `barred-strings-canary-` followed by at least 8 letters or digits. Run locally, the scan prints each hit's entry number and where it was found; in CI it prints only the number of hits. It never prints the matched text. Exit 0 means clean, 1 a hit, 2 the scan could not run.
+The first entry in the list must be a canary: `barred-strings-canary-` followed by at least 8 letters or digits. The scan prints each hit's entry number and where it was found. It never prints the matched text. Exit 0 means clean, 1 a hit, 2 the scan could not run.
 
 An intentional use of a barred entry in one file's contents or one commit (a commit that quotes a barred string on purpose, say) can be approved privately by the maintainer; the scan then accepts that entry there and still fails everywhere else. A file name or branch name is never approved.
