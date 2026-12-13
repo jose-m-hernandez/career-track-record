@@ -8,12 +8,12 @@ This ledger lists every file in the repository once, with the harness and model 
 | .github/ISSUE_TEMPLATE/bug_report.md | claude-code | claude-sonnet-5-5 | 2026-11-21 |
 | .github/ISSUE_TEMPLATE/feature_request.md | claude-code | claude-sonnet-5-5 | 2026-11-20 |
 | .github/pull_request_template.md | not recorded | not recorded | not recorded |
-| .github/workflows/ci.yml | claude-code | claude-sonnet-5-5 | 2026-11-21 |
+| .github/workflows/ci.yml | claude-code | claude-sonnet-5-5 | 2026-12-13 |
 | .gitignore | claude-code | claude-sonnet-5-5 | 2026-11-18 |
 | AGENTS.md | claude-code | claude-fable-5-1, claude-haiku-5-5, claude-sonnet-5-5 | 2026-12-13 |
 | CHANGELOG.md | claude-code, codex | claude-fable-5-1, claude-fable-5-2, claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-13 |
 | CODE_OF_CONDUCT.md | claude-code | claude-sonnet-5-5 | 2026-11-20 |
-| CONTRIBUTING.md | claude-code | claude-sonnet-5-5 | 2026-11-14 |
+| CONTRIBUTING.md | claude-code | claude-haiku-5-5, claude-sonnet-5-5 | 2026-12-13 |
 | LICENSE | not recorded | not recorded | not recorded |
 | LICENSE-COMMERCIAL.md | not recorded | not recorded | not recorded |
 | METHOD.md | claude-code | claude-fable-5-1, claude-opus-5-5, claude-sonnet-5-5 | 2026-12-13 |

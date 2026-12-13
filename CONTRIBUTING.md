@@ -27,5 +27,5 @@ open an issue to report a bug or suggest a change, except for a security problem
 
 ## For the maintainer
 
-- Before merging a pull request from a fork, fetch its head commit, run the maintainer barred-strings scan (`ci/barred_strings.py`) locally with the private list, and merge only if the scan is clean. CI cannot run the scan for a fork, because a fork does not get the repository's secrets.
+- Before merging a pull request from a fork, fetch its head commit, run the maintainer barred-strings scan (`ci/barred_strings.py`) locally with the private list, and merge only if the scan is clean. CI does not run the scan and never holds the private list, because a branch's own script could print it.
 - Approve an intentional use of a barred entry only in the private allow list, never in the repository.
