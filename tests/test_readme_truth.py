@@ -146,7 +146,7 @@ class ReadmeTruthTest(unittest.TestCase):
                       "--folder PATH`, with PATH replaced by the folder you keep your files in. "
                       "In a terminal, `track-record setup` alone asks you for it.\n\n## Exit codes",
                       read(README))
-        self.assertIn("\nSixteen tools ship:", read(AGENTS))
+        self.assertIn("\nSeventeen tools ship:", read(AGENTS))
         self.assertIn("lists the seventeen commands,", read(CLI_SPEC))
 
 

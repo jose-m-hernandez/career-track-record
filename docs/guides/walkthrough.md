@@ -51,7 +51,7 @@ Work in this order. Keep four things apart for every piece of work: what you wro
 8. **What you did not find.** Write down what you did not build and what you looked for and could not find. "Not found" names where you searched.
 9. **One evidence list.** One line for each fact, with its source, its grade ([grades](grades.md)) and whether you confirmed it.
 
-**A command does:** step 2, with [`gather inventory`](gather.md). It lists each file with its size, hashes the files it reads, groups identical copies and never opens a file whose name looks like a credential. Once you have written the evidence list as tables, [`record`](record.md) checks that they point at each other.
+**A command does:** step 2, with [`gather inventory`](gather.md). It lists each file with its size, hashes the files it reads, groups identical copies and never opens a file whose name looks like a credential. Then `gather mine` says which listed files hold your name or address; these are candidates, and you confirm which words are yours. Once you have written the evidence list as tables, [`record`](record.md) checks that they point at each other.
 
 **You judge:** every other step, including which files are about your work and who did what.
 

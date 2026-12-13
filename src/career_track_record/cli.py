@@ -6,9 +6,9 @@ import re
 import sys
 
 from career_track_record import (ab, absence, approve, barred, change_page, claims, config,
-                                 drafts, gather_inventory, keywords, page_budget, panel, parse,
-                                 reader_harness, ready, record_check, setup_cmd, tone,
-                                 write_guard, wrapped_compounds)
+                                 drafts, gather_inventory, gather_mine, keywords, page_budget,
+                                 panel, parse, reader_harness, ready, record_check, setup_cmd,
+                                 tone, write_guard, wrapped_compounds)
 from career_track_record import __version__
 
 
@@ -460,15 +460,21 @@ exit: 0 page written and every sentence approved, 1 page written and the claims
 
 _GATHER_HELP = """\
 usage: track-record gather inventory DECLARATION
+       track-record gather mine DECLARATION
 
-Count and list the files in the folders the declaration names, and group identical
-copies. Files whose names suggest a credential are counted and never opened. It
-writes one new file, the list, and changes nothing else.
+Find out what is in the folders the declaration names.
+
+  inventory   count and list the files and group identical copies; it writes one
+              new file, the list, and changes nothing else
+  mine        read the listed files and say which hold your declared names,
+              bylines, addresses or domains; it writes nothing
+
+Files whose names suggest a credential are never opened.
 
   -h, --help  show this summary and exit
 
-exit: 0 complete, 1 complete but a file is unreadable or not downloaded,
-      2 DEAD or cannot run (no list is written)
+exit: 0 complete, 1 complete but a file was not read,
+      2 DEAD or cannot run
 """
 
 
@@ -1368,8 +1374,8 @@ def _parse_gather(args):
     if _asks_for_help(args):
         return {"help": True}
     if not args:
-        raise _OptionError("gather needs a subcommand: inventory")
-    if args[0] != "inventory":
+        raise _OptionError("gather needs a subcommand: inventory or mine")
+    if args[0] not in _GATHER_SUBCOMMANDS:
         if args[0].startswith("-") and args[0] != "-":
             raise _OptionError("unknown option %s"
                                % barred.printed_path(args[0].partition("=")[0]))
@@ -1387,10 +1393,13 @@ def _parse_gather(args):
             continue
         raise _OptionError("unknown option %s" % barred.printed_path(arg.partition("=")[0]))
     if not declarations:
-        raise _OptionError("gather inventory needs a DECLARATION file")
+        raise _OptionError("gather %s needs a DECLARATION file" % args[0])
     if len(declarations) > 1:
-        raise _OptionError("gather inventory takes one DECLARATION file, not several")
-    return {"declaration": declarations[0]}
+        raise _OptionError("gather %s takes one DECLARATION file, not several" % args[0])
+    return {"subcommand": args[0], "declaration": declarations[0]}
+
+
+_GATHER_SUBCOMMANDS = {"inventory": gather_inventory, "mine": gather_mine}
 
 
 def _main_gather(args, environ):
@@ -1403,9 +1412,9 @@ def _main_gather(args, environ):
         _out(_GATHER_HELP)
         return 0
     try:
-        result = gather_inventory.run(opts["declaration"], environ)
+        result = _GATHER_SUBCOMMANDS[opts["subcommand"]].run(opts["declaration"], environ)
     except KeyboardInterrupt:
-        _err("cannot run: gather inventory: interrupted\n")
+        _err("cannot run: gather %s: interrupted\n" % opts["subcommand"])
         return 2
     if not result.ran:
         _err(result.error + "\n")
