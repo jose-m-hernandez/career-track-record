@@ -76,7 +76,7 @@ You can get the files without git, as one zip file:
 
 A download that stops leaves at most an unfinished zip file, not a half-made folder: delete it and download it again. The unzipped folder has no `.git` folder, so git commands such as `git pull` do not work in it; to get a newer version, download the zip again into a new folder.
 
-If a git clone stopped partway, it can leave a folder named `career-track-record` that is missing files. Delete that whole folder before you try again, including the hidden `.git` folder inside it. It holds nothing of yours unless you put files in it yourself. First close any app or terminal that is using the folder; if it still will not delete, restart the computer and try again. From the folder that holds it, in a macOS or Linux shell:
+If a git clone stopped partway, it can leave a folder named `career-track-record` that is missing files. Delete it only if you can tell that this clone created it, because the folder was not there before you tried. If you are not sure, leave it alone and get the files into a new folder with a different name, such as the unzipped folder above. To delete it, first close any app or terminal that is using the folder; if it still will not delete, restart the computer and try again. From the folder that holds it, in a macOS or Linux shell:
 
     rm -rf career-track-record
 
