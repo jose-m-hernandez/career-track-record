@@ -1,0 +1,20 @@
+#!/usr/bin/env python3
+"""Run track-record from this folder, with nothing to install.
+
+Run it as ./track-record (macOS or Linux) or track-record.cmd (Windows), or give it to
+Python: python3 track-record --help. It needs Python 3.9 or later and nothing else."""
+
+import os
+import sys
+
+if sys.version_info < (3, 9):
+    sys.stderr.write("track-record needs Python 3.9 or later; this is Python %d.%d. "
+                     "Install a newer Python from python.org and run this again.\n"
+                     % sys.version_info[:2])
+    sys.exit(2)
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "src"))
+
+from career_track_record.cli import main  # noqa: E402
+
+sys.exit(main())

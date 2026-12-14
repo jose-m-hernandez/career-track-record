@@ -1,0 +1,66 @@
+# From a résumé and a posting to two PDFs
+
+This is the one path through the tool for one job posting. Your AI app does most of the steps with you, following the [walk-the-method skill](../../skills/walk-the-method/SKILL.md); these are the commands it runs and what each gives you. The examples use invented people and employers.
+
+## 1. Start
+
+Save the posting's text in a file (copy it from the page into a `.txt` file, or save the page). Then, from the downloaded folder:
+
+    ./track-record start --resume old-resume.docx --posting posting.txt
+
+(`track-record.cmd` on Windows, or `python3 track-record`.) The résumé can be Word (`.docx`), Markdown, plain text or a PDF; the posting the same. Anything else: ask your AI app to copy its text into a `.txt` file first. If the posting does not say the company and the role on its first lines, add `--company "Quillmark Foods" --role "Inventory Analyst"`.
+
+`start` needs no setup. It:
+
+- makes your record folder the first time (`my-record/` in the downloaded folder, which git ignores; or `--folder` anywhere you choose, such as a cloud drive), and remembers it;
+- keeps your résumé unchanged in `sources/`. For a Word résumé, it also saves extracted body text in a file such as `sources/old-resume-text.txt` and prints the path to cite in `approve`;
+- saves the posting in a new folder under `applications/`, named by the date, company and role;
+- makes résumé version v1: your résumé turned into Markdown, a first draft to correct, not a finished page;
+- prints a first look: each line the posting lists, and which of its words your résumé already uses. That counts words only; it does not say whether you meet a requirement.
+
+Only add your own material. Old work files often hold colleagues' or customers' names and employer documents; leave those out, or take those parts out first.
+
+## 2. Walk the method with your AI app
+
+Your app follows the skill: employer research (kept as context, sourced and dated, never credited to you), a requirement map, one gap question at a time, an apply-or-drop verdict, the lines you approve, the writing, a reader test, and the checks. It saves what it finds in the application folder: `research.md`, `requirement-map.md`, `connections.md`. Your answers are saved, dated, in `sources/` before they are used. Each sentence that goes on a page is one you approved with `track-record approve`.
+
+New versions of the résumé and the letter are added, never written over:
+
+    ./track-record version 2026-12-14-quillmark-foods-inventory-analyst letter --from letter-draft.md --change "first draft"
+
+`version` says which lines are not approved yet and, for a letter, whether it has its four parts: why this employer, proof, what you would do there, and a close.
+
+## 3. See where you stand
+
+    ./track-record status
+    ./track-record status 2026-12-14-quillmark-foods-inventory-analyst
+
+The second prints a checklist: posting saved, research, requirement map, verdict, lines approved for each document, letter structure, reader test, files to send.
+
+## 4. Finish
+
+When you have approved both documents as a whole:
+
+    ./track-record finish 2026-12-14-quillmark-foods-inventory-analyst
+
+`finish` refuses while any line is not approved or the letter lacks a part. Otherwise it writes, in the application's `final/` folder, `<First-Last>-Resume-<Company>.md` and `.pdf`, and the same for the letter, and checks each PDF: the version id is in its metadata, its text matches the Markdown word for word, the name and contact lines read back, and it is within the page limit (`--resume-pages`, default 2; `--letter-pages`, default 1). The PDF is made only here; every earlier step works on the Markdown.
+
+Before you send, open the posting's page again: check that it is still open and unchanged, and read its application form. Each answer on a form is a claim too, and a required answer you cannot certify stays open.
+
+## 5. Your own edits
+
+Copy the Markdown file out of `final/` and edit the copy in any text editor. Bring the edited copy back with `take-back`:
+
+    ./track-record take-back 2026-12-14-quillmark-foods-inventory-analyst Rowan-Ilsley-Letter-Quillmark-Foods.md
+
+Your edit becomes a new version, the claim check runs on it again, and nothing in `final/` changes. Approve any changed line, then run `finish` again: the new files take the version in their name, and the files you were given before stay as they were. Word output is not made yet.
+
+## Where your files live
+
+The [storage spec](../specs/storage.md) gives the layout. Your record folder can be in a cloud drive: a copy the drive made when one file changed on two computers is reported, never picked, and a file kept online only is named with the step to download it. track-record sends nothing anywhere and the project receives nothing; your AI app sends what it reads to its model provider.
+
+## When something stops
+
+Each command that stops says why in plain words and what to do next, starting `Stopped:`. Run the same command again after fixing it; nothing is half-written, because every file is written to a new file first and then renamed.
+
+What was tried: every step above was run in a Linux shell with Python 3.13, with invented files, from the downloaded folder. Not tried: macOS, Windows, a real cloud folder, and inside a desktop AI app.

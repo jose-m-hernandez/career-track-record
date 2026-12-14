@@ -1,0 +1,162 @@
+# Method rules: from a posting to two documents
+
+For the AI app that walks a person through one application with [the walking skill](../../skills/walk-the-method/SKILL.md), and for the person who wants to know what it will do. Each rule has an invented example. Every name, employer and figure below is made up.
+
+The rules hold at every step. Where a rule is marked **to test**, it is a habit to try and measure, not a proven fact about how employers read.
+
+## Where these rules come from
+
+The composition rules (rule 3) and the testing rules (rule 7) come from one person's practice with model readers, and from no hiring outcomes. No employer's decision was measured. A model reader that prefers a version tells you what that model said under that plan. It does not tell you whether a person will be hired. Say this to the person whenever you report a reader result, in these words or close to them: "Model readers are not hiring outcomes."
+
+The claim, wording and research rules (1, 2, 4, 5, 8 and 9) follow from the method itself: nothing goes on the page that the person cannot stand behind.
+
+### Public practice, with sources
+
+Where public guidance exists, it is listed here with its source and the date it was read. Nothing below is a measured result of this project.
+
+- **Length, US federal jobs.** The US Office of Personnel Management says: "Starting September 27, 2025, USAJOBS will restrict all resumes to two pages", and that an applicant whose only résumé is longer "is ineligible for further consideration". It recommends a PDF, 0.5-inch margins and a sans-serif font. Source: [OPM, agency guidance on the two-page limit on resume length](https://www.opm.gov/policy-data-oversight/hiring-information/merit-hiring-plan-resources/agency-guidance-on-the-two-page-limit-on-resume-length), read 2026-12-14. This is a rule for US federal jobs only; other employers set their own.
+- **Parsing and screening.** The University at Buffalo School of Management career centre advises avoiding tables, columns, images, headers and footers ("Do not use headers, footers, or page numbers"), using a common font, and recommends a PDF. It says applicant tracking systems use "a keyword type of search" and advises using "key phrases and words found in the job description" and tailoring "each résumé to that specific job posting". Source: [University at Buffalo, ATS-friendly résumés](https://management.buffalo.edu/career-resource-center/students/preparation/tools/correspondence/resume/electronic.html), read 2026-12-14. `build` writes one column, no tables, no images and nothing in a page header or footer, and puts the name and contact lines in the body.
+- **Tailoring.** The same source also advises including "buzzwords". This method closes a keyword gap only with a true line from the record (rule 1), never by pasting the posting's words.
+
+Advice on file type differs between sources (some career centres prefer Word files); `finish` makes a PDF and keeps the Markdown beside it. No source is given here for anything else, and none is to be added unless someone has read it.
+
+## 1. The requirement map
+
+List the posting's must-haves in the posting's own words. For each, give the best evidence and mark it:
+
+- **on record**: an approved sentence with a quote from the person's sources;
+- **the person's account**: their own answer, saved dated in `sources/` and approved;
+- **adjacent**: close but not the same thing, said plainly as such;
+- **gap**: nothing yet.
+
+A gap stays off the page. It is not covered by borrowing the posting's words.
+
+Example. Posting: Quillmark Foods, "Inventory Analyst".
+
+| Must-have, in the posting's words | Best evidence | Mark |
+| --- | --- | --- |
+| "3+ years forecasting demand" | "Built the weekly demand forecast for 40 stores, 2021 to 2024" (resume-2024.txt) | on record |
+| "SQL" | "I wrote the stock queries myself" (answers/2026-12-14-sql.md) | the person's account |
+| "Experience with cold-chain logistics" | ran dry-goods replenishment, not cold chain | adjacent |
+| "Tableau" | none found in resume-2024.txt, notes/, answers/ | gap |
+
+Save it as `requirement-map.md` in the application folder.
+
+## 2. Gap questions
+
+For each gap or adjacent row:
+
+1. First search the whole record by topic (sources, facts, earlier answers) and show what was found, even when it is nothing: "I looked in resume-2024.txt, notes/ and answers/ for Tableau, dashboards and charts. Found: one line, 'shared charts with store managers', no tool named."
+2. Ask one question at a time. Allow "not sure".
+3. Save the answer, dated, in `sources/answers/` before using it.
+4. When the person picks an option you offered, mark it as the asker's wording: "Picked from options I offered: 'built dashboards in Tableau'."
+5. A correction supersedes the earlier answer, and both are kept. A fact the person thinks may be true but cannot confirm is written as "possible, unconfirmed: do not state, do not deny", and never goes on the page.
+
+Never ask the same question twice: read `sources/answers/` before asking. Stop and resume at any point; the saved answers are the state.
+
+## 3. Composition (to test)
+
+Before building, set the page limit and the cut order with the person. Then:
+
+- order the groups by the weight of the must-haves they answer;
+- give a heading only if bullets back it;
+- swap a better line in rather than stacking it beside a weaker one on the same point;
+- put the clause that answers the posting first;
+- write the summary last, naming the proof it rests on.
+
+Example cut order: "1. the 2016 internship line; 2. the second tools line; 3. the volunteer group." [Putting the page together](composition.md) has the same rules as things to test.
+
+## 4. Claims
+
+- **Authorship verb, both ways.** "Led" when the person led; "helped" when they helped. Check it does not overclaim, and that it does not underclaim work they did themselves.
+- **Numbers.** A number must be relevant, to scale and defensible. "Cut stock-outs 12%" across 40 stores is to scale; the same figure from one store is not, unless the line says one store.
+- **Never estimate a missing number.** Ask. If the person does not know, the line goes without it.
+- **Say when a figure is rounded**: "about 300 suppliers", if the source says 287 and the person wants a round figure.
+
+## 5. Writing
+
+- Offer two or three wordings inside fixed facts; the person picks one.
+- Say what was done. No caveats, no record talk ("as confirmed by…") inside a sentence.
+- A rewrite never says more than its source.
+- Every rewrite, including one a reviewer or reader suggests, goes back through the claim check (`approve`, then `version`, which runs the claim check).
+- The person approves each new sentence, then the whole document.
+
+Example. Source: "Helped move the stock counts from paper to a shared sheet." Wordings: "Helped move weekly stock counts from paper to a shared spreadsheet." / "Helped replace paper stock counts with a shared spreadsheet." Not offered: "Led the digital transformation of inventory", which says more than the source.
+
+## 6. Cover letter
+
+Four parts, in order: **why them** (names the employer and what draws the person there), **proof** (a specific example that adds to the résumé), **what I would do there**, and **a close**. `track-record status` and `track-record finish` look for each part and name any that is missing. That check reads structure only; it does not judge whether a part is good.
+
+Example close: "I would welcome a conversation about the forecasting work at Quillmark."
+
+## 7. Testing (to test)
+
+- Freeze the plan before any reader reads anything.
+- Extract both versions the same way.
+- Measure noise first: run the readers on two identical copies. Keep a change only if its difference beats that noise.
+- Keep the cold read (one document, no comparison) and the side-by-side edit read apart. Neither result feeds the other.
+- Keep the default test small, so it does not use up the person's plan.
+- Say in every result: model readers are not hiring outcomes.
+
+## 8. Employer research
+
+Label it as context, give each finding a source and the date it was read, and never credit it to the person. "Quillmark opened a second warehouse in 2026 (company news page, read 2026-12-14)" may shape what the letter emphasises. It never becomes a line about the person.
+
+## 9. Form questions
+
+An application form's questions are claims too. A required answer the person cannot certify stays open, and the person answers it. Before finishing, recheck that the posting is still live and unchanged, and read its form. `finish` prints this reminder; it does not open the posting.
+
+## Tables to show the person
+
+Show results in chat as short tables, with a one-line summary above each. Some chat apps do not draw tables. Keep each cell short, so the raw text still reads as aligned rows. `track-record` prints tables in this form. The data below is invented.
+
+### Requirement map with gaps
+
+    Requirement map: 2 of 4 must-haves on record or in the person's account; 1 gap.
+
+    | Must-have                    | Evidence                        | Mark          |
+    | ---------------------------- | ------------------------------- | ------------- |
+    | 3+ years forecasting demand  | weekly forecast, 40 stores      | on record     |
+    | SQL                          | wrote the stock queries         | person's acct |
+    | cold-chain logistics         | dry-goods replenishment         | adjacent      |
+    | Tableau                      | nothing found                   | gap           |
+
+### Fit verdict
+
+    Verdict: apply. Your decision.
+
+    | Reason                                  | Weight |
+    | --------------------------------------- | ------ |
+    | forecasting is the core of the role     | high   |
+    | Tableau is a gap, listed as "nice"      | low    |
+    | cold chain is adjacent, not a must-have | medium |
+
+### Changed lines, side by side
+
+    2 lines changed in résumé v3 (from v2). Both need your yes.
+
+    | Before (v2)                     | After (v3)                                  |
+    | ------------------------------- | ------------------------------------------- |
+    | Did forecasting for stores.     | Built the weekly demand forecast, 40 stores |
+    | Worked on stock sheets.         | Helped replace paper counts with a sheet    |
+
+### Test results by lens
+
+    Reader test: 1 reader, 3 lenses. Not counted: no reader passed the blindness check.
+    Model readers are not hiring outcomes.
+
+    | Lens            | Résumé v3 | Letter v2 | Counted |
+    | --------------- | --------- | --------- | ------- |
+    | recruiter       | 4 of 5    | 3 of 5    | no      |
+    | hiring manager  | 4 of 5    | 4 of 5    | no      |
+    | skeptic         | 3 of 5    | 3 of 5    | no      |
+
+### What is left
+
+    3 things left before the files to send.
+
+    | Item                              | State      |
+    | --------------------------------- | ---------- |
+    | letter: "what I would do there"   | missing    |
+    | résumé line 4 approved            | waiting    |
+    | posting rechecked, form read      | not yet    |

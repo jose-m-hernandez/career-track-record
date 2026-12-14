@@ -5,11 +5,13 @@ cannot run comes back as a ``Result`` with ``exit_code`` 2, never as an
 exception out of ``run``.
 """
 
+import csv
 import datetime
+import io
 import os
 import re
 
-from career_track_record import pdf_text, posting_file
+from career_track_record import pdf_text, posting_file, tables
 
 MODES = ("demand", "coverage", "report")
 CHOSEN = "chosen"
@@ -98,13 +100,18 @@ def load_terms(path):
         raise KeywordError("term table is missing: %s%s" % (path, TERMS_HINT))
     text = _read_utf8(path, "term table")
     rows = []
-    lines = text.split("\n")
-    for number, line in enumerate(lines[1:], start=2):
-        if line.endswith("\r"):
-            line = line[:-1]
-        if line == "":
-            continue
-        cells = line.split("\t")
+    if str(path).lower().endswith(".csv"):
+        # A CSV term table (family, pattern, note) is read with the csv module and the guard
+        # tables.py adds taken off; each row keeps its line number for the messages below.
+        reader = csv.reader(io.StringIO(text.lstrip("\ufeff"), newline=""))
+        numbered = [(reader.line_num, [tables.unguard(c) for c in row]) for row in reader]
+        numbered = [(n, row) for n, row in numbered[1:] if row]
+    else:
+        lines = text.split("\n")
+        numbered = [(number, line[:-1] if line.endswith("\r") else line)
+                    for number, line in enumerate(lines[1:], start=2)]
+        numbered = [(number, line.split("\t")) for number, line in numbered if line != ""]
+    for number, cells in numbered:
         family = cells[0]
         pattern = cells[1] if len(cells) > 1 else ""
         note = cells[2] if len(cells) > 2 else ""

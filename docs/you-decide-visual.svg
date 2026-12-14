@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 198" width="880" height="198" role="img" aria-labelledby="ttl">
+<title id="ttl">Your AI drafts, you approve sentence by sentence, and you send. The tool never sends for you.</title>
+<style>text{font-family:Inter,system-ui,-apple-system,sans-serif;fill:#222}.s{fill:#6d6d6d}.b{font-weight:700}.c{text-anchor:middle}</style>
+<rect width="880" height="198" rx="10" fill="#fcfcfc"/>
+<rect x="20" y="24" width="256" height="150" rx="14" fill="#ffffff" stroke="#dddddd" stroke-width="2.5" />
+<text x="148" y="100" font-size="30" class="b c">Your AI drafts.</text>
+<text x="148" y="136" font-size="17" class="s c">It does the typing.</text>
+<path d="M277 99h34m-11 -9l11 9l-11 9" fill="none" stroke="#8a8a8a" stroke-width="3"/>
+<rect x="312" y="24" width="256" height="150" rx="14" fill="#f1f5de" stroke="#6b7a3a" stroke-width="2.5" />
+<text x="440" y="100" font-size="30" class="b c">You approve.</text>
+<text x="440" y="136" font-size="17" class="s c">Sentence by sentence.</text>
+<path d="M569 99h34m-11 -9l11 9l-11 9" fill="none" stroke="#8a8a8a" stroke-width="3"/>
+<rect x="604" y="24" width="256" height="150" rx="14" fill="#ffffff" stroke="#dddddd" stroke-width="2.5" />
+<text x="732" y="100" font-size="30" class="b c">You send.</text>
+<text x="732" y="136" font-size="17" class="s c">The tool never sends for you.</text>
+</svg>

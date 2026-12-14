@@ -1141,10 +1141,11 @@ def _check_inputs(plan_path, plan):
         yield label, prompt_of(criteria), True
 
 
-def check(plan_path, names, control_name, live, emit, disclose):
+def check(plan_path, names, control_name, live, emit, disclose, *, require_unknown=False):
     return harness.check(plan_path, names, control_name, live, emit, disclose, parse,
                          _check_inputs, (READ_POSTING, READ_LENS, READ_DOCUMENT),
-                         _inputs, _freeze_problems)
+                         _inputs, _freeze_problems, require_unknown=require_unknown,
+                         unprobed_ok=True)
 
 
 def freeze(plan_path):

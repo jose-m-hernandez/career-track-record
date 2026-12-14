@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 750" width="880" height="750" role="img" aria-labelledby="ttl">
+<title id="ttl">An invented example mapping four posting requirements to your record and then to résumé bullets. Two come from old résumés. One is filled from your own account, after you refuse a line the AI overstated. One has nothing behind it and gets no bullet.</title>
+<style>text{font-family:Inter,system-ui,-apple-system,sans-serif;fill:#222}.s{fill:#6d6d6d}.b{font-weight:700}.c{text-anchor:middle}.h{fill:#9a5600;font-weight:700}</style>
+<rect width="880" height="750" rx="10" fill="#fcfcfc"/>
+<text x="24" y="40" font-size="20" class="b">The posting asks</text>
+<text x="318" y="40" font-size="20" class="b">Your record shows</text>
+<text x="612" y="40" font-size="20" class="b">Your résumé says</text>
+<rect x="24" y="60" width="244" height="104" rx="12" fill="#ffffff" stroke="#dddddd" stroke-width="2.5" />
+<rect x="318" y="60" width="244" height="104" rx="12" fill="#ffffff" stroke="#dddddd" stroke-width="2.5" />
+<rect x="612" y="60" width="244" height="104" rx="12" fill="#f1f5de" stroke="#6b7a3a" stroke-width="2.5" />
+<text x="42" y="106" font-size="19" class="">Experience with a</text>
+<text x="42" y="130" font-size="19" class="">filing system</text>
+<text x="336" y="96" font-size="17" class="">&#8220;Sorted the county permit</text>
+<text x="336" y="119" font-size="17" class="">archive, 12,000 files&#8221;</text>
+<text x="336" y="148" font-size="14" class="s">old résumé, 2021</text>
+<text x="630" y="92" font-size="18" class="">Reorganised the county</text>
+<text x="630" y="116" font-size="18" class="">permit archive,</text>
+<text x="630" y="140" font-size="18" class="">12,000 files.</text>
+<path d="M275 112h36m-10 -8l10 8l-10 8" fill="none" stroke="#6b7a3a" stroke-width="3"/>
+<path d="M569 112h36m-10 -8l10 8l-10 8" fill="none" stroke="#6b7a3a" stroke-width="3"/>
+<rect x="24" y="184" width="244" height="104" rx="12" fill="#ffffff" stroke="#dddddd" stroke-width="2.5" />
+<rect x="318" y="184" width="244" height="104" rx="12" fill="#ffffff" stroke="#dddddd" stroke-width="2.5" />
+<rect x="612" y="184" width="244" height="104" rx="12" fill="#f1f5de" stroke="#6b7a3a" stroke-width="2.5" />
+<text x="42" y="230" font-size="19" class="">Customer-facing</text>
+<text x="42" y="254" font-size="19" class="">work</text>
+<text x="336" y="220" font-size="17" class="">&#8220;Records counter,</text>
+<text x="336" y="243" font-size="17" class="">about 30 people a day&#8221;</text>
+<text x="336" y="272" font-size="14" class="s">old résumé, 2019</text>
+<text x="630" y="216" font-size="18" class="">Staffed the records</text>
+<text x="630" y="240" font-size="18" class="">counter, about 30</text>
+<text x="630" y="264" font-size="18" class="">visitors a day.</text>
+<path d="M275 236h36m-10 -8l10 8l-10 8" fill="none" stroke="#6b7a3a" stroke-width="3"/>
+<path d="M569 236h36m-10 -8l10 8l-10 8" fill="none" stroke="#6b7a3a" stroke-width="3"/>
+<rect x="24" y="316" width="244" height="206" rx="12" fill="#ffffff" stroke="#dddddd" stroke-width="2.5" />
+<rect x="318" y="316" width="244" height="206" rx="12" fill="#ffffff" stroke="#dddddd" stroke-width="2.5" />
+<rect x="612" y="316" width="244" height="92" rx="12" fill="#fff4e0" stroke="#c2700a" stroke-width="2.5" />
+<rect x="612" y="430" width="244" height="92" rx="12" fill="#f1f5de" stroke="#6b7a3a" stroke-width="2.5" />
+<text x="42" y="412" font-size="19" class="">Shows new staff</text>
+<text x="42" y="436" font-size="19" class="">the ropes</text>
+<text x="336" y="350" font-size="17" class="h">Not on your résumé.</text>
+<text x="336" y="374" font-size="14" class="s">Your app asks. You say:</text>
+<text x="336" y="412" font-size="19" class="">&#8220;I showed two temps</text>
+<text x="336" y="438" font-size="19" class="">how to use the</text>
+<text x="336" y="464" font-size="19" class="">scanner.&#8221;</text>
+<text x="336" y="504" font-size="14" class="s">your account, dated</text>
+<text x="630" y="344" font-size="14" class="s">The AI tries:</text>
+<text x="630" y="370" font-size="17" class=""><tspan text-decoration="line-through">Trained the records team.</tspan></text>
+<text x="630" y="394" font-size="15" class="h">You say no. It&#8217;s cut.</text>
+<text x="630" y="458" font-size="17" class="">Showed two temporary</text>
+<text x="630" y="480" font-size="17" class="">staff how to use the</text>
+<text x="630" y="502" font-size="17" class="">scanner.</text>
+<path d="M275 419h36m-10 -8l10 8l-10 8" fill="none" stroke="#6b7a3a" stroke-width="3"/>
+<path d="M569 476h36m-10 -8l10 8l-10 8" fill="none" stroke="#6b7a3a" stroke-width="3"/>
+<rect x="24" y="546" width="244" height="104" rx="12" fill="#fff4e0" stroke="#c2700a" stroke-width="2.5" />
+<rect x="318" y="546" width="244" height="104" rx="12" fill="#fcfcfc" stroke="#c2700a" stroke-width="2.5" stroke-dasharray="9 7"/>
+<rect x="612" y="546" width="244" height="104" rx="12" fill="#fcfcfc" stroke="#c2700a" stroke-width="2.5" stroke-dasharray="9 7"/>
+<text x="42" y="592" font-size="19" class="">Knows a records-</text>
+<text x="42" y="616" font-size="19" class="">retention law</text>
+<text x="336" y="592" font-size="19" class="h">Nothing, even asked.</text>
+<text x="336" y="616" font-size="17" class="s">You haven&#8217;t done it.</text>
+<text x="630" y="592" font-size="19" class="h">No bullet.</text>
+<text x="630" y="616" font-size="17" class="s">It stays open.</text>
+<text x="440" y="696" font-size="30" class="b c">Say yes, say no, or say what really happened.</text>
+<text x="440" y="728" font-size="14" class="s c">An invented example. Your AI app does the mapping; you approve every sentence.</text>
+</svg>

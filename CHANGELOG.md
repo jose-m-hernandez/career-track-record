@@ -6,6 +6,36 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-14
+
+### Added
+
+- Three graphics near the top of the README, two of them marked as invented examples: a sentence in an AI draft that you never approved, four posting requirements mapped to your record and to résumé bullets, and who does what (your AI drafts, you approve, you send).
+
+- `track-record try --reader agent` (now the default) reads with your own agent app's command-line program (`claude`, or `codex` with `--agent codex`), isolated, with no API key; it counts as blind only after a live check passes. A reader that fails the check is run anyway, marked not-blind, and `SUMMARY.md` shows its scores by lens and document marked "not counted". `SUMMARY.md` says that model readers are not hiring outcomes.
+
+- The method rules, with invented examples, for the requirement map, gap questions, composition, claims, writing, the cover letter, testing, employer research and form questions, and templates for the tables the walking skill shows in chat: docs/guides/method-rules.md. The walking skill now starts with `track-record start`, keeps files in the record folder layout, and ends with a posting and form recheck (step 6.12) and `finish` (step 6.13). `start` also saves the posting with its hash sidecar in the application's `posting/` folder, so `keywords report` reads it with no hand-made file.
+
+- One path from a résumé and a posting to the files to send: `track-record start` (no setup first; keeps the résumé unchanged, saves the posting, makes résumé version v1 as Markdown and prints a first look), `status`, `version`, `finish` (a Markdown file and a checked PDF for each document, with the version id in the PDF's metadata and the PDF's text matched word for word against the Markdown), `take-back` (your own edit comes back as a new version and goes through the claim check again; nothing in `final/` changes) and `upgrade` (an earlier record folder moves to the new layout only with `--yes`, and keeps its files). `finish` checks a cover letter for its four parts. Word (`.docx`) résumés and postings are read with the standard library. Guide: docs/guides/start.md; layout: docs/specs/storage.md (draft, not signed).
+
+- `./track-record` (and `track-record.cmd` on Windows) runs the tool from the downloaded folder with Python alone: no install, no virtual environment to switch on in each terminal. The README's Install section now gives that route first; the virtual environment is kept for developers.
+
+- `track-record try` prepares redacted résumé tests against a saved posting, checks its shipped model reader before live reads, and summarizes panel and optional A/B results.
+
+- `track-record build` writes a résumé or cover letter from one Markdown file as a PDF and checks the result. It writes the PDF with the Python standard library by default, so it needs no browser and no Poppler; `--renderer chrome` uses local Chrome or Chromium, and keeps printable HTML if the browser fails. When `pdftotext` is not installed, the PDF checks read back a PDF this project wrote, and still need `pdftotext` for any other PDF.
+
+- `track-record drafts extract FILE ID --out OUT --facts-only` writes a version's text without its headings, its `Contact:` line and its blank lines, so the claims check runs on the facts with no hand filter; bullets are always kept, and the left-out lines are read by eye. The help and the drafts spec (revision 2) name the option.
+
+### Changed
+
+- `track-record panel check` without `--live` exits 0 when its name scan is clean and says the readers were not probed (it exited 2). `ab check` is unchanged.
+
+- When a run refuses because a file in its run folder holds one of the run's own names (such as `run-log.txt`) and that file is empty or is the run's own output, the message says to save the output outside the run folder or under another name.
+
+- The record's tables can be CSV that a spreadsheet opens: `gather evidence` reads a table as CSV or tab-separated by its extension, and `claims`, `approve`, `change-page` and `keywords` read `record/claims.csv`, `record/approvals.csv` and `record/terms.csv` in a record folder with the new layout. CSV is written in UTF-8 with a byte order mark, and a cell a spreadsheet would run as a formula gets one apostrophe in front, taken off again on reading. Tab-separated files keep working. `gather evidence` accepts `unknown` as a source date.
+
+- The six-stage method now guides the AI app through permission-based research, possible introductions and a conversation about each open requirement before the person decides whether to apply. The walk ends with a reviewed résumé and cover letter for one posting. The panel and packet guides show how to include a short, sourced employer summary in a lens.
+
 ## [0.23.0] - 2026-12-13
 
 ### Added

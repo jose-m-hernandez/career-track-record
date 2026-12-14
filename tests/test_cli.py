@@ -371,6 +371,8 @@ class TopLevelHelpListsToolsCli(CliBase):
                 "claims fail on sentences your claims list hasn't approved",
                 "absence show that your listed terms appear nowhere in the files you declare",
                 "parse check what a text extractor gets from your résumé PDF",
+                "build build and check a PDF from one Markdown source",
+                "try prepare and test a résumé against a saved posting",
                 "setup choose your record folder"):
             with self.subTest(line=line):
                 self.assertEqual(words.count(" " + line + " "), 1)

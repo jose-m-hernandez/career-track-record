@@ -1,0 +1,315 @@
+"""The record folder's layout and safe writes into it: docs/specs/storage.md.
+
+One record folder holds a person's original material (``sources/``), their tables
+(``record/``) and one folder per application (``applications/<date>-<company>-<role>/``). A
+file named ``layout.txt`` at the top says which layout the folder follows. A folder without it
+is an earlier record folder and keeps working as it is; nothing is moved without the person's
+yes.
+
+Every write here goes to a new file beside the target first and is then renamed over it, so an
+interrupted write leaves the old file or the new one, never half of one. A file the person was
+given to send is never written again. Copies that a cloud folder made when two computers
+changed one file, and files that a cloud folder keeps online only, are found and reported; one
+is never picked in silence.
+"""
+
+import datetime
+import hashlib
+import os
+import re
+import tempfile
+import unicodedata
+
+from career_track_record import drafts
+
+LAYOUT_FILE = "layout.txt"
+LAYOUT_VERSION = 1
+LAYOUT_TEXT = ("record folder layout %d\n"
+               "Written by track-record. README.md says what every file and column is.\n"
+               % LAYOUT_VERSION)
+_LAYOUT_LINE = re.compile(r"record folder layout ([0-9]+)\Z")
+
+CLAIMS_CSV = os.path.join("record", "claims.csv")
+APPROVALS_CSV = os.path.join("record", "approvals.csv")
+LEGACY_CLAIMS = "claims-list.txt"
+LEGACY_APPROVALS = "approvals.tsv"
+
+# Copies a sync service makes when two computers change one file. Each pattern is matched
+# against the file name without its extension; the first group is the original name.
+_CONFLICT_PATTERNS = (
+    re.compile(r"(.+) \([^()]*conflicted copy[^()]*\)\Z", re.I),     # Dropbox
+    re.compile(r"(.+)\.sync-conflict-[0-9]{8}-[0-9]{6}-[A-Z0-9]+\Z"),  # Syncthing
+    re.compile(r"(.+) \((?:[0-9]+|conflict[^()]*)\)\Z", re.I),        # Google Drive, Box
+    re.compile(r"(.+)-[A-Za-z0-9][A-Za-z0-9_-]*-conflict\Z", re.I),   # some WebDAV clients
+    re.compile(r"(.+) [2-9]\Z"),                                       # iCloud Drive
+)
+# st_flags bit of a file whose data is not on this computer (macOS File Provider, iCloud).
+_SF_DATALESS = 0x40000000
+# st_file_attributes bits of a file kept online only (Windows OneDrive and the like).
+_WIN_OFFLINE = 0x1000 | 0x40000 | 0x400000
+
+
+class StorageError(Exception):
+    """A record folder or a file in it that cannot be used; the message is plain words and
+    names the next step."""
+
+
+# ------------------------------------------------------------------ the layout
+
+def layout_version(folder):
+    """The layout number of a record folder, or None for an earlier folder without layout.txt.
+    Raises StorageError for a layout.txt this version cannot read."""
+    path = os.path.join(folder, LAYOUT_FILE)
+    if not os.path.lexists(path):
+        return None
+    try:
+        with open(path, "rb") as handle:
+            first = handle.read(200).decode("utf-8", "replace").split("\n")[0].strip()
+    except FileNotFoundError:
+        return None
+    except OSError:
+        raise StorageError("cannot read %s; check that the record folder is on this computer"
+                           % path)
+    match = _LAYOUT_LINE.match(first)
+    if not match:
+        raise StorageError("%s does not say a layout number; it should start with "
+                           "\"record folder layout %d\"" % (path, LAYOUT_VERSION))
+    number = int(match.group(1))
+    if number > LAYOUT_VERSION:
+        raise StorageError("this record folder uses layout %d, newer than this copy of "
+                           "track-record knows; download the latest version" % number)
+    return number
+
+
+def claims_paths(folder):
+    """(claims list, approval record) paths of a record folder: record/claims.csv and
+    record/approvals.csv in a folder with the layout, else the earlier names at its top."""
+    try:
+        laid_out = layout_version(folder) is not None
+    except StorageError:
+        laid_out = True
+    if laid_out or os.path.isfile(os.path.join(folder, CLAIMS_CSV)):
+        return os.path.join(folder, CLAIMS_CSV), os.path.join(folder, APPROVALS_CSV)
+    return os.path.join(folder, LEGACY_CLAIMS), os.path.join(folder, LEGACY_APPROVALS)
+
+
+# Names an earlier record folder keeps at its top, and where a folder with the layout keeps
+# the same table.
+def resolve(folder, name):
+    """The path of a file the config names by its earlier name, in this record folder."""
+    if name == LEGACY_CLAIMS:
+        return claims_paths(folder)[0]
+    if name == LEGACY_APPROVALS:
+        return claims_paths(folder)[1]
+    if name == "terms.tsv":
+        try:
+            laid_out = layout_version(folder) is not None
+        except StorageError:
+            laid_out = True
+        if laid_out:
+            return os.path.join(folder, "record", "terms.csv")
+    return os.path.join(folder, name)
+
+
+# ------------------------------------------------------------------ safe writes
+
+def write_new_or_replace(path, data, *, new_only=False):
+    """Write ``data`` (bytes) at ``path`` through a new file beside it and a rename, so that an
+    interruption leaves the old file or the new one. With ``new_only``, refuse a path that is
+    already there. The folder is made when missing."""
+    folder = os.path.dirname(os.path.abspath(path))
+    os.makedirs(folder, exist_ok=True)
+    if new_only and os.path.lexists(path):
+        raise StorageError("%s is already there and is not written again" % path)
+    handle, scratch = tempfile.mkstemp(prefix=".writing-", dir=folder)
+    try:
+        with os.fdopen(handle, "wb") as out:
+            out.write(data)
+            out.flush()
+            os.fsync(out.fileno())
+        if new_only:
+            # A link refuses a target made in the meantime; the scratch file is then removed.
+            try:
+                os.link(scratch, path)
+            except FileExistsError:
+                raise StorageError("%s is already there and is not written again" % path)
+            except OSError:
+                if os.path.lexists(path):
+                    raise StorageError("%s is already there and is not written again" % path)
+                os.replace(scratch, path)
+        else:
+            os.replace(scratch, path)
+    finally:
+        if os.path.lexists(scratch):
+            os.remove(scratch)
+
+
+def append_text(path, text):
+    """Add ``text`` at the end of the file at ``path`` by writing the whole new file and
+    renaming it over the old one, so an interruption never leaves half a line."""
+    try:
+        with open(path, "rb") as handle:
+            before = handle.read()
+    except FileNotFoundError:
+        before = b""
+    if before and not before.endswith(b"\n"):
+        before += b"\n"
+    write_new_or_replace(path, before + text.encode("utf-8"))
+
+
+# ------------------------------------------------------------------ cloud folders
+
+def online_only(path):
+    """True when the file's data is kept online only by a cloud folder and reading it would
+    start a download, or fail when this computer is offline."""
+    folder, name = os.path.split(path)
+    if os.path.exists(os.path.join(folder, "." + name + ".icloud")):
+        return True
+    try:
+        info = os.stat(path)
+    except OSError:
+        return False
+    if getattr(info, "st_flags", 0) & _SF_DATALESS:
+        return True
+    if getattr(info, "st_file_attributes", 0) & _WIN_OFFLINE:
+        return True
+    return False
+
+
+def conflict_copies(folder):
+    """[(copy name, original name)] of the copies in ``folder`` that a cloud folder made when a
+    file was changed in two places, sorted by name."""
+    try:
+        names = sorted(os.listdir(folder))
+    except OSError:
+        return []
+    present = set(names)
+    found = []
+    for name in names:
+        stem, dot, extension = name.rpartition(".")
+        if not dot:
+            stem, extension = name, ""
+        for pattern in _CONFLICT_PATTERNS:
+            match = pattern.fullmatch(stem)
+            if match:
+                original = match.group(1) + ("." + extension if extension else "")
+                if original in present and original != name:
+                    found.append((name, original))
+                    break
+    return found
+
+
+def check_folder(folder):
+    """Lines that warn about one folder of the record: sync conflict copies and files kept
+    online only. An empty list means nothing to report."""
+    lines = []
+    for copy, original in conflict_copies(folder):
+        lines.append("sync conflict: %s is a second copy of %s made by your cloud folder; "
+                     "compare them, keep the right one under the name %s, and remove the "
+                     "other. track-record reads only %s." % (copy, original, original, original))
+    try:
+        names = sorted(os.listdir(folder))
+    except OSError:
+        names = []
+    for name in names:
+        if name.endswith(".icloud") and name.startswith("."):
+            lines.append("online only: %s is not on this computer yet; open it once in "
+                         "Finder, or choose \"Download Now\", then try again" % name[1:-7])
+        elif online_only(os.path.join(folder, name)):
+            lines.append("online only: %s is kept online by your cloud folder; choose "
+                         "\"Always keep on this device\" for the record folder, then try again"
+                         % name)
+    return lines
+
+
+# ------------------------------------------------------------------ names
+
+def slug(text):
+    """Lower case letters, digits and hyphens: accents dropped, everything else a hyphen."""
+    folded = unicodedata.normalize("NFKD", text)
+    folded = "".join(ch for ch in folded if not unicodedata.combining(ch))
+    folded = re.sub(r"[^a-z0-9]+", "-", folded.lower()).strip("-")
+    return folded or "untitled"
+
+
+def file_word(text):
+    """A name for a file name: each word capitalised, joined by hyphens, accents dropped."""
+    folded = unicodedata.normalize("NFKD", text)
+    folded = "".join(ch for ch in folded if not unicodedata.combining(ch))
+    words = re.findall(r"[A-Za-z0-9]+", folded)
+    return "-".join(word[:1].upper() + word[1:] for word in words) or "Untitled"
+
+
+def application_name(day, company, role):
+    """The folder name of one application: <yyyy-mm-dd>-<company>-<role>."""
+    return "%s-%s-%s" % (day, slug(company), slug(role))
+
+
+def today():
+    return datetime.date.today().isoformat()
+
+
+# ------------------------------------------------------------------ versions files
+
+def versions(path):
+    """[(id, text, change, date)] of the versions in one versions file, oldest first. A file
+    that is missing has none. Raises StorageError when the file breaks the drafts form."""
+    try:
+        with open(path, "rb") as handle:
+            data = handle.read()
+    except FileNotFoundError:
+        return []
+    except OSError:
+        raise StorageError("cannot read %s" % path)
+    if data.startswith(drafts.BOM):
+        data = data[len(drafts.BOM):]
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise StorageError("%s is not UTF-8 text" % path)
+    draft = drafts.read_draft(drafts.split_lines(text))
+    found = []
+    for section in draft.sections:
+        if section.fault is not None:
+            raise StorageError("%s line %d: %s; run \"track-record drafts check %s\" to see "
+                               "every problem" % (path, section.fault[0], section.fault[1],
+                                                  path))
+        if section.kind == "version":
+            body = drafts.version_bytes(section).decode("utf-8")
+            found.append((section.ident, body, section.keys["change"][1],
+                          section.keys["date"][1]))
+    return found
+
+
+def add_version(path, text, change, day=None):
+    """Append a new version holding ``text`` to the versions file at ``path`` and return its
+    id. Nothing already in the file is changed. A text equal to the latest version adds
+    nothing and returns that version's id."""
+    found = versions(path)
+    body = "\n".join(line.rstrip() for line in text.replace("\r\n", "\n").replace("\r", "\n")
+                     .split("\n")).strip("\n") + "\n"
+    if not body.strip():
+        raise StorageError("the new version is empty")
+    for line in body.split("\n"):
+        if re.fullmatch(r"## (v(?:0|[1-9][0-9]*)|result|send)", line):
+            raise StorageError("a line of the new version looks like a version header (%s); "
+                               "change that line" % line)
+    if found and found[-1][1] == body:
+        return found[-1][0]
+    change = " ".join(change.split()) or "edited"
+    ident = "v%d" % (len(found) + 1)
+    parent = found[-1][0] if found else "none"
+    digest = hashlib.sha256(body.encode("utf-8")).hexdigest()
+    entry = ("\n" if found else "") + ("## %s\nparent: %s\ndate: %s\nchange: %s\nsha256: %s\n"
+                                       "text:\n%s" % (ident, parent, day or today(), change,
+                                                      digest, body))
+    append_text(path, entry)
+    return ident
+
+
+def version_id(application, document, ident, text):
+    """The id written into a PDF's metadata: application folder, document, version and the
+    first 12 hex digits of the version's sha256."""
+    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
+    return "%s/%s/%s/%s" % (os.path.basename(os.path.normpath(application)), document, ident,
+                            digest)

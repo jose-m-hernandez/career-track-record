@@ -8,7 +8,7 @@ functions the command line hands in, so output failures end as they do for every
 import os
 import sys
 
-from career_track_record import config, record_folder
+from career_track_record import config, record_folder, storage
 from career_track_record.barred import printed_path
 
 LAYOUT = (
@@ -91,7 +91,7 @@ def show(out, err, environ=None):
              "record folder: %s (not checked)" % printed_path(folder)]
     for label, name in SHOWN:
         lines.append("%s: %s (not checked)"
-                     % (label, printed_path(os.path.join(folder, name))))
+                     % (label, printed_path(storage.resolve(folder, name))))
     out("\n".join(lines) + "\n")
     return 0
 

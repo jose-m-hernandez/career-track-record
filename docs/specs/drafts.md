@@ -4,6 +4,8 @@ Status: accepted.
 Date: 2026-11-14.
 Revision: 1. The signed spec (sha256 e75158e6844427dfc19ffcbb5f6616fafb4b79454f186ef3592c13f01c374426) is reproduced below verbatim. Its owner signed it on 2026-11-14.
 
+Revision 2 (2026-12-14, on the owner's written instruction of 2026-12-13) adds the option `--facts-only` to `extract`. It is recorded in its own section after the signed text, is not signed, and changes parts of the signed text that the section names. The signed text below is unchanged.
+
 ## Signed spec
 
 <!-- signed spec begins: sha256 e75158e6844427dfc19ffcbb5f6616fafb4b79454f186ef3592c13f01c374426 -->
@@ -314,3 +316,39 @@ cli.md's revision 7 adds `<cli> drafts` and its subcommands `check` and `extract
 **E1. Section 8, last paragraph.** The signed text reads: "When the output cannot be written, the run follows cli.md section 4: exit `2`, one line `cannot run: cannot write output`, and no traceback."
 
 Correction: "When the output cannot be written, the run follows cli.md section 4: exit `2`; after any warnings already written, one line `cannot run: cannot write output`; and no traceback."
+
+## Revision 2 (draft, not signed)
+
+Written on 2026-12-14 on the owner's written instruction of 2026-12-13. It adds the option `--facts-only` to `extract` and changes these parts of the signed text above, which is left as signed. The `Revision:` line is not edited, and becomes 2 when the owner signs this section.
+
+**Section 3.0, the usage row.** The `extract` row reads:
+
+| Form | Meaning |
+|---|---|
+| `<cli> drafts extract FILE <id> --out OUT [--earlier COPY] [--facts-only]` | Write version `<id>`'s text to the new file `OUT` (section 7). `--earlier COPY` is as for `check`. `--facts-only` writes only the fact lines of the text (section 7). |
+
+**Section 3.3, the help lines.** The `extract` usage line reads:
+
+```text
+       track-record drafts extract FILE ID --out OUT [--earlier COPY] [--facts-only]
+```
+
+This line is added directly above the `-h, --help` line:
+
+```text
+  --facts-only    extract only: leave out headings, the Contact: line and blank lines
+```
+
+**Section 7, the extract paragraph.** This paragraph is added at the end of the section:
+
+`--facts-only` (revision 2) is the one case that writes other bytes. It writes the same lines as the version's bytes, in the same order, except these, which it leaves out: a blank line; a line that is a Markdown heading (one to six `#` then a space, or `#` alone); and a line whose text starts with `Contact:` after any spaces or tabs. Every other line stays, bullets included, so a factual bullet is never left out. Each line kept ends in one line feed, and the blank lines at the end are dropped as in section 3.2. Its sha256 is therefore not the version's sha256, and the tool does not say it is. The lines left out are not checked by the tool: the person reads them by eye before the file is used.
+
+**Section 8, the exit-2 lines.** The first item of the list reads:
+
+- an option is unknown (`unknown option <option>`), including `--facts-only` on `check`;
+
+And this item follows it:
+
+- `--facts-only` is given a value (`--facts-only takes no value`), or given more than once (`--facts-only given more than once`);
+
+Nothing else in this file changes.

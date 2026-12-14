@@ -20,6 +20,8 @@ Ask it to do these:
 
 Or give it [the walking skill](../../skills/walk-the-method/SKILL.md): one instruction file it follows from stage 1 to stage 6, which asks it to do all four. It keeps a walk log that marks each step as checked by a command, judged by the app, approved by you, or not run.
 
+The app follows the [access rule](../../skills/walk-the-method/SKILL.md#3-ask-before-accessing-outside-sources) before it uses email, a network account or a browser. This example uses the saved posting and invented local material.
+
 ## Before you start
 
 The commands below are for a macOS or Linux shell. Start in the top folder of your clone, with `track-record` installed and on your `PATH` ([Install](../../README.md#install)). Without an install, define it for this shell instead:
@@ -53,7 +55,7 @@ Work in this order. Keep four things apart for every piece of work: what you wro
 
 **A command does:** step 2, with [`gather inventory`](gather.md). It lists each file with its size, hashes the files it reads, groups identical copies and never opens a file whose name looks like a credential. Then `gather mine` says which listed files hold your name or address; these are candidates, and you confirm which words are yours. Your AI app copies the files you confirm into your record folder's `sources/`; no command does that copy. `gather evidence` checks the jobs, sources and facts tables you write, and reads none of the sources. Once you have written the evidence list as tables, [`record`](record.md) checks that they point at each other.
 
-**You judge:** every other step, including which files are about your work and who did what.
+**You judge:** every other step, including which files are about your work and who did what. Consider whether old email, a professional network or public material might fill in the history. Treat facts from those sources as candidates until you confirm them. Confirmed facts go through the same evidence tables with their source and grade.
 
 **You approve:** each folder the app may open, and each fact you mark confirmed.
 
@@ -141,32 +143,70 @@ track-record approve --proposals record/proposals.txt --shown 8e588b165181fff0ca
 
 ## 3. Aim: at one posting
 
-Save the posting yourself. Then make a requirement map: one line for each thing it asks for, with the best approved sentence that answers it, or `open` ([tailoring](tailoring.md)). A gap stays off the page.
+Save the posting yourself. In this example use the fixture as your saved posting:
+
+```sh
+cp "$CLONE/examples/keywords/postings/support-lead.txt" record/postings/
+```
+
+The app judges what the available material says about the employer. Here the posting describes the support team and priorities. Jordan supplies no other material about the employer, so recent changes are unknown. Jordan says they know no one there and decline a contact search. The app saves the notes privately:
+
+```sh
+printf '%s\n' 'Posting: postings/support-lead.txt' \
+  'The support team runs a daily queue, writes help material and reports monthly on response times (saved posting, captured 2026-01-15).' \
+  'Recent changes unknown in the material reviewed.' > record/employer-research.md
+printf '%s\n' 'Posting: postings/support-lead.txt' \
+  'Jordan knows no one to ask and declined a search.' > record/connections.md
+```
+
+Make a requirement map with one line for each thing it asks for, with the best approved sentence that answers it, or `open` ([tailoring](tailoring.md)).
 
 | Jordan's posting asks for | Best approved sentence |
 | --- | --- |
-| Run the help desk and its daily queue | "Runs a help desk of six agents handling about 400 tickets a week." |
-| Write help articles and reply templates | "Wrote the first set of reply templates the team still uses." |
+| Run the help desk | "Runs a help desk of six agents handling about 400 tickets a week." |
+| Run its daily queue | open |
+| Write reply templates | "Wrote the first set of reply templates the team still uses." |
+| Write help articles | open |
 | Report on response times each month | "Built the monthly report on response times and satisfaction." |
-| Four or more years in customer support | open: nothing approved says it yet |
+| Four or more years in customer support | open |
+| Use help desk software | open |
+| Use its reporting | open |
+
+Ask about the open rows in order. Jordan recalls running the desk but cannot place the daily queue, confirms rewriting help articles, confirms six years in support, recalls using help desk software, and says the monthly report came from a spreadsheet. The old résumé supports the help articles, lists help desk software, and says Jordan had six years of experience. It gives no direct evidence of running the daily queue, and Jordan's account leaves the software's reporting feature unmet. Save each answer in Jordan's own words once Jordan says yes to the transcript. For example, save the years answer as `record/sources/support-years.txt`:
+
+```text
+Jordan Example's own account, given 2026-01-15 and written down by the app.
+Question from the app: How many years did you work in customer support?
+I have six years of experience in customer support.
+```
+
+The new facts go through the [gather tables](gather.md#gather-evidence). For the years answer, add the file as a `testimony` source dated 2026-01-15. The app can quote the answer using the normal proposal format:
+
+```sh
+printf 'proposed\tI have six years of experience in customer support.\tsources/support-years.txt\nquote\tI have six years of experience in customer support.\n' > record/proposals-gap.txt
+track-record approve --proposals record/proposals-gap.txt
+```
+
+Jordan reads the listing and says yes to proposal 1. Run `track-record approve --proposals record/proposals-gap.txt --shown H --yes 1`, using the listing's `shown:` value in place of `H`. Repeat the approval steps for any other new line you want to use. The years row now points to an approved sentence. Keep the other rows open until an approved sentence answers them.
+
+Once every open row has been discussed and the available sources read, the app recommends applying because the record supports the help desk, reporting, templates and years of experience. It lists the unresolved daily-queue duty, the two rows with evidence but no approved wording yet, and the unmet software-reporting requirement. Jordan decides to apply.
 
 **A command does:** `keywords report` shows which terms you list the saved postings ask for and your copy never uses ([guide](keywords.md)). It does not build the map.
 
-**You judge:** what the posting asks for, which sentence answers each line, and which terms go in the list.
+**You judge:** the research, possible connections, what the posting asks for, how each claim fits, the apply-or-drop recommendation, and which terms to search for.
 
-**You approve:** the posting you aim at.
+**You approve:** the posting you aim at, your account and any resulting wording. You decide whether to apply.
 
 **Planned:** nothing named for this stage.
 
 ```sh
-cp "$CLONE/examples/keywords/postings/support-lead.txt" record/postings/
 cp "$CLONE/examples/keywords/terms.tsv" record/terms.tsv
 track-record keywords report --postings record/postings --terms record/terms.tsv --copy record/sources/resume-2021.txt
 ```
 
 Here the copy is the old résumé, and the report shows no gap: the old résumé already uses all three listed terms. `Keywords: none` means no gap: every term that at least 30 percent of the postings ask for appears in the copy. Stage 5 runs it again on the draft.
 
-## 4. Write: the draft
+## 4. Write: the résumé and cover letter
 
 Follow [writing a line](writing.md), then [putting the page together](composition.md). For each target line, say in one sentence what you want it to do. Then ask for two or three wordings from the same source and quote, and propose them all.
 
@@ -184,10 +224,11 @@ The second wording below adds "Led the team". `approve` offers it all the same, 
 {
   propose 'Median first reply time: cut from nine hours to three.' 'Cut median first reply time from nine hours to three'
   propose 'Led the team that cut median first reply time from nine hours to three.' 'Cut median first reply time from nine hours to three'
-} > record/proposals.txt
-track-record approve --proposals record/proposals.txt
-track-record approve --proposals record/proposals.txt --shown 715ff13cf241b28d2e4c2530eb62bd889574634b0d86e699cc4621103d02f022 --yes 1 --no 2
+} > record/proposals-write.txt
+track-record approve --proposals record/proposals-write.txt
 ```
+
+Once Jordan has read that listing, run `track-record approve --proposals record/proposals-write.txt --shown H --yes 1 --no 2` with its current `shown:` value in place of `H`.
 
 Put the draft in a versions file and write out version `v1`:
 
@@ -227,6 +268,33 @@ printf 'approved\tJordan Example\napproved\tSupport Operations Lead\napproved\tE
 track-record claims --list draft-list.txt --control "Jordan Example" draft.txt
 ```
 
+Jordan's cover letter can lead with years in support, an approved claim the résumé did not use, and relate that experience to the team's monthly reporting. The app judges the emphasis from the research notes. For the exercise, use these approved lines as the body:
+
+```sh
+cat > record/letter-versions.txt <<'END'
+## v1
+parent: none
+date: 2026-01-15
+change: first letter for the support lead posting
+text:
+Dear hiring team,
+
+I have six years of experience in customer support.
+Built the monthly report on response times and satisfaction.
+
+Jordan Example
+END
+track-record drafts check record/letter-versions.txt
+track-record drafts extract record/letter-versions.txt v1 --out record/letter.txt
+sed -n '/^I have /p; /^Built /p' record/letter.txt > record/letter-lines.txt
+track-record claims --control "customer support" --require-local-sources --require-approval-record record/letter-lines.txt
+cp record/claims-list.txt record/letter-list.txt
+printf 'approved\tDear hiring team,\napproved\tJordan Example\n' >> record/letter-list.txt
+track-record claims --list record/letter-list.txt --control "Jordan Example" record/letter.txt
+```
+
+For your own letter, propose any new wording with its own quote and get your yes before use. Read both documents for structure and run each applicable check on each file. Keep the greeting and signature in the letter's check copy of the claims list, as in this example.
+
 ## 5. Check: before anyone reads it
 
 The order of the checks, and what "ready" means, is in [the review method](../review.md).
@@ -255,6 +323,16 @@ END
 track-record absence absence.txt
 ```
 
+Run the applicable checks on `record/letter.txt` too, using the letter for its own controls. For example:
+
+```sh
+track-record barred --control "Jordan Example" --min-chars 0 record/letter.txt
+track-record tone record/letter.txt
+track-record keywords report --postings record/postings --terms record/terms.tsv --copy record/letter.txt
+```
+
+The letter leaves help desk and reply-template terms to the résumé. The app judges that the letter can focus on the years in support and reporting, and records why those terms stay out of the letter.
+
 `--min-chars 0` turns off the minimum length (500 characters by default), so a short file is no longer DEAD and can pass as OK. This walk's draft is 300 characters, so the walk needs the flag; leave it out of your own run. On the draft, `Keywords: none` means no gap, as it does at stage 3.
 
 The walk has no PDF of Jordan's draft. The three PDF checks run on the repository's other invented résumé, Ada Example's:
@@ -275,7 +353,7 @@ Read the draft once yourself for order first ([structure read](structure-read.md
 
 **You judge:** the order of the page, the rules you freeze, and what a result is worth. A result is what those readers said; an employer may read it differently.
 
-**You approve:** which version you send. You send it.
+**You approve:** the exact résumé and cover letter you send for the saved posting. You send them.
 
 **Planned:** a test of the writing step with planted traps.
 
@@ -295,11 +373,12 @@ The walk's own draft, through two lenses, with a strong and a weak anchor. Each 
 ```sh
 mkdir panel
 cp draft.txt panel/draft.txt
-cp ab-first/posting.txt panel/posting.txt
+cp record/postings/support-lead.txt panel/posting.txt
 cp ab-first/resume-skills-top.txt panel/anchor-strong.txt
 printf 'Jordan Example\nHard-working and passionate. Responsible for various things.\n' > panel/anchor-weak.txt
 printf 'Your role: a recruiter. Score 0 to 10 how plainly the posting is met.\n' > panel/recruiter.lens.txt
 printf 'Your role: the hiring manager. Score 0 to 10 how concrete the work is.\n' > panel/manager.lens.txt
+printf '%s\n' 'Employer background: the support team reports monthly on response times (saved posting, captured 2026-01-15). Use this as context when judging relevance.' >> panel/manager.lens.txt
 cat > panel/panel-plan.txt <<'END'
 posting: posting.txt
 version: draft.txt
@@ -328,6 +407,8 @@ track-record panel run panel/panel-plan.txt
 
 Each rule ends `INCONCLUSIVE`, with the scores the plan told the fake reader to give: two reads of the strong anchor are too few to judge whether a lens had room to score higher ([panel](panel.md)).
 
+In a live review, set up a separate panel plan for the letter with its own anchors and the same saved posting. The sourced background above goes in the plain-text lens before freeze. The anchors get the same lens. To read the two files together, use the [packet guide](packet.md) and its packet controls, which also receive the same lens text as the drafts.
+
 Last, the sheet. Write what each check really gave, and mark what you skipped:
 
 ```sh
@@ -336,15 +417,16 @@ cat > sheet.md <<'END'
 
 ## Checks
 
-- Claims: claims exit 0 on the sentence lines and on the whole draft
-- Wording: tone exit 0
-- Keywords: keywords report exit 0 on the draft; no gap in the three listed terms
+- Claims: claims exit 0 on the sentence lines and whole file for each document
+- Wording: tone exit 0 on the résumé and letter
+- Keywords: keywords report exit 0 on both files. The résumé has all three listed terms. The letter leaves help desk and reply templates to the résumé.
 - Fresh reader: skipped: only the built-in fake reader ran
 - Resume: draft.txt
+- Attachment: record/letter.txt
 END
 track-record ready --control "Jordan Example" sheet.md
 ```
 
-`READY` here means the checks are recorded. It does not mean the draft may be sent: the three gates in [the review method](../review.md) are still yours.
+`READY` here means the required results or skips were recorded. The live cold reads and the other [review gates](../review.md) still stand between this exercise and an application you can approve and send.
 
 To clear the walk away, remove the `ctr-walk` folder.

@@ -13,12 +13,13 @@ result and no exit status.
 
 With ``check_sources`` (``--check-sources``), each approved or proposed entry that has a quote
 line also has its quote checked, through ``quote_check``, against the source file it cites, a
-path relative to the list's folder. This ports an evidence-check method in which a quote must
+path relative to the record folder for ``record/claims.csv`` or the list's folder for other
+lists. This ports an evidence-check method in which a quote must
 appear in the source it cites. ``require_local_sources`` (``--require-local-sources``) implies
 it, and also fails an approved quote it could not check and an approved entry with no source.
 
 With ``require_approval_record`` (``--require-approval-record``), an approved entry also fails
-unless ``approvals.tsv`` beside the list records an approval of it that was not withdrawn since.
+unless the approval table beside the list records an approval of it that was not withdrawn.
 The file is not read without the flag. A row can be written by hand or by an app, so the flag
 shows that a record exists, not who made it.
 
@@ -38,7 +39,7 @@ import re
 import stat
 import unicodedata
 
-from career_track_record import barred
+from career_track_record import barred, storage
 from career_track_record.barred import (
     _Dead, _is_the_list, _keep_hyphen, _read_text, fold, printed_path,
 )
@@ -121,7 +122,72 @@ def _read_list_and_sources(path):
             data = handle.read()
     except (OSError, ValueError, TypeError):
         raise ListError("the list file cannot be read")
+    if str(path).lower().endswith(".csv"):
+        data = csv_list_bytes(data)
     return _parse_list(data)
+
+
+LIST_COLUMNS = ("status", "sentence", "source", "quote", "note")
+RECORD_COLUMNS = ("date", "decision", "key", "shown")
+
+
+def _csv_cells(data, columns, what):
+    """The rows of a CSV table as dicts of ``columns``, the guard taken off; ListError when
+    the header lacks a column or a cell holds a tab or a line break."""
+    from career_track_record import record_check, tables
+    table = record_check.parse_table(data, "csv")
+    if table.reason is not None:
+        raise ListError("%s cannot be read: %s" % (what, table.reason))
+    header = [tables.unguard(cell).strip() for cell in table.header]
+    for column in columns[:2]:
+        if column not in header:
+            raise ListError("%s has no %s column" % (what, column))
+    rows = []
+    for number, fields in table.rows:
+        if len(fields) != len(header):
+            raise ListError("%s line %d has %d cells where the header has %d"
+                            % (what, number, len(fields), len(header)))
+        cells = dict(zip(header, [tables.unguard(cell) for cell in fields]))
+        for column in columns:
+            value = cells.get(column, "")
+            if "\t" in value or "\n" in value or "\r" in value:
+                raise ListError("%s line %d: a %s cell holds a tab or a line break"
+                                % (what, number, column))
+        rows.append(dict((column, cells.get(column, "")) for column in columns))
+    return rows
+
+
+def csv_list_bytes(data):
+    """The claims list in its tab-separated form, made from ``claims.csv`` (columns status,
+    sentence, source, quote, note), so that every reader of the list reads one form. Entry
+    numbers are the table's rows in order.
+
+    Known limit: a list line number reported for a CSV list counts the lines of that form, not
+    the CSV file's lines."""
+    out = []
+    for row in _csv_cells(data, LIST_COLUMNS, "claims.csv"):
+        fields = [row["status"], row["sentence"], row["source"]]
+        if row["note"] != "":
+            fields.append(row["note"])
+        out.append("\t".join(fields))
+        if row["quote"] != "":
+            out.append("quote\t" + row["quote"])
+    return "".join(line + "\n" for line in out).encode("utf-8")
+
+
+def record_path(list_path):
+    """The approval record beside a list: approvals.csv beside a CSV list, else approvals.tsv."""
+    name = "approvals.csv" if str(list_path).lower().endswith(".csv") else _RECORD_NAME
+    return os.path.join(os.path.dirname(str(list_path)), name)
+
+
+def _source_folder(list_path):
+    """The base for paths written by approve, or the folder of a standalone list."""
+    path = os.path.normpath(list_path)
+    folder, name = os.path.split(path)
+    if os.path.join(os.path.basename(folder), name) == storage.CLAIMS_CSV:
+        return os.path.dirname(folder)
+    return os.path.dirname(list_path)
 
 
 def _parse_list(data):
@@ -222,17 +288,24 @@ def _read_record(path):
     except FileNotFoundError:
         return []
     except (OSError, ValueError):
-        raise ListError(_NO_RECORD)
+        raise ListError("cannot read " + os.path.basename(str(path)))
     try:
         if not stat.S_ISREG(os.stat(path).st_mode):
-            raise ListError(_NO_RECORD)
+            raise ListError("cannot read " + os.path.basename(str(path)))
         with open(path, "rb") as handle:
             text = handle.read().decode("utf-8")
     except (OSError, ValueError):
-        raise ListError(_NO_RECORD)
-    lines = _LINE_BREAK.split(text)
-    if lines[-1] == "":
-        lines.pop()
+        raise ListError("cannot read " + os.path.basename(str(path)))
+    if str(path).lower().endswith(".csv"):
+        try:
+            found = _csv_cells(text.encode("utf-8"), RECORD_COLUMNS, "approvals.csv")
+        except ListError:
+            raise ListError("cannot read approvals.csv")
+        lines = ["\t".join(row[column] for column in RECORD_COLUMNS) for row in found]
+    else:
+        lines = _LINE_BREAK.split(text)
+        if lines[-1] == "":
+            lines.pop()
     rows = []
     for line in lines:
         fields = line.split("\t")
@@ -240,7 +313,7 @@ def _read_record(path):
         # skipped in silence and an approval before it would still pass. It refuses the run as a
         # damaged row does. fullmatch, not $, so that a trailing line feed is not allowed either.
         if len(fields) != 4 or fields[1] not in _DECISIONS or not _KEY.fullmatch(fields[2]):
-            raise ListError(_NO_RECORD)
+            raise ListError("cannot read " + os.path.basename(str(path)))
         rows.append((fields[1], fields[2]))
     return rows
 
@@ -252,7 +325,7 @@ def _unrecorded(list_path, entries, quotes, sources):
     decides nothing: only a withdrawal undoes an approval (claims.md, R5.4). A line names the
     entry by number only."""
     latest = {}
-    for decision, key in _read_record(os.path.join(os.path.dirname(list_path), _RECORD_NAME)):
+    for decision, key in _read_record(record_path(list_path)):
         if decision != "refused":
             latest[key] = decision
     quoted = dict((number, quote) for number, _status, _source, quote in quotes)
@@ -502,6 +575,32 @@ def _check_text(text, by_sentence, longest, most_stops):
     return result
 
 
+def _match_index(entries):
+    by_sentence = dict((prepared, (number, status)) for number, status, prepared in entries)
+    longest = max([len(prepared) for _n, _s, prepared in entries] or [0])
+    most_stops = max([sum(prepared.count(c) for c in ".!?") for _n, _s, prepared in entries]
+                     or [0])
+    return by_sentence, longest, most_stops
+
+
+def check_source_lines(list_path, numbered_lines):
+    """Return claims findings for each visible source line, keeping its source number."""
+    by_sentence, longest, most_stops = _match_index(load_list(list_path))
+    findings = []
+    for number, text in numbered_lines:
+        result = _check_text(text, by_sentence, longest, most_stops)
+        findings.extend((number, reason, shown) for _, reason, shown in result.findings)
+        if result.checked == 0:
+            key = prepare(text)
+            entry = by_sentence.get(key)
+            if entry is None:
+                findings.append((number, "unlisted", printed_path(text)))
+            elif entry[1] != "approved":
+                findings.append((number, "%s, entry #%d" % (entry[1], entry[0]),
+                                 printed_path(text)))
+    return findings
+
+
 # ---------------------------------------------------------------- the closest approved sentence
 
 def _words(prepared):
@@ -630,7 +729,7 @@ _QUOTE_UNVERIFIED = "unverified"
 def _check_one_source(list_path, source, quote):
     """(result, reason) for one quote: found, not found, unreadable with a reason, or unverified.
 
-    The source is a path relative to the list's folder, looked up without following a final
+    The source is a path relative to the source base folder, looked up without following a final
     symbolic link. When the lookup reports that nothing is at the path (no such file, or a part
     of the path that is not a folder: a URL, a record id, a missing path), or that no file can
     have that name (a name too long, a character the system refuses, including a NUL character),
@@ -642,7 +741,7 @@ def _check_one_source(list_path, source, quote):
     link is there, so the lookup succeeds, following it fails, and it cannot be read."""
     # quote_check imports this module, so it is imported here, when a run needs it.
     from career_track_record import quote_check
-    resolved = os.path.join(os.path.dirname(list_path), source)
+    resolved = os.path.join(_source_folder(list_path), source)
     try:
         os.lstat(resolved)
     except OSError as error:
@@ -729,10 +828,7 @@ def _run(list_path, files, controls, stale_check, check_sources, require_local_s
         return _cannot(str(exc))
     approved = [(number, _words(prepared), printed_path(" ".join(sentences[number].split())))
                 for number, status, prepared in entries if status == "approved"]
-    by_sentence = dict((prepared, (number, status)) for number, status, prepared in entries)
-    longest = max([len(prepared) for _n, _s, prepared in entries] or [0])
-    most_stops = max([sum(prepared.count(c) for c in ".!?") for _n, _s, prepared in entries]
-                     or [0])
+    by_sentence, longest, most_stops = _match_index(entries)
     lines = []
     kinds = set()
     used = set()

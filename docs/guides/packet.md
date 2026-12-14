@@ -42,6 +42,8 @@ A fake plan runs without `--live`. The example runs seven reads, fires both cont
 
 To use your own reader in a new round folder, give a command that reads the `PART-<role>.txt` files and returns the packet reply fields (see the spec; the example reader does not), remove the `fake-reader` block, and freeze the plan. `run` then previews the commands and spend estimate. Add `--live` to start the reader.
 
+The plan takes no separate research file. Your AI app can judge what context matters and add a short, sourced paragraph to the plain-text lens file named under `lenses:` before freeze. Keep the role, scoring instructions and score scale in the lens. Give the source and date for each employer fact and use it as background for judging relevance. Each reader receives that lens as `LENS.txt`, including on the weak and repeat control reads. [How to keep research notes](tailoring.md#learn-about-the-employer-and-team).
+
 ## The controls
 
 - A rule that tests `score-<role>` needs a `weak` control for that part: a replacement that does not fit the posting. For that rule, a lens counts only if every blind control read comes back and scores the part at or below `control-at-most`.

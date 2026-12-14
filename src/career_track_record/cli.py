@@ -2,13 +2,16 @@
 
 import argparse
 import os
+from pathlib import Path
 import re
 import sys
 
-from career_track_record import (ab, absence, approve, barred, change_page, claims, config,
-                                 drafts, gather_evidence, gather_inventory, gather_mine, keywords,
-                                 page_budget, packet, panel, parse, reader_harness, ready,
-                                 record_check, setup_cmd, tone, write_guard, wrapped_compounds)
+from career_track_record import (ab, absence, application, approve, barred, build,
+                                 change_page, claims, config, drafts, gather_evidence,
+                                 gather_inventory, gather_mine, keywords, page_budget, packet,
+                                 panel, parse, reader_harness, ready, posting_file, record_check,
+                                 setup_cmd, storage, tables, tone, try_cmd, write_guard,
+                                 wrapped_compounds)
 from career_track_record import __version__
 
 
@@ -109,6 +112,8 @@ def _build_parser():
     # Listed for --help only: main() hands "packet" to its own parser (_parse_plan_command).
     top.add_parser("packet", help="read a whole packet of documents through named lenses",
                    add_help=False)
+    top.add_parser("try", help="prepare and test a résumé against a saved posting",
+                   add_help=False)
     # Listed for --help only: main() hands "record" to its own parser (_parse_record).
     top.add_parser("record", help="check your record's tables against rules you declare",
                    add_help=False)
@@ -141,6 +146,22 @@ def _build_parser():
     # (_parse_change_page).
     top.add_parser("change-page",
                    help="write one page of a draft's changes, gaps and choices",
+                   add_help=False)
+    # Listed for --help only: main() hands "build" to its own parser (_main_build).
+    top.add_parser("build", help="build and check a PDF from one Markdown source",
+                   add_help=False)
+    # Listed for --help only: main() hands each of these to _main_application.
+    top.add_parser("start", help="begin an application from your résumé and a posting",
+                   add_help=False)
+    top.add_parser("status", help="show what is done and what is left for an application",
+                   add_help=False)
+    top.add_parser("version", help="add a version of an application's résumé or letter",
+                   add_help=False)
+    top.add_parser("finish", help="make and check the résumé and letter files to send",
+                   add_help=False)
+    top.add_parser("take-back", help="bring your own edit of a finished file back",
+                   add_help=False)
+    top.add_parser("upgrade", help="move an earlier record folder to the current layout",
                    add_help=False)
     # Listed for --help only: main() hands "setup" to its own parser (_parse_setup).
     top.add_parser("setup", help="choose your record folder", add_help=False)
@@ -487,12 +508,13 @@ exit: 0 complete, 1 complete but a file was not read or a table has a finding,
 
 _DRAFTS_HELP = """\
 usage: track-record drafts check FILE [--earlier COPY]
-       track-record drafts extract FILE ID --out OUT [--earlier COPY]
+       track-record drafts extract FILE ID --out OUT [--earlier COPY] [--facts-only]
 
 Check the file that holds a document's versions, or write out one version.
 
   --earlier COPY  an earlier copy that must still be the start of FILE
   --out OUT       the new file extract writes; it must not exist
+  --facts-only    extract only: leave out headings, the Contact: line and blank lines
   -h, --help      show this summary and exit
 
 exit: 0 OK, 1 a fault that check reports or extract refuses,
@@ -591,10 +613,10 @@ Live probes send the supplied names to each reader's provider.
   --live               start the live readers after checking the spend ceiling
   -h, --help           show this summary and exit
 
-exit: 0 no findings, 1 findings, 2 it cannot run or live readers were not probed
+exit: {exit_line}
 """
 
-_AB_HELPS = {"ab": _AB_HELP, "check": _CHECK_HELP.format(command="ab"),
+_AB_HELPS = {"ab": _AB_HELP, "check": _CHECK_HELP.format(command="ab", exit_line="0 no findings, 1 findings, 2 it cannot run or live readers were not probed"),
              "freeze": _AB_FREEZE_HELP, "run": _AB_RUN_HELP, "score": _AB_SCORE_HELP}
 
 _PANEL_HELP = """\
@@ -655,7 +677,7 @@ Report reader program hashes from the freeze without checking the programs.
 exit: 0 it completed, 1 a read failed or the run was cut, 2 it cannot run
 """
 
-_PANEL_HELPS = {"panel": _PANEL_HELP, "check": _CHECK_HELP.format(command="panel"),
+_PANEL_HELPS = {"panel": _PANEL_HELP, "check": _CHECK_HELP.format(command="panel", exit_line="0 no findings (without --live, readers are not probed), 1 findings,\n      2 it cannot run"),
                 "freeze": _PANEL_FREEZE_HELP, "run": _PANEL_RUN_HELP, "score": _PANEL_SCORE_HELP}
 
 _PACKET_HELPS = {"packet": """\
@@ -986,6 +1008,30 @@ def _main_page_budget(args):
         _err(result.error + "\n")
         return result.exit_code
     _out(result.text)
+    return result.exit_code
+
+
+def _main_build(args, environ):
+    parser = _Parser(prog="track-record build", allow_abbrev=False,
+                     description="Build and check a PDF from one Markdown source.")
+    parser.add_argument("source", metavar="SOURCE.md")
+    parser.add_argument("--out", required=True, metavar="FILE.pdf",
+                        help="write the PDF to this path")
+    parser.add_argument("--max-pages", metavar="N", help="check the PDF against a page limit")
+    parser.add_argument("--force", action="store_true", help="allow replacing existing output")
+    parser.add_argument("--renderer", choices=("builtin", "chrome"), default="builtin",
+                        help="builtin needs nothing installed (default); chrome uses a local "
+                             "Chrome or Chromium")
+    try:
+        opts = parser.parse_args(args)
+    except SystemExit as exc:
+        return exc.code
+    result = build.run(source=opts.source, out=opts.out, max_pages=opts.max_pages,
+                       force=opts.force, environ=environ, renderer=opts.renderer)
+    if result.text:
+        _out(result.text)
+    if result.error:
+        _err(result.error + "\n")
     return result.exit_code
 
 
@@ -1438,6 +1484,153 @@ def _main_change_page(args, environ):
     return result.exit_code
 
 
+def _main_try(args, environ):
+    parser = _Parser(prog="track-record try",
+                     description="Prepare a redacted reader run. Readers start only with --live.")
+    parser.add_argument("resume", type=Path, help="build source (.md) or plain-text résumé")
+    parser.add_argument("posting", type=Path, help="saved posting")
+    parser.add_argument("--out", required=True, type=Path, help="new run directory")
+    parser.add_argument("--letter", type=Path, help="optional cover letter for the panel")
+    parser.add_argument("--alternate", type=Path, help="optional second résumé for A/B")
+    parser.add_argument("--name", action="append", help="candidate name or alias, repeatable")
+    parser.add_argument("--contact", action="append", default=[],
+                        help="extra contact text to strip, repeatable")
+    parser.add_argument("--control-name", default="Ada Lovelace", help="public name for the probe")
+    parser.add_argument("--strong-anchor", type=Path, help="replacement strong anchor text")
+    parser.add_argument("--weak-anchor", type=Path, help="replacement weak anchor text")
+    parser.add_argument("--lenses", type=Path, help="directory with both replacement lens files")
+    parser.add_argument("--lens-author-edited-version", dest="lens_author", choices=("yes", "no"),
+                        help="whether a replacement lens author edited the version")
+    parser.add_argument("--reader", choices=("agent", "model", "fake"), default="agent",
+                        help="your own agent app, isolated (no API key; the default), the "
+                             "OpenAI API, or synthetic fake replies")
+    parser.add_argument("--agent", choices=("claude", "codex"), default="claude",
+                        help="which agent app reads, with --reader agent")
+    parser.add_argument("--model", default="gpt-4.1-mini",
+                        help="OpenAI API model ID, with --reader model")
+    parser.add_argument("--live", action="store_true", help="check, run and score the readers")
+    try:
+        options = parser.parse_args(args)
+    except SystemExit as exc:
+        return exc.code
+    try:
+        return try_cmd.run(options, environ, _out, _err_strict)
+    except write_guard.Refusal as exc:
+        _err(exc.line + "\n")
+        return exc.code
+    except reader_harness.RunFolderError as exc:
+        _err(exc.line + "\n")
+    except (try_cmd.TryError, build.BuildError, posting_file.PostingError,
+            reader_harness.PlanError, OSError, UnicodeError) as exc:
+        _err("cannot run: %s\n" % exc)
+    except KeyboardInterrupt:
+        _err("cannot run: stopped: interrupted\n")
+    return 2
+
+
+_APPLICATION_COMMANDS = ("start", "status", "version", "finish", "take-back", "upgrade")
+
+
+def _application_parser(command):
+    """The parser of one application command (application.py)."""
+    if command == "start":
+        parser = _Parser(prog="track-record start", description=(
+            "Begin an application: keep your résumé, save the posting, make the first résumé "
+            "version and show a first look. Needs no setup first."))
+        parser.add_argument("--resume", required=True, type=Path,
+                            help="your résumé (.docx, .md, .txt or .pdf)")
+        parser.add_argument("--posting", required=True, type=Path,
+                            help="the job posting saved as a file (.md, .txt, .docx or .pdf)")
+        parser.add_argument("--folder", help="your record folder, if not the usual one")
+        parser.add_argument("--company", help="the employer, if the posting does not say")
+        parser.add_argument("--role", help="the job title, if the posting does not say")
+        parser.add_argument("--url", help="where the posting is published, to recheck it")
+        parser.add_argument("--name", help="your name as it should appear on the page")
+    elif command == "status":
+        parser = _Parser(prog="track-record status",
+                         description="List your applications, or show one's checklist.")
+        parser.add_argument("application", nargs="?", help="application folder or name")
+    elif command == "version":
+        parser = _Parser(prog="track-record version", description=(
+            "Add a version of the résumé or letter and check it. Earlier versions stay."))
+        parser.add_argument("application", help="application folder or name")
+        parser.add_argument("document", choices=("resume", "letter"))
+        parser.add_argument("--from", dest="source", required=True, type=Path,
+                            help="the file holding the new version (.md, .txt or .docx)")
+        parser.add_argument("--change", required=True, help="what changed, in a few words")
+    elif command == "finish":
+        parser = _Parser(prog="track-record finish", description=(
+            "Make the résumé and letter files to send: a Markdown file and a PDF each, "
+            "checked. Run it once the person has approved both documents."))
+        parser.add_argument("application", help="application folder or name")
+        parser.add_argument("--resume-version", help="a résumé version other than the latest")
+        parser.add_argument("--letter-version", help="a letter version other than the latest")
+        parser.add_argument("--resume-pages", type=int, default=2,
+                            help="most pages for the résumé (default 2)")
+        parser.add_argument("--letter-pages", type=int, default=1,
+                            help="most pages for the letter (default 1)")
+    elif command == "take-back":
+        parser = _Parser(prog="track-record take-back", description=(
+            "Bring your own edit of a finished Markdown file back as a new version, and run "
+            "the claim check on it. Nothing in final/ is changed."))
+        parser.add_argument("application", help="application folder or name")
+        parser.add_argument("edited", type=Path, help="the file you edited")
+        parser.add_argument("--document", choices=("resume", "letter"))
+        parser.add_argument("--change", help="what you changed, in a few words")
+    else:
+        parser = _Parser(prog="track-record upgrade", description=(
+            "Show how an earlier record folder would move to the current layout; with --yes, "
+            "do it. Nothing is deleted."))
+        parser.add_argument("--folder", help="your record folder, if not the usual one")
+        parser.add_argument("--yes", action="store_true", help="make the change")
+    return parser
+
+
+def _main_application(command, args, environ):
+    parser = _application_parser(command)
+    try:
+        options = parser.parse_args(args)
+    except SystemExit as exc:
+        return exc.code
+    code = 0
+    try:
+        if command == "start":
+            text = application.start(resume=options.resume, posting=options.posting,
+                                     folder=options.folder, company=options.company,
+                                     role=options.role, url=options.url, name=options.name,
+                                     environ=environ)
+        elif command == "status":
+            text = application.status(options.application, environ)
+        elif command == "version":
+            text = application.add_version(options.application, options.document,
+                                           options.source, options.change, environ)
+        elif command == "finish":
+            code, text = application.finish(
+                options.application,
+                versions={"resume": options.resume_version, "letter": options.letter_version},
+                max_pages={"resume": options.resume_pages, "letter": options.letter_pages},
+                environ=environ)
+        elif command == "take-back":
+            text = application.take_back(options.application, options.edited, options.document,
+                                         options.change, environ)
+        else:
+            code, text = application.upgrade(options.folder, options.yes, environ)
+    except (application.ApplicationError, storage.StorageError, tables.TableError,
+            claims.ListError, build.BuildError, config.ConfigError) as exc:
+        message = exc.line() if isinstance(exc, config.ConfigError) else str(exc)
+        _err("Stopped: %s\n" % message)
+        return 2
+    except OSError as exc:
+        _err("Stopped: %s%s\n" % (exc.strerror or "a file could not be read or written",
+                                    (": " + exc.filename) if exc.filename else ""))
+        return 2
+    except KeyboardInterrupt:
+        _err("Stopped before finishing. Run the same command again to carry on.\n")
+        return 2
+    _out(text)
+    return code
+
+
 def _parse_gather(args):
     """Parse the command line of ``gather``. Raises _OptionError on any problem."""
     if _asks_for_help(args):
@@ -1494,6 +1687,7 @@ def _main_gather(args, environ):
 
 
 _DRAFTS_VALUE_OPTIONS = {"check": ("--earlier",), "extract": ("--earlier", "--out")}
+_DRAFTS_FLAG_OPTIONS = {"check": (), "extract": ("--facts-only",)}
 
 
 def _parse_drafts(args):
@@ -1507,7 +1701,7 @@ def _parse_drafts(args):
     sub = args[0]
     if sub not in _DRAFTS_VALUE_OPTIONS:
         raise _OptionError("unknown subcommand %s" % barred.printed_path(sub))
-    allowed = _DRAFTS_VALUE_OPTIONS[sub]
+    allowed = _DRAFTS_VALUE_OPTIONS[sub] + _DRAFTS_FLAG_OPTIONS[sub]
     given = {}
     words = []
     i = 1
@@ -1525,6 +1719,11 @@ def _parse_drafts(args):
             raise _OptionError("unknown option %s" % barred.printed_path(name))
         if name in given:
             raise _OptionError("%s given more than once" % name)
+        if name in _DRAFTS_FLAG_OPTIONS[sub]:
+            if equals:
+                raise _OptionError("%s takes no value" % name)
+            given[name] = True
+            continue
         if not equals:
             if i >= len(args) or args[i] in ("--earlier", "--out"):
                 raise _OptionError("%s needs a value" % name)
@@ -1543,7 +1742,8 @@ def _parse_drafts(args):
         if "--out" not in given:
             raise _OptionError("extract needs --out OUT")
     return {"sub": sub, "file": words[0], "id": words[1] if len(words) > 1 else None,
-            "earlier": given.get("--earlier"), "out": given.get("--out")}
+            "earlier": given.get("--earlier"), "out": given.get("--out"),
+            "facts_only": bool(given.get("--facts-only"))}
 
 
 def _err_strict(text):
@@ -1574,7 +1774,7 @@ def _main_drafts(args, environ):
         if refused is not None:
             return refused
         result = drafts.extract(opts["file"], opts["id"], opts["out"], opts["earlier"],
-                                emit=_err_strict)
+                                emit=_err_strict, facts_only=opts["facts_only"])
     if not result.ran:
         _err(result.error + "\n")
         return result.exit_code
@@ -1827,10 +2027,16 @@ def _main(argv, environ):
         return _main_page_budget(argv[1:])
     if argv and argv[0] == "change-page":
         return _main_change_page(argv[1:], os.environ if environ is None else environ)
+    if argv and argv[0] == "try":
+        return _main_try(argv[1:], os.environ if environ is None else environ)
     if argv and argv[0] == "ready":
         return _main_ready(argv[1:], os.environ if environ is None else environ)
+    if argv and argv[0] == "build":
+        return _main_build(argv[1:], os.environ if environ is None else environ)
     if argv and argv[0] == "setup":
         return _main_setup(argv[1:], os.environ if environ is None else environ)
+    if argv and argv[0] in _APPLICATION_COMMANDS:
+        return _main_application(argv[0], argv[1:], os.environ if environ is None else environ)
     return _main_keywords(argv, os.environ if environ is None else environ)
 
 

@@ -1,0 +1,67 @@
+# Record folder and files over time: storage spec
+
+Status: draft, not signed. Written on 2026-12-14 from the owner's MVP brief of the same day (items 12, 14 and 23). It describes what `start`, `status`, `version`, `finish`, `take-back` and `upgrade` do today; the owner has not signed it.
+Revision: 1. First draft; not signed.
+
+## 1. One record folder
+
+A person keeps one record folder. It can be anywhere they choose: a folder in a cloud drive (Dropbox, Google Drive, OneDrive, iCloud Drive), a folder on their computer, or `my-record/` inside the downloaded track-record folder, which git ignores there. `track-record start` makes it the first time, in that last place unless `--folder` names another, and saves the choice in the config file that `track-record setup` writes.
+
+The project receives nothing. track-record sends nothing anywhere: no command opens a network connection unless the person asks for a live reader test. The person's AI app sends what it reads to its own model provider, under that provider's terms.
+
+## 2. Layout
+
+```text
+<record folder>/
+    layout.txt            "record folder layout 1"
+    README.md             what every file and column is
+    sources/              the person's original material, never changed
+    record/               jobs.csv, sources.csv, facts.csv, claims.csv, approvals.csv, terms.csv
+    applications/<yyyy-mm-dd>-<company>-<role>/
+        posting.md, research.md, requirement-map.md, connections.md
+        posting/posting.txt and posting.txt.meta.json   the posting as `keywords` reads it
+        resume.md, letter.md      one versions file each, holding every version
+        tests/<yyyy-mm-dd>-<nn>/  frozen plan, replies, summary
+        final/<First-Last>-Resume-<Company>.md and .pdf, the same for Letter
+```
+
+- `layout.txt` starts with `record folder layout N`. A folder whose number is higher than the running version knows is refused with a message to download the latest version.
+- `sources/` holds what the person gave, byte for byte. A file of the same name with other bytes is kept as `<name>-2`, `<name>-3` and so on. For a Word résumé, `start` saves the extracted body text here as UTF-8 and records the original in the text file's `sources.csv` note. Answers the person gives to questions are saved here as dated files before anything uses them.
+- `record/` holds the tables as CSV (section 4). `README.md` explains each column.
+- One folder per application, named `<yyyy-mm-dd>-<company>-<role>` from the day it was started, in lower case with hyphens and without accents. If the name is taken, `-2`, `-3` and so on are added. Nothing for one application writes into another's folder.
+- `posting.md` starts with `Company:`, `Role:`, `Saved:`, `Source file:` and, when given, `URL:` lines, then `---`, then the posting as saved. It is written once.
+- `posting/posting.txt` holds the posting's text alone, with a `posting.txt.meta.json` sidecar in the format of the keywords guide (`source_url` is the `--url` given when it starts with `https://`, else `pasted`), so `keywords report --postings APPLICATION/posting` needs no hand-made file. Both are written once.
+- `resume.md` and `letter.md` follow the drafts spec ([drafts.md](drafts.md)): sections `## v1`, `## v2` and so on, each with `parent:`, `date:`, `change:`, `sha256:` and `text:`, only ever added at the end.
+- `final/` holds the files the person was given to send. They are never written again.
+
+## 3. Versions and the files to send
+
+- A version is added, never overwritten. A new version whose text equals the latest adds nothing.
+- Each version has an id: `<application folder>/<resume|letter>/<vN>/<first 12 hex digits of the version's sha256>`. `finish` writes it into the PDF's metadata (`Subject` and `CTRVersionId`), not on the page, and reads it back.
+- `finish` makes `final/<First-Last>-<Resume|Letter>-<Company>.md` and `.pdf` for each document. The Markdown file holds the version's text; the PDF is an output of that version, and its extracted words must equal the Markdown's visible words. When files for an earlier version are already there, the new files take the version id in their name (`…-Company-v4.md`). A file in `final/` that already holds other text is never replaced.
+- To revise a finished Markdown file, copy it out of `final/` before editing. `take-back` adds the edited copy as a new version and runs the claim check on it again. `finish` checks the new PDF before saving a new pair under unused names.
+
+## 4. Tables
+
+- Every table is CSV with a header row: UTF-8 with a byte order mark, CRLF line ends, fields quoted only when needed.
+- A cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return, after any number of apostrophes, is written with one more apostrophe in front, so a spreadsheet does not run it. Reading takes one apostrophe off such a cell, so every cell reads back exactly as written.
+- A tab-separated file (`.tsv`) is still read where a table is expected. `upgrade` converts one to CSV and reads the result back; if any cell would change, nothing is converted.
+- Columns: `jobs.csv` id, employer, title, start, end, note. `sources.csv` id, path, maker, source-date (YYYY, YYYY-MM, YYYY-MM-DD or `unknown`), kind, note. `facts.csv` id, job, statement, fact-date, cites, grade, recorded-date, confirmed, note. `claims.csv` status, sentence, source, quote, note. `approvals.csv` date, decision, key, shown. `terms.csv` family, pattern, note. Extra columns are allowed.
+- Known limit: Excel changes a cell that looks like a date into its own date when it opens the file, and writes it in its own form if the file is saved there. Opening the files in Excel was not tried.
+
+## 5. Safe writes
+
+- Every write goes to a new file in the same folder, is flushed to disk, and is then renamed over the target, so an interruption leaves either the old file or the new one. Appending to a table or a versions file writes the whole new file the same way.
+- A file that must not be replaced (anything in `sources/` and `final/`, `posting.md`) is written only when nothing is at its name.
+
+## 6. Cloud folders
+
+- A copy made by a sync service when one file was changed in two places (Dropbox's "conflicted copy", Syncthing's `.sync-conflict-`, Google Drive's and Box's ` (1)`, iCloud Drive's ` 2`) is reported by `status` and `start` beside the file it copies. track-record reads only the original name and never picks a copy.
+- A file kept online only (an iCloud placeholder `.<name>.icloud`, a macOS file without its data, a Windows file marked offline or recall-on-access) is reported, with the step to keep it on the computer. A résumé or posting kept online only is refused until it is downloaded.
+- Known limit: these checks were tried only with invented file names on Linux, not inside a real cloud folder.
+
+## 7. Earlier record folders
+
+- A folder without `layout.txt` keeps working with every command as before: `claims-list.txt`, `approvals.tsv` and `terms.tsv` at its top.
+- `start` refuses such a folder and names `upgrade`.
+- `upgrade` without `--yes` lists what it would do and changes nothing. With `--yes` it adds `layout.txt`, `README.md`, `record/` and `applications/`, and writes CSV copies of `claims-list.txt`, `approvals.tsv` and `terms.tsv` into `record/`. The originals stay where they are. The converted claims list must read back to the same entries, or it is removed and the run stops. Comment lines in `claims-list.txt` have no place in the CSV and stay in the original only; the dry run says how many there are.
