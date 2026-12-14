@@ -30,7 +30,8 @@ import os
 import stat
 import unicodedata
 
-from career_track_record import barred, claims, quote_check, storage, tables, write_guard
+from career_track_record import (barred, claims, quote_check, record_check, storage, tables,
+                                 write_guard)
 from career_track_record.barred import printed_path
 
 _UNREAD = "the list file cannot be read"
@@ -56,15 +57,31 @@ def _is_csv(path):
     return path.lower().endswith(".csv")
 
 
-def _csv_rows_text(path, header, rows):
-    """CSV rows for appending to the table at ``path``, with the header first when the file
-    is missing or empty."""
+def _csv_rows_text(path, columns, rows):
+    """CSV rows for appending to the table at ``path``, each in the order of the header that
+    is there, with a blank in a column of the person's own. The header for ``columns`` comes
+    first when the file is missing or empty. Refuses a table whose header cannot be read or
+    has no column for a value, since the row would not read back."""
     try:
         empty = os.path.getsize(path) == 0
     except OSError:
         empty = True
-    text = "".join(tables.row_text(row) for row in rows)
-    return (tables.text(header, []) + text) if empty else text
+    if empty:
+        return tables.text(columns, rows)
+    if not os.path.isfile(path):
+        # _write refuses a target that is not a regular file, before anything opens it.
+        return "".join(tables.row_text(row) for row in rows)
+    table = record_check.load_table(path, "csv")
+    if table.reason is not None:
+        raise _Refused(_NOTHING_CHANGED)
+    header = [tables.unguard(cell).strip() for cell in table.header]
+    out = []
+    for row in rows:
+        values = dict(zip(columns, row))
+        if any(value != "" and name not in header for name, value in values.items()):
+            raise _Refused(_NOTHING_CHANGED)
+        out.append(tables.row_text([values.get(name, "") for name in header]))
+    return "".join(out)
 
 # True where a file can be opened one folder at a time, each step refusing a link. Elsewhere
 # (Windows) it is opened by path and the path is then asked again, which narrows the chance of

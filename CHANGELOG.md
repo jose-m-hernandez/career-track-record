@@ -6,6 +6,20 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.25.1] - 2026-12-14
+
+### Changed
+
+- `build` and `finish` give résumés and letters a new look: smaller body and heading type, grey contact lines, brown section headings and a thin rule under the contact lines. `build --renderer chrome` uses the same type and colours, and its printed side margins are now 0.65in, without the browser's extra body margin.
+
+### Fixed
+
+- On a volume without hard links, two writers of one new file can no longer both pass the check and leave the second one's bytes: the name is taken with an exclusive create before the file is renamed over it.
+- `start` and `finish` refuse a `sources/`, `record/`, `applications/` or `final/` folder that is a link leading outside the record folder, instead of writing your files where it points.
+- A résumé line, or a letter line further down, that starts like a greeting ("To date I have …,") no longer passes the claim check unapproved. Only a letter's first body line passes as its greeting, and only when it reads as one: "Dear", "Hello" or "Hi" with up to five names or plain words, "To whom it may concern," or "To the … team, committee, manager or panel,". Another greeting is listed for your approval.
+- `finish`, `status`, `version` and `take-back` no longer pass a sentence whose approval you withdrew while its line is still in your claims list.
+- `approve` writes its rows in the order of the columns your `claims.csv` and `approvals.csv` have, leaving your own columns blank. It used to report success after writing a row that no command could read back.
+
 ## [0.25.0] - 2026-12-14
 
 ### Changed

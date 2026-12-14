@@ -22,16 +22,19 @@ _CLOSING_HEADING = re.compile(r" +#+$")
 _CLAIMS_LIST = "claims-list.txt"
 _STYLE = """\
 @page { size: letter; margin: 0.65in; }
-body { font: 11pt/1.4 Arial, sans-serif; color: #111; overflow-wrap: anywhere; }
-header { break-inside: avoid; break-after: avoid; }
-h1 { font-size: 22pt; margin: 0 0 0.12in; }
-h2 { font-size: 14pt; margin: 0.22in 0 0.07in; }
-h3 { font-size: 11pt; margin: 0.14in 0 0.04in; }
+body { margin: 0; font: 10.5pt/1.43 Helvetica, Arial, sans-serif; color: #222;
+       overflow-wrap: anywhere; }
+header { break-inside: avoid; break-after: avoid;
+         border-bottom: 1pt solid #8a542d; padding-bottom: 7pt; margin-bottom: 12pt; }
+h1 { font-size: 22pt; line-height: 26pt; margin: 0 0 6pt; }
+header p { font-size: 10pt; line-height: 14pt; color: #555; margin: 0 0 2pt; }
+h2 { font-size: 12pt; line-height: 15pt; color: #8a542d; margin: 16pt 0 6pt; }
+header + h2 { margin-top: 0; }
+h3 { font-size: 11pt; line-height: 14.3pt; margin: 8pt 0 3pt; }
 h2, h3 { break-after: avoid; }
-p, ul { margin: 0 0 0.10in; }
-header p { margin: 0 0 0.04in; }
+p, ul { margin: 0 0 8pt; }
 ul { padding-left: 0; list-style: none; }
-li { margin: 0 0 0.04in 0.23in; text-indent: -0.14in; }
+li { margin: 0 0 2.5pt 0.23in; text-indent: -0.14in; }
 @media screen { body { max-width: 7.2in; margin: 0.65in auto; padding: 0 1em; } }
 """
 

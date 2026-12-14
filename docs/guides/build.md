@@ -37,7 +37,9 @@ HTML. A source error names its original line number.
 
 ## Output and checks
 
-The PDF uses one column and US Letter pages. The built-in renderer uses the standard
+The PDF uses one column and US Letter pages with 0.65in margins. Text is near black, the
+contact lines are grey, section headings are brown, and a thin brown rule runs under the
+contact lines. The built-in renderer uses the standard
 PDF fonts Helvetica and Helvetica-Bold, which every PDF reader has, so nothing is
 embedded. They print English and most Western European accented letters (the
 Windows-1252 set); a character outside that set, such as a Polish ł or any non-Latin

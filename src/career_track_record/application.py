@@ -19,10 +19,11 @@ import json
 import os
 import re
 import tempfile
+import unicodedata
 from pathlib import Path
 
 from career_track_record import (build, claims, config, docx_text, pdf_read, pdf_text,
-                                 record_folder, storage, tables)
+                                 record_folder, storage, tables, write_guard)
 from career_track_record.storage import StorageError
 
 DOCUMENTS = ("resume", "letter")
@@ -50,7 +51,11 @@ _STOP = frozenset("""a an and or the of to in for with on at by from as is are b
 we our this that it its their they who what into using use able work working years year
 experience strong including such other must should can plus etc job role team new skills
 skill ability knowledge across within about more than one two three""".split())
-_SALUTATION = re.compile(r"(Dear\b.*|Hello\b.*|Hi\b.*|To\b.*),\Z")
+_SALUTATION = re.compile(r"(?:Dear|Hello|Hi)\b(?P<to>[^,]*),|To whom it may concern,|"
+                         r"To the\b(?P<group>[^,]*) (?:team|committee|manager|panel),")
+# The words a greeting may hold besides capitalised ones.
+_GREETING_WORDS = frozenset(
+    ("there", "all", "everyone", "hiring", "team", "manager", "committee", "the", "and"))
 _SIGN_OFF = re.compile(r"(Sincerely|Best regards|Kind regards|Regards|Thank you|Thanks|"
                        r"Best|Warm regards|Yours truly|With thanks),?\Z", re.I)
 _FORWARD = re.compile(r"\b(I would|I'd|I will|I'll|I plan to|I want to|I aim to|"
@@ -247,6 +252,15 @@ def _readme():
     return "\n".join(lines)
 
 
+def _check_inside(path, record):
+    """Refuse a folder of the record that leads, through a link, to a place outside it."""
+    if not write_guard.inside(os.path.realpath(path), record):
+        raise ApplicationError(
+            "%s is a link that leads outside the record folder %s, so nothing is written "
+            "there. Make it a plain folder inside the record folder, then try again"
+            % (path, record))
+
+
 def ensure_folder(folder, environ):
     """Make the record folder with the layout, or check an existing one. Returns lines to
     print. An earlier record folder is left as it is."""
@@ -262,6 +276,9 @@ def ensure_folder(folder, environ):
             "%s is a record folder from an earlier version of track-record. Nothing in it is "
             "moved without your yes: run \"track-record upgrade --folder %s\" to see what "
             "would change." % (folder, folder))
+    for part in ("sources", "record", "applications"):
+        if os.path.lexists(os.path.join(folder, part)):
+            _check_inside(os.path.join(folder, part), folder)
     for part in ("sources", "record", "applications"):
         os.makedirs(os.path.join(folder, part), exist_ok=True)
     if version is None:
@@ -567,30 +584,47 @@ def latest(app, document, ident=None):
                            % (document, ident, ", ".join(v[0] for v in found)))
 
 
-def _claim_lines(lines):
+def _is_greeting(text):
+    """Whether a line is only a greeting. Anything else in it could be a claim, so a greeting
+    holds a few names or plain words and no figures or money."""
+    match = _SALUTATION.fullmatch(text)
+    if not match:
+        return False
+    named = match.group("to")
+    words = (named if named is not None else match.group("group") or "").split()
+    return len(words) <= (5 if named is not None else 4) and all(
+        word in _GREETING_WORDS or (word[0].isupper() and all(
+            char in ".'’-" or unicodedata.category(char)[0] in "LM" for char in word))
+        for word in words)
+
+
+def _claim_lines(lines, document):
     """The lines a claim check reads: everything but the name, contact lines, section
-    headings, a letter's greeting and its sign-off, and the name signed under it."""
+    headings, a sign-off, the name signed under it, and a letter's greeting, which is its
+    first body line and nowhere else."""
     lines = list(lines)
-    for line in lines:
-        if line.kind in ("name", "contact", "section"):
-            continue
-        if line.kind == "paragraph" and (_SALUTATION.fullmatch(line.text)
-                                         or _SIGN_OFF.fullmatch(line.text)
+    body = [line for line in lines if line.kind not in ("name", "contact", "section")]
+    greeting = None
+    if document == "letter" and body and _is_greeting(body[0].text):
+        greeting = body[0]
+    for line in body:
+        if line.kind == "paragraph" and (line is greeting or _SIGN_OFF.fullmatch(line.text)
                                          or line.text == lines[0].text):
             continue
         yield line
 
 
-def claim_check(record, lines):
+def claim_check(record, lines, document):
     """[(line number, reason, text)] of lines your claims list has not approved."""
     list_path = storage.claims_paths(record)[0]
     if not os.path.isfile(list_path):
-        return [(line.number, "no claims list yet", line.text) for line in _claim_lines(lines)]
+        return [(line.number, "no claims list yet", line.text)
+                for line in _claim_lines(lines, document)]
     # A line approved whole passes as it stands, so a role line such as "Lead, Example Co. |
     # 2021 – 2025" is not split at the full stop of "Co.".
-    approved = set(prepared for _number, status, prepared in claims.load_list(list_path)
+    approved = set(prepared for _number, status, prepared in claims.current_entries(list_path)
                    if status == "approved")
-    rest = [(line.number, line.text) for line in _claim_lines(lines)
+    rest = [(line.number, line.text) for line in _claim_lines(lines, document)
             if claims.prepare(line.text) not in approved]
     return claims.check_source_lines(list_path, rest) if rest else []
 
@@ -600,7 +634,7 @@ def letter_parts(lines, company):
     would do there, and a close. A paragraph is one body line that is not a greeting or a
     sign-off."""
     body = [line for line in lines if line.kind == "paragraph"
-            and not _SALUTATION.fullmatch(line.text) and not _SIGN_OFF.fullmatch(line.text)
+            and not _is_greeting(line.text) and not _SIGN_OFF.fullmatch(line.text)
             and line.text != lines[0].text]
     parts = []
     first = body[0] if body else None
@@ -694,7 +728,7 @@ def status(app_path, environ):
         except build.BuildError as error:
             rows.append((TITLE[document].lower(), "left", "%s: %s" % (ident, error)))
             continue
-        unapproved = claim_check(record, lines)
+        unapproved = claim_check(record, lines, document)
         rows.append(("%s lines approved" % TITLE[document].lower(),
                      "done" if not unapproved else "left",
                      "%s: %s" % (ident, "every line approved" if not unapproved else
@@ -750,7 +784,7 @@ def _check_report(record, app, document, text):
         lines = build.parse_source(text)
     except build.BuildError as error:
         return ["page format: %s" % error]
-    unapproved = claim_check(record, lines)
+    unapproved = claim_check(record, lines, document)
     if unapproved:
         out.append("claim check: %d line%s not approved yet:" % (
             len(unapproved), "" if len(unapproved) == 1 else "s"))
@@ -832,7 +866,7 @@ def finish(app_path, *, versions, max_pages, environ):
         except build.BuildError as error:
             problems.append("%s %s: page format: %s" % (document, ident, error))
             continue
-        unapproved = claim_check(record, lines)
+        unapproved = claim_check(record, lines, document)
         for number, reason, shown in unapproved:
             problems.append("%s %s line %d is not approved (%s): %s"
                             % (document, ident, number, reason, shown))
@@ -844,6 +878,7 @@ def finish(app_path, *, versions, max_pages, environ):
     if problems:
         return 1, ("Not finished: fix these first, then run finish again.\n"
                    + "".join("- %s\n" % line for line in problems))
+    _check_inside(os.path.join(app, "final"), record)
     rows = []
     code = 0
     for document, ident, text, lines in ready:

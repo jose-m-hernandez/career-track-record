@@ -113,6 +113,230 @@ class Versions(StorageCase):
         self.assertTrue(sorted(os.listdir(self.dir)) == ["keep.csv"], "a scratch file was left")
 
 
+class WriteOnce(StorageCase):
+    """A volume without hard links: ``os.link`` fails there, and nothing is overwritten."""
+
+    # Known limit: a process killed between reserving the name and renaming over it leaves an
+    # empty file at that name.
+    def test_a_second_writer_cannot_overwrite_the_first(self):
+        path = os.path.join(self.dir, "posting.md")
+        real_replace = os.replace
+        refused = []
+
+        def replace_while_another_writes(source, target):
+            if not refused:
+                refused.append(False)
+                try:
+                    storage.write_new_or_replace(path, b"second\n", new_only=True)
+                except storage.StorageError:
+                    refused[0] = True
+            real_replace(source, target)
+
+        with mock.patch("os.link", side_effect=OSError("no hard links")), \
+                mock.patch("os.replace", side_effect=replace_while_another_writes):
+            storage.write_new_or_replace(path, b"first\n", new_only=True)
+        self.assertEqual(refused, [True], "the second writer was not refused")
+        self.assertEqual(Path(path).read_bytes(), b"first\n")
+        self.assertEqual(os.listdir(self.dir), ["posting.md"], "a scratch file was left")
+
+    def test_a_file_made_after_the_check_is_not_overwritten(self):
+        path = os.path.join(self.dir, "posting.md")
+
+        def link_after_another_writer(_source, target):
+            Path(target).write_bytes(b"theirs\n")
+            raise OSError("no hard links")
+
+        real_lexists = os.path.lexists
+        with mock.patch("os.link", side_effect=link_after_another_writer), \
+                mock.patch("os.path.lexists", side_effect=lambda name: False
+                           if name == path else real_lexists(name)):
+            with self.assertRaises(storage.StorageError):
+                storage.write_new_or_replace(path, b"ours\n", new_only=True)
+        self.assertEqual(Path(path).read_bytes(), b"theirs\n")
+
+    def test_a_failed_rename_leaves_no_empty_file(self):
+        path = os.path.join(self.dir, "posting.md")
+        with mock.patch("os.link", side_effect=OSError("no hard links")), \
+                mock.patch("os.replace", side_effect=OSError("disk full")):
+            with self.assertRaises(OSError):
+                storage.write_new_or_replace(path, b"new\n", new_only=True)
+        self.assertEqual(os.listdir(self.dir), [])
+
+
+@unittest.skipIf(os.name == "nt", "making a symbolic link needs a privilege on Windows")
+class LinkedFolders(StorageCase):
+    """A folder of the record that is a link to another place gets nothing written into it."""
+
+    def test_start_writes_nothing_through_a_linked_folder(self):
+        for part in ("sources", "record", "applications"):
+            with self.subTest(part=part):
+                folder = os.path.join(self.dir, part + "-case")
+                elsewhere = os.path.join(self.dir, part + "-elsewhere")
+                os.makedirs(folder)
+                os.makedirs(elsewhere)
+                self.write(os.path.join(folder, "layout.txt"), storage.LAYOUT_TEXT)
+                os.symlink(elsewhere, os.path.join(folder, part))
+                code, _out, err = self.run_cli(
+                    "start", "--resume", self.write("cv.txt", RESUME), "--posting",
+                    self.write("posting.txt", POSTING), "--folder", folder)
+                self.assertEqual(code, 2, err)
+                self.assertIn("outside the record folder", err)
+                self.assertEqual(os.listdir(elsewhere), [])
+
+    def test_finish_writes_nothing_through_a_linked_final(self):
+        app = self.started()
+        record = Path(self.dir, "record", "record")
+        sentences = ["Stock Lead, Example Grocers | 2020 – 2024",
+                     "Counted 900 shelves each week.", "I admire Example Foods.",
+                     "I would count every aisle.", "Thank you for reading."]
+        (record / "claims.csv").write_bytes(tables.data(
+            list(claims.LIST_COLUMNS), [["approved", line, "", "", ""] for line in sentences]))
+        storage.add_version(os.path.join(app, "resume.md"), PAGE, "page form")
+        letter = PAGE.split("\n## ")[0].rstrip() + "\n\n" + "\n\n".join(
+            [sentences[2], sentences[1], sentences[3], sentences[4]]) + "\n"
+        storage.add_version(os.path.join(app, "letter.md"), letter, "draft")
+        elsewhere = os.path.join(self.dir, "elsewhere")
+        os.makedirs(elsewhere)
+        os.symlink(elsewhere, os.path.join(app, "final"))
+        code, out, err = self.run_cli("finish", app)
+        self.assertEqual(code, 2, out + err)
+        self.assertIn("outside the record folder", err)
+        self.assertEqual(os.listdir(elsewhere), [])
+
+
+class GreetingPosition(StorageCase):
+    """Only a letter's first body line can pass as its greeting without approval."""
+
+    CLAIM = "To date I have generated $2 million,"
+
+    def checked(self, document, body):
+        app = self.started()
+        text = PAGE.split("\n## ")[0].rstrip() + "\n\n" + body
+        code, out, err = self.run_cli("version", app, document, "--from",
+                                      self.write("new.md", text), "--change", "a test line")
+        self.assertEqual(code, 0, out + err)
+        return out
+
+    def test_a_resume_has_no_greeting(self):
+        out = self.checked("resume", "## Summary\n\n%s\n" % self.CLAIM)
+        self.assertIn("1 line not approved", out)
+        self.assertIn(self.CLAIM, out)
+
+    def first_line_checked(self, line):
+        return self.checked("letter", "%s\n\nI count every aisle.\n\nSincerely,\n\n"
+                                      "Avery Quintal\n" % line)
+
+    def test_a_first_line_that_says_something_is_not_a_greeting(self):
+        for line in (self.CLAIM, "Hi I have led five teams,",
+                     "To the best of my knowledge I led the team,",
+                     "Hello Team A$2M,", "Dear Ann Bo Cy Di Ed Flo,"):
+            with self.subTest(line=line):
+                out = self.first_line_checked(line)
+                self.assertIn("2 lines not approved", out)
+                self.assertIn(line, out)
+
+    # Known limit: a first body line of a greeting's shape passes, whatever its words say:
+    # "Dear", "Hello" or "Hi" and up to five capitalised words, or "To the", up to four, and
+    # "team", "committee", "manager" or "panel".
+    def test_an_ordinary_greeting_passes(self):
+        for line in ("Dear Hiring Manager,", "Dear Ms. O'Neil,", "Hello,", "Hi there,",
+                     "Dear hiring team,", "To whom it may concern,",
+                     "To the Example Foods hiring committee,"):
+            with self.subTest(line=line):
+                out = self.first_line_checked(line)
+                self.assertIn("1 line not approved", out)
+                self.assertNotIn(line, out)
+
+    def test_a_line_further_down_a_letter_is_not_a_greeting(self):
+        out = self.checked("letter", "Dear hiring team,\n\n%s\n\nSincerely,\n\nAvery Quintal\n"
+                           % self.CLAIM)
+        self.assertIn("1 line not approved", out)
+        self.assertIn(self.CLAIM, out)
+        self.assertNotIn("Dear hiring team", out)
+
+
+class Withdrawn(StorageCase):
+    """A claim whose approval was withdrawn is not approved, though the list still says so."""
+
+    BULLET = "Counted 900 shelves each week."
+
+    def approved_then_withdrawn(self):
+        app = self.started()
+        proposal = self.write("record/proposals.txt",
+                              "proposed\t%s\tsources/cv.txt\nquote\t%s\n"
+                              % (self.BULLET, self.BULLET))
+        out = self.run_cli("approve", "--proposals", proposal)[1]
+        code = self.run_cli("approve", "--proposals", proposal, "--shown",
+                            out.split("shown: ")[1].strip(), "--yes", "1")[0]
+        self.assertEqual(code, 0)
+        self.assertEqual(self.run_cli("approve", "--withdraw", "1")[0], 0)
+        return app
+
+    def test_a_withdrawn_line_on_its_own_is_not_approved(self):
+        app = self.approved_then_withdrawn()
+        storage.add_version(os.path.join(app, "resume.md"), PAGE, "page form")
+        code, out, err = self.run_cli("finish", app)
+        self.assertEqual(code, 1, out + err)
+        self.assertIn("(withdrawn, entry #1): " + self.BULLET, out)
+        self.assertFalse(os.path.exists(os.path.join(app, "final")))
+
+    def test_a_withdrawn_sentence_inside_a_longer_line_is_not_approved(self):
+        app = self.approved_then_withdrawn()
+        listing = Path(self.dir, "record", "record", "claims.csv")
+        header, rows = tables.read(listing)
+        rows.append(["approved", "Led the night count.", "", "", ""])
+        listing.write_bytes(tables.data(header, rows))
+        page = PAGE.replace(self.BULLET, "Led the night count. " + self.BULLET)
+        storage.add_version(os.path.join(app, "resume.md"), page, "page form")
+        out = self.run_cli("finish", app)[1]
+        self.assertIn("(withdrawn, entry #1)", out)
+
+
+class OwnColumns(StorageCase):
+    """``approve`` writes its rows in the order of the header that is in the table."""
+
+    CLAIM = "Counted 900 shelves each week."
+
+    def proposal(self):
+        self.started()
+        self.record = Path(self.dir, "record", "record")
+        return self.write("record/proposals.txt", "proposed\t%s\tsources/cv.txt\nquote\t%s\n"
+                          % (self.CLAIM, self.CLAIM))
+
+    def decide(self, proposal):
+        out = self.run_cli("approve", "--proposals", proposal)[1]
+        return self.run_cli("approve", "--proposals", proposal, "--shown",
+                            out.split("shown: ")[1].strip(), "--yes", "1")
+
+    def test_added_and_moved_columns_still_read(self):
+        proposal = self.proposal()
+        claim_header = ["mine", "status", "sentence", "quote", "source", "note"]
+        record_header = ["decision", "date", "mine", "key", "shown"]
+        (self.record / "claims.csv").write_bytes(tables.data(claim_header, []))
+        (self.record / "approvals.csv").write_bytes(tables.data(record_header, []))
+        code, out, err = self.decide(proposal)
+        self.assertEqual(code, 0, out + err)
+        header, rows = tables.read(self.record / "claims.csv")
+        self.assertEqual(header, claim_header)
+        self.assertEqual(rows, [["", "approved", self.CLAIM, self.CLAIM, "sources/cv.txt", ""]])
+        code, out, err = self.run_cli("approve", "--withdraw", "1")
+        self.assertEqual(code, 0, out + err)
+        header, rows = tables.read(self.record / "approvals.csv")
+        self.assertEqual([row[0] for row in rows], ["approved", "withdrawn"])
+        self.assertEqual([row[2] for row in rows], ["", ""])
+
+    def test_a_table_with_no_column_for_the_evidence_is_left_alone(self):
+        proposal = self.proposal()
+        before = tables.data(["status", "sentence"], [])
+        (self.record / "claims.csv").write_bytes(before)
+        ledger = (self.record / "approvals.csv").read_bytes()
+        code, out, err = self.decide(proposal)
+        self.assertEqual(code, 2, out + err)
+        self.assertIn("nothing was changed", err)
+        self.assertEqual((self.record / "claims.csv").read_bytes(), before)
+        self.assertEqual((self.record / "approvals.csv").read_bytes(), ledger)
+
+
 class Finished(StorageCase):
     def approve_all(self, app):
         record = os.path.join(self.dir, "record")
