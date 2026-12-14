@@ -70,6 +70,15 @@ _GATHER = "count and list the files in folders you name"
 _PAGE_BUDGET = "check a PDF's pages and bullet lengths against limits"
 _CHANGE_PAGE = "write one page of a draft's changes, gaps and choices"
 _BUILD = "build and check a PDF from one Markdown source"
+# The application commands stand between build and setup (owner's MVP brief, 2026-12-14).
+_APPLICATION_ROWS = (
+    ("start", "begin an application from your résumé and a posting"),
+    ("status", "show what is done and what is left for an application"),
+    ("version", "add a version of an application's résumé or letter"),
+    ("finish", "make and check the résumé and letter files to send"),
+    ("take-back", "bring your own edit of a finished file back"),
+    ("upgrade", "move an earlier record folder to the current layout"),
+)
 
 
 def _top_help(column, wrap, options):
@@ -87,6 +96,7 @@ def _top_help(column, wrap, options):
     rows += "    page-budget".ljust(column) + _PAGE_BUDGET + "\n"
     rows += "    change-page".ljust(column) + _CHANGE_PAGE + "\n"
     rows += "    build".ljust(column) + _BUILD + "\n"
+    rows += "".join(("    " + name).ljust(column) + text + "\n" for name, text in _APPLICATION_ROWS)
     rows += "    setup".ljust(column) + "choose your record folder\n"
     return (_TOP_HEAD + rows + "\n" + options + ":\n" + "  -h, --help".ljust(column) +
             "show this help message and exit\n" + "  --version".ljust(column) +
@@ -217,7 +227,8 @@ class HelpLines(unittest.TestCase):
                  "    page-budget " + _PAGE_BUDGET + "\n"
                  "    change-page " + _CHANGE_PAGE + "\n"
                  "    build     " + _BUILD + "\n"
-                 "    setup     choose your record folder\n")
+                 + "".join("    " + name + "  " + text + "\n" for name, text in _APPLICATION_ROWS)
+                 + "    setup     choose your record folder\n")
         # absence stands between record and drafts, the seventh and eighth lines of the base.
         absence = "    absence   " + _ABSENCE + "\n"
         expected_words = before.replace(eight[-2] + "\n", eight[-2] + "\n" + absence)
