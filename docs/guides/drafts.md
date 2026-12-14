@@ -82,6 +82,14 @@ kind: overclaim
 
 `by` is `person` or `app`; `source` is `person`, `reader`, `posting`, `check` or `not stated`; `line` is the changed sentence or bullet, or a piece of it, found in that version or, for a removed line, its parent. `reason` is one line, and is left out when the source is `not stated`: a reason nobody gave is recorded as not stated, not guessed. `caught-by` (`person`, `check` or `reader`) marks a correction of the app's text, and `kind` is one of `wrong fact`, `overclaim`, `order`, `voice` or `omission`; both are optional. When the file has a why entry, `check` adds one count line after its status line, such as `why   letter-why.txt: why entries 5, reasons not stated 2, corrections 1`, and reports a value it does not know or a `line` it cannot find, by line number only. Such a finding does not stop `extract`. The invented file `tests/fixtures/drafts/letter-why.txt` shows a letter in three versions with its why entries.
 
+To see the whole journey of a document, from its first version to its last, run:
+
+```sh
+track-record drafts journey letter.txt --out letter-journey.html
+```
+
+It checks the file as `extract` does, then writes one page, which needs no network and prints as it shows. Each version lists its changes against its parent, with the lines removed before the lines added, and beside each change the reason from its why entry, or "Reason not stated". The first and last versions stand side by side at the end, and a second tab compares any two versions. The page holds your text, so keep it where you keep the drafts file; nothing is printed to the screen. The page file you name must not exist yet.
+
 A check that looked at nothing is DEAD, never OK: the file is empty or holds no version, or the earlier copy is missing, cannot be read, is empty or is the draft file itself. Before it reads your file, the command runs each of its ten rules on built-in invented files with one planted fault each, and stops with `cannot run: self-test failed: rule N` if one does not find exactly its fault. Exit 0 means every rule holds, 1 means a fault that `check` reports or `extract` refuses, and 2 means a DEAD check or that the command could not run, for example because the draft file cannot be read. Spec: [docs/specs/drafts.md](../specs/drafts.md).
 
 Known limit: a text that holds a complete, well-formed version header or entry cannot be told from a real one.

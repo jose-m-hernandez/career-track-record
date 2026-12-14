@@ -9,6 +9,7 @@ tests make. Invisible and control characters are written with chr(), never raw.
 """
 
 import hashlib
+import html
 import os
 import shutil
 import sys
@@ -656,6 +657,42 @@ class WhyTest(DraftsCase):
                                               "; " + NO_EARLIER) + "\n")
         self.extract("letter.txt", "v1", "--out", "v1.txt")
         self.assertIn("## why\nit reads better\n", base.read(folder.path("v1.txt")))
+
+
+class JourneyTest(DraftsCase):
+    """Revision 3: the journey page. Privacy, and nothing of the file left off the page."""
+
+    def journey(self, *args):
+        return self.cli(["drafts", "journey"] + list(args))
+
+    def test_the_page_holds_every_version_and_why_and_nothing_goes_elsewhere(self):
+        folder = self.why_work()
+        code, out, err = self.journey("letter-why.txt", "--out", "page.html")
+        self.assertEqual((code, out, err), (0, "", NO_EARLIER_LINE))
+        page = base.read(folder.path("page.html"))
+        shown = html.unescape(page)
+        for value in WHY_VALUES:
+            self.assertIn(value, shown)
+        draft = drafts.read_draft(drafts.split_lines(text_of("letter-why.txt")))
+        for section in draft.accepted():
+            if section.kind == "version":
+                self.assertIn(section.keys["change"][1], shown)
+                for line in section.text_lines:
+                    for piece in line.lstrip("-# ").split(". "):
+                        self.assertIn(piece.strip(), shown)
+        for outside in ("http:", "https:", "//", "@import", "url("):
+            self.assertNotIn(outside, page)
+
+    def test_journey_writes_no_page_over_a_path_or_from_a_broken_file(self):
+        folder = self.why_work()
+        folder.put("page.html", "keep me")
+        self.assertEqual(self.journey("letter-why.txt", "--out", "page.html"),
+                         (2, "", "cannot run: --out names a path that already exists\n"))
+        self.assertEqual(base.read(folder.path("page.html")), "keep me")
+        code, out, err = self.journey("letter-edited.txt", "--out", "edited.html",
+                                      "--earlier", "letter-before.txt")
+        self.assertEqual((code, out, err), (1, "", FAIL_EDITED))
+        self.assertFalse(os.path.lexists(folder.path("edited.html")))
 
 
 if __name__ == "__main__":
