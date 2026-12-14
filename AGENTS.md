@@ -13,7 +13,10 @@ Twenty-one tools ship: `track-record barred`, `track-record keywords`,
 `track-record gather evidence`, `track-record page-budget`, `track-record change-page`
 `track-record packet`, `track-record build` and `track-record try`,
 and a setup command
-(see README.md). If the person asks for something these tools don't do, say so plainly instead of
+(see README.md). Six application commands carry one posting from start to the files to send:
+`track-record start`, `status`, `version`, `finish`, `take-back` and `upgrade`
+([docs/guides/start.md](docs/guides/start.md); layout in
+[docs/specs/storage.md](docs/specs/storage.md)). If the person asks for something these tools don't do, say so plainly instead of
 improvising it.
 
 ## Standing orders

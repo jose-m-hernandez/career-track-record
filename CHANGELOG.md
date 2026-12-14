@@ -8,6 +8,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- One path from a résumé and a posting to the files to send: `track-record start` (no setup first; keeps the résumé unchanged, saves the posting, makes résumé version v1 as Markdown and prints a first look), `status`, `version`, `finish` (a Markdown file and a checked PDF for each document, with the version id in the PDF's metadata and the PDF's text matched word for word against the Markdown), `take-back` (your own edit comes back as a new version and goes through the claim check again; nothing in `final/` changes) and `upgrade` (an earlier record folder moves to the new layout only with `--yes`, and keeps its files). `finish` checks a cover letter for its four parts. Word (`.docx`) résumés and postings are read with the standard library. Guide: docs/guides/start.md; layout: docs/specs/storage.md (draft, not signed).
+
 - `./track-record` (and `track-record.cmd` on Windows) runs the tool from the downloaded folder with Python alone: no install, no virtual environment to switch on in each terminal. The README's Install section now gives that route first; the virtual environment is kept for developers.
 
 - `track-record try` prepares redacted résumé tests against a saved posting, checks its shipped model reader before live reads, and summarizes panel and optional A/B results.

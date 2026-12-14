@@ -27,6 +27,16 @@ For a résumé and cover letter for one job, ask your AI app to follow [the walk
 
 The [tailoring guide](docs/guides/tailoring.md) works an invented records-clerk example: two approved sentences answer two requirements, a third stays open, and AI readers you name can compare the two draft orders.
 
+## From a résumé and a posting to two PDFs
+
+Download the folder ([Install](#install)), save the job posting as a text file, and run:
+
+    ./track-record start --resume my-old-resume.docx --posting posting.txt
+
+On Windows, use `track-record.cmd` in place of `./track-record`. Nothing needs setting up first. You get a record folder, your résumé kept unchanged, a first draft of your résumé as Markdown, and a first look at what the posting asks and which of its words your résumé already uses. Then ask your AI app to walk the method with you (the [walk-the-method skill](skills/walk-the-method/SKILL.md)); `./track-record status` shows what is done and what is left, and `./track-record finish` makes the résumé and letter files to send once you have approved both. [The start guide](docs/guides/start.md) has the whole path.
+
+track-record sends nothing anywhere and the project receives nothing. Your AI app sends what it reads to its model provider.
+
 ## The tools
 
 | Tool | Question | Guide |

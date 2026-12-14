@@ -6,10 +6,11 @@ from pathlib import Path
 import re
 import sys
 
-from career_track_record import (ab, absence, approve, barred, build, change_page, claims, config,
-                                 drafts, gather_evidence, gather_inventory, gather_mine, keywords,
-                                 page_budget, packet, panel, parse, reader_harness, ready,
-                                 posting_file, record_check, setup_cmd, tone, try_cmd, write_guard,
+from career_track_record import (ab, absence, application, approve, barred, build,
+                                 change_page, claims, config, drafts, gather_evidence,
+                                 gather_inventory, gather_mine, keywords, page_budget, packet,
+                                 panel, parse, reader_harness, ready, posting_file, record_check,
+                                 setup_cmd, storage, tables, tone, try_cmd, write_guard,
                                  wrapped_compounds)
 from career_track_record import __version__
 
@@ -148,6 +149,19 @@ def _build_parser():
                    add_help=False)
     # Listed for --help only: main() hands "build" to its own parser (_main_build).
     top.add_parser("build", help="build and check a PDF from one Markdown source",
+                   add_help=False)
+    # Listed for --help only: main() hands each of these to _main_application.
+    top.add_parser("start", help="begin an application from your résumé and a posting",
+                   add_help=False)
+    top.add_parser("status", help="show what is done and what is left for an application",
+                   add_help=False)
+    top.add_parser("version", help="add a version of an application's résumé or letter",
+                   add_help=False)
+    top.add_parser("finish", help="make and check the résumé and letter files to send",
+                   add_help=False)
+    top.add_parser("take-back", help="bring your own edit of a finished file back",
+                   add_help=False)
+    top.add_parser("upgrade", help="move an earlier record folder to the current layout",
                    add_help=False)
     # Listed for --help only: main() hands "setup" to its own parser (_parse_setup).
     top.add_parser("setup", help="choose your record folder", add_help=False)
@@ -1509,6 +1523,109 @@ def _main_try(args, environ):
     return 2
 
 
+_APPLICATION_COMMANDS = ("start", "status", "version", "finish", "take-back", "upgrade")
+
+
+def _application_parser(command):
+    """The parser of one application command (application.py)."""
+    if command == "start":
+        parser = _Parser(prog="track-record start", description=(
+            "Begin an application: keep your résumé, save the posting, make the first résumé "
+            "version and show a first look. Needs no setup first."))
+        parser.add_argument("--resume", required=True, type=Path,
+                            help="your résumé (.docx, .md, .txt or .pdf)")
+        parser.add_argument("--posting", required=True, type=Path,
+                            help="the job posting saved as a file (.md, .txt, .docx or .pdf)")
+        parser.add_argument("--folder", help="your record folder, if not the usual one")
+        parser.add_argument("--company", help="the employer, if the posting does not say")
+        parser.add_argument("--role", help="the job title, if the posting does not say")
+        parser.add_argument("--url", help="where the posting is published, to recheck it")
+        parser.add_argument("--name", help="your name as it should appear on the page")
+    elif command == "status":
+        parser = _Parser(prog="track-record status",
+                         description="List your applications, or show one's checklist.")
+        parser.add_argument("application", nargs="?", help="application folder or name")
+    elif command == "version":
+        parser = _Parser(prog="track-record version", description=(
+            "Add a version of the résumé or letter and check it. Earlier versions stay."))
+        parser.add_argument("application", help="application folder or name")
+        parser.add_argument("document", choices=("resume", "letter"))
+        parser.add_argument("--from", dest="source", required=True, type=Path,
+                            help="the file holding the new version (.md, .txt or .docx)")
+        parser.add_argument("--change", required=True, help="what changed, in a few words")
+    elif command == "finish":
+        parser = _Parser(prog="track-record finish", description=(
+            "Make the résumé and letter files to send: a Markdown file and a PDF each, "
+            "checked. Run it once the person has approved both documents."))
+        parser.add_argument("application", help="application folder or name")
+        parser.add_argument("--resume-version", help="a résumé version other than the latest")
+        parser.add_argument("--letter-version", help="a letter version other than the latest")
+        parser.add_argument("--resume-pages", type=int, default=2,
+                            help="most pages for the résumé (default 2)")
+        parser.add_argument("--letter-pages", type=int, default=1,
+                            help="most pages for the letter (default 1)")
+    elif command == "take-back":
+        parser = _Parser(prog="track-record take-back", description=(
+            "Bring your own edit of a finished Markdown file back as a new version, and run "
+            "the claim check on it. Nothing in final/ is changed."))
+        parser.add_argument("application", help="application folder or name")
+        parser.add_argument("edited", type=Path, help="the file you edited")
+        parser.add_argument("--document", choices=("resume", "letter"))
+        parser.add_argument("--change", help="what you changed, in a few words")
+    else:
+        parser = _Parser(prog="track-record upgrade", description=(
+            "Show how an earlier record folder would move to the current layout; with --yes, "
+            "do it. Nothing is deleted."))
+        parser.add_argument("--folder", help="your record folder, if not the usual one")
+        parser.add_argument("--yes", action="store_true", help="make the change")
+    return parser
+
+
+def _main_application(command, args, environ):
+    parser = _application_parser(command)
+    try:
+        options = parser.parse_args(args)
+    except SystemExit as exc:
+        return exc.code
+    code = 0
+    try:
+        if command == "start":
+            text = application.start(resume=options.resume, posting=options.posting,
+                                     folder=options.folder, company=options.company,
+                                     role=options.role, url=options.url, name=options.name,
+                                     environ=environ)
+        elif command == "status":
+            text = application.status(options.application, environ)
+        elif command == "version":
+            text = application.add_version(options.application, options.document,
+                                           options.source, options.change, environ)
+        elif command == "finish":
+            code, text = application.finish(
+                options.application,
+                versions={"resume": options.resume_version, "letter": options.letter_version},
+                max_pages={"resume": options.resume_pages, "letter": options.letter_pages},
+                environ=environ)
+        elif command == "take-back":
+            text = application.take_back(options.application, options.edited, options.document,
+                                         options.change, environ)
+        else:
+            code, text = application.upgrade(options.folder, options.yes, environ)
+    except (application.ApplicationError, storage.StorageError, tables.TableError,
+            claims.ListError, build.BuildError, config.ConfigError) as exc:
+        message = exc.line() if isinstance(exc, config.ConfigError) else str(exc)
+        _err("Stopped: %s\n" % message)
+        return 2
+    except OSError as exc:
+        _err("Stopped: %s%s\n" % (exc.strerror or "a file could not be read or written",
+                                    (": " + exc.filename) if exc.filename else ""))
+        return 2
+    except KeyboardInterrupt:
+        _err("Stopped before finishing. Run the same command again to carry on.\n")
+        return 2
+    _out(text)
+    return code
+
+
 def _parse_gather(args):
     """Parse the command line of ``gather``. Raises _OptionError on any problem."""
     if _asks_for_help(args):
@@ -1906,6 +2023,8 @@ def _main(argv, environ):
         return _main_build(argv[1:], os.environ if environ is None else environ)
     if argv and argv[0] == "setup":
         return _main_setup(argv[1:], os.environ if environ is None else environ)
+    if argv and argv[0] in _APPLICATION_COMMANDS:
+        return _main_application(argv[0], argv[1:], os.environ if environ is None else environ)
     return _main_keywords(argv, os.environ if environ is None else environ)
 
 

@@ -145,6 +145,9 @@ def layout(lines):
             placed = [(0.0, piece) for piece in pieces]
         blocks.append((kind, style, size, leading, before, after, placed))
     for index, (kind, style, size, leading, before, after, placed) in enumerate(blocks):
+        if index and kind not in ("contact", "section") and blocks[index - 1][0] == "contact":
+            # The body starts a little below the contact lines, as a section heading would.
+            before = max(before, 11.0)
         if not first:
             y -= before
         need = leading * len(placed) if kind not in _HEADINGS else leading

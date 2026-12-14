@@ -1158,6 +1158,12 @@ class HelpCases(SetupCase):
                       "page-budget check a PDF's pages and bullet lengths against limits "
                       "change-page write one page of a draft's changes, gaps and choices "
                       "build build and check a PDF from one Markdown source "
+                      "start begin an application from your résumé and a posting "
+                      "status show what is done and what is left for an application "
+                      "version add a version of an application's résumé or letter "
+                      "finish make and check the résumé and letter files to send "
+                      "take-back bring your own edit of a finished file back "
+                      "upgrade move an earlier record folder to the current layout "
                       "setup choose your record folder ", words)
         self.assertEqual(text.count("\n    setup "), 1)
 
