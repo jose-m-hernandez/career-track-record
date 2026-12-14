@@ -354,7 +354,7 @@ class ReviewMethodTest(unittest.TestCase):
         self.assertEqual(table["ab"], ("check", "freeze", "run", "score"))
         self.assertEqual(table["panel"], table["ab"])
         self.assertIn("report", table["keywords"])
-        self.assertEqual(sorted(table["drafts"]), ["check", "extract"])
+        self.assertEqual(sorted(table["drafts"]), ["check", "extract", "journey"])
 
     def test_r3_a_command_the_cli_lacks_is_named(self):
         problems = command_problems(self.text + "\n`<cli> nosuch`\n")
