@@ -123,6 +123,10 @@ def _reader_model_path():
 def _reader_command(options):
     if options.reader == "fake":
         return "fake"
+    if options.reader == "agent":
+        # The person's own agent CLI, started isolated by the example reader: no API key.
+        return shlex.join([str(Path(sys.executable).resolve()), "-I", str(_reader_model_path()),
+                           options.agent])
     return shlex.join([str(Path(sys.executable).resolve()), "-I", str(_reader_model_path()),
                        "openai-api", options.model])
 
@@ -228,7 +232,8 @@ def _prepare(options, emit):
     if alternate is not None:
         ab_files = {"posting.txt": posting, "resume.txt": resume,
                     "alternate.txt": cleaned("alternate résumé", alternate)}
-        rounds.append((ab, ab_files, _ab_plan(reader, fake, "fake" if fake else options.model)))
+        family = "fake" if fake else (options.agent if options.reader == "agent" else options.model)
+        rounds.append((ab, ab_files, _ab_plan(reader, fake, family)))
     return names, rounds, command
 
 
@@ -255,7 +260,8 @@ def _preview(plans, names, command, fake, emit):
         emit(f"{label}: {count} planned reads, {probes} live probes.\n")
     emit(f"Reader command: {command}\n")
     emit(f"Estimated model requests: {total} (one per live read or probe). "
-         "Actual API charges depend on token usage.\n")
+         + ("They count against your agent app's plan.\n" if command.endswith((" claude", " codex"))
+            else "Actual API charges depend on token usage.\n"))
     emit("No reader started. Repeat with --live and a new --out directory to check and run.\n")
 
 
@@ -275,10 +281,48 @@ def _markdown(text):
     return re.sub(r"([\[\]*_`\\])", r"\\\1", html.escape(text))
 
 
+_READ_ROW = re.compile(r"^read (l\d+)/\d+: reader=(\S+) document=(\S+) score=(\d+)")
+_LENS_NAME = re.compile(r"^lens (l\d+): ([^ ]+) \(")
+
+
+def _score_table(path, text):
+    """A table of scores by lens and document. Every row is marked not counted when no
+    reader in the plan passed the blindness check."""
+    plan = panel.parse(str(path))
+    blind = [reader for reader in plan.readers
+             if reader.kind == "live" and not getattr(reader, "not_blind", False)]
+    names, scores = {}, {}
+    for line in text.splitlines():
+        lens = _LENS_NAME.match(line)
+        if lens:
+            names[lens.group(1)] = lens.group(2)
+        row = _READ_ROW.match(line)
+        if row:
+            scores.setdefault((row.group(1), row.group(3)), []).append(int(row.group(4)))
+    if not scores:
+        return []
+    counted = "yes" if blind else "not counted"
+    rows = [(names.get(lens, lens), document,
+             ", ".join(str(score) for score in values), counted)
+            for (lens, document), values in sorted(scores.items())]
+    header = ("Lens", "Document", "Scores", "Counted")
+    widths = [max(len(str(cell)) for cell in column) for column in zip(header, *rows)]
+
+    def line(cells):
+        return "| " + " | ".join(str(c).ljust(w) for c, w in zip(cells, widths)) + " |"
+
+    out = ["", "Scores by lens and document" + ("" if blind else
+           ": not counted, because no reader passed the blindness check") + ".", "",
+           line(header), "| " + " | ".join("-" * w for w in widths) + " |"]
+    return out + [line(row) for row in rows]
+
+
 def _summary(results, fake):
     lines = ["# Résumé reader test", ""]
     lines.append("Synthetic fake replies exercise the workflow." if fake else
-                 "These verdicts describe the checked reader's replies.")
+                 "These verdicts describe the reader's replies.")
+    lines.append("Model readers are not hiring outcomes: a score says what this reader said "
+                 "under this plan, not whether an employer will reply.")
     doubts = {}
     for module, path, result in results:
         label = path.parent.name
@@ -296,6 +340,8 @@ def _summary(results, fake):
                 lines.append("- " + _markdown(line))
         if result.exit_code:
             lines.append("- The run was incomplete. See the detailed result.")
+        if module is panel and not fake:
+            lines += _score_table(path, result.text)
         for record in _records(module, path):
             if record.status != "valid" or record.reply.prior_flag:
                 continue
@@ -316,8 +362,9 @@ def run(options, environ, emit, disclose):
     fake = options.reader == "fake"
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", options.model):
         raise TryError("--model must be a model ID made of letters, digits, periods, underscores or hyphens")
-    if options.live and not fake and not environ.get("OPENAI_API_KEY", "").strip():
-        raise TryError("the model reader needs OPENAI_API_KEY in the environment")
+    if options.live and options.reader == "model" and not environ.get("OPENAI_API_KEY", "").strip():
+        raise TryError("the model reader needs OPENAI_API_KEY in the environment; "
+                       "use --reader agent to read with your own agent app instead")
     if options.lenses and not options.lens_author:
         raise TryError("--lenses needs --lens-author-edited-version yes or no")
     if options.lens_author and not options.lenses:
@@ -350,13 +397,23 @@ def run(options, environ, emit, disclose):
             result = module.check(str(check_path), names, control, not fake, report, disclose,
                                   require_unknown=True)
             harness.write_new(str(folder), str(folder / "CHECK.txt"), "".join(check_lines))
-            if result.exit_code:
+            not_blind = False
+            if (result.exit_code == 1 and result.ran and not fake
+                    and "finding: name" not in "".join(check_lines)):
+                # The reader knew a name or missed the control: keep it marked not-blind and
+                # run anyway, so the person sees its scores, marked not counted.
+                not_blind = True
+                emit(f"{folder.name}: the reader did not pass the blindness check; its scores "
+                     "will be shown and not counted.\n")
+            elif result.exit_code:
                 raise TryError(result.error or f"{folder.name} reader check reported a finding")
             if (any(harness.sha256_file(str(p)) != digest for p, digest in snapshot.items())
                     or (not fake and program !=
                         harness.reader_programs(harness.reader_arguments(reader)))):
                 raise TryError("an input or reader program changed during the check")
-            if check_path != path:
+            if check_path != path and not_blind:
+                harness.write_new(str(folder), str(path), plan)
+            elif check_path != path:
                 checked_plan = plan.replace(f"  reader-1 | {command} | not-blind",
                                             f"  reader-1 | {command}", 1)
                 harness.write_new(str(folder), str(path), checked_plan)

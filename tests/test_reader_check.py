@@ -277,8 +277,10 @@ class ReaderCheckCase(unittest.TestCase):
                 disclosure.assert_not_called()
                 error.assert_called_once_with("cannot run: planned probes exceed the spend ceiling\n")
                 s.change(spend_ceiling="6")
-                self.assertTrue(cli.main(["panel", "check", *args[:-1]]) == 2,
-                                "at-ceiling preview did not exit 2")
+                # A panel check without --live exits 0 when its name scan is clean, and says
+                # the readers were not probed (owner's MVP brief, 2026-12-14).
+                self.assertTrue(cli.main(["panel", "check", *args[:-1]]) == 0,
+                                "at-ceiling preview did not exit 0")
                 start.assert_not_called()
                 disclosure.assert_not_called()
                 self.assertTrue(mock.call(DISCLOSURE + "\n") in output.mock_calls,

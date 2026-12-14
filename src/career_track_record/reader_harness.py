@@ -801,12 +801,34 @@ def verify(plan_path, parse, inputs, prompt_digest, with_prompt, prompt_forms=()
     return plan, problems, recorded, freeze_hash, programs
 
 
+def redirect_hint(path):
+    """A hint when a file that blocks a run is empty or is this run's own output: the shell
+    made it for a redirect, before the run started."""
+    try:
+        info = os.stat(path)
+    except OSError:
+        return ""
+    own = False
+    for stream in (1, 2):
+        try:
+            out = os.fstat(stream)
+        except OSError:
+            continue
+        own = own or (out.st_dev, out.st_ino) == (info.st_dev, info.st_ino)
+    if not own and (info.st_size or not os.path.isfile(path)):
+        return ""
+    return ("; if you saved this run's output there, put it outside the run folder or under "
+            "another name, such as output.txt, delete that file, and run again")
+
+
 def run_folder_problems(folder):
     """One problem for each of the run's files that already exists in the folder."""
     problems = []
     for name in (READS_DIR, KEY_FILE, RUN_LOG):
-        if os.path.exists(os.path.join(folder, name)):
-            problems.append("the run folder already holds a run: %s" % name)
+        path = os.path.join(folder, name)
+        if os.path.exists(path):
+            problems.append("the run folder already holds a run: %s%s"
+                            % (name, redirect_hint(path)))
     return problems
 
 
@@ -1103,7 +1125,8 @@ def _private_check_text(names, control_name):
 
 
 def check(plan_path, names, control_name, live, emit, disclose, parse, scan_inputs,
-          placeholder_files, inputs, freeze_problems, require_unknown=False):
+          placeholder_files, inputs, freeze_problems, require_unknown=False,
+          unprobed_ok=False):
     """Scan plan inputs and optionally probe live readers, without freezing or writing results."""
     if not names:
         return Result(2, False, error="check needs at least one --name")
@@ -1204,7 +1227,9 @@ def check(plan_path, names, control_name, live, emit, disclose, parse, scan_inpu
     if over_ceiling:
         return Result(2, False, error="planned probes exceed the spend ceiling")
     if live_readers and not live:
-        return Result(2, False, error="live readers were not probed (add --live)")
+        if not unprobed_ok:
+            return Result(2, False, error="live readers were not probed (add --live)")
+        emit("readers were not probed: this run scanned names only; add --live to probe them\n")
     return Result(int(bool(findings or with_findings)), True)
 
 

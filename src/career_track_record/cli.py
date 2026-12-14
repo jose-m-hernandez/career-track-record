@@ -612,10 +612,10 @@ Live probes send the supplied names to each reader's provider.
   --live               start the live readers after checking the spend ceiling
   -h, --help           show this summary and exit
 
-exit: 0 no findings, 1 findings, 2 it cannot run or live readers were not probed
+exit: {exit_line}
 """
 
-_AB_HELPS = {"ab": _AB_HELP, "check": _CHECK_HELP.format(command="ab"),
+_AB_HELPS = {"ab": _AB_HELP, "check": _CHECK_HELP.format(command="ab", exit_line="0 no findings, 1 findings, 2 it cannot run or live readers were not probed"),
              "freeze": _AB_FREEZE_HELP, "run": _AB_RUN_HELP, "score": _AB_SCORE_HELP}
 
 _PANEL_HELP = """\
@@ -676,7 +676,7 @@ Report reader program hashes from the freeze without checking the programs.
 exit: 0 it completed, 1 a read failed or the run was cut, 2 it cannot run
 """
 
-_PANEL_HELPS = {"panel": _PANEL_HELP, "check": _CHECK_HELP.format(command="panel"),
+_PANEL_HELPS = {"panel": _PANEL_HELP, "check": _CHECK_HELP.format(command="panel", exit_line="0 no findings (without --live, readers are not probed), 1 findings,\n      2 it cannot run"),
                 "freeze": _PANEL_FREEZE_HELP, "run": _PANEL_RUN_HELP, "score": _PANEL_SCORE_HELP}
 
 _PACKET_HELPS = {"packet": """\
@@ -1500,9 +1500,13 @@ def _main_try(args, environ):
     parser.add_argument("--lenses", type=Path, help="directory with both replacement lens files")
     parser.add_argument("--lens-author-edited-version", dest="lens_author", choices=("yes", "no"),
                         help="whether a replacement lens author edited the version")
-    parser.add_argument("--reader", choices=("model", "fake"), default="model",
-                        help="isolated model reader or synthetic fake replies")
-    parser.add_argument("--model", default="gpt-4.1-mini", help="OpenAI API model ID")
+    parser.add_argument("--reader", choices=("agent", "model", "fake"), default="agent",
+                        help="your own agent app, isolated (no API key; the default), the "
+                             "OpenAI API, or synthetic fake replies")
+    parser.add_argument("--agent", choices=("claude", "codex"), default="claude",
+                        help="which agent app reads, with --reader agent")
+    parser.add_argument("--model", default="gpt-4.1-mini",
+                        help="OpenAI API model ID, with --reader model")
     parser.add_argument("--live", action="store_true", help="check, run and score the readers")
     try:
         options = parser.parse_args(args)
