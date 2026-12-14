@@ -30,18 +30,41 @@ import os
 import stat
 import unicodedata
 
-from career_track_record import barred, claims, quote_check, write_guard
+from career_track_record import barred, claims, quote_check, storage, tables, write_guard
 from career_track_record.barred import printed_path
 
-_LIST_NAME = "claims-list.txt"
-_APPROVALS_NAME = "approvals.tsv"
 _UNREAD = "the list file cannot be read"
 _NOT_A_SOURCE = "source is not a file under sources/"
 _NOT_FOUND = "quote not found"
 _CHANGED = "the proposals, your claims list or a source changed since they were shown; list " \
     "them again"
 _NOTHING_CHANGED = "cannot write the record; nothing was changed"
-_CHECK_FILES = "cannot write the record; check %s and %s" % (_LIST_NAME, _APPROVALS_NAME)
+_CHECK_FILES = "cannot write the record; check %s and %s"
+
+
+def _list_path(folder):
+    """The claims list of the record folder: record/claims.csv in a folder with the storage
+    layout, else claims-list.txt at its top."""
+    return storage.claims_paths(folder)[0]
+
+
+def _approvals_path(folder):
+    return storage.claims_paths(folder)[1]
+
+
+def _is_csv(path):
+    return path.lower().endswith(".csv")
+
+
+def _csv_rows_text(path, header, rows):
+    """CSV rows for appending to the table at ``path``, with the header first when the file
+    is missing or empty."""
+    try:
+        empty = os.path.getsize(path) == 0
+    except OSError:
+        empty = True
+    text = "".join(tables.row_text(row) for row in rows)
+    return (tables.text(header, []) + text) if empty else text
 
 # True where a file can be opened one folder at a time, each step refusing a link. Elsewhere
 # (Windows) it is opened by path and the path is then asked again, which narrows the chance of
@@ -232,7 +255,7 @@ def _list_bytes(folder):
     """The bytes of the claims list in the record folder ``folder``, or None when nothing is
     at its name. It is held to the rule of the other inputs, since its sentences are printed
     and appended to: the name leads to a regular file inside the record folder."""
-    path = os.path.join(folder, _LIST_NAME)
+    path = _list_path(folder)
     try:
         os.lstat(path)
     except FileNotFoundError:
@@ -243,9 +266,15 @@ def _list_bytes(folder):
         resolved = os.path.realpath(path)
         if not write_guard.inside(resolved, folder):
             raise _Refused(_UNREAD)
-        return _read_contained(folder, resolved, folder)
+        data = _read_contained(folder, resolved, folder)
     except (OSError, ValueError):
         raise _Refused(_UNREAD)
+    if _is_csv(path):
+        try:
+            return claims.csv_list_bytes(data)
+        except claims.ListError as error:
+            raise _Refused(str(error))
+    return data
 
 
 def _claims_list(folder):
@@ -410,10 +439,13 @@ def _decide(proposals, folder, shown, yes, no, environ):
     for place, number in enumerate(numbers):
         if number in numbers[:place]:
             raise _Refused("%s is given twice" % number)
-    list_path = os.path.join(folder, _LIST_NAME)
+    list_path = _list_path(folder)
+    approvals_path = _approvals_path(folder)
     today = datetime.date.today().isoformat()
     claim_lines = []
     rows = []
+    claim_cells = []
+    row_cells = []
     out = []
     # The reader refuses a sentence listed twice, so the set holds one item for each entry.
     entry = len(listing.listed)
@@ -429,11 +461,14 @@ def _decide(proposals, folder, shown, yes, no, environ):
             decision = "approved"
             claim_lines.append("approved\t%s\t%s\nquote\t%s\n"
                                % (item.sentence, item.source, item.quote))
+            claim_cells.append(["approved", item.sentence, item.source, item.quote, ""])
         else:
             decision = "refused"
             claim_lines.append("refused\t%s\n" % item.sentence)
+            claim_cells.append(["refused", item.sentence, "", "", ""])
         key = claims.record_key(item.prepared, item.source, item.quote)
         rows.append("%s\t%s\t%s\t%s\n" % (today, decision, key, shown))
+        row_cells.append([today, decision, key, shown])
         entry += 1
         out.append("%s, offered #%d, now entry #%d in your claims list\n"
                    % (decision, number, entry))
@@ -444,8 +479,12 @@ def _decide(proposals, folder, shown, yes, no, environ):
         if _list_bytes(folder) != listing.list_data:
             raise _Refused(_CHANGED)
 
-    _write(folder, [(list_path, "".join(claim_lines)),
-                    (os.path.join(folder, _APPROVALS_NAME), "".join(rows))],
+    if _is_csv(list_path):
+        list_text = _csv_rows_text(list_path, claims.LIST_COLUMNS, claim_cells)
+        record_text = _csv_rows_text(approvals_path, claims.RECORD_COLUMNS, row_cells)
+    else:
+        list_text, record_text = "".join(claim_lines), "".join(rows)
+    _write(folder, [(list_path, list_text), (approvals_path, record_text)],
            environ, list_unchanged)
     return "".join(out)
 
@@ -462,9 +501,14 @@ def _withdraw(folder, number, environ):
         if owner == entry and not is_quote and len(fields) > 2:
             source = fields[2].strip()
     quote = dict((n, text) for n, _status, _source, text in quotes).get(entry, "")
-    row = "%s\twithdrawn\t%s\tnone\n" % (datetime.date.today().isoformat(),
-                                        claims.record_key(prepared, source, quote))
-    _write(folder, [(os.path.join(folder, _APPROVALS_NAME), row)], environ)
+    cells = [datetime.date.today().isoformat(), "withdrawn",
+             claims.record_key(prepared, source, quote), "none"]
+    approvals_path = _approvals_path(folder)
+    if _is_csv(approvals_path):
+        row = _csv_rows_text(approvals_path, claims.RECORD_COLUMNS, [cells])
+    else:
+        row = "\t".join(cells) + "\n"
+    _write(folder, [(approvals_path, row)], environ)
     return ("withdrawn, claims list entry #%d: %s\n"
             "still in your claims list; claims fails it only with --require-approval-record\n"
             % (entry, printed_path(sentences[entry])))
@@ -499,7 +543,7 @@ def _write(folder, targets, environ, check=None):
                 line = line[len(start):]
         raise _Refused(line)
     # Appending to one file twice would damage it, and restoring it would damage it further.
-    if _one_file(os.path.join(folder, _LIST_NAME), os.path.join(folder, _APPROVALS_NAME)):
+    if _one_file(_list_path(folder), _approvals_path(folder)):
         raise _Refused(_NOTHING_CHANGED)
     before = []
     try:
@@ -513,7 +557,8 @@ def _write(folder, targets, environ, check=None):
             before.append((path, size))
             _append(path, data)
     except OSError:
-        raise _Refused(_NOTHING_CHANGED if _restore(before) else _CHECK_FILES)
+        raise _Refused(_NOTHING_CHANGED if _restore(before) else _CHECK_FILES % (
+            os.path.basename(_list_path(folder)), os.path.basename(_approvals_path(folder))))
 
 
 def _size(path):

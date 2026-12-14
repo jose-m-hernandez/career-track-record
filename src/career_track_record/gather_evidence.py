@@ -1,7 +1,8 @@
 """Checks of three tables you keep: ``track-record gather evidence DECLARATION``.
 
 The behaviour is stated in docs/guides/gather.md. In short: one declaration names three
-tab-separated tables (jobs, sources and facts) and the grades you allow, highest first. The
+tables (jobs, sources and facts), CSV or tab-separated by their extension, and the grades you
+allow, highest first. The
 command checks that the tables point at each other, and that each fact is confirmed and graded,
 and prints one FAIL line per finding, by file and line. It never reads a source, never prints a
 cell, and writes nothing. A clean run says the tables hold together; it does not say a fact is
@@ -13,6 +14,7 @@ import os
 import re
 
 from career_track_record import barred, gather_inventory, reader_harness, record_check
+from career_track_record import tables as table_files
 
 _SCALAR_KEYS = ("label", "sources", "facts", "jobs")
 _LIST_KEYS = ("grades",)
@@ -123,7 +125,7 @@ def _run(declaration):
     base = os.path.dirname(declaration)
     tables = {}
     for name, columns in _TABLES:
-        table = record_check.load_table(os.path.join(base, decl.paths[name]), "tsv")
+        table = table_files.load(os.path.join(base, decl.paths[name]))
         if table.reason is not None:
             return dead("the %s table cannot be used: %s" % (name, table.reason))
         for column in columns:
@@ -154,9 +156,10 @@ def _run(declaration):
                     ("path", "kind", "source-date"))
         if cell["kind"] != _TESTIMONY and cell["path"] == "":
             findings.append(("sources", number, "path is empty, and kind is not testimony"))
-        if not _date_fits(cell["source-date"]):
-            findings.append(("sources", number,
-                             "source-date is empty or not YYYY, YYYY-MM or YYYY-MM-DD"))
+        # "unknown" says plainly that nothing supports even a year (gather.md).
+        if cell["source-date"] != "unknown" and not _date_fits(cell["source-date"]):
+            findings.append(("sources", number, "source-date is empty or not YYYY, YYYY-MM, "
+                             "YYYY-MM-DD or unknown"))
 
     confirmed = 0
     for number, fields in facts.whole:

@@ -121,7 +121,63 @@ def _read_list_and_sources(path):
             data = handle.read()
     except (OSError, ValueError, TypeError):
         raise ListError("the list file cannot be read")
+    if str(path).lower().endswith(".csv"):
+        data = csv_list_bytes(data)
     return _parse_list(data)
+
+
+LIST_COLUMNS = ("status", "sentence", "source", "quote", "note")
+RECORD_COLUMNS = ("date", "decision", "key", "shown")
+
+
+def _csv_cells(data, columns, what):
+    """The rows of a CSV table as dicts of ``columns``, the guard taken off; ListError when
+    the header lacks a column or a cell holds a tab or a line break."""
+    from career_track_record import record_check, tables
+    table = record_check.parse_table(data, "csv")
+    if table.reason is not None:
+        raise ListError("%s cannot be read: %s" % (what, table.reason))
+    header = [tables.unguard(cell).strip() for cell in table.header]
+    for column in columns[:2]:
+        if column not in header:
+            raise ListError("%s has no %s column" % (what, column))
+    rows = []
+    for number, fields in table.rows:
+        if len(fields) != len(header):
+            raise ListError("%s line %d has %d cells where the header has %d"
+                            % (what, number, len(fields), len(header)))
+        cells = dict(zip(header, [tables.unguard(cell) for cell in fields]))
+        for column in columns:
+            value = cells.get(column, "")
+            if "\t" in value or "\n" in value or "\r" in value:
+                raise ListError("%s line %d: a %s cell holds a tab or a line break"
+                                % (what, number, column))
+        rows.append(dict((column, cells.get(column, "")) for column in columns))
+    return rows
+
+
+def csv_list_bytes(data):
+    """The claims list in its tab-separated form, made from ``claims.csv`` (columns status,
+    sentence, source, quote, note), so that every reader of the list reads one form. Entry
+    numbers are the table's rows in order.
+
+    Known limit: a list line number reported for a CSV list counts the lines of that form, not
+    the CSV file's lines."""
+    out = []
+    for row in _csv_cells(data, LIST_COLUMNS, "claims.csv"):
+        fields = [row["status"], row["sentence"], row["source"]]
+        if row["note"] != "":
+            fields.append(row["note"])
+        out.append("\t".join(fields))
+        if row["quote"] != "":
+            out.append("quote\t" + row["quote"])
+    return "".join(line + "\n" for line in out).encode("utf-8")
+
+
+def record_path(list_path):
+    """The approval record beside a list: approvals.csv beside a CSV list, else approvals.tsv."""
+    name = "approvals.csv" if str(list_path).lower().endswith(".csv") else _RECORD_NAME
+    return os.path.join(os.path.dirname(str(list_path)), name)
 
 
 def _parse_list(data):
@@ -222,17 +278,24 @@ def _read_record(path):
     except FileNotFoundError:
         return []
     except (OSError, ValueError):
-        raise ListError(_NO_RECORD)
+        raise ListError("cannot read " + os.path.basename(str(path)))
     try:
         if not stat.S_ISREG(os.stat(path).st_mode):
-            raise ListError(_NO_RECORD)
+            raise ListError("cannot read " + os.path.basename(str(path)))
         with open(path, "rb") as handle:
             text = handle.read().decode("utf-8")
     except (OSError, ValueError):
-        raise ListError(_NO_RECORD)
-    lines = _LINE_BREAK.split(text)
-    if lines[-1] == "":
-        lines.pop()
+        raise ListError("cannot read " + os.path.basename(str(path)))
+    if str(path).lower().endswith(".csv"):
+        try:
+            found = _csv_cells(text.encode("utf-8"), RECORD_COLUMNS, "approvals.csv")
+        except ListError:
+            raise ListError("cannot read approvals.csv")
+        lines = ["\t".join(row[column] for column in RECORD_COLUMNS) for row in found]
+    else:
+        lines = _LINE_BREAK.split(text)
+        if lines[-1] == "":
+            lines.pop()
     rows = []
     for line in lines:
         fields = line.split("\t")
@@ -240,7 +303,7 @@ def _read_record(path):
         # skipped in silence and an approval before it would still pass. It refuses the run as a
         # damaged row does. fullmatch, not $, so that a trailing line feed is not allowed either.
         if len(fields) != 4 or fields[1] not in _DECISIONS or not _KEY.fullmatch(fields[2]):
-            raise ListError(_NO_RECORD)
+            raise ListError("cannot read " + os.path.basename(str(path)))
         rows.append((fields[1], fields[2]))
     return rows
 
@@ -252,7 +315,7 @@ def _unrecorded(list_path, entries, quotes, sources):
     decides nothing: only a withdrawal undoes an approval (claims.md, R5.4). A line names the
     entry by number only."""
     latest = {}
-    for decision, key in _read_record(os.path.join(os.path.dirname(list_path), _RECORD_NAME)):
+    for decision, key in _read_record(record_path(list_path)):
         if decision != "refused":
             latest[key] = decision
     quoted = dict((number, quote) for number, _status, _source, quote in quotes)

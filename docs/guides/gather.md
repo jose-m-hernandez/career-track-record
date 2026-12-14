@@ -203,7 +203,7 @@ Then name each copy in the sources table of [`gather evidence`](#gather-evidence
 
 ### The tables
 
-Each table is tab-separated, with a header line. Extra columns are allowed and ignored. A row must have as many fields as the header.
+Each table is CSV (a name ending `.csv`) or tab-separated (a name ending `.tsv`), with a header line. A CSV cell that `track-record` wrote with an apostrophe in front, so that a spreadsheet would not run it as a formula, is read without it. Extra columns are allowed and ignored. A row must have as many fields as the header.
 
 | Table | Columns the check reads |
 | --- | --- |
@@ -216,7 +216,7 @@ Each table is tab-separated, with a header line. Extra columns are allowed and i
 - `cites` holds source ids split at commas. `grade` is one of the grades your declaration lists.
 - `fact-date` is when the thing happened. `recorded-date` is when you wrote the row into the facts table.
 - A date is `YYYY`, `YYYY-MM` or `YYYY-MM-DD`.
-- Every source needs a `source-date`, and an empty one is a finding. It is when the source itself was written, signed or recorded, not when the things in it happened. A year the text mentions is only the earliest it could have been written. For a source that carries no date, such as an undated letter, give only as much of a date as the evidence about its writing supports, and say in an extra column how you got it and that it is inferred. If nothing supports even a year, leave `source-date` empty, tell the person and report the finding; do not make a date up.
+- Every source needs a `source-date`, and an empty one is a finding. It is when the source itself was written, signed or recorded, not when the things in it happened. A year the text mentions is only the earliest it could have been written. For a source that carries no date, such as an undated letter, give only as much of a date as the evidence about its writing supports, and say in an extra column how you got it and that it is inferred. If nothing supports even a year, write `unknown` in `source-date` and tell the person; do not make a date up. An empty `source-date` is a finding.
 
 ### The declaration
 
