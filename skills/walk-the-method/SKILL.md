@@ -9,7 +9,7 @@ You are the person's AI app. This file is the one entry point you follow from st
 
 The walk ends at stage 6 with the person's decision on the final résumé and cover letter. The person sends the application.
 
-Install first: the commands below are `track-record`, which the install steps in [the README](../../README.md#install) set up in a virtual environment (`python3 -m venv .venv`, then `.venv/bin/python -m pip install .`, then `. .venv/bin/activate`).
+Install first: [the README](../../README.md#install) says how. Nothing needs installing beyond Python 3.9 or later: the commands below are `track-record`, which you run as `./track-record` from the repository folder (`track-record.cmd` on Windows, or `python3 track-record`).
 
 ## Three rules for every step
 

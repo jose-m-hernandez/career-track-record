@@ -17,7 +17,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | LICENSE | not recorded | not recorded | not recorded |
 | LICENSE-COMMERCIAL.md | not recorded | not recorded | not recorded |
 | METHOD.md | claude-code, codex | claude-fable-5-1, claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-13 |
-| README.md | claude-code, codex | claude-fable-5-1, claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-13 |
+| README.md | claude-code, codex | claude-fable-5-1, claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-14 |
 | SECURITY.md | not recorded | not recorded | not recorded |
 | SUPPORT.md | claude-code | claude-sonnet-5-5 | 2026-11-20 |
 | ci/__init__.py | not recorded | not recorded | not recorded |
@@ -139,7 +139,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | src/career_track_record/chrome_print.py | codex | gpt-6 | 2026-12-13 |
 | src/career_track_record/claims.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-13 |
 | src/career_track_record/cli.py | claude-code, codex | claude-fable-5-1, claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-14 |
-| src/career_track_record/config.py | claude-code | claude-sonnet-5-5 | 2026-11-18 |
+| src/career_track_record/config.py | claude-code | claude-sonnet-5-5 | 2026-12-14 |
 | src/career_track_record/data/font-widths.json | not recorded | not recorded | not recorded |
 | src/career_track_record/data/section-names.txt | claude-code | claude-sonnet-5-5 | 2026-11-19 |
 | src/career_track_record/data/tone-default.json | not recorded | not recorded | not recorded |
@@ -437,3 +437,5 @@ This ledger lists every file in the repository once, with the harness and model 
 | tests/test_wrapped_compounds.py | claude-code | claude-sonnet-5-5 | 2026-11-19 |
 | tests/test_wrapped_compounds_pdf.py | claude-code | claude-sonnet-5-5 | 2026-11-19 |
 | tests/test_write_recheck.py | claude-code | claude-sonnet-5-5 | 2026-11-18 |
+| track-record | not recorded | not recorded | not recorded |
+| track-record.cmd | not recorded | not recorded | not recorded |

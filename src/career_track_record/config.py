@@ -188,7 +188,8 @@ def write_config(folder, environ=None):
         os.makedirs(directory, exist_ok=True)
         descriptor, temp = tempfile.mkstemp(dir=directory, prefix=".config-", suffix=".tmp")
         try:
-            os.fchmod(descriptor, 0o600)
+            if hasattr(os, "fchmod"):  # Windows before Python 3.13 has no fchmod
+                os.fchmod(descriptor, 0o600)
             view = memoryview(_encoded(folder))
             while len(view):
                 view = view[os.write(descriptor, view):]

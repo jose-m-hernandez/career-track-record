@@ -8,6 +8,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `./track-record` (and `track-record.cmd` on Windows) runs the tool from the downloaded folder with Python alone: no install, no virtual environment to switch on in each terminal. The README's Install section now gives that route first; the virtual environment is kept for developers.
+
 - `track-record try` prepares redacted résumé tests against a saved posting, checks its shipped model reader before live reads, and summarizes panel and optional A/B results.
 
 - `track-record build` prints a résumé or cover letter from one Markdown file using local Chrome or Chromium, checks the resulting PDF, and keeps printable HTML if the browser fails.
