@@ -1567,10 +1567,14 @@ def _replicate_lines(label, clauses, recs, first_recs):
 SIDE_TEXT = {"two": "two-sided", "greater": "one-sided greater", "less": "one-sided less"}
 
 
-def _evidence_line(label, clause, rule, recs, sidedness):
-    """The evidence line of one clause: its count, its interval, and its p against a share."""
+def _evidence_line(label, clause, rule, recs, sidedness, none_blind=False):
+    """The evidence line of one clause: its count, its interval, and its p against a share.
+    ``none_blind`` says that every planned reader is marked not-blind."""
     n = len(recs)
     k = len([x for x in recs if clause.holds_for(x.reply)])
+    if none_blind and n == 0:
+        return ("%s evidence: %s: no counted reads (all readers marked not-blind); "
+                "interval not computed" % (label, clause.test()))
     head = "%s evidence: %s: %d of %d counted reads; " % (label, clause.test(), k, n)
     if n == 0:
         return head + "interval not computed"
@@ -1811,6 +1815,26 @@ def judge(plan, rule, states, counted):
     return Outcome(verdict, reasons, recs, counts, m, possible)
 
 
+def _not_counted_table(plan, reads, records):
+    """The scores of a run in which every planned reader is marked not-blind: for each lens
+    and each document it was scheduled to read, the mean, lowest and highest score of this
+    run's valid reads. No verdict, gate or score line counts them."""
+    rows = [("Lens", "Document", "Mean", "Lowest", "Highest")]
+    for lens in plan.lenses:
+        for document in DOCUMENTS:
+            if not any(r.arm == lens.arm and r.document == document for r in reads):
+                continue
+            scores = [x.reply.score for x in records if x.read.arm == lens.arm
+                      and x.read.document == document and x.status == "valid"]
+            found = ((_mean(sum(scores), len(scores)), str(min(scores)), str(max(scores)))
+                     if scores else ("no valid scores", "-", "-"))
+            rows.append((_show(lens.name), document) + found)
+    widths = [max(len(cell) for cell in column) for column in zip(*rows)]
+    rows.insert(1, tuple("-" * width for width in widths))
+    return ["Not counted"] + ["| %s |" % " | ".join(c.ljust(w) for c, w in zip(row, widths))
+                              for row in rows]
+
+
 def _score_and_write(plan_path, plan, recorded, freeze_hash, programs):
     with harness.unlimited_int_digits():
         return _score_and_write_unlimited(plan_path, plan, recorded, freeze_hash, programs)
@@ -1982,6 +2006,7 @@ def _score_and_write_unlimited(plan_path, plan, recorded, freeze_hash, programs)
     # rule, anchor gate, score, flag count and missing-read count; _valid and _planned
     # return blind readers' reads unless a caller names the readers it wants.
     not_blind = set(r.name for r in plan.readers if r.not_blind)
+    none_blind = all(r.not_blind for r in plan.readers)
     first_blind = None
     first_counted = None
     if plan.replicate_of is not None:
@@ -2193,6 +2218,8 @@ def _score_and_write_unlimited(plan_path, plan, recorded, freeze_hash, programs)
                           failed, not_run))
     if not [x for x in records if x.status == "valid"]:
         out.append("DEAD: 0 of %d planned reads are valid" % len(reads))
+    if none_blind:
+        out.extend(_not_counted_table(plan, reads, records))
 
     # rules
     for index, rule in enumerate(rules):
@@ -2218,7 +2245,7 @@ def _score_and_write_unlimited(plan_path, plan, recorded, freeze_hash, programs)
             out.append("%s extension: first run %s, pooled %s"
                        % (label, first_verdicts[index], outcome.verdict))
         for kind, clause in rule.clauses:
-            out.append(_evidence_line(label, clause, rule, recs, plan.sidedness))
+            out.append(_evidence_line(label, clause, rule, recs, plan.sidedness, none_blind))
         possible = outcome.possible
         if possible is not None:
             if len(possible) == 1:

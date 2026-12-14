@@ -71,6 +71,23 @@ class TryCase(unittest.TestCase):
                 self.assertEqual((folder / "panel" / "plan.txt").read_text(encoding="utf-8"),
                                  plan)
 
+    def test_score_table_counts_only_the_lenses_the_gate_counted(self):
+        author = {"strong": "unknown", "weak": "unknown"}
+        with tempfile.TemporaryDirectory() as tmp:
+            plan = Path(tmp) / "plan.txt"
+            plan.write_text(try_cmd._panel_plan("cat", False, author, "no"), encoding="utf-8")
+            table = try_cmd._score_table(plan, (
+                "lens l1: recruiter (recruiter.lens.txt, sha256 0)\n"
+                "lens l2: hiring-manager (hiring-manager.lens.txt, sha256 0)\n"
+                "read l1/1: reader=reader-1 document=strong score=8 flagged=none flags=none\n"
+                "read l2/1: reader=reader-1 document=strong score=4 flagged=none flags=none\n"
+                "lens l1: counted\n"
+                "lens l2: not counted (the anchor gate failed on l2)\n"
+            ))
+        rows = [[cell.strip() for cell in line.split("|")[1:-1]] for line in table[-2:]]
+        self.assertEqual(rows, [["recruiter", "strong", "8", "yes"],
+                                ["hiring-manager", "strong", "4", "no"]])
+
     def test_fake_run_scores_both_plans_and_deduplicates_doubts(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp) / "run"

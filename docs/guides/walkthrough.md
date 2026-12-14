@@ -152,11 +152,12 @@ cp "$CLONE/examples/keywords/postings/support-lead.txt" record/postings/
 The app judges what the available material says about the employer. Here the posting describes the support team and priorities. Jordan supplies no other material about the employer, so recent changes are unknown. Jordan says they know no one there and decline a contact search. The app saves the notes privately:
 
 ```sh
+mkdir -p record/applications/support-lead
 printf '%s\n' 'Posting: postings/support-lead.txt' \
   'The support team runs a daily queue, writes help material and reports monthly on response times (saved posting, captured 2026-01-15).' \
-  'Recent changes unknown in the material reviewed.' > record/employer-research.md
+  'Recent changes unknown in the material reviewed.' > record/applications/support-lead/research.md
 printf '%s\n' 'Posting: postings/support-lead.txt' \
-  'Jordan knows no one to ask and declined a search.' > record/connections.md
+  'Jordan knows no one to ask and declined a search.' > record/applications/support-lead/connections.md
 ```
 
 Make a requirement map with one line for each thing it asks for, with the best approved sentence that answers it, or `open` ([tailoring](tailoring.md)).

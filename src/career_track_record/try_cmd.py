@@ -22,11 +22,15 @@ RUBRIC = (
 )
 ANCHORS = {
     "strong": (
-        "Volunteer Coordinator, Windmere Seed Library\n"
-        "- Scheduled 32 volunteers across six weekly shifts and filled all but one shift "
-        "over a three-month pilot.\n"
-        "- Built an orientation checklist and trained 14 new hosts to use it.\n"
-        "- Tracked attendance and sent a monthly report to the program lead.\n"
+        "Customer Support Specialist, Pellmoor Kettle Company, remote, three years\n"
+        "- Answered about 60 customer questions a day on the help desk and brought the usual "
+        "first reply from a day down to under four hours.\n"
+        "- Rewrote 40 reply templates, reviewed them every month and cut repeat contacts by "
+        "18 percent.\n"
+        "- Sent a weekly report on ticket volume, reply time and the most common problems to "
+        "the operations lead, who used it to plan staffing.\n"
+        "- Ran the booking and ticketing system, set up its queues and tags and trained six "
+        "new agents to use it.\n"
     ),
     "weak": (
         "Weekend hobbyist\n"
@@ -34,6 +38,8 @@ ANCHORS = {
         "- Interested in opportunities to help out wherever needed.\n"
     ),
 }
+# Who wrote each built-in anchor, as the plan records it.
+ANCHOR_AUTHORS = {"strong": "model claude-sonnet-5-5", "weak": "model gpt-6"}
 _CONTACT_LINE = re.compile(
     r"^\s*(?:[#>*•-]+\s*)?(?:contact(?:\s+(?:info(?:rmation)?|details))?"
     r"|e-?mail|phone|mobile|cell|tel(?:ephone)?|address|location|website|portfolio|linkedin|github)"
@@ -212,11 +218,11 @@ def _prepare(options, emit):
         path = getattr(options, kind + "_anchor")
         anchor = _text(path) if path else default
         if letter and not path:
-            note = ("I would bring that scheduling and training experience to the volunteer program."
+            note = ("I would bring that help desk and ticket reporting experience to your team."
                     if kind == "strong" else "I am looking for an opportunity and hope to hear back.")
             anchor = f"RÉSUMÉ\n\n{anchor}\nCOVER LETTER\n\n{note}\n"
         panel_files[f"anchor-{kind}.txt"] = cleaned(f"{kind} anchor", anchor)
-        author[kind] = "unknown" if path else "model gpt-6"
+        author[kind] = "unknown" if path else ANCHOR_AUTHORS[kind]
     for lens, role in LENSES.items():
         filename = lens + ".lens.txt"
         text = _text(options.lenses / filename) if options.lenses else f"{role}\n{RUBRIC}"
@@ -283,16 +289,28 @@ def _markdown(text):
 
 _READ_ROW = re.compile(r"^read (l\d+)/\d+: reader=(\S+) document=(\S+) score=(\d+)")
 _LENS_NAME = re.compile(r"^lens (l\d+): ([^ ]+) \(")
+_LENS_COUNTED = re.compile(r"^lens (l\d+): counted$")
 
 
 def _score_table(path, text):
-    """A table of scores by lens and document. Every row is marked not counted when no
-    reader in the plan passed the blindness check."""
+    """A table of scores by lens and document. When no reader in the plan passed the
+    blindness check, it is the not-counted table of the panel result."""
     plan = panel.parse(str(path))
-    blind = [reader for reader in plan.readers
-             if reader.kind == "live" and not getattr(reader, "not_blind", False)]
-    names, scores = {}, {}
+    if all(reader.not_blind for reader in plan.readers):
+        lines = text.splitlines()
+        start = lines.index("Not counted") + 1
+        table = []
+        for line in lines[start:]:
+            if not line.startswith("| "):
+                break
+            table.append(line)
+        return ["", "Scores by lens and document: not counted, because no reader passed the "
+                    "blindness check.", ""] + table
+    names, scores, counted = {}, {}, set()
     for line in text.splitlines():
+        gate = _LENS_COUNTED.match(line)
+        if gate:
+            counted.add(gate.group(1))
         lens = _LENS_NAME.match(line)
         if lens:
             names[lens.group(1)] = lens.group(2)
@@ -301,9 +319,8 @@ def _score_table(path, text):
             scores.setdefault((row.group(1), row.group(3)), []).append(int(row.group(4)))
     if not scores:
         return []
-    counted = "yes" if blind else "not counted"
     rows = [(names.get(lens, lens), document,
-             ", ".join(str(score) for score in values), counted)
+             ", ".join(str(score) for score in values), "yes" if lens in counted else "no")
             for (lens, document), values in sorted(scores.items())]
     header = ("Lens", "Document", "Scores", "Counted")
     widths = [max(len(str(cell)) for cell in column) for column in zip(header, *rows)]
@@ -311,8 +328,7 @@ def _score_table(path, text):
     def line(cells):
         return "| " + " | ".join(str(c).ljust(w) for c, w in zip(cells, widths)) + " |"
 
-    out = ["", "Scores by lens and document" + ("" if blind else
-           ": not counted, because no reader passed the blindness check") + ".", "",
+    out = ["", "Scores by lens and document.", "",
            line(header), "| " + " | ".join("-" * w for w in widths) + " |"]
     return out + [line(row) for row in rows]
 
