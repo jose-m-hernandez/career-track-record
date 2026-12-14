@@ -540,3 +540,14 @@ It exits `0`: the only reader is the fake one.
 ### Owed before a build
 
 As in reader-ab.md, with panel tests for the scan of lens files and both anchors.
+
+## Not-counted scores table (draft, not signed)
+
+The maintainer has not signed this section. It adds to revision 4 and edits none of its text.
+
+It applies when every reader in the plan is marked `not-blind`, in `run` and `score`. A plan with at least one blind reader prints what it printed before.
+
+1. Each clause's evidence line is `rule <rule> evidence: <test>: no counted reads (all readers marked not-blind); interval not computed`, with or without a `null-share`.
+2. After the `missing` lines and any `DEAD` line, and before the rules, the result prints the line `Not counted` and a table with the columns `Lens`, `Document`, `Mean`, `Lowest` and `Highest`: one row for each lens and each document it was scheduled to read, over this run's valid reads. A row with no valid read says `no valid scores` under `Mean` and `-` in the other two.
+3. No verdict, gate, `DEAD` line or exit status changes. The table's scores are counted by none of them.
+4. In `try`, `SUMMARY.md` shows this table's rows once, as its table of scores by lens and document.

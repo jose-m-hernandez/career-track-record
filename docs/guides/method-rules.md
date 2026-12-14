@@ -80,6 +80,7 @@ Example cut order: "1. the 2016 internship line; 2. the second tools line; 3. th
 - A rewrite never says more than its source.
 - Every rewrite, including one a reviewer or reader suggests, goes back through the claim check (`approve`, then `version`, which runs the claim check).
 - The person approves each new sentence, then the whole document.
+- **To test: keep off the page** internal tool names, a family member's name, health details, and other applications still in progress.
 
 Example. Source: "Helped move the stock counts from paper to a shared sheet." Wordings: "Helped move weekly stock counts from paper to a shared spreadsheet." / "Helped replace paper stock counts with a shared spreadsheet." Not offered: "Led the digital transformation of inventory", which says more than the source.
 

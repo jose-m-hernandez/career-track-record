@@ -6,6 +6,20 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-14
+
+### Changed
+
+- The pull request template now asks what a change does for the user, what to disclose, verify and test, and what is not done.
+- When every reader in a panel plan is marked `not-blind`, `panel run` and `panel score` add a table marked `Not counted` (mean, lowest and highest score by lens and document), and each rule's evidence line says there are no counted reads because all readers are marked not-blind. Verdicts and exit statuses are unchanged. `try`'s `SUMMARY.md` shows the same table in place of its list of single scores.
+- `try`'s built-in strong anchor now describes help desk support work, matching the shipped Support Coordinator posting. The plan records its author as `model claude-sonnet-5-5`. For another posting, supply your own anchors with `--strong-anchor` and `--weak-anchor`.
+- The writing, composition, tailoring and method-rules guides gain drafting habits to test: cut a line whose only true wording is hedged, check tense and numbers again after a rewrite, keep gaps and negative sentences out of a letter, and keep internal tool names and health details off the page. Each is a habit to try, not a measured rule.
+
+### Fixed
+
+- `try`'s score table in `SUMMARY.md` says Counted `no` for a lens the run did not count. When the reader passed the blindness check, it said `yes` on every row, counted or not.
+- The tailoring guide and the walkthrough name `research.md` and `connections.md` in the application folder, where the app, the walking skill and `status` keep them. They named `employer-research.md` and `connections.md` in the record folder.
+
 ## [0.24.0] - 2026-12-14
 
 ### Added
