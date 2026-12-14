@@ -161,9 +161,14 @@ class HelpLines(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(help_of(command), self.base[command])
 
-    def test_drafts_extract_adds_facts_only_help(self):
+    def test_drafts_adds_facts_only_and_journey_help(self):
         changes = (
-            ("--out OUT [--earlier COPY]\n", "--out OUT [--earlier COPY] [--facts-only]\n"),
+            ("--out OUT [--earlier COPY]\n",
+             "--out OUT [--earlier COPY] [--facts-only]\n"
+             "       track-record drafts journey FILE --out PAGE [--earlier COPY]\n"),
+            ("one version.\n",
+             "one version.\njourney writes one page that shows each change and why it was made.\n"),
+            ("the new file extract writes", "the new file extract or journey writes"),
             ("  -h, --help      show",
              "  --facts-only    extract only: leave out headings, the Contact: line and blank "
              "lines\n"

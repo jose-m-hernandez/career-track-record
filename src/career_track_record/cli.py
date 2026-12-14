@@ -7,8 +7,8 @@ import re
 import sys
 
 from career_track_record import (ab, absence, application, approve, barred, build,
-                                 change_page, claims, config, drafts, gather_evidence,
-                                 gather_inventory, gather_mine, keywords, page_budget, packet,
+                                 change_page, claims, config, drafts, drafts_journey,
+                                 gather_evidence, gather_inventory, gather_mine, keywords, page_budget, packet,
                                  panel, parse, reader_harness, ready, posting_file, record_check,
                                  setup_cmd, storage, tables, tone, try_cmd, write_guard,
                                  wrapped_compounds)
@@ -509,11 +509,13 @@ exit: 0 complete, 1 complete but a file was not read or a table has a finding,
 _DRAFTS_HELP = """\
 usage: track-record drafts check FILE [--earlier COPY]
        track-record drafts extract FILE ID --out OUT [--earlier COPY] [--facts-only]
+       track-record drafts journey FILE --out PAGE [--earlier COPY]
 
 Check the file that holds a document's versions, or write out one version.
+journey writes one page that shows each change and why it was made.
 
   --earlier COPY  an earlier copy that must still be the start of FILE
-  --out OUT       the new file extract writes; it must not exist
+  --out OUT       the new file extract or journey writes; it must not exist
   --facts-only    extract only: leave out headings, the Contact: line and blank lines
   -h, --help      show this summary and exit
 
@@ -1686,8 +1688,9 @@ def _main_gather(args, environ):
     return result.exit_code
 
 
-_DRAFTS_VALUE_OPTIONS = {"check": ("--earlier",), "extract": ("--earlier", "--out")}
-_DRAFTS_FLAG_OPTIONS = {"check": (), "extract": ("--facts-only",)}
+_DRAFTS_VALUE_OPTIONS = {"check": ("--earlier",), "extract": ("--earlier", "--out"),
+                         "journey": ("--earlier", "--out")}
+_DRAFTS_FLAG_OPTIONS = {"check": (), "extract": ("--facts-only",), "journey": ()}
 
 
 def _parse_drafts(args):
@@ -1734,8 +1737,10 @@ def _parse_drafts(args):
         given[name] = value
     if not words:
         raise _OptionError("%s needs a FILE" % sub)
-    if len(words) > (1 if sub == "check" else 2):
+    if len(words) > (2 if sub == "extract" else 1):
         raise _OptionError("%s takes one FILE, not several" % sub)
+    if sub == "journey" and "--out" not in given:
+        raise _OptionError("journey needs --out PAGE")
     if sub == "extract":
         if len(words) < 2:
             raise _OptionError("extract needs a version id")
@@ -1769,6 +1774,12 @@ def _main_drafts(args, environ):
         return 0
     if opts["sub"] == "check":
         result = drafts.check(opts["file"], opts["earlier"])
+    elif opts["sub"] == "journey":
+        refused = _write_refused([opts["out"]], environ)
+        if refused is not None:
+            return refused
+        result = drafts_journey.run(opts["file"], opts["out"], opts["earlier"],
+                                    emit=_err_strict)
     else:
         refused = _write_refused([opts["out"]], environ)
         if refused is not None:
