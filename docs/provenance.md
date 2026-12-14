@@ -131,7 +131,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | examples/readers/model_reader.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-13 |
 | pyproject.toml | not recorded | not recorded | not recorded |
 | setup.cfg | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-13 |
-| skills/walk-the-method/SKILL.md | claude-code, codex | claude-haiku-5-5, gpt-6 | 2026-12-14 |
+| skills/walk-the-method/SKILL.md | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, gpt-6 | 2026-12-14 |
 | skills/walk-the-method/example-walk-log.md | codex | gpt-6 | 2026-12-14 |
 | src/career_track_record/__init__.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-14 |
 | src/career_track_record/__main__.py | not recorded | not recorded | not recorded |
