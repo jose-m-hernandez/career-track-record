@@ -384,7 +384,7 @@ It is an entry, as a result and a send entry are: it is added at the end of the 
 
 A why entry is written at the moment the change is made, by whoever makes it. It is never written later from memory: a reason nobody gave is recorded as `source: not stated`, with no `reason` line.
 
-A line that reads `## why` is a header only when the line after it starts with one of the why entry's keys (`version`, `date`, `by`, `source`, `line`, `reason`, `caught-by` or `kind`). Otherwise it is a line of the section it stands in, as it was before this revision, so a file that was checked before reads the same. **Known limit:** a text that holds a `## why` line followed by a line that starts with one of those keys is read as a why entry.
+A line that reads `## why` is a header only when the line after it starts with one of the why entry's keys (`version`, `date`, `by`, `source`, `line`, `reason`, `caught-by` or `kind`). Otherwise it is a line of the section it stands in, as it was before this revision, so a file that was checked before reads the same. **Known limit:** a text that holds a `## why` line followed by a line that starts with one of those keys is read as a why entry. `track-record version` refuses to add a version whose text holds such a pair of lines, as it refuses one that holds a version header, so the file it writes stays readable.
 
 **Section 3.1, the form.** A header line is also `## why`, under the condition above.
 
@@ -450,7 +450,7 @@ The page shows, in order:
 - the first and last versions side by side;
 - a second tab that compares any two versions, older against newer, in the same way. Without scripts the tabs and the second tab are hidden and the rest stays.
 
-A removed line is struck through and marked `−`, an added line is marked `+`, so colour is never the only mark. The page follows the reader's light or dark setting and fits a phone's width.
+A removed line is struck through and marked `−`, an added line is marked `+`, so colour is never the only mark. A bullet is shown as a bullet, without its `-`, `*` or `+`, and a heading without its `#` marks. When a change holds more than one line, or has more than one note, each note shows, in quiet text, the line it is about. The page's title is `Draft journey`, and the draft file's name stands in the quiet line under it. The page follows the reader's light or dark setting and fits a phone's width.
 
 **Section 8, the exit-2 lines.** `journey` is given no `--out` (`journey needs --out PAGE`); more than one FILE is named (`journey takes one FILE, not several`); no FILE is named (`journey needs a FILE`); `PAGE` already exists (`--out names a path that already exists`). The line `drafts needs check or extract` is unchanged.
 

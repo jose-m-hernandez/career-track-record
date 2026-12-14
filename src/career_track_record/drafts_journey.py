@@ -154,14 +154,36 @@ def _e(text):
     return html.escape(text, quote=True)
 
 
+_DASH = re.compile(r"[ \t]*[-*+][ \t]+")
+
+
+def _shown(unit):
+    """The class and inner HTML a unit is shown with: a ``-``, ``*`` or ``+`` bullet as a
+    bullet, with its marker dropped; a heading without its ``#`` marks; anything else as
+    written."""
+    dash = _DASH.match(unit)
+    if dash and _BULLET.match(unit):
+        return "u b", ('<span class="dot" aria-hidden="true">•</span><span class="t">%s</span>'
+                       % _e(unit[dash.end():]))
+    if _HEADING.match(unit):
+        return "u h", _e(unit.lstrip("#").strip(" \t"))
+    return "u", _e(unit)
+
+
 def _unit_html(unit, mark):
+    cls, inner = _shown(unit)
     if mark == "removed":
-        return ('<del class="u rm"><span class="sig" aria-hidden="true">−</span>%s</del>'
-                % _e(unit))
+        return ('<del class="%s rm"><span class="sig" aria-hidden="true">−</span>%s</del>'
+                % (cls, inner))
     if mark == "added":
-        return ('<ins class="u add"><span class="sig" aria-hidden="true">+</span>%s</ins>'
-                % _e(unit))
-    return '<span class="u">%s</span>' % _e(unit)
+        return ('<ins class="%s add"><span class="sig" aria-hidden="true">+</span>%s</ins>'
+                % (cls, inner))
+    return '<span class="%s">%s</span>' % (cls, inner)
+
+
+def _line_html(entry):
+    """The changed line a why entry is about, as the person wrote it, in quiet text."""
+    return '<p class="line quiet">“%s”</p>' % _e(entry.keys["line"][1].strip(" \t"))
 
 
 def _note_html(entry):
@@ -188,7 +210,9 @@ def _note_html(entry):
 def _change_html(removed, added, notes):
     lines = [_unit_html(u, "removed") for u in removed] + [_unit_html(u, "added") for u in added]
     if notes:
-        side = "".join('<div class="why">%s</div>' % _note_html(n) for n in notes)
+        about = len(notes) > 1 or len(removed) + len(added) > 1
+        side = "".join('<div class="why">%s%s</div>' % (_line_html(n) if about else "",
+                                                          _note_html(n)) for n in notes)
     else:
         side = '<div class="why"><p class="reason quiet">Reason not stated</p></div>'
     return ('<li class="change"><div class="diff">%s</div><div class="notes">%s</div></li>'
@@ -223,8 +247,7 @@ def _step_html(step, first):
     if step.loose:
         out.append('<h3>Other why entries for %s</h3>' % _e(version.ident))
         out.append('<div class="card loose">%s</div>' % "".join(
-            '<div class="why"><p class="line">%s</p>%s</div>'
-            % (_e(n.keys["line"][1].strip(" \t")), _note_html(n)) for n in step.loose))
+            '<div class="why">%s%s</div>' % (_line_html(n), _note_html(n)) for n in step.loose))
     for result in step.results:
         note = result.keys.get("note")
         out.append('<p class="quiet">Read %s, run folder %s%s</p>'
@@ -303,6 +326,11 @@ border-top:1px solid var(--border)}
 .diff .u,.text .u{display:block;padding:2px 6px;margin:0 -6px 2px;border-radius:6px;text-decoration:none}
 .text .u{margin-bottom:6px}
 .u.h{font-weight:500}
+.diff .u.b,.text .u.b{display:flex}
+.u.b .sig,.u.b .dot{flex:none}
+.u.b .dot{width:1em}
+.u.b .t{flex:1;min-width:0}
+.why .line{margin-bottom:2px}
 .sig{display:inline-block;width:1.1em;font-weight:500}
 del.u{background:var(--rm-tint);color:var(--rm-ink);text-decoration:line-through;
 text-decoration-thickness:1px}
@@ -357,11 +385,12 @@ from.addEventListener('change',show);to.addEventListener('change',show);show();
 
 def page(name, steps):
     """The whole page, as text."""
-    title = "How %s changed" % name
+    title = "Draft journey"
     body = [
         '<input class="tabradio" type="radio" name="tab" id="tab-journey" checked>',
         '<input class="tabradio" type="radio" name="tab" id="tab-compare">',
         '<h1>%s</h1>' % _e(title),
+        '<p class="quiet">%s</p>' % _e(name),
         '<p class="quiet">%s</p>' % _e(_summary(steps)),
         '<div class="tabs" role="presentation"><label for="tab-journey">Journey</label>'
         '<label for="tab-compare">Compare two versions</label></div>',

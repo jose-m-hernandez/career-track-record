@@ -103,6 +103,21 @@ class Versions(StorageCase):
         self.assertTrue([v[0] for v in storage.versions(path)] == ["v1", "v2"],
                         "the versions are not v1 and v2")
 
+    def test_a_text_that_would_open_a_why_entry_is_refused_and_the_file_kept(self):
+        path = os.path.join(self.dir, "letter.md")
+        storage.add_version(path, "# A\nfirst\n", "first")
+        with open(path, "rb") as handle:
+            before = handle.read()
+        with self.assertRaises(storage.StorageError) as caught:
+            storage.add_version(path, "# A\n## why\nversion: v1\n", "second")
+        self.assertIn("(## why)", str(caught.exception))
+        with open(path, "rb") as handle:
+            self.assertTrue(handle.read() == before, "the file changed")
+        self.assertTrue(storage.add_version(path, "# A\n## why\nbecause it matters\n", "third")
+                        == "v2", "a why line before ordinary text was refused")
+        self.assertTrue([v[0] for v in storage.versions(path)] == ["v1", "v2"],
+                        "the versions are not v1 and v2")
+
     def test_an_interrupted_write_leaves_the_old_file(self):
         path = self.write("keep.csv", "old\n")
         with mock.patch("os.replace", side_effect=OSError("disk full")):

@@ -165,6 +165,14 @@ def _form(section):
     return found
 
 
+def opens_why(lines, index):
+    """True when ``lines[index]`` opens a why entry: it reads ``## why`` and the line after it
+    starts with one of the why entry's keys. The reader and ``storage.add_version`` both use
+    this condition."""
+    return (lines[index] == _WHY_HEADER and index + 1 < len(lines)
+            and _WHY_NEXT.match(lines[index + 1]) is not None)
+
+
 def read_draft(lines):
     """The Draft that a list of lines makes: its sections, each judged by rule 1, and the
     lines that are not blank before the first header."""
@@ -176,8 +184,7 @@ def read_draft(lines):
             word = match.group(1)
             kind = "version" if word.startswith("v") else word
             sections.append(Section(kind, word if kind == "version" else None, number))
-        elif (line == _WHY_HEADER and number < len(lines)
-              and _WHY_NEXT.match(lines[number])):
+        elif opens_why(lines, number - 1):
             sections.append(Section("why", None, number))
         elif sections:
             sections[-1].body.append((number, line))
