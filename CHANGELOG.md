@@ -6,6 +6,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- The drafts file takes a fourth kind of section, `## why`, which records why a line changed: who made the change, where the reason came from, the line, the reason (or `not stated`), and optionally who caught a correction of the app's text and what kind of change it was. `drafts check` checks each why entry under a new rule 10, reports faults by line number only, and adds a count line after its status line when the file has a why entry. A file with no why entry gives the same output as before.
+
 ## [0.25.1] - 2026-12-14
 
 ### Changed

@@ -66,6 +66,22 @@ The check reports a section that breaks the form (a key out of order, an unknown
 
 `--facts-only` writes the same text without its headings, its `Contact:` line and its blank lines, so the claims check can run on the facts with no hand filter. Bullets are always kept. The left-out lines are not checked by the tool: read them by eye before you rely on the file. The file's sha256 is then not the version's sha256.
 
-A check that looked at nothing is DEAD, never OK: the file is empty or holds no version, or the earlier copy is missing, cannot be read, is empty or is the draft file itself. Before it reads your file, the command runs each of its nine rules on built-in invented files with one planted fault each, and stops with `cannot run: self-test failed: rule N` if one does not find exactly its fault. Exit 0 means every rule holds, 1 means a fault that `check` reports or `extract` refuses, and 2 means a DEAD check or that the command could not run, for example because the draft file cannot be read. Spec: [docs/specs/drafts.md](../specs/drafts.md).
+A fourth kind of section, `## why`, records why a line changed. Add one for each changed line at the moment you add the version, never later from memory:
+
+```text
+## why
+version: v3
+date: 2026-01-07
+by: person
+source: person
+line: I designed its data model with two colleagues.
+reason: the model was shared work, not mine alone
+caught-by: person
+kind: overclaim
+```
+
+`by` is `person` or `app`; `source` is `person`, `reader`, `posting`, `check` or `not stated`; `line` is the changed sentence or bullet, or a piece of it, found in that version or, for a removed line, its parent. `reason` is one line, and is left out when the source is `not stated`: a reason nobody gave is recorded as not stated, not guessed. `caught-by` (`person`, `check` or `reader`) marks a correction of the app's text, and `kind` is one of `wrong fact`, `overclaim`, `order`, `voice` or `omission`; both are optional. When the file has a why entry, `check` adds one count line after its status line, such as `why   letter-why.txt: why entries 5, reasons not stated 2, corrections 1`, and reports a value it does not know or a `line` it cannot find, by line number only. Such a finding does not stop `extract`. The invented file `tests/fixtures/drafts/letter-why.txt` shows a letter in three versions with its why entries.
+
+A check that looked at nothing is DEAD, never OK: the file is empty or holds no version, or the earlier copy is missing, cannot be read, is empty or is the draft file itself. Before it reads your file, the command runs each of its ten rules on built-in invented files with one planted fault each, and stops with `cannot run: self-test failed: rule N` if one does not find exactly its fault. Exit 0 means every rule holds, 1 means a fault that `check` reports or `extract` refuses, and 2 means a DEAD check or that the command could not run, for example because the draft file cannot be read. Spec: [docs/specs/drafts.md](../specs/drafts.md).
 
 Known limit: a text that holds a complete, well-formed version header or entry cannot be told from a real one.

@@ -94,6 +94,12 @@ class DraftsCase(base.RecordCase):
     def check(self, *args):
         return self.cli(["drafts", "check"] + list(args))
 
+    def why_work(self):
+        """As work(), with the why example of revision 3 copied in too."""
+        folder = self.work()
+        shutil.copy(os.path.join(FIXTURES, "letter-why.txt"), folder.path("letter-why.txt"))
+        return folder
+
     def extract(self, *args):
         return self.cli(["drafts", "extract"] + list(args))
 
@@ -529,10 +535,10 @@ class SelfTestTest(DraftsCase):
 
     def test_each_planted_case_has_its_rule_number_in_order(self):
         self.assertEqual([rule for rule, _call, _expected in drafts._planted()],
-                         list(range(1, 10)))
+                         list(range(1, 11)))
 
     def test_a_rule_that_finds_nothing_stops_the_run_with_its_number(self):
-        for number in range(1, 10):
+        for number in range(1, 11):
             for command in (["drafts", "check", "letter.txt"],
                             ["drafts", "extract", "letter.txt", "v1", "--out", "o.txt"]):
                 with self.subTest(rule=number, command=command[1]):
@@ -545,7 +551,7 @@ class SelfTestTest(DraftsCase):
                     self.assertFalse(os.path.lexists(folder.path("o.txt")))
 
     def test_a_rule_that_finds_a_fault_that_is_not_planted_stops_the_run(self):
-        for number in range(1, 10):
+        for number in range(1, 11):
             with self.subTest(rule=number):
                 self.work()
                 original = getattr(drafts, "rule_%d" % number)
@@ -607,6 +613,49 @@ class LineTest(DraftsCase):
         draft = drafts.read_draft(drafts.split_lines(
             version("v1", text="one\r\n\r\ntwo  \r\n \t\r\n\r\n")))
         self.assertEqual(drafts.version_bytes(draft.sections[0]), b"one\n\ntwo  \n")
+
+
+WHY_VALUES = ("I am passionate about data.", "a reader called the line filler",
+              "and I designed its data model alone.", "Wrote the team's guide to SQL reviews.",
+              "I designed its data model with two colleagues.",
+              "the model was shared work, not mine alone",
+              "Cut the month-end close from five days to three.",
+              "the posting asks first for faster closes")
+
+
+class WhyTest(DraftsCase):
+    """Revision 3: why entries. Privacy, and files checked before the revision."""
+
+    def test_no_output_holds_a_why_line_or_reason(self):
+        folder = self.why_work()
+        text = text_of("letter-why.txt")
+        bad = (text.replace("source: posting", "source: elsewhere")
+               .replace("line: Cut the month-end", "line: Cut the year-end")
+               + "\n## why\nversion: v3\ndate: 2026-01-08\nby: robot\nsource: not stated\n"
+               "line: A secret piece\nreason: a secret reason\nkind: misc\n")
+        folder.put("bad.txt", bad)
+        runs = [self.check("letter-why.txt"), self.check("bad.txt"),
+                self.extract("bad.txt", "v3", "--out", "v3.txt")]
+        self.assertEqual([code for code, _out, _err in runs], [0, 1, 0])
+        self.assertIn("why   bad.txt: why entries 6, reasons not stated 3, corrections 1\n",
+                      runs[1][1])
+        for code, out, err in runs:
+            for value in WHY_VALUES + ("A secret piece", "a secret reason", "elsewhere",
+                                       "robot", "misc"):
+                self.assertNotIn(value, out + err)
+
+    def test_a_why_line_that_opens_no_entry_stays_text(self):
+        """A text that held a `## why` line before revision 3 is read as it was."""
+        folder = self.work()
+        lines = lines_of(text_of("letter.txt"))
+        lines[7:7] = ["## why", "it reads better"]
+        folder.put("letter.txt", joined(lines))
+        code, out, err = self.check("letter.txt")
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(out, OK_LINE.replace("; earlier copy 259 bytes, file 600 bytes",
+                                              "; " + NO_EARLIER) + "\n")
+        self.extract("letter.txt", "v1", "--out", "v1.txt")
+        self.assertIn("## why\nit reads better\n", base.read(folder.path("v1.txt")))
 
 
 if __name__ == "__main__":
