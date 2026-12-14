@@ -28,7 +28,7 @@ class BuildSourceTest(unittest.TestCase):
         self.assertEqual([line.kind for line in lines],
                          ["name", "contact", "section", "role", "bullet", "paragraph"])
         html = build.render_html(lines)
-        self.assertIn("<li>Organizes tools &amp; supplies.</li>", html)
+        self.assertIn("<li>\u2022 Organizes tools &amp; supplies.</li>", html)
         self.assertNotIn("Contact:", html)
         self.assertLess(html.index("<h3>"), html.index("<li>"))
 
@@ -62,11 +62,11 @@ class BuildOutputTest(unittest.TestCase):
         self.html = self.out.with_suffix(".html")
         self.source = self.out.with_suffix(".md")
         self.source.write_text(SOURCE, encoding="utf-8")
-        self.environ = {"CTR_CONFIG_DIR": folder.name}
+        self.child_env = {"CTR_CONFIG_DIR": folder.name}
 
     def run_build(self, force=False):
         return build.run(source=self.source, out=self.out, max_pages="1", force=force,
-                         environ=self.environ)
+                         environ=self.child_env)
 
     def test_refuses_existing_pdf_or_html_before_starting_chrome(self):
         for path in (self.out, self.html):

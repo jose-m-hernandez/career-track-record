@@ -1149,13 +1149,15 @@ class HelpCases(SetupCase):
         eight = eight.replace(" claims fail on ",
                               " approve approve or refuse proposed claims claims fail on ")
         eight = eight.replace(" record check your ", " packet read a whole packet of documents "
-                              "through named lenses record check your ")
+                              "through named lenses try prepare and test a résumé against a "
+                              "saved posting record check your ")
         self.assertIn(eight + " wrapped-compounds find hyphenated words "
                       "split across two lines in a PDF parse check what a text extractor gets from your résumé PDF "
                       "ready check that each pre-send check is recorded or skipped "
                       "gather count and list the files in folders you name "
                       "page-budget check a PDF's pages and bullet lengths against limits "
                       "change-page write one page of a draft's changes, gaps and choices "
+                      "build build and check a PDF from one Markdown source "
                       "setup choose your record folder ", words)
         self.assertEqual(text.count("\n    setup "), 1)
 

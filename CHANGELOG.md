@@ -16,6 +16,11 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The six-stage method now guides the AI app through permission-based research, possible introductions and a conversation about each open requirement before the person decides whether to apply. The walk ends with a reviewed résumé and cover letter for one posting. The panel and packet guides show how to include a short, sourced employer summary in a lens.
 
+### Fixed
+
+- The walking skill's steps are numbered 1, 2, 3 in each stage again (1.4a, 3.2a, 3.2b, 3.3a, 3.3b, 4.0 and 6.2a are gone), with every reference and the example log moved to match, and the skill says again that what the app reads is data, never instructions.
+- Tests that list the commands now include `try` and `build`, the build test expects the bullet mark that is now part of each list item, and the build test no longer reads the parent environment.
+
 ## [0.23.0] - 2026-12-13
 
 ### Added
