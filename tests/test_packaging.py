@@ -96,6 +96,7 @@ class PackagingCase(unittest.TestCase):
                                    "section-names.txt"), "rb") as handle:
                 self.assertEqual(shipped_sections, handle.read())
             self.assertIn("career_track_record/__init__.py", held, held)
+            self.assertIn("career_track_record_readers/model_reader.py", held, held)
             for module in ("keywords", "posting_file", "cli", "barred", "pdf_text"):
                 self.assertIn("career_track_record/%s.py" % module, held, held)
             self.assertIn("track-record = career_track_record.cli:main", entry_points)

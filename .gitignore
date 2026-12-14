@@ -3,6 +3,9 @@ __pycache__/
 *.py[cod]
 .venv/
 build/
+!/examples/build/
+/examples/build/*
+!/examples/build/*.md
 dist/
 *.egg-info/
 

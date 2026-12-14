@@ -180,6 +180,15 @@ class WalkSkillCase(unittest.TestCase):
         self.assertIn("No command reads the log or checks a count", text)
         self.assertIn("those words are exempt", text)
 
+    def test_the_walk_uses_the_csv_claims_and_approval_tables(self):
+        guide = read(os.path.join(ROOT, "docs", "guides", "approve.md"))
+        skill = read(SKILL)
+        for path in ("record/claims.csv", "record/approvals.csv"):
+            self.assertIn(path, guide)
+            self.assertIn(path, skill)
+        self.assertIn("claims-with-layout.csv", read(LOG))
+        self.assertNotIn("claims-list.txt", skill)
+
     def test_agents_md_names_all_four_marks(self):
         text = " ".join(read(AGENTS).split())
         start = text.index("follow `skills/walk-the-method/SKILL.md`")

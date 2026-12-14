@@ -93,7 +93,7 @@ def _run(draft, list_path, controls, postings, terms, placeholders, out, environ
         return _cannot("keywords: " + _reason(scanned.error))
     try:
         entries, quotes, _unsourced, sentences, sources = claims._read_list_and_sources(list_path)
-        record = _read_record(os.path.join(os.path.dirname(list_path), claims._RECORD_NAME))
+        record = _read_record(claims.record_path(list_path))
     except claims.ListError as exc:
         return _cannot(str(exc))
     with open(draft, "rb") as handle:
@@ -161,6 +161,9 @@ def _read_record(path):
     except (OSError, ValueError):
         raise claims.ListError(claims._NO_RECORD)
     rows = []
+    if path.lower().endswith(".csv"):
+        cells = claims._csv_cells(text.encode("utf-8"), claims.RECORD_COLUMNS, "approvals.csv")
+        return [(row["date"], row["decision"], row["key"]) for row in cells]
     for line in claims._LINE_BREAK.split(text):
         if line == "":
             continue

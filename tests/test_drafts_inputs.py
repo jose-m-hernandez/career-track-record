@@ -356,7 +356,7 @@ class HelpTest(d.DraftsCase):
         spec = base.read(d.SPEC)
         self.assertEqual(base.fenced_after(spec, "The summary is the text below"),
                          cli._DRAFTS_HELP)
-        self.assertEqual(len(cli._DRAFTS_HELP.encode("utf-8")), 480)
+        self.assertEqual(len(cli._DRAFTS_HELP.encode("utf-8")), 581)
         self.assertTrue(cli._DRAFTS_HELP.endswith("\n"))
         self.assertFalse(cli._DRAFTS_HELP.endswith("\n\n"))
 

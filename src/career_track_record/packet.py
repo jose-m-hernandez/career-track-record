@@ -590,7 +590,8 @@ def _run_folder_problems(folder):
     for name in sorted(harness.listdir(folder, folder)):
         if name == RUN_RECORD or (name.startswith(result_prefix) and name.endswith(".txt")
                                   and name[len(result_prefix):-4].isdecimal()):
-            problems.append("the run folder already holds a run: %s" % _show(name))
+            problems.append("the run folder already holds a run: %s%s"
+                            % (_show(name), harness.redirect_hint(os.path.join(folder, name))))
     return problems
 
 

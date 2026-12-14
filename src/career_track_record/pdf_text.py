@@ -5,9 +5,15 @@ This is the only module that starts another program, and it starts exactly one:
 in its layout mode when ``layout=True`` is given, or ``pdftotext FILE - -bbox-layout``
 when ``bbox=True`` is given, which writes each word with its position on the page. With
 captured bytes, FILE is "-" and pdftotext reads standard input. No shell is used.
+
+When pdftotext is not installed, a PDF that this project wrote itself (see ``pdf_write``)
+is read with ``pdf_read`` instead, so the person's own résumé and letter can be checked
+without Poppler. Any other PDF still needs pdftotext.
 """
 
 import subprocess
+
+from career_track_record import pdf_read
 
 
 class PdfTextError(Exception):
@@ -25,9 +31,25 @@ def pdf_text(path, timeout=60, *, errors="replace", layout=False, bbox=False, da
                               stdin=subprocess.DEVNULL if data is None else None, input=data,
                               capture_output=True, timeout=timeout, check=False)
     except FileNotFoundError:
-        raise PdfTextError("not found")
+        own = _own_text(path, data, layout, bbox)
+        if own is None:
+            raise PdfTextError("not found")
+        return own
     except (subprocess.TimeoutExpired, OSError):
         raise PdfTextError("failed")
     if done.returncode != 0:
         raise PdfTextError("failed")
     return done.stdout.decode("utf-8", errors=errors)
+
+
+def _own_text(path, data, layout, bbox):
+    """The text of a PDF this project wrote, read without pdftotext, or None."""
+    try:
+        if data is None:
+            with open(path, "rb") as handle:
+                data = handle.read(50 << 20)
+        if not pdf_read.is_own(data):
+            return None
+        return pdf_read.bbox(data) if bbox else pdf_read.text(data, layout=layout)
+    except (OSError, ValueError, pdf_read.ReadError):
+        return None

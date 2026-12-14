@@ -145,8 +145,12 @@ class Findings(EvidenceCase):
             self.assertOnlyFinding("FAIL  facts.tsv:3: " + DATE_FINDING % "recorded-date",
                                    facts=edit(FACTS, 3, "recorded-date", "2026-12-1"))
         with self.subTest("source-date"):
-            self.assertOnlyFinding("FAIL  sources.tsv:2: " + DATE_FINDING % "source-date",
+            self.assertOnlyFinding("FAIL  sources.tsv:2: source-date is empty or not YYYY, "
+                                   "YYYY-MM, YYYY-MM-DD or unknown",
                                    sources=edit(SOURCES, 2, "source-date", ""))
+        with self.subTest("unknown source-date"):
+            self.tables(sources=edit(SOURCES, 2, "source-date", "unknown"))
+            self.assertEqual(self.fails(self.check()), [])
 
 
 class Dead(EvidenceCase):

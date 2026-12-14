@@ -149,7 +149,9 @@ class Defaults:
         self.folder = folder
 
     def path(self, name):
-        return os.path.join(self.folder, name)
+        # A record folder with the storage layout keeps its tables under record/ as CSV.
+        from career_track_record import storage
+        return storage.resolve(self.folder, name)
 
     def using(self, name):
         """The one standard-error line a command writes for a path it took from the config."""
@@ -188,7 +190,8 @@ def write_config(folder, environ=None):
         os.makedirs(directory, exist_ok=True)
         descriptor, temp = tempfile.mkstemp(dir=directory, prefix=".config-", suffix=".tmp")
         try:
-            os.fchmod(descriptor, 0o600)
+            if hasattr(os, "fchmod"):  # Windows before Python 3.13 has no fchmod
+                os.fchmod(descriptor, 0o600)
             view = memoryview(_encoded(folder))
             while len(view):
                 view = view[os.write(descriptor, view):]

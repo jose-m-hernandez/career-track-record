@@ -4,6 +4,8 @@ Status: accepted.
 Date: 2026-11-14.
 Revision: 1. The signed spec (sha256 e75158e6844427dfc19ffcbb5f6616fafb4b79454f186ef3592c13f01c374426) is reproduced below verbatim. Its owner signed it on 2026-11-14.
 
+Revision 2 (2026-12-14, on the owner's written instruction of 2026-12-13) adds the option `--facts-only` to `extract`. It changes three parts of the signed text below: the usage row of section 3, the help block of section 3.3, and section 7 (with a line in section 8). Those parts now differ from the signed sha256 above, and the owner's signature of the revised text is not recorded here. The begin marker below keeps the revision 1 hash until the owner signs.
+
 ## Signed spec
 
 <!-- signed spec begins: sha256 e75158e6844427dfc19ffcbb5f6616fafb4b79454f186ef3592c13f01c374426 -->
@@ -45,7 +47,7 @@ Out:
 | Form | Meaning |
 |---|---|
 | `<cli> drafts check FILE [--earlier COPY]` | Check the draft file (section 4). `--earlier COPY` names an earlier copy of the file, for rule 8. It is given at most once. |
-| `<cli> drafts extract FILE <id> --out OUT [--earlier COPY]` | Write version `<id>`'s text to the new file `OUT` (section 7). `--earlier COPY` is as for `check`. |
+| `<cli> drafts extract FILE <id> --out OUT [--earlier COPY] [--facts-only]` | Write version `<id>`'s text to the new file `OUT` (section 7). `--earlier COPY` is as for `check`. `--facts-only` writes only the fact lines of the text (section 7). |
 | `-h`, `--help` | Write the fixed summary of section 3.3 to standard output and exit `0`, under the rules of barred.md section 3.0. `<cli> drafts`, `<cli> drafts check` and `<cli> drafts extract` write the same summary. |
 
 ### 3.1 The draft file
@@ -117,12 +119,13 @@ The summary is the text below, byte for byte, ending in one line feed. `track-re
 
 ```text
 usage: track-record drafts check FILE [--earlier COPY]
-       track-record drafts extract FILE ID --out OUT [--earlier COPY]
+       track-record drafts extract FILE ID --out OUT [--earlier COPY] [--facts-only]
 
 Check the file that holds a document's versions, or write out one version.
 
   --earlier COPY  an earlier copy that must still be the start of FILE
   --out OUT       the new file extract writes; it must not exist
+  --facts-only    extract only: leave out headings, the Contact: line and blank lines
   -h, --help      show this summary and exit
 
 exit: 0 OK, 1 a fault that check reports or extract refuses,
@@ -188,11 +191,14 @@ Before the draft file is read, each rule runs on a built-in invented file with o
 
 Otherwise it writes version `<id>`'s bytes (section 3.2), exactly, to `OUT`, writes nothing to standard output, and exits `0`. `OUT` must not exist: the tool refuses to write over a path, and never deletes one it did not create.
 
+`--facts-only` (revision 2) is the one case that writes other bytes. It writes the same lines as the version's bytes, in the same order, except these, which it leaves out: a blank line; a line that is a Markdown heading (one to six `#` then a space, or `#` alone); and a line whose text starts with `Contact:` after any spaces or tabs. Every other line stays, bullets included, so a factual bullet is never left out. Each line kept ends in one line feed, and the blank lines at the end are dropped as in section 3.2. Its sha256 is therefore not the version's sha256, and the tool does not say it is. The lines left out are not checked by the tool: the person reads them by eye before the file is used.
+
 ## 8. When it cannot run
 
 The run exits `2`, writes nothing to standard output, writes nothing to `OUT`, and writes `cannot run: <reason>` lines to standard error, when:
 
-- an option is unknown (`unknown option <option>`);
+- an option is unknown (`unknown option <option>`), including `--facts-only` on `check`;
+- `--facts-only` is given a value (`--facts-only takes no value`), or given more than once (`--facts-only given more than once`);
 - `--earlier` is given more than once (`--earlier given more than once`);
 - `extract` is given no `--out` (`extract needs --out OUT`);
 - more than one FILE is named (`check takes one FILE, not several`, or `extract takes one FILE, not several`);

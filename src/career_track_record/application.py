@@ -1,0 +1,1039 @@
+"""One application from a résumé and a posting to two PDFs: start, status, version, finish,
+take-back and upgrade. The layout is docs/specs/storage.md; the walk is the skill.
+
+``start`` makes the record folder (or uses the one you chose), keeps your résumé unchanged in
+sources/, saves the posting in a new application folder, makes the first résumé version, and
+prints a first look at what the posting asks and which of its words your résumé already uses.
+``version`` adds a version of the résumé or the letter. ``status`` shows what is done and what
+is left. ``finish`` turns the approved versions into the files to send: a Markdown file and a
+PDF each, the PDF checked against the Markdown word for word. ``take-back`` adds your own edit
+of a finished Markdown file as a new version and runs the claim check on it again.
+``upgrade`` moves an earlier record folder to the layout, only with --yes.
+
+Nothing here sends anything anywhere. Every file is written through a new file and a rename.
+"""
+
+import hashlib
+import io
+import json
+import os
+import re
+import tempfile
+from pathlib import Path
+
+from career_track_record import (build, claims, config, docx_text, pdf_read, pdf_text,
+                                 record_folder, storage, tables)
+from career_track_record.storage import StorageError
+
+DOCUMENTS = ("resume", "letter")
+TITLE = {"resume": "Resume", "letter": "Letter"}
+TABLE_COLUMNS = {
+    "jobs.csv": ("id", "employer", "title", "start", "end", "note"),
+    "sources.csv": ("id", "path", "maker", "source-date", "kind", "note"),
+    "facts.csv": ("id", "job", "statement", "fact-date", "cites", "grade", "recorded-date",
+                  "confirmed", "note"),
+    "claims.csv": claims.LIST_COLUMNS,
+    "approvals.csv": claims.RECORD_COLUMNS,
+    "terms.csv": ("family", "pattern", "note"),
+}
+APPLICATION_FILES = ("posting.md", "research.md", "requirement-map.md", "connections.md")
+_READABLE = (".md", ".txt", ".docx", ".pdf", ".text", ".markdown")
+_WORK_FILE_WARNING = (
+    "Only add your own material. Old work files often hold colleagues' or customers' names "
+    "and employer documents; leave those out, or take those parts out first.")
+_PRIVACY = (
+    "track-record sends nothing anywhere and the project receives nothing. Your AI app sends "
+    "what it reads to its model provider.")
+_MODEL_READERS = ("Model readers are not hiring outcomes: a test result says how a model read "
+                  "the page, not whether a person will call you.")
+_STOP = frozenset("""a an and or the of to in for with on at by from as is are be will you your
+we our this that it its their they who what into using use able work working years year
+experience strong including such other must should can plus etc job role team new skills
+skill ability knowledge across within about more than one two three""".split())
+_SALUTATION = re.compile(r"(Dear\b.*|Hello\b.*|Hi\b.*|To\b.*),\Z")
+_SIGN_OFF = re.compile(r"(Sincerely|Best regards|Kind regards|Regards|Thank you|Thanks|"
+                       r"Best|Warm regards|Yours truly|With thanks),?\Z", re.I)
+_FORWARD = re.compile(r"\b(I would|I'd|I will|I'll|I plan to|I want to|I aim to|"
+                      r"I hope to|my first|in my first)\b", re.I)
+
+
+class ApplicationError(Exception):
+    """A step that cannot go on; the message says, in plain words, what to do next."""
+
+
+# ------------------------------------------------------------------ reading what the person gives
+
+def _check_input(path):
+    if not os.path.isfile(path):
+        raise ApplicationError("cannot find %s; check the name and the folder" % path)
+    if storage.online_only(path):
+        raise ApplicationError("%s is kept online only by your cloud folder; download it to "
+                               "this computer first" % path)
+
+
+def _word_text(path, source):
+    try:
+        return docx_text.text(source)
+    except docx_text.DocxError as error:
+        raise ApplicationError("%s: %s" % (os.path.basename(path), error)) from None
+
+
+def read_text(path):
+    """The text of a résumé or posting file: Markdown or plain text, Word .docx, or PDF."""
+    path = str(path)
+    _check_input(path)
+    extension = os.path.splitext(path)[1].lower()
+    if extension == ".docx":
+        return _word_text(path, path)
+    if extension == ".pdf":
+        try:
+            return pdf_text.pdf_text(path).replace("\f", "\n")
+        except (pdf_text.PdfTextError, OSError):
+            raise ApplicationError(
+                "cannot read the text of %s; save it as .docx or plain text, or ask your AI "
+                "app to copy its text into a .txt file, then try again" % os.path.basename(path))
+    if extension not in _READABLE:
+        raise ApplicationError(
+            "track-record reads .md, .txt, .docx and .pdf files; save %s as one of those, or "
+            "ask your AI app to copy its text into a .txt file" % os.path.basename(path))
+    with open(path, "rb") as handle:
+        data = handle.read()
+    if data.startswith(b"\xef\xbb\xbf"):
+        data = data[3:]
+    try:
+        return data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+    except UnicodeDecodeError:
+        return data.decode("cp1252", "replace").replace("\r\n", "\n").replace("\r", "\n")
+
+
+# ------------------------------------------------------------------ the résumé as build Markdown
+
+_SECTION_WORDS = ("experience", "work experience", "professional experience", "employment",
+                  "education", "skills", "summary", "profile", "projects", "certifications",
+                  "awards", "publications", "volunteer", "volunteering", "languages",
+                  "training", "interests", "technical skills", "core skills", "achievements")
+_CONTACT = re.compile(r"@|\+?[0-9][0-9 ().-]{6,}[0-9]|linkedin|github|https?://|www\.", re.I)
+_BULLET = re.compile(r"[•\-*–·▪►◦]\s*")
+_UNSUPPORTED = re.compile(r"[\[\]`*\\|<>_~]")
+
+
+def _clean(line):
+    line = _UNSUPPORTED.sub(" ", line)
+    line = re.sub(r"&", "and", line)
+    return re.sub(r"\s+", " ", line).strip()
+
+
+def to_build_markdown(text):
+    """Best-effort Markdown in build's form from a résumé's plain text: the first line is the
+    name, contact lines follow, short headings become sections and marked lines bullets. The
+    result is a first draft for the person and their AI app to correct, not a finished page."""
+    lines = [line.strip() for line in text.split("\n")]
+    lines = [line for line in lines if line != ""]
+    out = []
+    if not lines:
+        return ""
+    first = _clean(lines[0].lstrip("#").strip())
+    out.append("# " + (first or "Your Name"))
+    rest = lines[1:]
+    contacts = []
+    while rest and _CONTACT.search(rest[0]) and len(rest[0]) < 120:
+        contacts.append(_clean(rest.pop(0).lstrip("-").strip()))
+    out.extend("Contact: " + contact for contact in contacts if contact)
+    if not contacts:
+        out.append("Contact: your email and phone")
+    for raw in rest:
+        heading = raw.lstrip("#").strip()
+        plain = _clean(heading).rstrip(":")
+        if (raw.startswith("#") or plain.lower() in _SECTION_WORDS
+                or (plain.isupper() and len(plain) < 40 and len(plain.split()) <= 4)):
+            out.append("")
+            out.append("## " + plain.title())
+            continue
+        if _BULLET.match(raw):
+            item = _clean(_BULLET.sub("", raw, count=1))
+            if item:
+                out.append("- " + item)
+            continue
+        out.append("")
+        out.append(_clean(raw))
+    if not any(line.startswith("## ") for line in out):
+        out.insert(len(contacts) + 1 if contacts else 2, "")
+        out.insert(len(contacts) + 2 if contacts else 3, "## Experience")
+    text = "\n".join(out)
+    text = re.sub(r"\n{3,}", "\n\n", text)
+    return text.strip() + "\n"
+
+
+# ------------------------------------------------------------------ the record folder
+
+def default_folder(environ):
+    """The record folder: the configured one, else my-record in the downloaded folder (which
+    git ignores there), else my-record in the current folder."""
+    try:
+        defaults = config.load_defaults(environ)
+    except config.ConfigError:
+        defaults = None
+    if defaults is not None:
+        return defaults.folder, True
+    home = Path(__file__).resolve().parents[2]
+    if (home / "track-record").is_file():
+        return str(home / "my-record"), False
+    return os.path.abspath("my-record"), False
+
+
+def _readme():
+    lines = ["# Your record folder", "",
+             "This folder holds everything track-record keeps for you. It is yours: nothing in "
+             "it is sent anywhere by track-record. Your AI app sends what it reads to its "
+             "model provider.", "",
+             "- `layout.txt`: which layout this folder follows (layout %d)."
+             % storage.LAYOUT_VERSION,
+             "- `sources/`: your original material, kept exactly as you gave it. Answers you "
+             "give to questions are saved here too, dated, before they are used.",
+             "- `record/`: your tables, as CSV files that a spreadsheet opens. The columns are "
+             "below.",
+             "- `applications/<date>-<company>-<role>/`: one folder for each job posting. "
+             "`posting.md` is the posting as saved, `research.md` what was found about the "
+             "employer (context, never credited to you), `requirement-map.md` what the posting "
+             "asks and your best evidence, `connections.md` people who might introduce you, "
+             "`resume.md` and `letter.md` every version of each document, `tests/` each "
+             "reader test, and `final/` the files you were given to send. A file in `final/` "
+             "is never changed; a later change makes a new version with a new name.",
+             "", "## The columns", ""]
+    guide = {
+        "jobs.csv": ("A job you held.", {
+            "id": "a short name you choose, such as j1", "employer": "who employed you",
+            "title": "your job title", "start": "YYYY or YYYY-MM", "end": "YYYY, YYYY-MM or "
+            "present", "note": "anything else"}),
+        "sources.csv": ("A file or account that backs a fact.", {
+            "id": "a short name, such as s1", "path": "the file under sources/, or empty for "
+            "something said", "maker": "who wrote or said it", "source-date": "when it was "
+            "written: YYYY, YYYY-MM, YYYY-MM-DD, or unknown", "kind": "resume, review, "
+            "answer, testimony and the like", "note": "how the date was worked out"}),
+        "facts.csv": ("One fact about your work, backed by sources.", {
+            "id": "a short name, such as f1", "job": "the jobs.csv id", "statement": "the "
+            "fact in plain words", "fact-date": "when it happened", "cites": "source ids, "
+            "separated by spaces", "grade": "how strong the backing is", "recorded-date":
+            "when it was written down", "confirmed": "yes once you have said it is right",
+            "note": "anything else"}),
+        "claims.csv": ("A sentence that may go on a page, and whether you approved it.", {
+            "status": "proposed, approved or refused", "sentence": "the sentence as it will "
+            "appear", "source": "the file under sources/ that backs it", "quote": "the words "
+            "in that file that back it", "note": "anything else"}),
+        "approvals.csv": ("Each yes or no to a claim, in order. Only add, never change.", {
+            "date": "the day", "decision": "approved, refused or withdrawn", "key": "a "
+            "fingerprint of the sentence, source and quote", "shown": "a fingerprint of the "
+            "list you were shown"}),
+        "terms.csv": ("Words a posting may use for one skill, for the keyword scan.", {
+            "family": "the skill's name", "pattern": "the words to look for", "note": "why"}),
+    }
+    for name, columns in TABLE_COLUMNS.items():
+        what, explained = guide[name]
+        lines.append("### record/%s" % name)
+        lines.append("")
+        lines.append(what)
+        lines.append("")
+        for column in columns:
+            lines.append("- `%s`: %s" % (column, explained.get(column, "")))
+        lines.append("")
+    lines += ["## Opening the tables in a spreadsheet", "",
+              "The CSV files are UTF-8 with a mark at the start, so accented names show "
+              "correctly in Excel. A cell that starts with =, +, - or @ is saved with one "
+              "apostrophe in front, so a spreadsheet does not run it as a formula; "
+              "track-record takes the apostrophe off when it reads the cell. A spreadsheet may "
+              "change a date such as 2026-03-02 into its own form when it saves the file, so "
+              "prefer adding rows through your AI app or a text editor, or check the dates "
+              "after saving. This was not tried in Excel.", ""]
+    return "\n".join(lines)
+
+
+def ensure_folder(folder, environ):
+    """Make the record folder with the layout, or check an existing one. Returns lines to
+    print. An earlier record folder is left as it is."""
+    verdict = record_folder.decide(os.path.abspath(folder))
+    refused = record_folder.refusal(verdict)
+    if refused is not None:
+        raise ApplicationError(refused[1].split(": ", 1)[-1])
+    said = []
+    exists = os.path.isdir(folder) and os.listdir(folder)
+    version = storage.layout_version(folder) if exists else None
+    if exists and version is None:
+        raise ApplicationError(
+            "%s is a record folder from an earlier version of track-record. Nothing in it is "
+            "moved without your yes: run \"track-record upgrade --folder %s\" to see what "
+            "would change." % (folder, folder))
+    for part in ("sources", "record", "applications"):
+        os.makedirs(os.path.join(folder, part), exist_ok=True)
+    if version is None:
+        storage.write_new_or_replace(os.path.join(folder, storage.LAYOUT_FILE),
+                                     storage.LAYOUT_TEXT.encode("utf-8"))
+        said.append("made your record folder: %s" % folder)
+    readme = os.path.join(folder, "README.md")
+    if not os.path.exists(readme):
+        storage.write_new_or_replace(readme, _readme().encode("utf-8"))
+    for name, columns in TABLE_COLUMNS.items():
+        path = os.path.join(folder, "record", name)
+        if not os.path.exists(path):
+            storage.write_new_or_replace(path, tables.data(list(columns), []))
+    for part in ("", "record", "sources"):
+        said.extend(storage.check_folder(os.path.join(folder, part)))
+    return said
+
+
+def _keep_source(folder, name, data):
+    """Save bytes under sources/ and return the relative path. Reuse identical files and
+    give a different file of the same name a suffix (-2, -3 and so on)."""
+    stem, extension = os.path.splitext(name)
+    number = 1
+    while True:
+        candidate = name if number == 1 else "%s-%d%s" % (stem, number, extension)
+        target = os.path.join(folder, "sources", candidate)
+        if not os.path.lexists(target):
+            storage.write_new_or_replace(target, data, new_only=True)
+            return os.path.join("sources", candidate), True
+        if not os.path.islink(target) and os.path.isfile(target):
+            with open(target, "rb") as handle:
+                if handle.read() == data:
+                    return os.path.join("sources", candidate), False
+        number += 1
+
+
+def _add_source_row(folder, relative, maker, kind,
+                    note="date not given; added by track-record start"):
+    path = os.path.join(folder, "record", "sources.csv")
+    header, rows = tables.read(path)
+    at = dict((column, index) for index, column in enumerate(header))
+    for row in rows:
+        if "path" in at and row[at["path"]] == relative.replace(os.sep, "/"):
+            return row[at["id"]] if "id" in at else ""
+    ident = "s%d" % (len(rows) + 1)
+    values = {"id": ident, "path": relative.replace(os.sep, "/"), "maker": maker,
+              "source-date": "unknown", "kind": kind,
+              "note": note}
+    storage.append_text(path, tables.row_text([values.get(column, "") for column in header]))
+    return ident
+
+
+# ------------------------------------------------------------------ the posting
+
+def _posting_meta(text):
+    meta = {}
+    for line in text.split("\n")[:12]:
+        match = re.match(r"(Company|Role|Saved|Source file|URL|Address): (.*)\Z", line)
+        if match:
+            meta[match.group(1).lower()] = match.group(2).strip()
+    return meta
+
+
+def guess_role_and_company(text):
+    """(role, company) guessed from a posting's first lines; either may be empty."""
+    lines = [line.strip().lstrip("#").strip() for line in text.split("\n") if line.strip()]
+    role = company = ""
+    for line in lines[:15]:
+        match = re.match(r"(?:company|employer|organi[sz]ation)\s*:\s*(.+)", line, re.I)
+        if match and not company:
+            company = match.group(1).strip()
+        match = re.match(r"(?:job title|title|role|position)\s*:\s*(.+)", line, re.I)
+        if match and not role:
+            role = match.group(1).strip()
+    if lines and not role and len(lines[0]) <= 80:
+        role = re.split(r"\s+(?:at|@|-|–|\|)\s+", lines[0])[0].strip()
+        match = re.search(r"\s(?:at|@)\s+(.+)\Z", lines[0])
+        if match and not company:
+            company = match.group(1).strip()
+    return role, company
+
+
+def requirement_lines(text):
+    """The posting's bullet lines, which most often hold what it asks for."""
+    found = []
+    for line in text.split("\n"):
+        stripped = line.strip()
+        if _BULLET.match(stripped) and len(stripped) > 3:
+            found.append(_BULLET.sub("", stripped, count=1).strip())
+    return found
+
+
+def _words(text):
+    """The words that count, each cut to its first five letters so that "trained" meets
+    "training"."""
+    return set(word[:5] for word in re.findall(r"[a-z][a-z0-9+#.]*[a-z0-9+#]|[a-z]",
+                                               text.lower())
+               if word not in _STOP and len(word) > 2)
+
+
+def first_look(posting, resume):
+    """Rows (posting line, words your résumé shares, share) for a quick first look. It counts
+    shared words only; it says nothing about whether you meet the requirement."""
+    have = _words(resume)
+    rows = []
+    for line in requirement_lines(posting)[:20]:
+        wanted = _words(line)
+        shared = sorted(wanted & have)
+        rows.append((line, shared, "%d of %d" % (len(shared), len(wanted)) if wanted else "-"))
+    return rows
+
+
+def table_text(header, rows, widths=None):
+    """A Markdown table that also reads as aligned text where tables do not render."""
+    rows = [[str(cell).replace("|", "/") for cell in row] for row in rows]
+    widths = widths or [max([len(header[i])] + [len(row[i]) for row in rows])
+                        for i in range(len(header))]
+    widths = [min(width, 60) for width in widths]
+
+    def cut(cell, width):
+        return cell if len(cell) <= width else cell[:width - 1] + "…"
+
+    def line(cells):
+        return "| " + " | ".join(cut(c, w).ljust(w) for c, w in zip(cells, widths)) + " |"
+    out = [line(header), "| " + " | ".join("-" * w for w in widths) + " |"]
+    out.extend(line(row) for row in rows)
+    return "\n".join(out) + "\n"
+
+
+# ------------------------------------------------------------------ start
+
+def start(*, resume, posting, folder, company, role, url, name, environ):
+    """Run ``start`` and return the text to print."""
+    chosen, configured = (folder, False) if folder else default_folder(environ)
+    chosen = os.path.abspath(chosen)
+    out = [_WORK_FILE_WARNING, ""]
+    word_resume = os.path.splitext(resume)[1].lower() == ".docx"
+    if word_resume:
+        _check_input(resume)
+        resume_data = Path(resume).read_bytes()
+        resume_text = _word_text(resume, io.BytesIO(resume_data))
+    else:
+        resume_text = read_text(resume)
+        resume_data = Path(resume).read_bytes()
+    posting_text = read_text(posting)
+    if not resume_text.strip():
+        raise ApplicationError("%s holds no text that can be read; save it as plain text and "
+                               "try again" % resume)
+    if not posting_text.strip():
+        raise ApplicationError("%s holds no text; copy the posting's text into a .txt file "
+                               "and try again" % posting)
+    guessed_role, guessed_company = guess_role_and_company(posting_text)
+    role = role or guessed_role
+    company = company or guessed_company
+    if not company or not role:
+        raise ApplicationError(
+            "cannot tell the %s from the posting; run start again with %s"
+            % ("company and role" if not company and not role else
+               "company" if not company else "role",
+               " ".join(part for part in (
+                   '--company "Company Name"' if not company else "",
+                   '--role "Job Title"' if not role else "") if part)))
+    out.extend(ensure_folder(chosen, environ))
+    try:
+        current = config.load_defaults(environ)
+    except config.ConfigError:
+        current = None
+    if current is None:
+        try:
+            config.write_config(chosen, environ)
+            out.append("later commands will use this record folder without asking")
+        except config.ConfigWriteError:
+            out.append("could not save the folder choice; give --folder %s next time" % chosen)
+    elif os.path.abspath(current.folder) != chosen:
+        out.append("note: your usual record folder is %s; this application is in %s. Run "
+                   "\"track-record setup --folder %s\" to make it the usual one."
+                   % (current.folder, chosen, chosen))
+    kept, new = _keep_source(chosen, os.path.basename(resume), resume_data)
+    person = name or to_build_markdown(resume_text).split("\n")[0][2:]
+    _add_source_row(chosen, kept, person, "resume")
+    out.append(("kept your résumé unchanged as %s" if new else "your résumé is already kept "
+                "as %s") % kept)
+    if word_resume:
+        extract_name = os.path.splitext(os.path.basename(kept))[0] + "-text.txt"
+        extract, _new = _keep_source(chosen, extract_name, resume_text.encode("utf-8"))
+        _add_source_row(chosen, extract, person, "resume",
+                        "text extracted by track-record start from " + kept.replace(os.sep, "/"))
+        out.append("use %s to quote your Word résumé with approve" % extract.replace(os.sep, "/"))
+    applications = os.path.join(chosen, "applications")
+    base = storage.application_name(storage.today(), company, role)
+    number, folder_name = 1, base
+    while os.path.exists(os.path.join(applications, folder_name)):
+        number += 1
+        folder_name = "%s-%d" % (base, number)
+    app = os.path.join(applications, folder_name)
+    os.makedirs(app)
+    header = ("Company: %s\nRole: %s\nSaved: %s\nSource file: %s\n%s\n"
+              % (company, role, storage.today(), os.path.basename(str(posting)),
+                 ("URL: %s\n" % url) if url else ""))
+    storage.write_new_or_replace(os.path.join(app, "posting.md"),
+                                 (header + "---\n\n" + posting_text.strip() + "\n")
+                                 .encode("utf-8"), new_only=True)
+    _keyword_posting(app, posting_text, url)
+    templates = {
+        "research.md": "# What was found about %s\n\nContext only: none of this is credited "
+                       "to you. Each line names its source and the day it was read.\n\n"
+                       "| Finding | Source | Read on |\n| --- | --- | --- |\n" % company,
+        "requirement-map.md": "# What %s asks for the %s role\n\n| Must-have (the posting's "
+                              "words) | Best evidence | Marked |\n| --- | --- | --- |\n\n"
+                              "Marks: on record, your account, adjacent, gap. Gaps stay off "
+                              "the page.\n\nVerdict: not decided yet\n" % (company, role),
+        "connections.md": "# People who might introduce you at %s\n\n| Who | How you know "
+                          "them | Asked? |\n| --- | --- | --- |\n" % company,
+    }
+    for file_name, text in templates.items():
+        storage.write_new_or_replace(os.path.join(app, file_name), text.encode("utf-8"),
+                                     new_only=True)
+    draft = to_build_markdown(resume_text)
+    storage.add_version(os.path.join(app, "resume.md"), draft,
+                        "your résumé as it was, turned into Markdown by track-record start")
+    try:
+        build.parse_source(draft)
+        shape = "it already follows the page format"
+    except build.BuildError as error:
+        shape = "it needs work before it can become a PDF (%s)" % error
+    out.append("saved the posting in %s" % os.path.relpath(app, chosen))
+    out.append("made résumé version v1 from your résumé; %s" % shape)
+    out.append("")
+    rows = first_look(posting_text, resume_text)
+    if rows:
+        out.append("First look: the posting's listed lines, and the words your résumé already "
+                   "shares with each. This counts words only; it does not say whether you "
+                   "meet a requirement.")
+        out.append("")
+        out.append(table_text(["Posting asks", "Words your résumé shares", "Shared"],
+                              [(line, ", ".join(shared) or "none", share)
+                               for line, shared, share in rows]).rstrip("\n"))
+    else:
+        out.append("First look: the posting has no bulleted lines to compare; your AI app "
+                   "can read it with you instead.")
+    out.append("")
+    out.append("Next: ask your AI app to walk the method with this application (skill: "
+               "walk-the-method). Check where things stand any time with: track-record "
+               "status %s" % os.path.relpath(app))
+    out.append(_PRIVACY)
+    return "\n".join(out) + "\n"
+
+
+def _keyword_posting(app, posting_text, url):
+    """The posting as `keywords` reads it: posting/posting.txt with a hash sidecar, so
+    `keywords report --postings APP/posting` runs without hand-made files."""
+    folder = os.path.join(app, "posting")
+    os.makedirs(folder, exist_ok=True)
+    data = (posting_text.strip() + "\n").encode("utf-8")
+    path = os.path.join(folder, "posting.txt")
+    storage.write_new_or_replace(path, data, new_only=True)
+    sidecar = {"format": "raw-posting-with-sidecar",
+               "source_url": url if url and url.startswith("https://") else "pasted",
+               "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+    storage.write_new_or_replace(path + ".meta.json",
+                                 (json.dumps(sidecar, indent=2) + "\n").encode("utf-8"),
+                                 new_only=True)
+
+
+# ------------------------------------------------------------------ an application
+
+def application(path, environ):
+    """(record folder, application folder) for a path the person gave: an application folder,
+    or a name under the record folder's applications/."""
+    path = str(path)
+    if not os.path.isdir(path):
+        chosen, _configured = default_folder(environ)
+        candidate = os.path.join(chosen, "applications", path)
+        if os.path.isdir(candidate):
+            path = candidate
+        else:
+            raise ApplicationError("cannot find the application %s; run \"track-record "
+                                   "status\" to list them" % path)
+    app = os.path.abspath(path)
+    if not os.path.isfile(os.path.join(app, "posting.md")):
+        raise ApplicationError("%s is not an application folder (it has no posting.md)" % path)
+    record = os.path.dirname(os.path.dirname(app))
+    storage.layout_version(record)
+    return record, app
+
+
+def meta(app):
+    with open(os.path.join(app, "posting.md"), encoding="utf-8") as handle:
+        return _posting_meta(handle.read())
+
+
+def latest(app, document, ident=None):
+    """(id, text) of a document's chosen or latest version; (None, None) when it has none."""
+    found = storage.versions(os.path.join(app, document + ".md"))
+    if not found:
+        return None, None
+    if ident is None:
+        return found[-1][0], found[-1][1]
+    for version, text, _change, _date in found:
+        if version == ident:
+            return version, text
+    raise ApplicationError("%s has no version %s; it has %s"
+                           % (document, ident, ", ".join(v[0] for v in found)))
+
+
+def _claim_lines(lines):
+    """The lines a claim check reads: everything but the name, contact lines, section
+    headings, a letter's greeting and its sign-off, and the name signed under it."""
+    lines = list(lines)
+    for line in lines:
+        if line.kind in ("name", "contact", "section"):
+            continue
+        if line.kind == "paragraph" and (_SALUTATION.fullmatch(line.text)
+                                         or _SIGN_OFF.fullmatch(line.text)
+                                         or line.text == lines[0].text):
+            continue
+        yield line
+
+
+def claim_check(record, lines):
+    """[(line number, reason, text)] of lines your claims list has not approved."""
+    list_path = storage.claims_paths(record)[0]
+    if not os.path.isfile(list_path):
+        return [(line.number, "no claims list yet", line.text) for line in _claim_lines(lines)]
+    # A line approved whole passes as it stands, so a role line such as "Lead, Example Co. |
+    # 2021 – 2025" is not split at the full stop of "Co.".
+    approved = set(prepared for _number, status, prepared in claims.load_list(list_path)
+                   if status == "approved")
+    rest = [(line.number, line.text) for line in _claim_lines(lines)
+            if claims.prepare(line.text) not in approved]
+    return claims.check_source_lines(list_path, rest) if rest else []
+
+
+def letter_parts(lines, company):
+    """[(part, found, where)] for the four parts of a cover letter: why them, proof, what I
+    would do there, and a close. A paragraph is one body line that is not a greeting or a
+    sign-off."""
+    body = [line for line in lines if line.kind == "paragraph"
+            and not _SALUTATION.fullmatch(line.text) and not _SIGN_OFF.fullmatch(line.text)
+            and line.text != lines[0].text]
+    parts = []
+    first = body[0] if body else None
+    # The employer counts as named by its full name or by the first word of it.
+    called = [company.lower()] + company.lower().split()[:1] if company else []
+    names = bool(called) and first is not None and any(
+        re.search(r"\b%s\b" % re.escape(name), first.text.lower()) for name in called)
+    parts.append(("why them", bool(names),
+                  ("paragraph 1 names %s" % company) if names else
+                  "the first paragraph should say why this employer, by name (%s)" % company))
+    # What I would do there: the first paragraph after the proof that looks forward, never
+    # the first paragraph and never the close.
+    forward = [i for i, line in enumerate(body) if _FORWARD.search(line.text)
+               and 1 < i < len(body) - 1]
+    plan = forward[0] if forward else None
+    proof = body[1:plan] if plan is not None else body[1:-1]
+    parts.append(("proof", bool(proof) and plan != 1,
+                  ("paragraph%s %s" % ("s" if len(proof) > 1 else "",
+                                       ", ".join(str(body.index(p) + 1) for p in proof)))
+                  if proof else "a paragraph of proof should come after why them"))
+    parts.append(("what I would do there", plan is not None and plan > 1 and plan < len(body) - 1,
+                  ("paragraph %d" % (plan + 1)) if plan is not None else
+                  "a paragraph saying what you would do there (\"I would …\") should come "
+                  "before the close"))
+    close = body[-1] if len(body) >= 4 else None
+    sentences = len(re.findall(r"[.!?](?:\s|\Z)", close.text)) if close else 0
+    parts.append(("close", close is not None and sentences <= 3,
+                  ("paragraph %d, %d sentence%s" % (len(body), sentences,
+                                                    "" if sentences == 1 else "s"))
+                  if close is not None else "a short closing paragraph should end the letter"))
+    return parts
+
+
+def _visible(lines):
+    return " ".join(line.text for line in lines)
+
+
+def _tokens(text):
+    return re.findall(r"\w+|[^\w\s•]", text.replace("­", ""))
+
+
+# ------------------------------------------------------------------ status
+
+def status(app_path, environ):
+    if app_path is None:
+        chosen, _configured = default_folder(environ)
+        apps = os.path.join(chosen, "applications")
+        names = sorted(os.listdir(apps)) if os.path.isdir(apps) else []
+        if not names:
+            return ("No applications yet in %s.\nStart one with: track-record start "
+                    "--resume YOUR-RESUME --posting THE-POSTING\n" % chosen)
+        rows = []
+        for name in names:
+            app = os.path.join(apps, name)
+            if os.path.isfile(os.path.join(app, "posting.md")):
+                done = os.path.isdir(os.path.join(app, "final")) and os.listdir(
+                    os.path.join(app, "final"))
+                rows.append((name, "finished files made" if done else "in progress"))
+        return "Applications in %s\n\n%s" % (chosen, table_text(["Application", "Where"],
+                                                                rows))
+    record, app = application(app_path, environ)
+    info = meta(app)
+    rows = []
+
+    def filled(name, template_lines):
+        try:
+            with open(os.path.join(app, name), encoding="utf-8") as handle:
+                text = handle.read()
+        except OSError:
+            return False
+        return len([line for line in text.split("\n") if line.startswith("| ")
+                    and not line.startswith("| ---")]) > template_lines
+
+    rows.append(("posting saved", "done", info.get("saved", "")))
+    rows.append(("employer research", "done" if filled("research.md", 1) else "left",
+                 "research.md"))
+    rows.append(("requirement map", "done" if filled("requirement-map.md", 1) else "left",
+                 "requirement-map.md"))
+    with open(os.path.join(app, "requirement-map.md"), encoding="utf-8") as handle:
+        verdict = [line for line in handle.read().split("\n") if line.startswith("Verdict:")]
+    decided = verdict and "not decided" not in verdict[-1]
+    rows.append(("apply-or-drop verdict", "done" if decided else "left",
+                 verdict[-1][len("Verdict:"):].strip() if verdict else "requirement-map.md"))
+    for document in DOCUMENTS:
+        ident, text = latest(app, document)
+        if ident is None:
+            rows.append((TITLE[document].lower(), "left", "no version yet"))
+            continue
+        try:
+            lines = build.parse_source(text)
+        except build.BuildError as error:
+            rows.append((TITLE[document].lower(), "left", "%s: %s" % (ident, error)))
+            continue
+        unapproved = claim_check(record, lines)
+        rows.append(("%s lines approved" % TITLE[document].lower(),
+                     "done" if not unapproved else "left",
+                     "%s: %s" % (ident, "every line approved" if not unapproved else
+                                 "%d line%s not approved" % (len(unapproved), "" if len(
+                                     unapproved) == 1 else "s"))))
+        if document == "letter":
+            missing = [part for part, ok, _where in letter_parts(lines, info.get("company", ""))
+                       if not ok]
+            rows.append(("letter structure", "done" if not missing else "left",
+                         "all four parts" if not missing else "missing: " + ", ".join(missing)))
+    tests = os.path.join(app, "tests")
+    runs = sorted(os.listdir(tests)) if os.path.isdir(tests) else []
+    rows.append(("reader test", "done" if runs else "left", runs[-1] if runs else "none yet"))
+    final = os.path.join(app, "final")
+    made = sorted(name for name in os.listdir(final) if name.endswith(".pdf")) if \
+        os.path.isdir(final) else []
+    rows.append(("files to send", "done" if len(made) >= 2 else "left",
+                 ", ".join(made) if made else "run track-record finish when both are approved"))
+    out = ["%s, %s (%s)" % (info.get("role", "?"), info.get("company", "?"),
+                            os.path.basename(app)), "",
+           table_text(["Step", "State", "Detail"], rows).rstrip("\n")]
+    warnings = []
+    for part in ("", "record", "sources"):
+        warnings.extend(storage.check_folder(os.path.join(record, part)))
+    warnings.extend(storage.check_folder(app))
+    if warnings:
+        out.append("")
+        out.extend(warnings)
+    return "\n".join(out) + "\n"
+
+
+# ------------------------------------------------------------------ version
+
+def add_version(app_path, document, source, change, environ):
+    record, app = application(app_path, environ)
+    if document not in DOCUMENTS:
+        raise ApplicationError("the document is resume or letter")
+    text = read_text(source)
+    before, _text = latest(app, document)
+    ident = storage.add_version(os.path.join(app, document + ".md"), text, change)
+    out = []
+    if ident == before:
+        out.append("%s %s is the same text; nothing was added" % (document, ident))
+    else:
+        out.append("added %s version %s" % (document, ident))
+    out.extend(_check_report(record, app, document, text))
+    return "\n".join(out) + "\n"
+
+
+def _check_report(record, app, document, text):
+    out = []
+    try:
+        lines = build.parse_source(text)
+    except build.BuildError as error:
+        return ["page format: %s" % error]
+    unapproved = claim_check(record, lines)
+    if unapproved:
+        out.append("claim check: %d line%s not approved yet:" % (
+            len(unapproved), "" if len(unapproved) == 1 else "s"))
+        for number, reason, shown in unapproved:
+            out.append("  line %d (%s): %s" % (number, reason, shown))
+    else:
+        out.append("claim check: every line is approved")
+    if document == "letter":
+        for part, ok, where in letter_parts(lines, meta(app).get("company", "")):
+            out.append("letter %s: %s (%s)" % (part, "found" if ok else "missing", where))
+    return out
+
+
+# ------------------------------------------------------------------ finish
+
+def _final_name(app, document, person, company, ident, text, identity):
+    """(markdown path, pdf path, already made) for a version's files in final/. The first files
+    of a document take the plain name; a later version adds its id, and nothing is reused."""
+    final = os.path.join(app, "final")
+    base = "%s-%s-%s" % (storage.file_word(person), TITLE[document],
+                         storage.file_word(company))
+    plain = os.path.join(final, base + ".md")
+    named = os.path.join(final, "%s-%s.md" % (base, ident))
+    available = []
+    for markdown in (plain, named):
+        pdf = markdown[:-3] + ".pdf"
+        if not os.path.lexists(markdown) and not os.path.lexists(pdf):
+            available.append((markdown, pdf, False))
+        elif os.path.isfile(markdown) and os.path.isfile(pdf):
+            if Path(markdown).read_bytes() == text.encode("utf-8"):
+                try:
+                    version = pdf_read.info(Path(pdf).read_bytes()).get("CTRVersionId")
+                except pdf_read.ReadError:
+                    continue
+                if version == identity:
+                    return markdown, pdf, True
+    if available:
+        return available[0]
+    raise ApplicationError("%s or its PDF is already there; finished files are kept. "
+                           "Check the files in final/." % os.path.basename(named))
+
+
+def _make_final(markdown, pdf, text, lines, identity, title, max_pages):
+    """Check a staged pair before publishing it under unused names."""
+    final = os.path.dirname(markdown)
+    os.makedirs(final, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".finish-", dir=final) as stage:
+        staged_pdf = os.path.join(stage, os.path.basename(pdf))
+        staged_md = os.path.join(stage, os.path.basename(markdown))
+        data = build.render_pdf(lines, version_id=identity, title=title)
+        storage.write_new_or_replace(staged_pdf, data)
+        checks = _check_final(staged_pdf, lines, identity, max_pages)
+        if all(ok for _name, ok, _detail in checks):
+            storage.write_new_or_replace(staged_md, text.encode("utf-8"))
+            # Publish the PDF first and reserve its name without overwriting another run.
+            os.link(staged_pdf, pdf)
+            try:
+                os.link(staged_md, markdown)
+            except OSError:
+                os.unlink(pdf)
+                raise
+        return checks
+
+
+def finish(app_path, *, versions, max_pages, environ):
+    record, app = application(app_path, environ)
+    info = meta(app)
+    company = info.get("company", "")
+    out = []
+    problems = []
+    ready = []
+    for document in DOCUMENTS:
+        ident, text = latest(app, document, versions.get(document))
+        if ident is None:
+            problems.append("%s: no version yet; add one with track-record version" % document)
+            continue
+        try:
+            lines = build.parse_source(text)
+        except build.BuildError as error:
+            problems.append("%s %s: page format: %s" % (document, ident, error))
+            continue
+        unapproved = claim_check(record, lines)
+        for number, reason, shown in unapproved:
+            problems.append("%s %s line %d is not approved (%s): %s"
+                            % (document, ident, number, reason, shown))
+        if document == "letter":
+            for part, ok, where in letter_parts(lines, company):
+                if not ok:
+                    problems.append("letter %s: %s missing: %s" % (ident, part, where))
+        ready.append((document, ident, text, lines))
+    if problems:
+        return 1, ("Not finished: fix these first, then run finish again.\n"
+                   + "".join("- %s\n" % line for line in problems))
+    rows = []
+    code = 0
+    for document, ident, text, lines in ready:
+        person = lines[0].text
+        identity = storage.version_id(app, document, ident, text)
+        markdown, pdf, made = _final_name(app, document, person, company, ident, text, identity)
+        page_limit = max_pages.get(document) if max_pages else None
+        if made:
+            checks = _check_final(pdf, lines, identity, page_limit)
+        else:
+            title = "%s %s %s" % (person, TITLE[document], company)
+            checks = _make_final(markdown, pdf, text, lines, identity, title, page_limit)
+        code = max(code, 0 if all(ok for _name, ok, _detail in checks) else 1)
+        for name, ok, detail in checks:
+            rows.append((os.path.basename(pdf), name, "OK" if ok else "FAIL", detail))
+    out.append(table_text(["File", "Check", "Result", "Detail"], rows).rstrip("\n"))
+    out.append("")
+    if code == 0:
+        out.append("Each Markdown file matches its PDF. To make an edit, copy the Markdown "
+                   "file out of final/, edit the copy, then run: track-record take-back %s FILE"
+                   % os.path.relpath(app))
+    else:
+        out.append("Resolve the failed checks before sending.")
+    out.append("Before sending: open the posting's page again and check that it is still "
+               "open and unchanged, and read its application form; each form answer is a "
+               "claim too.")
+    out.append(_MODEL_READERS)
+    return code, "\n".join(out) + "\n"
+
+
+def _check_final(pdf, lines, identity, max_pages):
+    """[(check, passed, detail)] of a finished PDF read back from disk."""
+    checks = []
+    with open(pdf, "rb") as handle:
+        data = handle.read()
+    try:
+        info = pdf_read.info(data)
+        checks.append(("version id in metadata", info.get("CTRVersionId") == identity,
+                       identity))
+    except pdf_read.ReadError as error:
+        checks.append(("version id in metadata", False, str(error)))
+    try:
+        got = pdf_text.pdf_text(pdf)
+    except (pdf_text.PdfTextError, OSError):
+        got = ""
+    want_tokens, got_tokens = _tokens(_visible(lines)), _tokens(got)
+    same = want_tokens == got_tokens
+    detail = "%d words match" % len(want_tokens) if same else _first_difference(
+        want_tokens, got_tokens)
+    checks.append(("PDF text matches the Markdown", same, detail))
+    code, report = build._check_pdf(pdf, lines, str(max_pages) if max_pages else None)
+    checks.append(("parse%s" % (" and page budget" if max_pages else ""), code == 0,
+                   "clean" if code == 0 else " ".join(
+                       line.strip() for line in report.split("\n")
+                       if "FAIL" in line or "DEAD" in line or "cannot run" in line
+                       or line.startswith("  ") and "FAIL" in report)[:200]))
+    return checks
+
+
+def _first_difference(want, got):
+    for index, (one, other) in enumerate(zip(want, got)):
+        if one != other:
+            return "word %d: expected %r, the PDF has %r" % (index + 1, one, other)
+    return "the PDF has %d words where the Markdown has %d" % (len(got), len(want))
+
+
+# ------------------------------------------------------------------ take-back
+
+def take_back(app_path, edited, document, change, environ):
+    record, app = application(app_path, environ)
+    name = os.path.basename(str(edited))
+    if document is None:
+        for candidate in DOCUMENTS:
+            if "-%s-" % TITLE[candidate] in name or name.lower().startswith(candidate):
+                document = candidate
+        if document is None:
+            raise ApplicationError("cannot tell whether %s is the résumé or the letter; add "
+                                   "--document resume or --document letter" % name)
+    text = read_text(edited)
+    before, _text = latest(app, document)
+    ident = storage.add_version(os.path.join(app, document + ".md"), text,
+                                change or "your own edit, taken back from %s" % name)
+    out = []
+    if ident == before:
+        out.append("%s is the same as %s %s; nothing was added" % (name, document, ident))
+    else:
+        out.append("took your edit back as %s version %s; the files in final/ are unchanged"
+                   % (document, ident))
+    out.extend(_check_report(record, app, document, text))
+    out.append("Approve any changed line, then run finish again to make new files to send.")
+    return "\n".join(out) + "\n"
+
+
+# ------------------------------------------------------------------ upgrade
+
+def _legacy_claims_rows(path):
+    entries, quotes, _unsourced, sentences, sources = claims._read_list_and_sources(path)
+    quoted = dict((number, quote) for number, _status, _source, quote in quotes)
+    with open(path, "rb") as handle:
+        notes = {}
+        number = 0
+        for line in claims._LINE_BREAK.split(handle.read().decode("utf-8-sig")):
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            fields = line.split("\t")
+            if fields[0].strip().lower() == "quote":
+                continue
+            number += 1
+            if len(fields) > 3:
+                notes[number] = "\t".join(fields[3:])
+    rows = []
+    for number, status, _prepared in entries:
+        rows.append([status, sentences[number], sources[number], quoted.get(number, ""),
+                     notes.get(number, "")])
+    return rows
+
+
+def upgrade(folder, yes, environ):
+    if folder is None:
+        folder, _configured = default_folder(environ)
+    folder = os.path.abspath(folder)
+    if not os.path.isdir(folder):
+        raise ApplicationError("cannot find the record folder %s" % folder)
+    if storage.layout_version(folder) is not None:
+        return 0, "%s already follows layout %d; nothing to do\n" % (folder,
+                                                                   storage.LAYOUT_VERSION)
+    plan = [("add", storage.LAYOUT_FILE), ("add", "README.md"), ("add", "record/"),
+            ("add", "applications/")]
+    converted = []
+    for old, new in (("claims-list.txt", "record/claims.csv"),
+                     ("approvals.tsv", "record/approvals.csv"),
+                     ("terms.tsv", "record/terms.csv")):
+        if os.path.isfile(os.path.join(folder, old)):
+            plan.append(("copy into", "%s from %s (the original stays)" % (new, old)))
+            converted.append((old, new))
+            if old == "claims-list.txt":
+                with open(os.path.join(folder, old), "rb") as handle:
+                    comments = [line for line in handle.read().decode("utf-8", "replace")
+                                .splitlines() if line.strip().startswith("#")]
+                if comments:
+                    plan.append(("leave", "%d comment line%s in claims-list.txt, which the CSV "
+                                 "has no place for" % (len(comments),
+                                                       "" if len(comments) == 1 else "s")))
+    for name in ("postings", "drafts", "plans", "barred-list.txt", "tone-rules.json",
+                 "ready-checks.txt"):
+        if os.path.exists(os.path.join(folder, name)):
+            plan.append(("keep", name))
+    if not yes:
+        return 0, ("Upgrading %s would:\n%s\nNothing is moved or deleted. Run again with "
+                   "--yes to do it.\n" % (folder, "".join("- %s %s\n" % step
+                                                         for step in plan)))
+    made = {}
+    for old, new in converted:
+        source = os.path.join(folder, old)
+        if old == "claims-list.txt":
+            data = tables.data(list(claims.LIST_COLUMNS), _legacy_claims_rows(source))
+        elif old == "approvals.tsv":
+            with open(source, "rb") as handle:
+                raw = handle.read()
+            body = raw.decode("utf-8-sig")
+            rows = [line.split("\t") for line in claims._LINE_BREAK.split(body) if line]
+            if any(len(row) != 4 for row in rows):
+                raise ApplicationError("approvals.tsv has a row without four cells; nothing "
+                                       "was changed")
+            data = tables.data(list(claims.RECORD_COLUMNS), rows)
+        else:
+            with open(source, "rb") as handle:
+                data = tables.convert(handle.read())
+        made[new] = data
+    for part in ("sources", "record", "applications"):
+        os.makedirs(os.path.join(folder, part), exist_ok=True)
+    for new, data in made.items():
+        storage.write_new_or_replace(os.path.join(folder, new), data, new_only=True)
+    if made.get("record/claims.csv") is not None:
+        # The converted list must read back to the same entries as the original.
+        old_entries = claims.load_list(os.path.join(folder, "claims-list.txt"))
+        new_entries = claims.load_list(os.path.join(folder, "record", "claims.csv"))
+        if old_entries != new_entries:
+            os.remove(os.path.join(folder, "record", "claims.csv"))
+            raise ApplicationError("the converted claims list did not read back the same; "
+                                   "it was removed and nothing else changed")
+    for name, columns in TABLE_COLUMNS.items():
+        path = os.path.join(folder, "record", name)
+        if not os.path.exists(path):
+            storage.write_new_or_replace(path, tables.data(list(columns), []))
+    if not os.path.exists(os.path.join(folder, "README.md")):
+        storage.write_new_or_replace(os.path.join(folder, "README.md"),
+                                     _readme().encode("utf-8"))
+    storage.write_new_or_replace(os.path.join(folder, storage.LAYOUT_FILE),
+                                 storage.LAYOUT_TEXT.encode("utf-8"), new_only=True)
+    return 0, "upgraded %s to layout %d; the earlier files are still there\n" % (
+        folder, storage.LAYOUT_VERSION)

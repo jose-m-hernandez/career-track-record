@@ -34,9 +34,7 @@ BARRED_PROGRAM_ATTRIBUTES = frozenset([
 BARRED_ATTRIBUTES = BARRED_PROGRAM_ATTRIBUTES | frozenset([
     "__import__", "import_module", "__dict__", "modules"])
 BARRED_CALLED_ATTRIBUTES = frozenset(["system", "popen"])
-# One module may run a program: pdf_text.py starts pdftotext to read a PDF. It is excused
-# only for the exact problem strings listed here; any other problem in it still fails, and
-# the tests below check that it makes exactly one such call.
+# Each outside program has one launcher. Excuse only the exact imports listed here.
 ALLOWED_SUBPROCESS_ATTRIBUTES = frozenset(["run", "DEVNULL", "TimeoutExpired"])
 ALLOWED_RUN_KEYWORDS = frozenset(["stdin", "capture_output", "timeout", "check"])
 PDF_RUN_KEYWORDS = ALLOWED_RUN_KEYWORDS | frozenset(["input"])
@@ -44,7 +42,8 @@ PDF_RUN_KEYWORDS = ALLOWED_RUN_KEYWORDS | frozenset(["input"])
 READER_COMMAND_RUN_KEYWORDS = ALLOWED_RUN_KEYWORDS | frozenset(["cwd"])
 ALLOW_LIST = {"pdf_text.py": frozenset(["imports subprocess"]),
               "ab_reader_command.py": frozenset(["imports subprocess"]),
-              "record_folder.py": frozenset(["imports subprocess"])}
+              "record_folder.py": frozenset(["imports subprocess"]),
+              "chrome_print.py": frozenset(["imports subprocess"])}
 
 
 def python_files(directory=SRC):
@@ -571,11 +570,17 @@ class NoNetworkCase(unittest.TestCase):
                                  (reader_command_source(), READER_COMMAND_RUN_KEYWORDS)):
             self.assertEqual(subprocess_use_problems(source, keywords), [])
 
-    def test_only_record_folder_imports_subprocess_besides_the_two_older_modules(self):
+    def test_chrome_print_uses_subprocess_in_the_one_known_shape(self):
+        with open(os.path.join(SRC, "chrome_print.py"), encoding="utf-8") as handle:
+            source = handle.read()
+        self.assertEqual(subprocess_use_problems(source), [])
+        self.assertEqual(problems_in_source(source), ["imports subprocess"])
+
+    def test_only_the_outside_program_launchers_import_subprocess(self):
         importers = sorted(name for name in os.listdir(SRC) if name.endswith(".py")
                            and "imports subprocess" in problems(os.path.join(SRC, name)))
         self.assertEqual(importers,
-                         ["ab_reader_command.py", "pdf_text.py", "record_folder.py"])
+                         ["ab_reader_command.py", "chrome_print.py", "pdf_text.py", "record_folder.py"])
 
 
 if __name__ == "__main__":

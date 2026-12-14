@@ -61,7 +61,8 @@ class DocsTest(d.DraftsCase):
         text = "\n".join(section())
         self.assertIn("(../specs/drafts.md)", text)
         self.assertIn("`track-record drafts check FILE [--earlier COPY]`", text)
-        self.assertIn("`track-record drafts extract FILE ID --out OUT [--earlier COPY]`", text)
+        self.assertIn("`track-record drafts extract FILE ID --out OUT [--earlier COPY] [--facts-only]`",
+                      text)
         self.assertTrue(os.path.isfile(os.path.join(ROOT, "docs", "specs", "drafts.md")))
 
     def test_the_readme_example_is_the_known_fixture(self):

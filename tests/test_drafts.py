@@ -200,6 +200,20 @@ class KnownAnswerTest(DraftsCase):
                                       "letter-before.txt"), (1, "", FAIL_EDITED))
         self.assertFalse(os.path.lexists(folder.path("v2.txt")))
 
+    def test_10_k7_facts_only_leaves_out_headings_contact_and_blanks_but_never_a_bullet(self):
+        """`drafts extract draft.txt v1 --out facts.txt --facts-only` writes the heading, the
+        `Contact:` line and the blank line out of v1's text, and keeps both bullets, one of
+        which starts with `Contact:` after its dash; it exits 0 with the no-earlier line."""
+        folder = self.work()
+        folder.put("draft.txt", "## v1\nparent: none\ndate: 2026-03-02\nchange: first\ntext:\n"
+                   "# Iris Example\nContact: iris@example.com\n\n## Experience\n"
+                   "- Contact: led the team\n- Ran the warehouse for a year.\n")
+        self.assertEqual(self.extract("draft.txt", "v1", "--out", "facts.txt", "--facts-only"),
+                         (0, "", NO_EARLIER_LINE))
+        with open(folder.path("facts.txt"), "rb") as handle:
+            self.assertEqual(handle.read(),
+                             b"- Contact: led the team\n- Ran the warehouse for a year.\n")
+
     def test_10_the_known_answers_are_the_same_in_a_process_of_their_own(self):
         """A command run as a user runs it."""
         self.work()

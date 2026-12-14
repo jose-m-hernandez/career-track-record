@@ -1168,9 +1168,10 @@ def _check_inputs(plan_path, plan):
     yield PROMPT_LABEL, render_prompt(plan.document), True
 
 
-def check(plan_path, names, control_name, live, emit, disclose):
+def check(plan_path, names, control_name, live, emit, disclose, *, require_unknown=False):
     return harness.check(plan_path, names, control_name, live, emit, disclose, parse,
-                         _check_inputs, (READ_POSTING, READ_A, READ_B), _inputs, _freeze_problems)
+                         _check_inputs, (READ_POSTING, READ_A, READ_B), _inputs, _freeze_problems,
+                         require_unknown=require_unknown)
 
 
 def _freeze_problems(plan_path, plan, file_prompt_digest, now=None):

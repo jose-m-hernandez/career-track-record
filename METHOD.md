@@ -49,19 +49,23 @@ Testing a reviewer on planted flaws: [docs/guides/testing-a-review.md](docs/guid
 
 ## The six stages
 
-The six rules hold at every stage. The stages are the order of work, from your old files to a draft a reader has seen. [The walkthrough](docs/guides/walkthrough.md) takes an invented person through all six, and says at each what a command does, what you or your AI app judge, what you approve and what is planned.
+Before gathering or researching with an AI app, follow the [access rule in the walking skill](skills/walk-the-method/SKILL.md#3-ask-before-accessing-outside-sources).
+
+The six rules hold at every stage. The stages take you from your own material to an approved, reviewed résumé and cover letter for one job. [The walkthrough](docs/guides/walkthrough.md) shows what a command does, what you or your AI app judge, and what you approve.
 
 | Stage | What you do | Commands | Guides |
 | --- | --- | --- | --- |
-| Gather | find what you did | `gather inventory`, `gather mine` (its hits are candidates you confirm), `gather evidence` (it checks your tables, not your sources), `record` | [gather](docs/guides/gather.md), [grades](docs/guides/grades.md) |
+| Gather | find what you did in your files and other sources you allow, then confirm what belongs in the record | `gather inventory`, `gather mine` (its hits are candidates you confirm), `gather evidence` (it checks your tables, not your sources), `record` | [gather](docs/guides/gather.md), [grades](docs/guides/grades.md) |
 | Prove | keep what you can stand behind | `approve`, `claims` | [number questions](docs/guides/number-questions.md), [approve](docs/guides/approve.md) |
-| Aim | match your proof to one posting | `keywords` | [tailoring](docs/guides/tailoring.md), [keywords](docs/guides/keywords.md) |
-| Write | word the lines and set the page | `approve`, `claims`, `drafts` | [writing](docs/guides/writing.md), [composition](docs/guides/composition.md) |
+| Aim | research the employer, look for a connection and work through open requirements before deciding whether to apply | `keywords` | [tailoring](docs/guides/tailoring.md), [keywords](docs/guides/keywords.md) |
+| Write | draft a résumé and cover letter for the same posting, using approved claims | `approve`, `claims`, `drafts` | [writing](docs/guides/writing.md), [composition](docs/guides/composition.md) |
 | Check | check the draft before a reader does | `barred`, `tone`, `claims`, `keywords`, `absence`, `parse`, `wrapped-compounds`, `page-budget` | [review](docs/review.md) |
-| Test | see what a reader takes from it | `ab`, `panel`, `packet`, `ready` | [structure read](docs/guides/structure-read.md), [ab](docs/guides/ab.md), [panel](docs/guides/panel.md), [packet](docs/guides/packet.md) |
+| Test | see what readers take from the drafts and approve the final versions yourself | `ab`, `panel`, `packet`, `ready` | [structure read](docs/guides/structure-read.md), [ab](docs/guides/ab.md), [panel](docs/guides/panel.md), [packet](docs/guides/packet.md) |
 
 A command covers only part of a stage. The rest is judged by you or your AI app, and a judged step should never be reported as checked. [The walking skill](skills/walk-the-method/SKILL.md) is one instruction file your AI app can follow through all six stages; it marks each step as checked, judged, approved or not run.
 
 ## What this method doesn't do
 
 It doesn't decide for you. When the evidence won't settle a conflict, the record says so and shows each candidate with its sources. Picking one is yours.
+
+You write and send any outreach yourself, and you send the application.

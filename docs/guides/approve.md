@@ -4,7 +4,7 @@ Your AI app reads your old résumés and proposes sentences for your next one. `
 
 Your AI app runs the command for you. You read the listing it shows you, and you say yes or no to it.
 
-`approve` works in the record folder that `track-record setup` named ([the setup guide](setup.md)). The proposals file must be inside that folder, each source is a file under its `sources/`, and your claims list is its `claims-list.txt`, which `approve` writes, with `approvals.tsv` beside it. `approve` takes no `--list`.
+`approve` uses the record folder set by `track-record start` or `track-record setup`. Put the proposals file inside that folder and cite files under its `sources/` directory. With the current layout, the command writes `record/claims.csv` and `record/approvals.csv`. In an earlier record folder it uses `claims-list.txt` and `approvals.tsv` at the top level. The `--list` option belongs to `claims`. [Storage layout](../specs/storage.md)
 
 ## Before you start
 
@@ -23,6 +23,7 @@ quote	Led forty engineers
 
 - The first line holds the sentence as it would read on your résumé, and the file in `sources/` that the old text comes from.
 - The second line holds the quote: the old text, word for word, from that file.
+- For a Word résumé, use the text file under `sources/` that `start` printed.
 - Every entry must say `proposed`. A proposals file cannot hold an approval, and the command refuses one that does.
 - A line may have no more than three fields. A fourth field, or a third field on the quote line, is refused.
 
@@ -60,7 +61,7 @@ shown: 915cf12291d12456d2d264b34f5937c2ee5dc661d48839179ecec3277c0269f9
 
 - `--shown` takes the `shown:` value of the listing you just read, copied as it is.
 - `--yes` and `--no` take the numbers of offered entries, separated by commas and no spaces, for example `--yes 1,3 --no 2`. You may give one or both, and you need not decide every entry. A number cannot be in both lists.
-- A yes writes the sentence, its source and its quote to your claims list as approved. It also adds one dated row to `approvals.tsv`, beside the claims list. A no writes the sentence as refused.
+- A yes writes the sentence, its source and its quote to your claims list as approved. A no writes the sentence as refused. The approval table beside the claims list records each decision in a dated row.
 - If the proposals file or your claims list changed after the listing, or a change under `sources/` altered what the listing showed, the command refuses and writes nothing. List the proposals again and decide on the new listing.
 
 A run that records decisions prints one line for each:
@@ -88,16 +89,16 @@ still in your claims list; claims fails it only with --require-approval-record
 
 - Do not undo a yes by adding a `refused` line for the same sentence. Two entries with one sentence make the whole claims list unusable. Withdraw the yes instead.
 - A withdrawn sentence stays in your claims list. The claims check fails it when you run it with `--require-approval-record`.
-- To remove it for good, delete its two lines from your claims list, or ask your app to. Until those lines are gone, the sentence is not offered again. After they are gone, it can be proposed and approved again.
+- To remove it for good, delete its row from `record/claims.csv` or its entry and quote lines from an earlier `claims-list.txt`. Once removed, the sentence can be proposed and approved again.
 
 ## Checking a draft afterwards
 
-Run the claims check on a draft with both flags. Point `--list` at the claims list in your record folder, so the check reads the approval rows beside it:
+Run the strict check on an extract of the factual lines, including job headings that give an employer, title or dates. Ask the person to confirm their name, contact details, plain section labels, greeting and sign-off separately. Choose a control phrase from the extracted lines. `claims` uses the configured list by default. To name it explicitly, point `--list` at `record/claims.csv`:
 
-    track-record claims --list ~/example/claims-list.txt --control "Your Name" --require-local-sources --require-approval-record draft.txt
+    track-record claims --list ~/example/record/claims.csv --control "forty engineers" --require-local-sources --require-approval-record claim-lines.txt
 
 - `--require-local-sources` fails an approved quote that is not found in its source or cannot be checked (the source is a web address or a record id, for example), and an approved sentence with no source.
-- `--require-approval-record` fails an approved sentence that has no approval row in `approvals.tsv`, and one whose latest approval or withdrawal row is a withdrawal.
+- `--require-approval-record` fails an approved sentence that has no approval row in the table beside the list (`approvals.csv` for a CSV list), and one whose latest approval or withdrawal row is a withdrawal.
 
 A draft that passes has only sentences that are on your claims list as approved and have a record. That does not say the sentences are true. See [the claims guide](claims.md) for how the check reads your claims list.
 

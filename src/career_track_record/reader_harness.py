@@ -801,12 +801,34 @@ def verify(plan_path, parse, inputs, prompt_digest, with_prompt, prompt_forms=()
     return plan, problems, recorded, freeze_hash, programs
 
 
+def redirect_hint(path):
+    """A hint when a file that blocks a run is empty or is this run's own output: the shell
+    made it for a redirect, before the run started."""
+    try:
+        info = os.stat(path)
+    except OSError:
+        return ""
+    own = False
+    for stream in (1, 2):
+        try:
+            out = os.fstat(stream)
+        except OSError:
+            continue
+        own = own or (out.st_dev, out.st_ino) == (info.st_dev, info.st_ino)
+    if not own and (info.st_size or not os.path.isfile(path)):
+        return ""
+    return ("; if you saved this run's output there, put it outside the run folder or under "
+            "another name, such as output.txt, delete that file, and run again")
+
+
 def run_folder_problems(folder):
     """One problem for each of the run's files that already exists in the folder."""
     problems = []
     for name in (READS_DIR, KEY_FILE, RUN_LOG):
-        if os.path.exists(os.path.join(folder, name)):
-            problems.append("the run folder already holds a run: %s" % name)
+        path = os.path.join(folder, name)
+        if os.path.exists(path):
+            problems.append("the run folder already holds a run: %s%s"
+                            % (name, redirect_hint(path)))
     return problems
 
 
@@ -1013,15 +1035,18 @@ def _probe(args, name, placeholder_files, timeout, temp_parent):
                 return reason, None
             if done.returncode != 0:
                 return "exit status %d" % done.returncode, None
-            fields, _, _ = split_fields(done.stdout.decode("utf-8", errors="replace"),
-                                        ("KNOWS",))
+            fields, _, repeated = split_fields(done.stdout.decode("utf-8", errors="replace"),
+                                              ("KNOWS",))
+            if repeated:
+                return None, None
             knows = fields.get("KNOWS")
             return None, None if knows is None else knows == "nothing"
     except (OSError, RunFolderError):
         return "could not use the probe folder", None
 
 
-def _probe_state(reader, args, names, control_name, placeholder_files, timeout, temp_parent):
+def _probe_state(reader, args, names, control_name, placeholder_files, timeout, temp_parent,
+                 require_unknown=False):
     questions = names if control_name is None else (*names, control_name)
     probes = [_probe(args, name, placeholder_files, timeout, temp_parent) for name in questions]
     for reason, _ in probes:
@@ -1033,7 +1058,7 @@ def _probe_state(reader, args, names, control_name, placeholder_files, timeout, 
     known = [str(i) for i, nothing in enumerate(answers[:len(names)], 1) if not nothing]
     if known:
         state = "knows name " + ", ".join(known)
-        if reader.not_blind:
+        if reader.not_blind and not require_unknown:
             return state + " (already marked not-blind)", False
         return state, True
     if control_name is not None and answers[-1]:
@@ -1100,7 +1125,8 @@ def _private_check_text(names, control_name):
 
 
 def check(plan_path, names, control_name, live, emit, disclose, parse, scan_inputs,
-          placeholder_files, inputs, freeze_problems):
+          placeholder_files, inputs, freeze_problems, require_unknown=False,
+          unprobed_ok=False):
     """Scan plan inputs and optionally probe live readers, without freezing or writing results."""
     if not names:
         return Result(2, False, error="check needs at least one --name")
@@ -1189,7 +1215,7 @@ def check(plan_path, names, control_name, live, emit, disclose, parse, scan_inpu
             state, finding = "not probed (add --live)", False
         else:
             state, finding = _probe_state(reader, commands[reader.name], names, control_name,
-                                          placeholder_files, plan.read_timeout, temp_parent)
+                                          placeholder_files, plan.read_timeout, temp_parent, require_unknown)
         emit("reader %s: %s\n" % (redact(reader.name), state))
         said_nothing += state == "said nothing"
         with_findings += finding
@@ -1201,7 +1227,9 @@ def check(plan_path, names, control_name, live, emit, disclose, parse, scan_inpu
     if over_ceiling:
         return Result(2, False, error="planned probes exceed the spend ceiling")
     if live_readers and not live:
-        return Result(2, False, error="live readers were not probed (add --live)")
+        if not unprobed_ok:
+            return Result(2, False, error="live readers were not probed (add --live)")
+        emit("readers were not probed: this run scanned names only; add --live to probe them\n")
     return Result(int(bool(findings or with_findings)), True)
 
 

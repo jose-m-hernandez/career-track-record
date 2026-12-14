@@ -191,6 +191,27 @@ def _digest(section):
     return hashlib.sha256(version_bytes(section)).hexdigest()
 
 
+_MARK = re.compile(r"#{1,6}(?: |$)")
+
+
+def is_fact_line(line):
+    """False for a line that ``--facts-only`` leaves out: a blank line, a Markdown heading
+    (a run of one to six ``#`` then a space or the end), and the contact line (one that starts
+    with ``Contact:``). Every other line stays, bullets included."""
+    if is_blank(line):
+        return False
+    if _MARK.match(line):
+        return False
+    return not line.lstrip(" \t").startswith("Contact:")
+
+
+def facts_bytes(section):
+    """The bytes ``extract --facts-only`` writes for a version: the lines of version_bytes
+    that is_fact_line keeps, each followed by one line feed. Not the version's sha256 bytes."""
+    return "".join(line + "\n" for line in section.text_lines
+                   if is_fact_line(line)).encode("utf-8")
+
+
 # ------------------------------------------------------------------ the rules
 
 def rule_1(draft):
@@ -583,8 +604,9 @@ def _exists(path):
         return False
 
 
-def extract(path, version_id, out, earlier=None, emit=_discard):
+def extract(path, version_id, out, earlier=None, emit=_discard, facts_only=False):
     """Check the draft file, then write version ``version_id``'s bytes to the new file ``out``.
+    With ``facts_only``, write only its fact lines (facts_bytes) instead.
 
     ``emit`` is called with the standard-error text, when there is any, before ``out`` is
     created; if it raises OSError nothing is written and the run cannot go ahead. The same text
@@ -624,6 +646,7 @@ def extract(path, version_id, out, earlier=None, emit=_discard):
             return _cannot("cannot write output")
     if stop:
         return reader_harness.Result(code, True, error=text)
-    if not _write_new(out, version_bytes(wanted)):
+    data = facts_bytes(wanted) if facts_only else version_bytes(wanted)
+    if not _write_new(out, data):
         return _cannot("cannot write output")
     return reader_harness.Result(0, True, error=text)

@@ -2,7 +2,13 @@
 
 Your career record: yours to own, and to present as well as you can. It lives in plain files you keep, with commands that help you prove, check and test what you say about yourself.
 
-Fifteen checks for the career copy you send, three tools for gathering evidence, a change page for a draft, and a setup command. Open the repository in your own AI agent and ask in plain words. To try one now, go to [First run](#first-run).
+![In an invented example, you wrote 'Trained 4 new hires' and the AI draft adds 'Led a team of 12', which you never approved, so you approve it or cut it.](docs/lead-visual.svg)
+
+![An invented example maps four posting requirements to your record and then to résumé bullets: two come from old résumés, one from your own account after you refuse a line the AI overstated, and one has nothing behind it and gets no bullet.](docs/mapping-visual.svg)
+
+![Your AI drafts, you approve sentence by sentence, and you send, because the tool never sends for you.](docs/you-decide-visual.svg)
+
+Fifteen checks for the career copy you send, three tools for gathering evidence, a change page for a draft, a PDF builder, and a setup command. Open the repository in your own AI agent and ask in plain words. To try one now, go to [First run](#first-run). Use [`track-record try`](docs/guides/try.md) to prepare a redacted reader test for a saved posting.
 
 To go from your old résumés and a job posting to a checked draft, paste this sentence into your AI app with the repository open:
 
@@ -14,16 +20,28 @@ You say yes or no to each proposed sentence, and you get one page: the sentences
 
 Gather → Prove → Aim → Write → Check → Test
 
-1. **Gather** your history. Partly built. `gather inventory` lists the files in folders you name and shows which are identical copies and which it did not open. `gather mine` says which of them hold your name or address; these are candidates, and you confirm which words are yours ([guide](docs/guides/gather.md)). `gather evidence` checks three tables you write, of jobs, sources and facts, and says where they break; it reads none of the sources. None of these turns files into sources: you or your AI app write the tables. Your AI app copies the files you confirm into your record folder's `sources/` folder; no command does that copy. Your AI app reads old résumés you already have, and `approve` checks what it quotes from them (PDF or text files, not Word). The rest of this stage is planned.
+For a résumé and cover letter for one job, ask your AI app to follow [the walking skill](skills/walk-the-method/SKILL.md). Your app judges what it finds in the sources you allow, looks for possible introductions and asks about each open requirement before recommending whether to apply. You decide whether to proceed, approve the final documents and send them yourself.
+
+1. **Gather** your history. Partly built. `gather inventory` lists the files in folders you name and shows which are identical copies and which it did not open. `gather mine` says which of them hold your name or address; these are candidates, and you confirm which words are yours ([guide](docs/guides/gather.md)). `gather evidence` checks three tables you write, of jobs, sources and facts, and says where they break; it reads none of the sources. Your AI app copies the other files you confirm into `sources/`. `start` saves the résumé you give it and, for Word, saves a text file you can cite. `approve` checks quotes against text files and PDFs. The rest of this stage is planned.
 2. **Prove** what you say. Your AI app proposes sentences from your old documents; `approve` shows each one beside the old text it quotes and saves your yes or no. `claims` fails a sentence your claims list hasn't approved. `record` checks that the tables of your record still point at each other. No command can tell whether a sentence is true: you judge that.
-3. **Aim** at a role. `keywords` shows which of the terms you list your saved postings ask for and your copy never uses. You save the postings and choose the terms. No command finds roles or picks one for you.
-4. **Write** the draft. No command writes the draft for you: you write it, or your AI app does. You keep the versions in one file, and `drafts` checks that file and copies out the version you name. Planned: building a résumé from one source file.
+3. **Aim** at a role. Your AI app researches the employer and maps your approved claims to the saved posting. `keywords` shows which of the terms you list your saved postings ask for and your copy never uses. You save the postings and choose the terms.
+4. **Write** the résumé and cover letter. You or your AI app draft both for the same posting. Keep a versions file for each. `drafts` checks each file and copies out the version you name. Use `build` to turn an editable Markdown draft into a PDF and check the result.
 5. **Check** the draft. `barred` finds wording you ruled out, `tone` flags hype, `claims` finds sentences you haven't approved, and `absence` searches every file you list for a term you ruled out. For a PDF, `parse` and `wrapped-compounds` check the text a program gets from it. `page-budget` checks a PDF against the page and bullet-length limits you set. `ready` checks that each required check on your review sheet has a recorded result or a stated skip, not that it was done well. `change-page` puts on one page the draft's sentences you haven't approved, which searched terms from your saved postings it doesn't say, and some of the choices made for you on the way. [The review method](docs/review.md) sets the order. Judging the draft's structure is still yours.
-6. **Test** it on readers. `ab` compares two versions, `panel` reads one, and `packet` reads the documents you send together for one posting. Each uses lenses you write and a plan you freeze first. The package ships no live reader (the example script in `examples/readers/` reads `ab` and `panel` folders, not packets): you name the command, and it runs only with `--live`. A result is what those readers said. An employer may read it differently.
+6. **Test** it on readers. `ab` compares two versions, `panel` reads one, and `packet` reads the documents you send together for one posting. Each uses lenses you write and a plan you freeze first. `try` prepares the panel and optional A/B plans and offers a shipped model reader. Live readers run only with `--live`. A result is what those readers said. An employer may read it differently.
 
 ![Your agent drafts from an invented résumé and job posting; one line she never approved is flagged for her to approve or cut, then two versions are read side by side.](docs/readme-visual.svg)
 
 The [tailoring guide](docs/guides/tailoring.md) works an invented records-clerk example: two approved sentences answer two requirements, a third stays open, and AI readers you name can compare the two draft orders.
+
+## From a résumé and a posting to two PDFs
+
+Download the folder ([Install](#install)), save the job posting as a text file, and run:
+
+    ./track-record start --resume my-old-resume.docx --posting posting.txt
+
+On Windows, use `track-record.cmd` in place of `./track-record`. Nothing needs setting up first. You get a record folder, your résumé kept unchanged, a first draft of your résumé as Markdown, and a first look at what the posting asks and which of its words your résumé already uses. Then ask your AI app to walk the method with you (the [walk-the-method skill](skills/walk-the-method/SKILL.md)); `./track-record status` shows what is done and what is left, and `./track-record finish` makes the résumé and letter files to send once you have approved both. [The start guide](docs/guides/start.md) has the whole path.
+
+track-record sends nothing anywhere and the project receives nothing. Your AI app sends what it reads to its model provider.
 
 ## The tools
 
@@ -38,6 +56,7 @@ The [tailoring guide](docs/guides/tailoring.md) works an invented records-clerk 
 | `track-record record` | Do the tables of my record still point at each other? | [record](docs/guides/record.md) |
 | `track-record drafts` | Which version of this letter is the current one, and is the file that keeps them still in order? | [drafts](docs/guides/drafts.md) |
 | `track-record panel` | How does this one draft read to a recruiter, and to the hiring manager? | [panel](docs/guides/panel.md) |
+| `track-record try` | How does my redacted résumé read against this saved posting? | [try](docs/guides/try.md) |
 | `track-record packet` | Do the documents I send together hold up as one packet? | [packet](docs/guides/packet.md) |
 | `track-record wrapped-compounds` | Does my PDF split a hyphenated word across two lines, so a text search misses it? | [wrapped-compounds](docs/guides/wrapped-compounds.md) |
 | `track-record parse` | What text comes out of my résumé PDF when a program reads it? | [parse](docs/guides/parse.md) |
@@ -48,6 +67,7 @@ The [tailoring guide](docs/guides/tailoring.md) works an invented records-clerk 
 | `track-record gather evidence` | Do my tables of jobs, sources and facts point at each other, and is each fact confirmed and graded? | [gather evidence](docs/guides/gather.md#gather-evidence) |
 | `track-record page-budget` | Is my PDF within the pages and bullet lengths I set? | [page-budget](docs/guides/page-budget.md) |
 | `track-record change-page` | Which sentences in this draft have I not approved, which searched terms from my saved postings does it not say, and what were some of the choices made for me? | [change-page](docs/guides/change-page.md) |
+| `track-record build` | Can I build and check a PDF from one Markdown file? | [build](docs/guides/build.md) |
 | `track-record setup` | Where do my files live, so `keywords`, `barred`, `tone` and `claims` find them without a path? It asks in a terminal; without one, give `--folder PATH`. | [setup](docs/guides/setup.md) |
 
 The approved list that `claims` reads can come from your old résumés: `approve` shows each sentence it can offer beside the old text it quotes and records your yes or no, and `claims --require-local-sources --require-approval-record` then fails an approved sentence with no source, one whose quote's source is not a file, and one with no yes on record.
@@ -66,54 +86,33 @@ The method behind the tools, and which parts are built so far, is in [METHOD.md]
 
 ## Install
 
-The tool runs on Python 3.9 or later. Installing from source requires setuptools 70.1 or later. The default pip command downloads it if needed. Reading a PDF also requires `pdftotext` (from Poppler) on your `PATH`.
+You need Python 3.9 or later and this folder. Nothing else: no git, no virtual environment, no Poppler and no browser. Your AI app can do every step below for you; ask it to "set up career-track-record from the README".
 
-You can get the files without git, as one zip file:
+1. **Python.** On a Mac, open Terminal and type `python3 --version`; if a box offers to install the command line developer tools, accept it. On Windows, install Python from https://www.python.org/downloads/ and tick "Add python.exe to PATH" on the first screen. Most Linux systems already have it.
+2. **The folder.** Open https://github.com/jose-m-hernandez/career-track-record/releases/latest, click Source code (zip) under Assets, and unzip it into a folder you choose. Use the folder that holds `README.md` (on Windows, Extract All can put it inside a second folder of the same name). You can delete the zip afterwards. To get a newer version later, download the zip again into a new folder.
+3. **Run it.** Open that folder in your AI app, or open a terminal in it, and run:
 
-1. Open https://github.com/jose-m-hernandez/career-track-record/releases/latest in your browser.
-2. Under Assets, click Source code (zip).
-3. Unzip the file into a folder you choose. It holds one folder named `career-track-record-` and the version number, such as `career-track-record-0.22.1`. On Windows, Extract All can put that folder inside another one of the same name; use the one that holds `README.md`.
-4. Open that folder in your AI app, or open a terminal in it and run the install commands below for your system (Windows Command Prompt has its own lines). You can delete the zip file afterwards.
+        ./track-record --help
 
-A download that stops leaves at most an unfinished zip file, not a half-made folder: delete it and download it again. The unzipped folder has no `.git` folder, so git commands such as `git pull` do not work in it; to get a newer version, download the zip again into a new folder.
+    On Windows, run `track-record.cmd --help` instead. If your system says permission denied, run `python3 track-record --help` (on Windows, `py track-record --help`).
 
-If a git clone stopped partway, it can leave a folder named `career-track-record` that is missing files. Delete it only if you can tell that this clone created it, because the folder was not there before you tried. If you are not sure, leave it alone and get the files into a new folder with a different name, such as the unzipped folder above. To delete it, first close any app or terminal that is using the folder; if it still will not delete, restart the computer and try again. From the folder that holds it, in a macOS or Linux shell:
+That is the whole install. Nothing is copied anywhere else, and there is no environment to switch on in each new terminal: run `./track-record` from this folder each time, or give its full path. The examples in this README write `track-record`; read that as `./track-record` from this folder.
 
-    rm -rf career-track-record
+What was tried: these steps were run in a Linux shell with Python 3.13, without pdftotext and without a browser, from the folder alone. They were not tried on macOS or Windows, and not inside a desktop AI app.
 
-In Windows Command Prompt:
+### For developers
 
-    rmdir /s /q career-track-record
-
-With git, the files come from a clone instead:
-
-    git clone https://github.com/jose-m-hernandez/career-track-record.git
-    cd career-track-record
-
-Then, in the unzipped folder or the clone:
+The older install still works and puts a `track-record` command on your `PATH` inside a virtual environment:
 
     python3 -m venv .venv
     .venv/bin/python -m pip install .
     . .venv/bin/activate
-    track-record --help
 
-The install keeps `track-record` apart from your other Python programs. In each new terminal, run `. .venv/bin/activate` again from the unzipped folder or the clone before using `track-record`.
-
-In Windows Command Prompt, use these three lines to set up the environment, then run `track-record --help`.
-
-    py -m venv .venv
-    .venv\Scripts\activate
-    python -m pip install .
-
-Without an install, in a macOS or Linux shell, run the same tool from the top folder (the one that holds `README.md`) with the PYTHONPATH form instead of `track-record`:
-
-    PYTHONPATH=src python3 -m career_track_record --help
-
-To install with no network, activate the environment first and make sure it already has setuptools 70.1 or later. Then run `python -m pip install --no-build-isolation .`.
+Installing from source needs setuptools 70.1 or later; with no network, use `python -m pip install --no-build-isolation .` in an environment that has it. `pdftotext` (from Poppler) is optional: with it, every PDF check reads any PDF; without it, the checks read only the PDFs this project writes. With git, `git clone https://github.com/jose-m-hernandez/career-track-record.git` gets the same files as the zip.
 
 ## First run
 
-The repository ships invented files to try the tools on. You do not need git to get them: [Install](#install) says how to download them as one zip file, and what to delete if a git clone stopped partway. From the top folder of the unzipped folder or of your clone:
+The repository ships invented files to try the tools on. You do not need git to get them: [Install](#install) says how to download them as one zip file. From the top folder of the unzipped folder or of your clone:
 
     cd tests/fixtures/barred
     track-record barred --list list-l1.txt --control "Example Corp" clean.txt two.txt nocontrol.txt
@@ -150,6 +149,7 @@ Every tool exits 0, 1 or 2; what each means per tool:
 - `track-record record`: Exit 0 means every check is OK (or, with `--report-only`, none is DEAD), 1 means a check found a problem, and 2 means a check is DEAD or the check couldn't run.
 - `track-record drafts`: Exit 0 means every rule holds, 1 means a fault that `check` reports or `extract` refuses, and 2 means a DEAD check or that the command could not run.
 - `track-record panel`: The exit codes for `freeze`, `run` and `score` are those of `ab`. For `check`, exit 0 means no findings, 1 means a finding, and 2 means the check was refused or a live reader was left unprobed.
+- `track-record try`: exit 0 means the preview or scored run completed, 1 means a scored run had failed or cut reads or a record-folder write was refused, and 2 means the command was refused or stopped.
 - `track-record packet`: exit 0 means the run was scored, whatever the verdicts, or was a live preview; 1 means a read failed, the run was cut, no read was valid or the series write failed; 2 means it was refused or stopped early.
 - `track-record wrapped-compounds`: Exit 0 means no split hyphenated word needs a fix, 1 means at least one finding, and 2 means a file is DEAD or the command could not run. 2 is not a pass.
 - `track-record parse`: Exit 0 means every file is OK, 1 means at least one finding and no file is DEAD, and 2 means a file is DEAD or the command could not run. 2 is not a pass.
@@ -160,6 +160,7 @@ Every tool exits 0, 1 or 2; what each means per tool:
 - `track-record gather evidence`: Exit 0 means no finding, 1 means a finding, and 2 means DEAD or the command could not run. 2 is not a pass. A clean run says the tables hold together, not that a fact is true.
 - `track-record page-budget`: Exit 0 means within the limits you gave, 1 means over a limit, and 2 means a file is DEAD or the command could not run. 2 is not a pass. It reads one column, and can still count wrong for some second columns, for a two-line bullet set with wide spacing, for a bullet whose last line sits at the right edge, and for a heading that reads like a wrapped line; the [known limits](docs/guides/page-budget.md#known-limits) say which.
 - `track-record change-page`: Exit 0 means the page is written and every sentence in the draft is approved, 1 means the page is written and the claims check found a problem, and 2 means no page is written. 2 is not a pass.
+- `track-record build` exits 0 when the PDF was written and the checks that ran passed, 1 for findings, and 2 when the build or a check could not run. If the browser cannot print, it saves HTML beside the requested PDF. See the [build guide](docs/guides/build.md).
 ## Why you can trust a result
 
 - **A check that finds nothing shows it was looking.** Every barred-wording run names a control phrase that must be in each file. A file too short or lacking it is DEAD, never OK. The reader tools are different: their readers can't be checked the same way. Reader A/B runs an A/A control in every run, which shows how often a reader picks a side when the drafts are the same. It doesn't show that a reader noticed your change.
@@ -203,7 +204,7 @@ track-record barred: a list, a control, your files
 - **No network library in the package.** No tool under `src/` imports a network or mail library, and a [test](tests/test_no_network.py), which scans `src/` only, fails if one does. The example reader under `examples/` is outside the package and outside that test.
 - **The rules are fixed before the answer.** A Reader A/B or reader panel plan is frozen by hash before the first read, and a run refuses anything that has changed since.
 
-The tools start only three kinds of outside program: `pdftotext`, to read a PDF; `git`, which `track-record setup` and the check that runs before a command writes into your record folder use to ask whether git tracks or ignores that folder; and, in `track-record ab`, `track-record panel` and `track-record packet`, a reader command you name yourself. That command runs only when you add `--live`, and the package ships no live reader (the built-in `fake` reader only tests a plan). The example reader under `examples/readers/` is not part of the package: it starts `codex`, or `claude` only when you name it (as the first argument or in `MODEL_READER_CLI`), and either reaches the network and spends your own plan. A reader command can do whatever its program does, including reaching the network, so choose it with care. Apart from that command, the tools can't submit an application, publish a post or send a message for you. None of this covers what your AI agent does on its own or what you share with your AI provider.
+The tools start only three kinds of outside program: `pdftotext`, to read a PDF; `git`, which `track-record setup` and the check that runs before a command writes into your record folder use to ask whether git tracks or ignores that folder; and, in `track-record ab`, `track-record panel`, `track-record packet` and `track-record try`, a reader command. That command runs only when you add `--live`, and the built-in `fake` reader only tests a plan. The shipped example reader has a tool-free API mode for `try` and separate `codex` and `claude` CLI modes. All three model modes reach the network and use your own API or plan. A reader command can do whatever its program does, including reaching the network, so choose it with care. Apart from that command, the tools can't submit an application, publish a post or send a message for you. None of this covers what your AI agent does on its own or what you share with your AI provider.
 
 Notice for 0.10.2 through 0.10.4: If you use the example reader from 0.10.2 through 0.10.4 with the `claude` option and your Claude Code has claude.ai connectors, don't run it on text you don't trust; upgrade to 0.10.5, or don't use that option. If you already ran it on untrusted text with connectors on, review your connectors' recent activity.
 
@@ -219,7 +220,7 @@ Notice for 0.10.2 through 0.10.4: If you use the example reader from 0.10.2 thro
 
 ## Coming
 
-Later: more default rules for the voice and tone check, and building and reviewing a résumé from one source file. Each arrives with its own spec and tests.
+Later: more default rules for the voice and tone check.
 
 ## Maintainer
 
