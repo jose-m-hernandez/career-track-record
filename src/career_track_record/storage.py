@@ -134,14 +134,26 @@ def write_new_or_replace(path, data, *, new_only=False):
             except FileExistsError:
                 raise StorageError("%s is already there and is not written again" % path)
             except OSError:
-                if os.path.lexists(path):
-                    raise StorageError("%s is already there and is not written again" % path)
-                os.replace(scratch, path)
+                _replace_reserved(scratch, path)
         else:
             os.replace(scratch, path)
     finally:
         if os.path.lexists(scratch):
             os.remove(scratch)
+
+
+def _replace_reserved(scratch, path):
+    """Where hard links cannot be made: take the name with an exclusive create, which only one
+    writer can do, then rename the scratch file over the empty file that holds it."""
+    try:
+        os.close(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL))
+    except FileExistsError:
+        raise StorageError("%s is already there and is not written again" % path)
+    try:
+        os.replace(scratch, path)
+    except BaseException:
+        os.remove(path)
+        raise
 
 
 def append_text(path, text):

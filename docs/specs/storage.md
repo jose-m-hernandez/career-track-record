@@ -29,6 +29,8 @@ The project receives nothing. track-record sends nothing anywhere: no command op
 - `sources/` holds what the person gave, byte for byte. A file of the same name with other bytes is kept as `<name>-2`, `<name>-3` and so on. For a Word résumé, `start` saves the extracted body text here as UTF-8 and records the original in the text file's `sources.csv` note. Answers the person gives to questions are saved here as dated files before anything uses them.
 - `record/` holds the tables as CSV (section 4). `README.md` explains each column.
 - One folder per application, named `<yyyy-mm-dd>-<company>-<role>` from the day it was started, in lower case with hyphens and without accents. If the name is taken, `-2`, `-3` and so on are added. Nothing for one application writes into another's folder.
+- The claim check passes a letter's greeting only as its first body line, and only in one of these forms: "Dear", "Hello" or "Hi", then up to five words, then a comma; "To whom it may concern,"; or "To the", up to four words, then "team", "committee", "manager" or "panel" and a comma. Each of those words starts with a capital letter and holds no digit or currency sign, or is one of: there, all, everyone, hiring, team, manager, committee, the, and. Any other line needs approval like the rest of the letter. Known limit: a first line of one of these forms passes whatever its words say.
+- `start` refuses a `sources/`, `record/` or `applications/` that is a link leading outside the record folder, and `finish` a `final/` that does; nothing is written there.
 - `posting.md` starts with `Company:`, `Role:`, `Saved:`, `Source file:` and, when given, `URL:` lines, then `---`, then the posting as saved. It is written once.
 - `posting/posting.txt` holds the posting's text alone, with a `posting.txt.meta.json` sidecar in the format of the keywords guide (`source_url` is the `--url` given when it starts with `https://`, else `pasted`), so `keywords report --postings APPLICATION/posting` needs no hand-made file. Both are written once.
 - `resume.md` and `letter.md` follow the drafts spec ([drafts.md](drafts.md)): sections `## v1`, `## v2` and so on, each with `parent:`, `date:`, `change:`, `sha256:` and `text:`, only ever added at the end.
@@ -52,7 +54,7 @@ The project receives nothing. track-record sends nothing anywhere: no command op
 ## 5. Safe writes
 
 - Every write goes to a new file in the same folder, is flushed to disk, and is then renamed over the target, so an interruption leaves either the old file or the new one. Appending to a table or a versions file writes the whole new file the same way.
-- A file that must not be replaced (anything in `sources/` and `final/`, `posting.md`) is written only when nothing is at its name.
+- A file that must not be replaced (anything in `sources/` and `final/`, `posting.md`) is written only when nothing is at its name. Known limit: on a volume without hard links, a process killed while such a file is being written can leave an empty file at its name.
 
 ## 6. Cloud folders
 

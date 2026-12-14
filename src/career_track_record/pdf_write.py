@@ -23,16 +23,23 @@ _WIDTHS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data",
                             "font-widths.json")
 BULLET = "• "
 
-# (font, size, leading, space before, space after) for each kind of source line.
+# (font, size, leading, space before, space after) for each kind of source line. A section
+# heading's space before is the whole gap above it, the previous line's space after included.
 STYLE = {
-    "name": ("bold", 22.0, 26.0, 0.0, 8.6),
-    "contact": ("regular", 11.0, 14.3, 0.0, 2.9),
-    "section": ("bold", 14.0, 17.0, 15.8, 5.0),
-    "role": ("bold", 11.0, 14.3, 10.0, 2.9),
-    "bullet": ("regular", 11.0, 14.85, 0.0, 2.9),
-    "paragraph": ("regular", 11.0, 14.85, 0.0, 7.2),
+    "name": ("bold", 22.0, 26.0, 0.0, 6.0),
+    "contact": ("regular", 10.0, 14.0, 0.0, 2.0),
+    "section": ("bold", 12.0, 15.0, 18.0, 6.0),
+    "role": ("bold", 11.0, 14.3, 8.0, 3.0),
+    "bullet": ("regular", 10.5, 15.0, 0.0, 2.5),
+    "paragraph": ("regular", 10.5, 15.0, 0.0, 8.0),
 }
 _HEADINGS = ("name", "section", "role")
+# Text colour: near black, except quiet contact lines and accent section headings. One
+# accent rule runs under the contact lines.
+_INK = (0x22, 0x22, 0x22)
+_QUIET = (0x55, 0x55, 0x55)
+_ACCENT = (0x8A, 0x54, 0x2D)
+_COLOURS = {"contact": _QUIET, "section": _ACCENT}
 
 
 class WriteError(Exception):
@@ -124,7 +131,7 @@ def _info_string(text):
 
 def layout(lines):
     """Place each source line. ``lines`` are (number, kind, text) in page order. Returns the
-    pages, each a list of (font style, size, x, baseline y, bytes) drawn from the top."""
+    pages, each a list of (kind, x, baseline y, bytes) drawn from the top."""
     usable = PAGE_WIDTH - 2 * MARGIN
     bottom = MARGIN
     pages = [[]]
@@ -145,9 +152,15 @@ def layout(lines):
             placed = [(0.0, piece) for piece in pieces]
         blocks.append((kind, style, size, leading, before, after, placed))
     for index, (kind, style, size, leading, before, after, placed) in enumerate(blocks):
-        if index and kind not in ("contact", "section") and blocks[index - 1][0] == "contact":
-            # The body starts a little below the contact lines, as a section heading would.
-            before = max(before, 11.0)
+        if index:
+            above, above_after = blocks[index - 1][0], blocks[index - 1][5]
+            if kind == "section":
+                before -= above_after
+            elif kind == "role" and above == "section":
+                before = 0.0
+            elif kind != "contact" and above == "contact":
+                # The body starts below the rule; a letter's salutation sits lower still.
+                before = max(before, 19.0 if kind == "paragraph" else 11.0)
         if not first:
             y -= before
         need = leading * len(placed) if kind not in _HEADINGS else leading
@@ -161,19 +174,29 @@ def layout(lines):
                 pages.append([])
                 y = PAGE_HEIGHT - MARGIN
             baseline = y - size
-            pages[-1].append((style, size, MARGIN + offset, baseline, piece))
+            pages[-1].append((kind, MARGIN + offset, baseline, piece))
             y -= leading
         y -= after
         first = False
     return pages
 
 
+def _fill(colour):
+    return b"%.3f %.3f %.3f rg" % tuple(part / 255 for part in colour)
+
+
 def _content(page):
-    out = []
-    for style, size, x, baseline, data in page:
+    out, contacts = [], []
+    for kind, x, baseline, data in page:
+        style, size = STYLE[kind][:2]
         font = "F1" if style == "regular" else "F2"
-        out.append(b"BT /%s %.2f Tf 1 0 0 1 %.2f %.2f Tm (%s) Tj ET" % (
-            font.encode(), size, x, baseline, _escape(data)))
+        if kind == "contact":
+            contacts.append(baseline)
+        out.append(b"%s BT /%s %.2f Tf 1 0 0 1 %.2f %.2f Tm (%s) Tj ET" % (
+            _fill(_COLOURS.get(kind, _INK)), font.encode(), size, x, baseline, _escape(data)))
+    if contacts:
+        out.append(b"%s %.2f %.2f %.2f 1.00 re f" % (
+            _fill(_ACCENT), MARGIN, min(contacts) - 8.0, PAGE_WIDTH - 2 * MARGIN))
     return b"\n".join(out) + b"\n"
 
 

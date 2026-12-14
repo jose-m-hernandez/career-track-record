@@ -318,16 +318,37 @@ def _read_record(path):
     return rows
 
 
-def _unrecorded(list_path, entries, quotes, sources):
-    """One line for each approved entry whose record does not stand, in entry order.
-
-    The last ``approved`` or ``withdrawn`` row for the entry's key decides. A ``refused`` row
-    decides nothing: only a withdrawal undoes an approval (claims.md, R5.4). A line names the
-    entry by number only."""
+def _latest_decisions(list_path):
+    """{key: decision} of the approval record beside the list: the last ``approved`` or
+    ``withdrawn`` row for a key decides. A ``refused`` row decides nothing: only a withdrawal
+    undoes an approval (claims.md, R5.4)."""
     latest = {}
     for decision, key in _read_record(record_path(list_path)):
         if decision != "refused":
             latest[key] = decision
+    return latest
+
+
+def current_entries(list_path):
+    """``load_list``, with the status ``withdrawn`` for an ``approved`` entry whose approval
+    the record says was withdrawn. An entry with no record keeps the list's status."""
+    entries, quotes, _unsourced, _sentences, sources = _read_list_and_sources(list_path)
+    latest = _latest_decisions(list_path)
+    quoted = dict((number, quote) for number, _status, _source, quote in quotes)
+    found = []
+    for number, status, prepared in entries:
+        key = record_key(prepared, sources[number], quoted.get(number, ""))
+        if status == "approved" and latest.get(key) == "withdrawn":
+            status = "withdrawn"
+        found.append((number, status, prepared))
+    return found
+
+
+def _unrecorded(list_path, entries, quotes, sources):
+    """One line for each approved entry whose record does not stand, in entry order.
+
+    ``_latest_decisions`` says which row decides. A line names the entry by number only."""
+    latest = _latest_decisions(list_path)
     quoted = dict((number, quote) for number, _status, _source, quote in quotes)
     lines = []
     for number, status, prepared in entries:
@@ -584,8 +605,9 @@ def _match_index(entries):
 
 
 def check_source_lines(list_path, numbered_lines):
-    """Return claims findings for each visible source line, keeping its source number."""
-    by_sentence, longest, most_stops = _match_index(load_list(list_path))
+    """Return claims findings for each visible source line, keeping its source number. A
+    withdrawn approval does not count."""
+    by_sentence, longest, most_stops = _match_index(current_entries(list_path))
     findings = []
     for number, text in numbered_lines:
         result = _check_text(text, by_sentence, longest, most_stops)
