@@ -1,7 +1,6 @@
-"""The series file of ``ab``: which draft was read against which parent, and what each round
-said.
+"""The series file of ``ab`` and ``packet``: the drafts and packets read in each round.
 
-The behaviour is stated in docs/specs/series.md (revision 1 of the series spec). One TSV per
+The behaviour is stated in docs/specs/series.md (revision 2 of the series spec). One TSV per
 series of drafts, made by hand; ``ab`` appends one row when it scores the round that admits a
 draft, and adds one item to that row's ``result`` cell when a follow-up round of the draft is
 scored. A plan with no ``series`` key never reaches this module's file code, and ``fcntl`` is
@@ -44,8 +43,11 @@ LOCK_RETRY = 0.1
 _HEX = re.compile(r"[0-9a-f]{64}\Z")
 _NAME = harness.NAME
 _DATE = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})\Z")
-_ITEM = re.compile(r"([^@]*)@([0-9a-f]{64})(?: (extends|amends|replicate))?: (.*)\Z", re.S)
+_ITEM = re.compile(
+    r"([^@]*)@([0-9a-f]{64})(?: (extends|amends|replicate|follows [0-9a-f]{64}))?: (.*)\Z",
+    re.S)
 _VERDICT = re.compile(r"h[0-9]+ (?:SUPPORTED|REFUTED|INCONCLUSIVE|TIE)\Z")
+_PACKET_VERDICT = re.compile(r"r[1-9][0-9]* (?:PASS|FAIL|INCONCLUSIVE)\Z")
 _BOM = b"\xef\xbb\xbf"
 
 
@@ -156,11 +158,12 @@ def round_fault(text):
     return None
 
 
-def parse_result(cell, round_, plan):
+def parse_result(cell, round_, plan, packet=False):
     """The items of a ``result`` cell as (round, digest, kind) in order, or Fault text raised
     as ValueError. An item is read from its left: the round up to the first ``@``, the 64
     digits, an optional kind, ``: ``; only then are the verdicts split on ``, ``."""
     items = []
+    verdict_pattern = _PACKET_VERDICT if packet else _VERDICT
     for index, text in enumerate(cell.split("; ")):
         match = _ITEM.match(text)
         if not match:
@@ -170,7 +173,7 @@ def parse_result(cell, round_, plan):
         if fault:
             raise ValueError("item %d: the round %s" % (index + 1, fault))
         for piece in verdicts.split(", "):
-            if not _VERDICT.match(piece):
+            if not verdict_pattern.match(piece):
                 raise ValueError("item %d: not a verdict: %s" % (index + 1, harness.short(piece)))
         if index == 0:
             if kind is not None:
@@ -179,6 +182,8 @@ def parse_result(cell, round_, plan):
                 raise ValueError("the first item is not this row's round and plan_sha256")
         elif kind is None:
             raise ValueError("item %d has no kind" % (index + 1))
+        elif packet != kind.startswith("follows "):
+            raise ValueError("item %d has a kind that does not match the row" % (index + 1))
         items.append((item_round, digest, kind))
     return items
 
@@ -212,9 +217,13 @@ def _check_row(row, rows_by_draft):
             else "filled while round is empty"
     if bool(row["result"]) != filled:
         return "result", "empty while round is filled" if filled else "filled while round is empty"
+    row["packet"] = filled and row["result"].partition("@")[2].partition(": ")[2].startswith("r")
+    if row["packet"] and parent:
+        return "parent", "a packet row must have an empty parent"
     if filled:
         try:
-            row["items"] = parse_result(row["result"], row["round"], row["plan_sha256"])
+            row["items"] = parse_result(row["result"], row["round"], row["plan_sha256"],
+                                        row["packet"])
         except ValueError as exc:
             return "result", str(exc)
     else:
@@ -264,7 +273,7 @@ def parse(data, shown):
     return rows
 
 
-def load(path, shown, under_lock=False):
+def load(path, shown, under_lock=False, packet=False):
     """(text, rows) of the series file after check 1: it exists, is a regular file and not a
     symbolic link, can be read, lies in a folder that can be written, and every rule of
     section 3 holds. Raises Fault."""
@@ -272,8 +281,9 @@ def load(path, shown, under_lock=False):
         status = os.lstat(path)
     except (FileNotFoundError, ValueError):
         # a name with a NUL byte cannot be a file: the same refusal as a file that is not there
-        raise Fault("%s: no such file; a person makes the series file by hand, with its header "
-                    "and the parent's row, and the tool never creates it" % shown)
+        needed = "its header" if packet else "its header and the parent's row"
+        raise Fault("%s: no such file; a person makes the series file by hand, with %s, "
+                    "and the tool never creates it" % (shown, needed))
     except OSError as exc:
         raise Fault("%s: cannot read: %s" % (shown, harness.show(harness.reason_of(exc))))
     if stat.S_ISLNK(status.st_mode):
@@ -338,30 +348,37 @@ def _series_abs(plan, plan_path):
     return os.path.abspath(os.path.join(harness.folder_of(plan_path), plan.series))
 
 
-def facts_of(plan, plan_path, now, recorded):
+def _round_facts(plan, plan_path, recorded):
     folder = harness.folder_of(plan_path)
     f = Facts()
-    f.plan = plan
     f.series_text = plan.series
     f.shown = harness.show(plan.series)
     f.series_abs = _series_abs(plan, plan_path)
     f.environ = None
     f.relative = os.path.relpath(folder, os.path.dirname(f.series_abs))
     f.round = f.relative.replace(os.sep, "/")
-    f.parent, f.draft = plan.comparisons[0]
-    f.today = utc_day(now)
     f.note = plan.series_note or ""
-    f.kind, f.key, named = None, None, None
+    f.kind, f.key = None, None
+    f.plan_digest = (recorded.get(os.path.basename(plan_path)) if recorded
+                     else harness.sha256_file(plan_path))
+    f.posting_digest = recorded.get(plan.posting) if recorded else None
+    f.unreadable = []
+    f.packet_matches = None
+    return f
+
+
+def facts_of(plan, plan_path, now, recorded):
+    folder = harness.folder_of(plan_path)
+    f = _round_facts(plan, plan_path, recorded)
+    f.today = utc_day(now)
+    f.parent, f.draft = plan.comparisons[0]
+    named = None
     for kind, key, value in (("extends", "extends", plan.extends),
                              ("amends", "amends", plan.amends),
                              ("replicate", "replicate-of", plan.replicate_of)):
         if value is not None:
             f.kind, f.key, named = kind, key, value
     f.earlier = None if named is None else _earlier_digest(folder, named)
-    f.plan_digest = (recorded.get(os.path.basename(plan_path)) if recorded
-                     else harness.sha256_file(plan_path))
-    f.posting_digest = recorded.get(plan.posting) if recorded else None
-    f.unreadable = []
     f.digests = {}
     for name in (f.parent, f.draft):
         label = plan.version_path(name)
@@ -373,6 +390,23 @@ def facts_of(plan, plan_path, now, recorded):
     return f
 
 
+def packet_facts(plan, plan_path, recorded, freeze_hash, manifest_hash, matches,
+                 environ=None):
+    """The facts of a packet round. The packet command verifies its on-disk round records."""
+    f = _round_facts(plan, plan_path, recorded)
+    f.parent, f.draft = "", plan.name
+    f.digests = {f.draft: (manifest_hash, "the parts manifest")}
+    f.freeze_hash = freeze_hash
+    f.freeze_path = os.path.abspath(plan_path) + harness.FREEZE_SUFFIX
+    f.packet_matches = matches
+    f.environ = environ
+    if plan.follows is not None:
+        f.kind = "follows"
+        f.earlier = os.path.abspath(os.path.join(harness.folder_of(plan_path), plan.follows))
+        f.earlier_hash = recorded.get(plan.follows) if recorded else None
+    return f
+
+
 def _row_line(f, item):
     """The line of a new row: the nine cells joined by tabs, ended by one LF."""
     return "\t".join([f.draft, f.parent, f.digests[f.draft][0], f.posting_digest, f.round,
@@ -381,7 +415,10 @@ def _row_line(f, item):
 
 def item_of(f, verdicts):
     """The item for this round: ``<round>@<plan64>[ <kind>]: <verdicts>``."""
-    return "%s@%s%s: %s" % (f.round, f.plan_digest, " " + f.kind if f.kind else "",
+    kind = " " + f.kind if f.kind else ""
+    if f.kind == "follows":
+        kind += " " + f.digests[f.draft][0]
+    return "%s@%s%s: %s" % (f.round, f.plan_digest, kind,
                             ", ".join("%s %s" % pair for pair in verdicts))
 
 
@@ -403,7 +440,8 @@ def _folder_problems(f):
 def recorded_plan(rows, digest):
     """The first row whose ``plan_sha256``, or whose items, hold this plan's full digest."""
     for row in rows:
-        if row["plan_sha256"] == digest or any(d == digest for _r, d, _k in row["items"]):
+        if not row["packet"] and (row["plan_sha256"] == digest
+                                  or any(d == digest for _r, d, _k in row["items"])):
             return row
     return None
 
@@ -452,14 +490,61 @@ def _row_checks(f, rows):
     return problems
 
 
+def _packet_entry(f, row, freeze_path, freeze_hash):
+    if row is None or not row["packet"]:
+        return False
+    relative = os.path.relpath(os.path.dirname(freeze_path), os.path.dirname(f.series_abs))
+    relative = relative.replace(os.sep, "/")
+    for round_, digest, kind in row["items"]:
+        if round_ == relative:
+            manifest = row["file_sha256"] if kind is None else kind.split(" ", 1)[1]
+            if f.packet_matches(freeze_path, freeze_hash, digest, manifest):
+                return True
+    return False
+
+
+def _packet_checks(f, rows):
+    """Return packet series problems and the already-recorded row, if any."""
+    row = next((row for row in rows if row["draft"] == f.draft), None)
+    if f.kind is not None:
+        if not _packet_entry(f, row, f.earlier, f.earlier_hash):
+            return ["follows: no matching recorded round in packet row %s" % f.draft], None
+        admitting = os.path.join(os.path.dirname(f.series_abs), row["round"])
+        if os.path.dirname(f.earlier) != admitting:
+            try:
+                freezes = harness.freeze_files(admitting)
+            except harness.RunFolderError:
+                freezes = []
+            if not any(f.packet_matches(os.path.join(admitting, name), None, row["plan_sha256"],
+                                        row["file_sha256"]) for name in freezes):
+                return ["follows: admitting round does not match the freeze or manifest "
+                        "in packet row %s" % f.draft], None
+    if row is None:
+        return [], None
+    if f.freeze_hash is not None and row["packet"]:
+        if _packet_entry(f, row, f.freeze_path, f.freeze_hash):
+            return [], row
+        if any(round_ == f.round for round_, _digest, _kind in row["items"]):
+            return ["%s: the recorded round does not match its freeze or manifest"
+                    % f.draft], None
+    if f.kind is None:
+        return ["%s: the series already holds this packet name (line %d)"
+                % (f.draft, row["line"])], None
+    return [], None
+
+
 def _checks(f, under_lock=False):
-    """(problems, text, rows) of checks 1 to 5 against the series file as it is now."""
+    """(problems, text, rows, recorded row) for the current series file."""
     problems = _folder_problems(f) + list(f.unreadable)
     try:
-        text, rows = load(f.series_abs, f.shown, under_lock)
+        text, rows = load(f.series_abs, f.shown, under_lock, packet=f.packet_matches is not None)
     except Fault as exc:
-        return problems + [str(exc)], None, None
-    return problems + _row_checks(f, rows), text, rows
+        return problems + [str(exc)], None, None, None
+    if f.packet_matches is not None:
+        more, hit = _packet_checks(f, rows)
+    else:
+        more, hit = _row_checks(f, rows), recorded_plan(rows, f.plan_digest)
+    return problems + more, text, rows, hit
 
 
 def _series_targets(series_abs):
@@ -470,7 +555,7 @@ def _series_targets(series_abs):
     return [series_abs, series_abs + ".lock", "%s.%d.%s.tmp" % (series_abs, os.getpid(), "check")]
 
 
-def refusal(plan, plan_path, sub, environ=None):
+def refusal(plan, plan_path, sub, environ=None, run_files=()):
     """None, or (exit code, one line) when ``freeze``, ``run`` or ``score`` (``sub``) of a
     plan with ``series`` must stop before it reads or writes anything because the record
     folder does not allow the write (setup spec 7.5). The plan's own targets are asked first,
@@ -480,7 +565,7 @@ def refusal(plan, plan_path, sub, environ=None):
     if plan.series is None:
         return None
     try:
-        write_guard.recheck(write_guard.plan_targets(sub, plan_path), environ)
+        write_guard.recheck(write_guard.plan_targets(sub, plan_path, run_files), environ)
     except write_guard.Refusal as refused:
         return refused.code, refused.line
     try:
@@ -499,6 +584,12 @@ def plan_problems(plan, plan_path, now=None, recorded=None):
     if _fcntl() is None:
         return ["plan line %d: %s" % (plan.series_line, NO_FCNTL)]
     return _checks(facts_of(plan, plan_path, now, recorded))[0]
+
+
+def packet_problems(f, series_line):
+    if _fcntl() is None:
+        return ["plan line %d: %s" % (series_line, NO_FCNTL)]
+    return _checks(f)[0]
 
 
 # ------------------------------------------------------------------ the write (section 5)
@@ -606,19 +697,23 @@ def _locked_write(f, verdicts, outcome):
     committed = False
     try:
         fd = _take_lock(f, started)
-        problems, old_text, rows = _checks(f, under_lock=True)
+        problems, old_text, rows, hit = _checks(f, under_lock=True)
         if problems:
             raise WriteFailed("; ".join(problems))
         _recheck_late(f)
+        if f.packet_matches is not None and not f.packet_matches(
+                f.freeze_path, f.freeze_hash, f.plan_digest, f.digests[f.draft][0]):
+            raise WriteFailed("the packet round no longer matches its freeze or manifest")
         if f.posting_digest is None or f.plan_digest is None:
             raise WriteFailed("the freeze holds no hash for the posting or the plan")
         if f.digests[f.draft][0] is None:
             raise WriteFailed("cannot hash the draft's file")
-        hit = recorded_plan(rows, f.plan_digest)
         if hit is not None:
             return "series: no change: plan %s is already recorded in row %s (line %d)" % (
                 f.plan_digest[:12], hit["draft"], hit["line"])
         item = item_of(f, verdicts)
+        if f.packet_matches is not None:
+            f.today = utc_day(None)
         new_text = _build(old_text, rows, f, item)
         _validate(old_text, new_text, rows, f, item)
         if f.kind is None:
@@ -661,9 +756,17 @@ def after_result(plan, plan_path, recorded, verdicts, now=None, environ=None):
     (line to print, warning for standard error or "", failed). ``verdicts`` is the
     (hypothesis, verdict word) pairs of the result in plan order. ``environ`` is what the
     record-folder check reads the config from (None: this process's)."""
+    return _after_result(lambda: facts_of(plan, plan_path, now, recorded), verdicts, environ)
+
+
+def packet_after_result(f, verdicts):
+    return _after_result(lambda: f, verdicts, f.environ)
+
+
+def _after_result(make_facts, verdicts, environ):
     outcome = {"warning": ""}
     try:
-        f = facts_of(plan, plan_path, now, recorded)
+        f = make_facts()
         f.environ = environ
         line = _locked_write(f, verdicts, outcome)
     except WriteFailed as exc:

@@ -55,6 +55,7 @@ _TOP_ROWS = (
     ("approve", "approve or refuse proposed claims"),
     ("claims", "fail on sentences your claims list hasn't approved"),
     ("panel", "read one version blind through named lenses"),
+    ("packet", "read a whole packet of documents through named lenses"),
     ("record", "check your record's tables against rules you declare"),
 )
 _DRAFTS = ("drafts", "check a file of a document's versions, or extract one")
@@ -217,6 +218,11 @@ class HelpLines(unittest.TestCase):
         absence = "    absence   " + _ABSENCE + "\n"
         expected_words = before.replace(eight[-2] + "\n", eight[-2] + "\n" + absence)
         expected_words = expected_words.replace(eight[-1] + "\n", eight[-1] + "\n" + added)
+        # packet stands before record.
+        record_line = [line for line in eight if line.startswith("    record ")][0]
+        expected_words = expected_words.replace(
+            record_line, "    packet    read a whole packet of documents through named lenses\n"
+            + record_line)
         claims_line = [line for line in eight if line.startswith("    claims ")][0]
         expected_words = expected_words.replace(
             claims_line, "    approve   approve or refuse proposed claims\n" + claims_line)

@@ -25,6 +25,7 @@ try:
 except ImportError:  # no system list of users, as on Windows
     pwd = None
 
+from tests import TEST_HOME
 from tests import test_example_reader as base
 from tests import test_packaging
 from tests import test_panel as tp
@@ -678,7 +679,8 @@ class EndToEndCase(unittest.TestCase):
                               readers=["reader-1 | %s | cost 1" % self.command])
 
     def track(self, *args):
-        env = {"PATH": self.bin, "PYTHONPATH": SRC, "PYTHONDONTWRITEBYTECODE": "1"}
+        env = {"PATH": self.bin, "HOME": TEST_HOME, "PYTHONPATH": SRC,
+               "PYTHONDONTWRITEBYTECODE": "1"}
         proc = subprocess.run([sys.executable, "-m", "career_track_record", "panel"] + list(args),
                               cwd=self.setup.folder, env=env, stdin=subprocess.DEVNULL,
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)

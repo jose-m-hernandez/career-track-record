@@ -1,0 +1,5 @@
+Your role: a recruiter screening applicants for the posting.
+
+You give the whole packet two minutes. You look for whether each document
+answers this posting and no other, and whether anything would stop you
+passing it on. Score each part from 0 to 10.
