@@ -1,0 +1,221 @@
+"""Write a résumé or letter PDF with the Python standard library alone.
+
+The page uses the two standard PDF fonts Helvetica and Helvetica-Bold, which every PDF
+reader has, so nothing is embedded and no browser or outside program is needed. Text is
+encoded in WinAnsiEncoding (Windows-1252), which covers English and most Western European
+accented letters; a character outside it cannot be printed and is refused with its line.
+Line breaks fall only at spaces, never at a hyphen, so no compound is split across lines.
+
+The file carries a version id in its document information (``/Subject`` and
+``/CTRVersionId``), never on the page, and names this module as its ``/Producer`` so that
+``pdf_read`` knows it may read the file back without pdftotext."""
+
+import json
+import os
+import zlib
+
+PRODUCER = "career-track-record pdf_write 1"
+PAGE_WIDTH = 612.0
+PAGE_HEIGHT = 792.0
+MARGIN = 46.8
+_FONTS = {"regular": "Helvetica", "bold": "Helvetica-Bold"}
+_WIDTHS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data",
+                            "font-widths.json")
+BULLET = "• "
+
+# (font, size, leading, space before, space after) for each kind of source line.
+STYLE = {
+    "name": ("bold", 22.0, 26.0, 0.0, 8.6),
+    "contact": ("regular", 11.0, 14.3, 0.0, 2.9),
+    "section": ("bold", 14.0, 17.0, 15.8, 5.0),
+    "role": ("bold", 11.0, 14.3, 10.0, 2.9),
+    "bullet": ("regular", 11.0, 14.85, 0.0, 2.9),
+    "paragraph": ("regular", 11.0, 14.85, 0.0, 7.2),
+}
+_HEADINGS = ("name", "section", "role")
+
+
+class WriteError(Exception):
+    """The text cannot be written with the built-in fonts. ``line`` is its source line."""
+
+    def __init__(self, line, reason):
+        Exception.__init__(self, "line %d: %s" % (line, reason))
+        self.line = line
+
+
+def _load_widths():
+    with open(_WIDTHS_FILE, encoding="utf-8") as handle:
+        data = json.load(handle)
+    return {style: {int(code): width for code, width in data[style].items()}
+            for style in ("regular", "bold")}
+
+
+_WIDTHS = None
+
+
+def widths():
+    global _WIDTHS
+    if _WIDTHS is None:
+        _WIDTHS = _load_widths()
+    return _WIDTHS
+
+
+def encode(text, number):
+    """The WinAnsi bytes of ``text``, or WriteError naming the first character that has none."""
+    try:
+        data = text.encode("cp1252")
+    except UnicodeEncodeError as exc:
+        char = text[exc.start]
+        raise WriteError(number, "the character %r (U+%04X) cannot be printed with the "
+                         "built-in fonts; replace it" % (char, ord(char))) from None
+    table = widths()["regular"]
+    for byte in data:
+        if byte not in table:
+            char = bytes([byte]).decode("cp1252")
+            raise WriteError(number, "the character %r cannot be printed with the built-in "
+                             "fonts; replace it" % char)
+    return data
+
+
+def text_width(data, style, size):
+    table = widths()[style]
+    return sum(table[byte] for byte in data) * size / 1000.0
+
+
+def wrap(text, style, size, first_width, rest_width, number):
+    """The lines of ``text`` broken at spaces to fit, as WinAnsi bytes. A word wider than a
+    whole line is broken between letters, the only break that is not at a space."""
+    words = text.split(" ")
+    lines, current = [], b""
+    limit = first_width
+    for word in words:
+        data = encode(word, number)
+        candidate = data if not current else current + b" " + data
+        if text_width(candidate, style, size) <= limit:
+            current = candidate
+            continue
+        if current:
+            lines.append(current)
+            limit = rest_width
+        current = b""
+        while text_width(data, style, size) > limit:
+            cut = len(data)
+            while cut > 1 and text_width(data[:cut], style, size) > limit:
+                cut -= 1
+            lines.append(data[:cut])
+            limit = rest_width
+            data = data[cut:]
+        current = data
+    lines.append(current)
+    return lines
+
+
+def _escape(data):
+    return data.replace(b"\\", b"\\\\").replace(b"(", b"\\(").replace(b")", b"\\)")
+
+
+def _info_string(text):
+    try:
+        text.encode("ascii")
+        return b"(" + _escape(text.encode("ascii")) + b")"
+    except UnicodeEncodeError:
+        return b"<FEFF" + text.encode("utf-16-be").hex().upper().encode("ascii") + b">"
+
+
+def layout(lines):
+    """Place each source line. ``lines`` are (number, kind, text) in page order. Returns the
+    pages, each a list of (font style, size, x, baseline y, bytes) drawn from the top."""
+    usable = PAGE_WIDTH - 2 * MARGIN
+    bottom = MARGIN
+    pages = [[]]
+    y = PAGE_HEIGHT - MARGIN
+    first = True
+    blocks = []
+    for number, kind, text in lines:
+        style, size, leading, before, after = STYLE[kind]
+        if kind == "bullet":
+            mark = BULLET + text
+            indent = 6.5
+            hang = text_width(encode(BULLET, number), style, size)
+            pieces = wrap(mark, style, size, usable - indent, usable - indent - hang, number)
+            placed = [(indent if i == 0 else indent + hang, piece)
+                      for i, piece in enumerate(pieces)]
+        else:
+            pieces = wrap(text, style, size, usable, usable, number)
+            placed = [(0.0, piece) for piece in pieces]
+        blocks.append((kind, style, size, leading, before, after, placed))
+    for index, (kind, style, size, leading, before, after, placed) in enumerate(blocks):
+        if not first:
+            y -= before
+        need = leading * len(placed) if kind not in _HEADINGS else leading
+        if kind in _HEADINGS and index + 1 < len(blocks):
+            need += blocks[index + 1][3]
+        if not first and y - need < bottom:
+            pages.append([])
+            y = PAGE_HEIGHT - MARGIN
+        for offset, piece in placed:
+            if y - leading < bottom and pages[-1]:
+                pages.append([])
+                y = PAGE_HEIGHT - MARGIN
+            baseline = y - size
+            pages[-1].append((style, size, MARGIN + offset, baseline, piece))
+            y -= leading
+        y -= after
+        first = False
+    return pages
+
+
+def _content(page):
+    out = []
+    for style, size, x, baseline, data in page:
+        font = "F1" if style == "regular" else "F2"
+        out.append(b"BT /%s %.2f Tf 1 0 0 1 %.2f %.2f Tm (%s) Tj ET" % (
+            font.encode(), size, x, baseline, _escape(data)))
+    return b"\n".join(out) + b"\n"
+
+
+def render(lines, *, title, author, version_id):
+    """The bytes of a PDF holding ``lines`` ((number, kind, text) tuples)."""
+    pages = layout(lines)
+    objects = {}
+    font_ids = {"regular": 3, "bold": 4}
+    next_id = 5
+    page_ids = []
+    for page in pages:
+        stream = zlib.compress(_content(page), 9)
+        content_id, page_id = next_id, next_id + 1
+        next_id += 2
+        objects[content_id] = (b"<< /Length %d /Filter /FlateDecode >>\nstream\n" % len(stream)
+                               + stream + b"\nendstream")
+        objects[page_id] = (b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %d %d] "
+                            b"/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> "
+                            b"/Contents %d 0 R >>" % (PAGE_WIDTH, PAGE_HEIGHT, content_id))
+        page_ids.append(page_id)
+    for style, number in font_ids.items():
+        table = widths()[style]
+        row = b" ".join(b"%d" % table.get(code, 0) for code in range(32, 256))
+        objects[number] = (b"<< /Type /Font /Subtype /Type1 /BaseFont /%s "
+                           b"/Encoding /WinAnsiEncoding /FirstChar 32 /LastChar 255 "
+                           b"/Widths [%s] >>" % (_FONTS[style].encode(), row))
+    objects[1] = b"<< /Type /Catalog /Pages 2 0 R >>"
+    objects[2] = (b"<< /Type /Pages /Kids [%s] /Count %d >>"
+                  % (b" ".join(b"%d 0 R" % p for p in page_ids), len(page_ids)))
+    info_id = next_id
+    objects[info_id] = (b"<< /Title " + _info_string(title) + b" /Author " + _info_string(author)
+                        + b" /Subject " + _info_string(version_id)
+                        + b" /CTRVersionId " + _info_string(version_id)
+                        + b" /Creator (career-track-record) /Producer ("
+                        + PRODUCER.encode("ascii") + b") >>")
+    out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+    offsets = {}
+    for number in sorted(objects):
+        offsets[number] = len(out)
+        out += b"%d 0 obj\n" % number + objects[number] + b"\nendobj\n"
+    xref = len(out)
+    count = max(objects) + 1
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % count
+    for number in range(1, count):
+        out += b"%010d 00000 n \n" % offsets[number]
+    out += (b"trailer\n<< /Size %d /Root 1 0 R /Info %d 0 R >>\nstartxref\n%d\n%%%%EOF\n"
+            % (count, info_id, xref))
+    return bytes(out)

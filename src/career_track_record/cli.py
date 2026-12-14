@@ -1004,12 +1004,15 @@ def _main_build(args, environ):
                         help="write the PDF to this path")
     parser.add_argument("--max-pages", metavar="N", help="check the PDF against a page limit")
     parser.add_argument("--force", action="store_true", help="allow replacing existing output")
+    parser.add_argument("--renderer", choices=("builtin", "chrome"), default="builtin",
+                        help="builtin needs nothing installed (default); chrome uses a local "
+                             "Chrome or Chromium")
     try:
         opts = parser.parse_args(args)
     except SystemExit as exc:
         return exc.code
     result = build.run(source=opts.source, out=opts.out, max_pages=opts.max_pages,
-                       force=opts.force, environ=environ)
+                       force=opts.force, environ=environ, renderer=opts.renderer)
     if result.text:
         _out(result.text)
     if result.error:

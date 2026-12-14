@@ -1,8 +1,9 @@
 # Build a PDF from Markdown
 
-Edit one UTF-8 Markdown file to make a résumé or cover letter. Run the command with a
-local Chrome or Chromium installation and use `pdftotext` (from Poppler) for the PDF
-checks.
+Edit one UTF-8 Markdown file to make a résumé or cover letter. The command writes the
+PDF itself, with nothing else installed: no browser and no Poppler. If `pdftotext` (from
+Poppler) is installed, the checks use it; if not, they read back the PDF this command
+wrote. `--renderer chrome` prints the same page with a local Chrome or Chromium instead.
 
 ```sh
 track-record build examples/build/resume.md --out resume.pdf --max-pages 1
@@ -36,11 +37,19 @@ HTML. A source error names its original line number.
 
 ## Output and checks
 
-The PDF uses one column, US Letter pages, and inline CSS. Chrome uses a temporary
+The PDF uses one column and US Letter pages. The built-in renderer uses the standard
+PDF fonts Helvetica and Helvetica-Bold, which every PDF reader has, so nothing is
+embedded. They print English and most Western European accented letters (the
+Windows-1252 set); a character outside that set, such as a Polish ł or any non-Latin
+script, is refused with its line number, and `--renderer chrome` can print it. Lines
+break only at spaces, never at a hyphen. Known limit: the built-in renderer has no
+kerning or hyphenation, so its spacing is plainer than a browser's.
+
+With `--renderer chrome`, the page uses inline CSS and Chrome uses a temporary
 profile. Set `CTR_CHROME` to the browser executable if it is outside the usual app
 locations and your terminal's `PATH`.
 
-If the browser is missing or printing fails, the command keeps an HTML file next
+With `--renderer chrome`, if the browser is missing or printing fails, the command keeps an HTML file next
 to the requested PDF, with the same stem. Open it locally and use your browser's
 Print dialog to save a PDF. Switch off the browser's print headers and footers, and
 run the PDF checks manually. See [parse](parse.md) and [page-budget](page-budget.md).

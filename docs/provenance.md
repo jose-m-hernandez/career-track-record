@@ -47,7 +47,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | docs/guides/absence.md | claude-code | claude-sonnet-5-5 | 2026-12-04 |
 | docs/guides/approve.md | claude-code | claude-haiku-5-5 | 2026-12-13 |
 | docs/guides/barred.md | claude-code | claude-sonnet-5-5 | 2026-11-20 |
-| docs/guides/build.md | codex | gpt-6 | 2026-12-13 |
+| docs/guides/build.md | claude-code, codex | gpt-6 | 2026-12-14 |
 | docs/guides/change-page.md | claude-code | claude-haiku-5-5 | 2026-12-13 |
 | docs/guides/claims.md | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-12 |
 | docs/guides/composition.md | claude-code | claude-sonnet-5-5 | 2026-12-13 |
@@ -134,12 +134,13 @@ This ledger lists every file in the repository once, with the harness and model 
 | src/career_track_record/absence.py | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-04 |
 | src/career_track_record/approve.py | claude-code | claude-sonnet-5-5 | 2026-12-12 |
 | src/career_track_record/barred.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-12 |
-| src/career_track_record/build.py | codex | gpt-6 | 2026-12-13 |
+| src/career_track_record/build.py | claude-code, codex | gpt-6 | 2026-12-14 |
 | src/career_track_record/change_page.py | claude-code | claude-haiku-5-5 | 2026-12-13 |
 | src/career_track_record/chrome_print.py | codex | gpt-6 | 2026-12-13 |
 | src/career_track_record/claims.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-13 |
-| src/career_track_record/cli.py | claude-code, codex | claude-fable-5-1, claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-13 |
+| src/career_track_record/cli.py | claude-code, codex | claude-fable-5-1, claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-14 |
 | src/career_track_record/config.py | claude-code | claude-sonnet-5-5 | 2026-11-18 |
+| src/career_track_record/data/font-widths.json | not recorded | not recorded | not recorded |
 | src/career_track_record/data/section-names.txt | claude-code | claude-sonnet-5-5 | 2026-11-19 |
 | src/career_track_record/data/tone-default.json | not recorded | not recorded | not recorded |
 | src/career_track_record/drafts.py | claude-code | claude-sonnet-5-5 | 2026-11-18 |
@@ -151,7 +152,9 @@ This ledger lists every file in the repository once, with the harness and model 
 | src/career_track_record/page_budget.py | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-13 |
 | src/career_track_record/panel.py | claude-code, codex | claude-fable-5-1, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-13 |
 | src/career_track_record/parse.py | claude-code | claude-sonnet-5-5 | 2026-11-19 |
-| src/career_track_record/pdf_text.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-13 |
+| src/career_track_record/pdf_read.py | not recorded | not recorded | not recorded |
+| src/career_track_record/pdf_text.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-14 |
+| src/career_track_record/pdf_write.py | not recorded | not recorded | not recorded |
 | src/career_track_record/posting_file.py | claude-code | claude-sonnet-5-5 | 2026-12-11 |
 | src/career_track_record/quote_check.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-12-12 |
 | src/career_track_record/reader_harness.py | claude-code, codex | claude-fable-5-1, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-13 |

@@ -66,7 +66,7 @@ class BuildOutputTest(unittest.TestCase):
 
     def run_build(self, force=False):
         return build.run(source=self.source, out=self.out, max_pages="1", force=force,
-                         environ=self.child_env)
+                         environ=self.child_env, renderer="chrome")
 
     def test_refuses_existing_pdf_or_html_before_starting_chrome(self):
         for path in (self.out, self.html):

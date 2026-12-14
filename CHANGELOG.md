@@ -14,6 +14,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `track-record build` writes the PDF itself with the Python standard library by default, so it needs no browser and no Poppler; `--renderer chrome` keeps the browser route. When `pdftotext` is not installed, the PDF checks read back a PDF this project wrote, and still need `pdftotext` for any other PDF.
+
 - The six-stage method now guides the AI app through permission-based research, possible introductions and a conversation about each open requirement before the person decides whether to apply. The walk ends with a reviewed résumé and cover letter for one posting. The panel and packet guides show how to include a short, sourced employer summary in a lens.
 
 ### Fixed

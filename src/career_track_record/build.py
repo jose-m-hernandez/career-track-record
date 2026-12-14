@@ -9,7 +9,8 @@ import shutil
 import stat
 import tempfile
 
-from career_track_record import barred, chrome_print, claims, config, page_budget, parse, write_guard
+from career_track_record import (barred, chrome_print, claims, config, page_budget, parse,
+                                 pdf_write, write_guard)
 
 
 _DATE = r"[0-9]{4}(?:-(?:0[1-9]|1[0-2]))?"
@@ -198,8 +199,22 @@ def _check_claims(lines, defaults):
     return 1, "\n".join(report) + "\n"
 
 
-def run(*, source, out, max_pages, force, environ):
-    """Build once, then report PDF and source checks with their highest exit code."""
+def render_pdf(lines, *, version_id="", title=None):
+    """The bytes of the built-in PDF for ``lines``. Raises BuildError for a character the
+    built-in fonts cannot print."""
+    name = lines[0].text
+    try:
+        return pdf_write.render([(line.number, line.kind, line.text) for line in lines],
+                                title=title or name, author=name, version_id=version_id)
+    except pdf_write.WriteError as exc:
+        raise BuildError(str(exc)) from None
+
+
+def run(*, source, out, max_pages, force, environ, renderer="builtin", version_id=""):
+    """Build once, then report PDF and source checks with their highest exit code.
+
+    The built-in renderer writes the PDF with the standard library; ``chrome`` prints the
+    HTML with a local Chrome or Chromium and keeps the HTML if the browser fails."""
     source, out = Path(source), Path(out)
     report = []
     error = ""
@@ -209,17 +224,21 @@ def run(*, source, out, max_pages, force, environ):
         sidecar = out.with_suffix(".html")
         if max_pages is not None and not page_budget.valid_limit(max_pages):
             raise BuildError("--max-pages needs a whole number from 1 to 999999999")
-        for target in (out, sidecar):
+        for target in ((out,) if renderer == "builtin" else (out, sidecar)):
             _check_target(target, source, force)
         lines = _read_source(source)
         defaults = config.load_defaults(environ)
-        write_guard.recheck([str(out), str(sidecar)], environ)
+        write_guard.recheck([str(out)] if renderer == "builtin" else [str(out), str(sidecar)],
+                            environ)
         with tempfile.TemporaryDirectory(prefix="track-record-build-") as scratch:
             folder = Path(scratch).resolve()
             html_path, pdf_path = folder / "source.html", folder / "printed.pdf"
             html_path.write_text(render_html(lines), encoding="utf-8")
             try:
-                chrome_print.print_pdf(html_path, pdf_path, environ)
+                if renderer == "builtin":
+                    pdf_path.write_bytes(render_pdf(lines, version_id=version_id))
+                else:
+                    chrome_print.print_pdf(html_path, pdf_path, environ)
             except chrome_print.PrintError as exc:
                 error = "cannot run: " + str(exc)
                 _publish(html_path, sidecar, source, force)
