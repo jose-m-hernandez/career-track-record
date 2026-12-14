@@ -1,6 +1,7 @@
 # Record folder and files over time: storage spec
 
 Status: draft, not signed. Written on 2026-12-14 from the owner's MVP brief of the same day (items 12, 14 and 23). It describes what `start`, `status`, `version`, `finish`, `take-back` and `upgrade` do today; the owner has not signed it.
+Revision: 1. First draft; not signed.
 
 ## 1. One record folder
 
@@ -18,6 +19,7 @@ The project receives nothing. track-record sends nothing anywhere: no command op
     record/               jobs.csv, sources.csv, facts.csv, claims.csv, approvals.csv, terms.csv
     applications/<yyyy-mm-dd>-<company>-<role>/
         posting.md, research.md, requirement-map.md, connections.md
+        posting/posting.txt and posting.txt.meta.json   the posting as `keywords` reads it
         resume.md, letter.md      one versions file each, holding every version
         tests/<yyyy-mm-dd>-<nn>/  frozen plan, replies, summary
         final/<First-Last>-Resume-<Company>.md and .pdf, the same for Letter
@@ -28,6 +30,7 @@ The project receives nothing. track-record sends nothing anywhere: no command op
 - `record/` holds the tables as CSV (section 4). `README.md` explains each column.
 - One folder per application, named `<yyyy-mm-dd>-<company>-<role>` from the day it was started, in lower case with hyphens and without accents. If the name is taken, `-2`, `-3` and so on are added. Nothing for one application writes into another's folder.
 - `posting.md` starts with `Company:`, `Role:`, `Saved:`, `Source file:` and, when given, `URL:` lines, then `---`, then the posting as saved. It is written once.
+- `posting/posting.txt` holds the posting's text alone, with a `posting.txt.meta.json` sidecar in the format of the keywords guide (`source_url` is the `--url` given when it starts with `https://`, else `pasted`), so `keywords report --postings APPLICATION/posting` needs no hand-made file. Both are written once.
 - `resume.md` and `letter.md` follow the drafts spec ([drafts.md](drafts.md)): sections `## v1`, `## v2` and so on, each with `parent:`, `date:`, `change:`, `sha256:` and `text:`, only ever added at the end.
 - `final/` holds the files the person was given to send. They are never written again.
 

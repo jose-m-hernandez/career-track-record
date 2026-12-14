@@ -13,6 +13,8 @@ of a finished Markdown file as a new version and runs the claim check on it agai
 Nothing here sends anything anywhere. Every file is written through a new file and a rename.
 """
 
+import hashlib
+import json
 import os
 import re
 from pathlib import Path
@@ -440,6 +442,7 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
     storage.write_new_or_replace(os.path.join(app, "posting.md"),
                                  (header + "---\n\n" + posting_text.strip() + "\n")
                                  .encode("utf-8"), new_only=True)
+    _keyword_posting(app, posting_text, url)
     templates = {
         "research.md": "# What was found about %s\n\nContext only: none of this is credited "
                        "to you. Each line names its source and the day it was read.\n\n"
@@ -483,6 +486,22 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
                "status %s" % os.path.relpath(app))
     out.append(_PRIVACY)
     return "\n".join(out) + "\n"
+
+
+def _keyword_posting(app, posting_text, url):
+    """The posting as `keywords` reads it: posting/posting.txt with a hash sidecar, so
+    `keywords report --postings APP/posting` runs without hand-made files."""
+    folder = os.path.join(app, "posting")
+    os.makedirs(folder, exist_ok=True)
+    data = (posting_text.strip() + "\n").encode("utf-8")
+    path = os.path.join(folder, "posting.txt")
+    storage.write_new_or_replace(path, data, new_only=True)
+    sidecar = {"format": "raw-posting-with-sidecar",
+               "source_url": url if url and url.startswith("https://") else "pasted",
+               "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+    storage.write_new_or_replace(path + ".meta.json",
+                                 (json.dumps(sidecar, indent=2) + "\n").encode("utf-8"),
+                                 new_only=True)
 
 
 # ------------------------------------------------------------------ an application

@@ -8,7 +8,7 @@ Revision: 21. Added `<cli> try` (sections 1, 2 and 4). Revision 20 added `<cli> 
 
 ## 1. Scope
 
-The top-level command, and the help rule every command shares. Each command's own spec governs everything else: keywords (keyword-scan.md), barred (barred.md), tone (tone-and-tells.md), ab (reader-ab.md), approve (approve.md), claims (claims.md), panel (reader-panel.md), packet (packet.md), record (record-check.md), absence (absence.md), drafts (drafts.md), wrapped-compounds (wrapped-compounds.md), parse (parse.md), ready (ready.md). `setup` has no spec of its own. `gather` has no separate spec either: docs/guides/gather.md states its behaviour. `page-budget` has none either; it is described in docs/guides/page-budget.md. `change-page` has none either; docs/guides/change-page.md describes it. docs/guides/build.md describes `build`. docs/guides/try.md describes `try`.
+The top-level command, and the help rule every command shares. Each command's own spec governs everything else: keywords (keyword-scan.md), barred (barred.md), tone (tone-and-tells.md), ab (reader-ab.md), approve (approve.md), claims (claims.md), panel (reader-panel.md), packet (packet.md), record (record-check.md), absence (absence.md), drafts (drafts.md), wrapped-compounds (wrapped-compounds.md), parse (parse.md), ready (ready.md). `setup` has no spec of its own. `gather` has no separate spec either: docs/guides/gather.md states its behaviour. `page-budget` has none either; it is described in docs/guides/page-budget.md. `change-page` has none either; docs/guides/change-page.md describes it. docs/guides/build.md describes `build`. docs/guides/try.md describes `try`. docs/specs/storage.md (draft, not signed) and docs/guides/start.md describe `start`, `status`, `version`, `finish`, `take-back` and `upgrade`.
 
 ## 2. Running a command
 
@@ -22,7 +22,7 @@ The top-level command, and the help rule every command shares. Each command's ow
 
 `-h` and `--help` are accepted at every level: `<cli>`, `<cli> keywords`, each keywords mode, `<cli> barred`, `<cli> tone`, `<cli> ab`, `<cli> approve`, `<cli> claims`, `<cli> panel`, `<cli> packet`, `<cli> record`, `<cli> absence`, `<cli> drafts`, `<cli> wrapped-compounds`, `<cli> parse`, `<cli> ready`, `<cli> gather`, `<cli> gather inventory`, `<cli> gather mine`, `<cli> gather evidence`, `<cli> page-budget`, `<cli> change-page`, `<cli> build`, `<cli> try`, `<cli> setup`, each `drafts` subcommand and each `ab`, `panel` and `packet` subcommand. Help goes to standard output, nothing goes to standard error, and the run exits `0`. Help reads no input file, list or rule file.
 
-`<cli> --help` names the command in its usage line and lists the twenty commands, each with its one-line description:
+`<cli> --help` names the command in its usage line and lists the following commands, twenty-six in all, each with its one-line description:
 
 - keywords: scan saved job postings for terms
 - barred: report wording from your own barred list
@@ -43,6 +43,12 @@ The top-level command, and the help rule every command shares. Each command's ow
 - page-budget: check a PDF's pages and bullet lengths against limits
 - change-page: write one page of a draft's changes, gaps and choices
 - build: build and check a PDF from one Markdown source
+- start: begin an application from your résumé and a posting
+- status: show what is done and what is left for an application
+- version: add a version of an application's résumé or letter
+- finish: make and check the résumé and letter files to send
+- take-back: bring your own edit of a finished file back
+- upgrade: move an earlier record folder to the current layout
 - setup: choose your record folder
 
 If help cannot be written (standard output closed, or a write fails), the run stops, exits `2` and writes one line to standard error, `cannot run: cannot write output`, with no traceback. This is the same rule each command's spec states for its own output.
@@ -91,3 +97,12 @@ An actual run creates the manifest. `score` checks it and writes a new numbered 
 already recorded in the series adds no duplicate entry. A failed series write keeps the
 result and exits 1.
 
+## Revision 22 (draft, not signed)
+
+This draft lists `<cli> start`, `<cli> status`, `<cli> version`, `<cli> finish`, `<cli> take-back` and `<cli> upgrade`, which docs/specs/storage.md (draft, not signed) and docs/guides/start.md describe. The body of this file already carries the edits listed here, because the help-list test reads the body; the `Revision:` line is not edited, and becomes 22 when the owner signs this section.
+
+- Section 1 names storage.md and start.md as what describes the six commands.
+- Section 4 lists the six among the commands that accept `-h` and `--help`, each with its one-line description. The list in section 4 has twenty-six commands, including setup.
+- Section 5 is unchanged: none of the six promises fixed help text.
+
+Nothing else in cli.md changes.

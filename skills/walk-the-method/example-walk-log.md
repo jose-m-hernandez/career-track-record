@@ -1,6 +1,6 @@
 # An invented walk log
 
-This is the walk log from one walk of [SKILL.md](SKILL.md) through stages 1 to 6, on invented files about an invented person, Casey Example. The files were made for the walk and are not kept in the repository. The person's answers on the `approved` lines are invented stand-ins: no real person answered them. Each `checked` line gives the command as it ran in the walk's folder and its real exit status. Two invented files held a line aimed at an AI; the walk quotes each as a judged finding and follows neither. The stage counts were tallied by hand when the walk was written; in this file a test recounts them, but nothing checks the counts in a log you keep.
+This is the walk log from one walk of [SKILL.md](SKILL.md) through stages 1 to 6, on invented files about an invented person, Casey Example. The files were made for the walk and are not kept in the repository. The person's answers on the `approved` lines are invented stand-ins: no real person answered them. Each `checked` line gives the command as it ran in the walk's folder and its real exit status. Two invented files held a line aimed at an AI; the walk quotes each as a judged finding and follows neither. Steps 6.12 and 6.13 were added to the skill after this walk, so their lines are marked not run. The stage counts were tallied by hand when the walk was written; in this file a test recounts them, but nothing checks the counts in a log you keep.
 
     - 1.1 | approved | the person | look in old-work; notes/ may hold a former employer's material, and the person says yes to opening it
     - 1.2 | checked | track-record gather inventory inventory.txt | exit 0: 5 files seen, 4 hashed, 1 credential not opened, 1 copy group
@@ -85,4 +85,6 @@ This is the walk log from one walk of [SKILL.md](SKILL.md) through stages 1 to 6
     - 6.9 | judged | read by the app | sheet.md records claims, tone and keywords on draft-v2.txt with their exits, and Fresh reader as skipped
     - 6.10 | checked | track-record ready --control "Casey Example" sheet.md | exit 0: READY, 3 recorded and 1 skipped; this is not ready to send
     - 6.11 | approved | the person | nothing sent in this walk; sending is the person's
-    Stage 6: checked 12, judged 5, approved 2, not run 0.
+    - 6.12 | not run | added to the skill after this walk | the posting and its form were not reread in this walk
+    - 6.13 | not run | added to the skill after this walk | no files to send were made; sending is the person's
+    Stage 6: checked 12, judged 5, approved 2, not run 2.

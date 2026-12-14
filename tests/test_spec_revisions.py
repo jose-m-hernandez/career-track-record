@@ -27,6 +27,7 @@ SPEC_REVISIONS = {
     "ready.md": "2",
     "record-check.md": "1",
     "series.md": "2",
+    "storage.md": "1",
     "tone-and-tells.md": "6",
     "wrapped-compounds.md": "6",
 }
