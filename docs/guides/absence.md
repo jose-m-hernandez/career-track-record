@@ -54,6 +54,35 @@ So an exclusion shows how much it hid. A file inside an exclusion that cannot be
 
 A run that cannot go ahead, for example a declaration with a problem or counts that do not reconcile, writes nothing to standard output and says why on standard error. Exit 2.
 
+## Choosing the place and the entries
+
+`absence` can only confirm what you ask it to look for. A search for nothing can undercount in five silent ways, and most are ones the searcher chose in advance. Run through them when you write `place`, `search` and the list:
+
+1. **A search tool that skips ignored folders.** Configuration files are often ignored. Name the folder, or turn the skipping off, and say which you did.
+2. **A correct search piped through a command that cuts its output short.** Read the whole result, or count it before it is cut.
+3. **Only names searched, never contents.** `absence` searches a file's name too, but read what a hit or a miss was matched against.
+4. **A few named files instead of the whole tree.** A search of three files supports a claim about three files.
+5. **One syntax matched and the others not.** A value can be assigned with `=`, with `:` or inside a longer line. Write an entry for each form.
+
+A negative finding needs more care than a positive one. Before you write it down, vary the depth, the path and the pattern ([claims](claims.md), "Beyond the gate"), and keep a **ruled-out list** beside the declaration: things that matched and do not count, such as a vendored library, a sample key in a guide, a variable that holds a key and not a key. The next pass then sorts instead of investigating again. This is a way of working to test; no command keeps the list.
+
+Invented example. A records clerk searches an archive for the word "password" and finds nothing. The tool skipped an ignored `config` folder, and the clerk's entry matched only `password=`, not `password:`. After naming the folder and adding the second form, three hits remain. Two are sample text in a guide and go on the ruled-out list. One is not, and it goes to the person.
+
+## "Not audited", never "clean"
+
+A claim that no credentials or private records were found is an absence claim in disguise, and the one with the highest stakes: it gets repeated, and people use it to decide what is safe to share. If nobody searched the tree on purpose for them, write `not audited`. Write one line for each tree:
+
+    audited: <how it was searched, with its control>
+    not audited
+
+The credential check in [gather](gather.md) reads file names only, so it is not an audit of what files hold. A thing found while searching for something else, such as a tax form saved in the wrong folder or a list of named people, is listed and handed to whoever files it. It is not moved or opened further. Ask before opening any folder that may hold a former employer's material, as step 1.1 of [walk the method](../../skills/walk-the-method/SKILL.md) says.
+
+## "It ran automatically" and "nothing did"
+
+A claim that something ran on a schedule, or that nothing did, needs an inventory of the places a schedule can live. List the automation of every repository (workflow files and any other scheduler) and name the repositories covered. A search of three repositories supports a claim about those three and no more. Write the claim, the list covered and the control that showed the search could see a known schedule.
+
+Invented example. "The nightly filing report ran by itself" is written with the three repositories searched and the workflow file that holds the schedule. A fourth repository, where a different scheduler might sit, is named as not covered.
+
 ## Known limits
 
 - It cannot see words inside a file that is not text, such as an image or an archive. Such a file counts as read, and its name is still searched.

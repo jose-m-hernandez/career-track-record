@@ -52,4 +52,13 @@ A check that looked at nothing is DEAD, never OK: its table file is missing, emp
 
 Add `--report-only` to report every finding without letting a finding raise the exit status, for a record with known faults that you are repairing. A DEAD check still exits 2. Exit 0 means every check is OK (or, with `--report-only`, none is DEAD), 1 means a check found a problem, and 2 means a check is DEAD or the check couldn't run, for example because the declaration has a problem. Spec: [docs/specs/record-check.md](../specs/record-check.md).
 
+A column for what you may publish. [Grades](grades.md#true-is-not-the-same-as-citable) describes a mark apart from the grade: whether a true fact may be cited. A table can carry it as a `use` column, and the `values` rule holds it to the words you allow, as for `grade`. This declaration line is invented:
+
+```text
+values:
+  entries | use | public | verified-private | do-not-publish
+```
+
+The check then finds a row whose `use` is outside those three, and a `required` line for `use` finds an empty one. It does not read the source and does not know whether the mark is right: the person confirms each mark, and writes the reason in a column of their own.
+
 Limits: every table is read into memory whole. A `pattern` rule runs your own regular expression as written, and one that backtracks heavily can run slowly.

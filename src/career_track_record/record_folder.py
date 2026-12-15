@@ -2,9 +2,10 @@
 that git does not ignore?
 
 This is the only module that starts git, and it starts it in one place, ``_git``, called for
-``ls-files`` and for ``check-ignore``. It only reads: it never creates, moves or deletes
+``ls-files``, ``check-ignore`` and authorship. It only reads: it never creates, moves or deletes
 anything, and the git commands it runs write nothing."""
 
+from contextvars import ContextVar
 import os
 import subprocess
 
@@ -101,8 +102,27 @@ def _work_tree_above(directory):
         here = parent
 
 
+_history_read = ContextVar("history_read", default=False)
+
+
+def history_git(directory, *args):
+    """Keep the existing launcher and isolate history reads from ambient Git settings."""
+    token = _history_read.set(True)
+    try:
+        return _git(directory, "--no-pager", "--no-replace-objects", "--literal-pathspecs",
+                    "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null",
+                    "-c", "diff.external=", *args)
+    finally:
+        _history_read.reset(token)
+
+
 def scrubbed_environment():
-    """A copy of this process's environment without the variables in GIT_LOCATION_VARIABLES."""
+    """Use a minimal environment for history reads. Otherwise drop only location variables."""
+    if _history_read.get():
+        return dict(PATH=os.environ.get("PATH", os.defpath), LC_ALL="C",
+                    GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
+                    GIT_TERMINAL_PROMPT="0", GIT_ALLOW_PROTOCOL="", GIT_NO_LAZY_FETCH="1",
+                    GIT_OPTIONAL_LOCKS="0", GIT_ATTR_NOSYSTEM="1")
     return {name: value for name, value in os.environ.items()
             if name not in GIT_LOCATION_VARIABLES}
 

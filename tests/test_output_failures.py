@@ -100,7 +100,7 @@ ARGPARSE_ERRORS = [
     ("UNKNOWN_COMMAND", ["nonsense"],
      "usage: track-record [-h] [--version] command ...\n"
      "track-record: error: argument command: invalid choice: 'nonsense' (choose from "
-     "'keywords', 'barred', 'tone', 'ab', 'approve', 'claims', 'panel', 'packet', 'try', 'record', 'absence', 'drafts', 'wrapped-compounds', 'parse', 'ready', 'gather', 'page-budget', 'change-page', 'build', 'start', 'status', 'version', 'finish', 'take-back', 'upgrade', 'setup')\n"),
+     "'keywords', 'barred', 'tone', 'ab', 'approve', 'claims', 'panel', 'packet', 'try', 'record', 'absence', 'drafts', 'wrapped-compounds', 'parse', 'ready', 'gather', 'authorship', 'page-budget', 'change-page', 'build', 'start', 'status', 'version', 'finish', 'take-back', 'upgrade', 'setup')\n"),
     ("MISSING_OPTION_AND_FILE", ["keywords", "coverage"],
      "usage: track-record keywords coverage [-h] --terms FILE [--keep-notes]\n"
      "                                      FILE [FILE ...]\n"

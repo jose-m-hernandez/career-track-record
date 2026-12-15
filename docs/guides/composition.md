@@ -16,6 +16,21 @@ For the Write stage, after [writing a line](writing.md). It adds to [tailoring](
 - **To test: read the page once as the hiring manager, and mark each sentence that serves the writer.** Cut or move the marked sentences, then check that the reader still gets what the page is for.
 - **To test: a correction goes into every document that carries it.** A fact or wording fix applies to each résumé and letter that holds it. Rebuild each PDF and reread it: an old copy keeps the old wording, and a cut can leave a reference pointing at nothing.
 
+## A build plan before you build
+
+**To test.** When you rebuild a version for a page limit, write the plan first, in `build-plan.md` in the application folder. A plan takes the fitting decisions out of the middle of the build.
+
+- **Header.** Which requirement map and mirror it follows, the parent version, where the output goes, the page target and the bullet limits. The page target and limits are yours: this guide sets none.
+- **A. What to place.** The exact strings to put on the page. The instruction is "copy exactly; do not reword; report rather than fix anything that looks wrong". A wording change is a new sentence and goes back through [approve](approve.md).
+- **B. The cuts, in a fixed order.** Cut one thing, render, and count the lines with [`page-budget`](page-budget.md). Stop at the first render that fits. If the page still does not fit after the last cut, stop and report the spill: do not invent a further cut. If you restore something, try it once and keep it only if the page count holds.
+- **C. What stays untouched.** The parent version, the other versions, the claims list and the versions file.
+
+Count, never estimate. A line count comes from the tool, and a guess at fit is something the tool can replace.
+
+**To test: when readers' notes decide a cut.** If a draft runs over its page limit and readers have already named lines as overexplained, in this round or the last, cut those lines first, and add nothing. Write each cut and the flag behind it in the plan. The reader fields are in [panel](panel.md#write-a-reader-of-your-own).
+
+After the build, write a short note beside the plan: the checks you ran, any warning (for example a bullet at the warning length) and the cuts you made.
+
 ## How to test a rule
 
 Keep two versions that differ only in the rule, and compare them with [ab](ab.md) under a plan you freeze first. A result is what those readers said. An employer may read it differently.

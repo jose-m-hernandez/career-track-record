@@ -37,6 +37,34 @@ A figure inside a fact is a fact of its own. "Cut the backlog by forty percent" 
 
 A well-sourced sentence doesn't lift a figure that has no source of its own. If the project page you can reopen says the team "cleared the backlog" and says nothing of forty percent, the sentence has a good source and the number has none. Grade the number by what backs it. If that is your own estimate, grade it as your own estimate, and enter it as a separate fact so that its grade shows. A résumé line built from it is only as firm as that weakest part.
 
+## Two counts that land close are not two sources
+
+**To test.** Write each count with its scope and its method: "120 files under one folder, by walking the folder, files only", not "120 files". A bare number has nothing a stranger can re-run. When two counts come out close but not equal, do not read the closeness as agreement: two counts made on different definitions (files or folders, with or without copies, one folder or its subfolders too) can land near each other by accident, and that is an easy way to feel sure and be wrong. Make a third count on a definition different from both before you trust either. Record the count, its scope, its method and the check you ran. No command checks that two counts share a definition.
+
+Invented example. A records clerk's folder is said to hold 120 files by one count and 131 by another. Written out, the first walks one folder and counts files only, and the second counts the subfolders' files too. Once each says so, the two counts reconcile and neither contradicts the other.
+
+## The record nearest the job
+
+**To test.** For a job's title and dates, weigh each source by how near it was written to the job. Papers made at the time (an offer letter, a form from the human-resources office, an org chart, a benefits statement, an email signature, a colleague's contact list, which also shows what team you were on) come first. A résumé written near the job comes next, and one written years later last. Write the kind of each source beside the date or title it gives. A document found wrong about one job is read with suspicion on the others it covers. When two sources of different weight disagree, show all of them to the person with their kind. The app never settles it: the person does, at step 1.3 and the step that confirms facts ([walk the method](../../skills/walk-the-method/SKILL.md)). This is a rule to test, not a law, and no command ranks sources.
+
+Invented example. An offer letter says "records clerk". A résumé from the year of the job says "records clerk". A résumé written six years later says "records lead". All three go to the person, each marked with its kind. The later résumé's title is not chosen for them.
+
+## True is not the same as citable
+
+A grade says how well a stranger can re-check a source. It does not say whether the person may publish the fact. Keep a second mark, apart from the grade, with three values and a plain-words reason:
+
+- **Public and citable.** A stranger can open the source today. A "403" from a site that blocks automated readers is not a dead link.
+- **Verified but not for publication.** True and checked, but the source is private or internal.
+- **Do not publish.** Anything the person hedged in their own words, anything that says "helped" and nothing more, and a sampled figure that understates the real scale.
+
+Never publish the way the fact was checked: a private file path, an internal address, an employment record or a pay figure. That is how it was verified, not how it is cited. Record the mark rather than dropping the claim or publishing the proof. A figure also says which surface it describes: a number about a whole office must never read as the person's own impact. The person confirms each mark, as for a fact ([record](record.md) shows a column the check can hold to the values you allow).
+
+Invented example. A fact says the front desk handled 4,000 visits a year. Its only source is an internal visitor log. The mark is "verified but not for publication", with the reason "the log is internal", and the line says the figure is the office's, not the clerk's.
+
+## Shipped means merged
+
+**To test.** A claim about code that shipped needs a reference that a stranger can reopen on the project's main line, not on a draft branch. A branch can be rewritten or deleted, and it may never have been merged. Write the reference as the merged change on the main line. Check that it resolves, by hand or with your own version-control tool: name the tool and the main branch, which are yours. If the only reference is a branch, grade the fact as a branch, and leave the word "shipped" out of the line until a merged reference exists. This sits beside the four things to keep apart (what you wrote, designed, shipped and what effect it had; [walkthrough](walkthrough.md)): the grade for "shipped" follows this rule, and no command checks it.
+
 ## What this guide doesn't do
 
 - It doesn't choose your letters or what they mean.

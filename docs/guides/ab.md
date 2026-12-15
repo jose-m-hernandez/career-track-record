@@ -70,6 +70,10 @@ A hypothesis is also scored a second time with every `slightly` pick counted as 
 
 It also prints one line on validity: reads from one model and prompt may not be independent, so the p-value may be too small. These lines never change a verdict. They help you judge how much to rely on it.
 
+## A paired read is not a cold read
+
+An `ab` read is a paired read: the reader sees two versions and judges the edit between them. A cold read, which [`panel`](panel.md) runs, shows one document and the posting and nothing else. Keep the two apart ([method rules](method-rules.md), rule 7; the gates are in [review](../review.md)). A reader given a pair compares the two, so what it says about a line depends on the other version, and it cannot tell you what a fresh reader would take from the page alone. A paired result therefore never stands in for a cold read. The review method says when a draft needs a fresh cold read before it goes ([review](../review.md), gate 4, "Fresh or inherited").
+
 ## Your first A/B test
 
 This walks through one small test with an AI model as the reader. You need the `codex` command (Codex) installed and logged in. The test uses it unless you name the `claude` command (Claude Code), as the first argument on the reader line or in the `MODEL_READER_CLI` environment variable, and then you need that one installed and logged in instead. A run with `--live` asks that model, and your provider may bill you; the steps below show the cost first.
