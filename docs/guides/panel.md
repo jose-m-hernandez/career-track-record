@@ -62,6 +62,31 @@ Keep each dropped flag in your notes, with the reason. If the same flag comes up
 
 What a command does here: `panel` runs the five lenses, applies the anchor gate and reports flagged fields. The confirming pass isn't a `panel` feature. Run it by hand, or as a second `panel` plan, which is frozen by hash like any other. Either way it is a choice you make; no command asks for it.
 
+## Lenses in hiring order, on finalists
+
+**To test.** This is more ways of using the panel. It adds no command and no plan key.
+
+- **Order the lenses as a posting moves through hiring.** The first lens is the one that checks the posting's literal requirements. A later lens looks at the level and must-haves in the top third of the page, and a later one at ownership and judgment. Choose the lenses and their order to match your posting. The lens files are yours ([above](#five-lenses-and-a-confirming-pass)).
+- **Run them on a finalist.** Run the full set on a draft that has already passed your other checks, not on every draft along the way.
+- **Report each lens on its own and never average across lenses.** An average hides the lens that failed. Invented example: a draft passes four lenses and fails the first, which asks for the posting's literal requirements. The report lists the first lens first, and it gives no overall number.
+- **Fix an early failure before the later lenses count.** A line that fails an early lens would not reach the later readers, so a later lens's pass says little until the early one passes.
+
+## Revising against readers
+
+**To test.** This is a way of working after a read. It adds no command. Every number below is a starting value to try on your own drafts, not a measured setting. Keep each round in a file of its own, say `round-1.md`, with the flags, the variants, each stage's result and the decision.
+
+1. **Tally the flags.** Readers answer two questions on every read: what is undersold, and what is overexplained ([the reply fields](#write-a-reader-of-your-own)). Count how often each item is flagged across the reads. Drop a flag that a ruling of yours already settles, and note the ruling beside it. Before you act on a proposed cut, search the posting for the line: a cut the posting asks for loses. Read each reader's paraphrase both ways, as [the review method](../review.md) says: an overstated paraphrase means tighten the sentence, and an understated one is a framing finding, not a new claim.
+2. **One idea per variant.** Build each candidate change alone on the current best version, so one read measures one idea. Name a variant by its idea ("skills at top"), not by the next letter.
+3. **Two stages of readers.** Read the variants first with a cheap set of readers, and drop a variant that loses a majority with every reader family. Read the survivors in a second stage with a different set of readers. Ship a change only if it wins a majority in each stage. If you edit a change after the first stage, read it again in the second: never assume it.
+4. **Read the combination.** Put the winners together and read the combined version in the last stage. Winners can interfere: page length, proof that now appears twice, or a reference that no longer resolves after a move ([composition](composition.md)).
+5. **Set a round budget before round one.** Write down how many rounds you will run and the gain that makes another round worth it. Stop when a round gains less than that, or when the same structural limit holds again. Send the current copy. A starting value to try is two rounds and a gain of one point on your own scale.
+6. **Keep the versions.** One parent and one candidate each round. Write a losing candidate's outcome in the versions file as a `## result`, and never delete or edit it ([drafts](drafts.md)).
+7. **Harvest the flags.** When two or more readers name the same flag, save it as a note against the claim it concerns, with the round it came from. The next application starts from the note. Treat the note as a lead to check against your record, not a fact: it adds no claim.
+
+How many readers, how many families and which majority to use are your choices; write them into the plan you freeze. A set of three readers of each of two kinds in the first stage, a different set of three of each in the second, and a simple majority are a place to start. They have no evidence behind them. Where these rules come from is in [method rules](method-rules.md#where-these-rules-come-from). Readers are models, so what they say is about these readers, not about an employer ([scoring](scoring.md)).
+
+What a command does here: `panel` and `ab` run the reads, and `drafts` keeps the versions. The tally, the harvest and the decision to ship are yours.
+
 ## Plan keys added in revision 4
 
 - `written-by <who>`, a field on each anchor's line: `user`, `third-party`, `unknown`, or `model <family>` (more than one as a comma list, `model fam-a, model fam-b`), required, and it may be followed by `| note <text>`, free text that runs to the end of the line. Spec: [docs/specs/reader-panel.md](../specs/reader-panel.md) § 3.1.

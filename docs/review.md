@@ -6,7 +6,7 @@ This file sets the sequence of checks for a single draft that answers one saved 
 
 Stop at the first hard failure. A step that names a command says which; a step that no command does says so. The review sheet below records each step's result.
 
-**Gate 0. Scope.** Name the draft, its parent, the saved posting and who the reader is. If the posting may have closed, say so on the sheet. No command checks whether a posting is still open: the tools import no network library (`tests/test_no_network.py:1-3`).
+**Gate 0. Scope.** Name the draft, its parent, the saved posting and who the reader is. If the posting may have closed, say so on the sheet. No command checks whether a posting is still open: the tools import no network library (`tests/test_no_network.py:1-3`). When your AI app checks the posting's page with your permission, have it run the same lookup on an invented posting id that must fail, and write the control's result on the sheet. A source that answers "live" for the invented id proves nothing, so write that the control failed and the posting's status is unknown.
 
 **Gate 1. Structure before lines.** If the draft is new or restructured, the person reads it once through for structure before any line work. No command does this: it is a human read. A section a reader would cut makes line work on it wasted. `panel` needs a frozen plan (`docs/specs/reader-panel.md:78`), and plans freeze at gate 4, so the structure read by a reader is the cold read of gate 4. A structural finding from that read sends the draft back to gate 2 as a new draft, under a new plan.
 

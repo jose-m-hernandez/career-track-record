@@ -6,6 +6,20 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.30.1] - 2026-12-15
+
+### Added
+
+- `track-record authorship` shows your share of non-merge commits, lines added and lines still attributed to your author addresses in local Git repositories.
+- `track-record gather authors` tallies names and created dates from file headers in a source folder without Git history.
+- `gather fleet` counts distinct repositories declaring a package family in a dependency snapshot and gives a claim with the file, date, prefix and exclusions.
+- `ci/run_shards.py` runs the test suite in parallel lanes, one process per test module, and prints one merged result (`python3 ci/run_shards.py --shards 4`). It is a contributor tool; `track-record` is unchanged.
+
+### Changed
+
+- The method guides say more about drafting and checking: a sell pass before any reader reads, counts with their scope and the nearest record, a build plan before the build, cuts made by readers' flags, lenses in hiring order on finalists, five ways a search undercounts, a column for what you may publish, and that shipped means merged. The packet guide sets the advance and limit lines in round 1 and says what a round-to-round change needs.
+- The packet spec is at revision 3: an optional ADVANCE field and a per-part limit line. The spec is signed; the commands do not read these yet.
+
 ## [0.29.0] - 2026-12-14
 
 ### Fixed

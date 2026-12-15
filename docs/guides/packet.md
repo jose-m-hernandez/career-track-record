@@ -50,9 +50,17 @@ The plan takes no separate research file. Your AI app can judge what context mat
 - A rule that tests `REPEATS` needs the `repeat` control: a replacement that plainly repeats another part. For that rule, a lens counts only if every blind control read comes back and flags `REPEATS`.
 - A rule that tests any other free-text field is always `INCONCLUSIVE`, because no control exercises it.
 
+## Keep the readers blind to you
+
+The tool never edits a part. When blindness matters, give each part to the reader as a copy without your name and contact line, and say so in that part's `drafted-by` text. A reader who sees your name may already know you, so `PRIOR` is the check: a read counts only when its `PRIOR` says exactly `nothing`.
+
+## Lenses stay separate
+
+A rule is written for one lens and counts only that lens's valid reads. Lenses pool only when you write an `overall` rule, which counts the valid reads of every counted lens together; the tool never averages across lenses for you. When an early lens fails, fix that first (the early lens is the one that reads the packet first, such as a screener before a hiring manager).
+
 ## The next round
 
-Make a new folder with the same layout, change only the `parts` block, and set `follows: ../round-1/plan.txt.freeze` (add the line, or replace the earlier one). Every other line must be byte for byte the same, and so must the posting, lenses, controls and the reader programs. The result names the parts that changed.
+Make a new folder with the same layout, change only the `parts` block, and set `follows: ../round-1/plan.txt.freeze` (add the line, or replace the earlier one). Every other line must be byte for byte the same, and so must the posting, lenses, controls and the reader programs. The result names the parts that changed. `packet` compares nothing between rounds: call a higher score a change only if the middle scores differ by more than the score gap you wrote down before you saw any score (see [scoring](scoring.md)). `advance yes` and each `limit` line are plan entries, so a later round cannot add or change them: set them in round 1.
 
 ## Keep a series of packet rounds
 

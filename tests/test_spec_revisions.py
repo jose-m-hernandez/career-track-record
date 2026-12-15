@@ -19,7 +19,7 @@ SPEC_REVISIONS = {
     "cli.md": "21",
     "drafts.md": "1",
     "keyword-scan.md": EXEMPT,
-    "packet.md": "2",
+    "packet.md": "3",
     "parse.md": "5",
     "reader-ab-aa-band.md": "1",
     "reader-ab.md": "4",

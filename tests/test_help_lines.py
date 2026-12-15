@@ -67,6 +67,7 @@ _WRAPPED = "find hyphenated words split across two lines in a PDF"
 _PARSE = "check what a text extractor gets from your résumé PDF"
 _READY = "check that each pre-send check is recorded or skipped"
 _GATHER = "count and list the files in folders you name"
+_AUTHORSHIP = "count commits and lines by Git author address"
 _PAGE_BUDGET = "check a PDF's pages and bullet lengths against limits"
 _CHANGE_PAGE = "write one page of a draft's changes, gaps and choices"
 _BUILD = "build and check a PDF from one Markdown source"
@@ -93,6 +94,7 @@ def _top_help(column, wrap, options):
     rows += "    parse".ljust(column) + _PARSE + "\n"
     rows += "    ready".ljust(column) + _READY + "\n"
     rows += "    gather".ljust(column) + _GATHER + "\n"
+    rows += "    authorship".ljust(column) + _AUTHORSHIP + "\n"
     rows += "    page-budget".ljust(column) + _PAGE_BUDGET + "\n"
     rows += "    change-page".ljust(column) + _CHANGE_PAGE + "\n"
     rows += "    build".ljust(column) + _BUILD + "\n"
@@ -146,6 +148,18 @@ def base():
     with open(BASE_HELP, encoding="utf-8") as handle:
         every = json.load(handle)
     return every["%d.%d" % sys.version_info[:2]]
+
+
+class GatherHelp(unittest.TestCase):
+    def test_all_gather_commands_share_the_combined_help(self):
+        summary = help_of("gather")
+        self.assertIn("track-record gather authors DIR [--ext LIST] [--head N]", summary)
+        self.assertIn("track-record gather fleet SNAPSHOT --prefix PREFIX", summary)
+        self.assertIn("authors     tally who created files", summary)
+        self.assertIn("fleet       count distinct repos", summary)
+        for name in ("inventory", "mine", "evidence", "authors", "fleet"):
+            with self.subTest(name=name):
+                self.assertEqual(help_of("gather " + name), summary)
 
 
 class HelpLines(unittest.TestCase):
@@ -242,6 +256,7 @@ class HelpLines(unittest.TestCase):
                  "    parse     " + _PARSE + "\n"
                  "    ready     " + _READY + "\n"
                  "    gather    " + _GATHER + "\n"
+                 "    authorship " + _AUTHORSHIP + "\n"
                  "    page-budget " + _PAGE_BUDGET + "\n"
                  "    change-page " + _CHANGE_PAGE + "\n"
                  "    build     " + _BUILD + "\n"

@@ -24,6 +24,10 @@ HELP = """\
 usage: track-record gather inventory DECLARATION
        track-record gather mine DECLARATION
        track-record gather evidence DECLARATION
+       track-record gather authors DIR [--ext LIST] [--head N]
+                                       [--group SUBSTR ...] [--list SUBSTR]
+       track-record gather fleet SNAPSHOT --prefix PREFIX [--exclude-repo NAME ...]
+                                 [--snapshot-date YYYY-MM-DD] [--list]
 
 Find out what is in the folders the declaration names, and check your evidence tables.
 
@@ -35,12 +39,22 @@ Find out what is in the folders the declaration names, and check your evidence t
               point at each other, and that each fact is confirmed and graded; it
               writes nothing and reads no source
 
-Files whose names suggest a credential are never opened.
+  authors     tally who created files according to @author headers, with
+              dates from @created. Repeat --group to combine matching names.
+              Use --list for paths, --ext for extensions and --head for characters.
+
+  fleet       count distinct repos declaring a package with a plain string prefix
+              in JSON or JSON.gz (shape A reads only node, shape B reads a repo map)
+              Repeat --exclude-repo to omit repos. --list shows the sorted names.
+
+Inventory and mine never open files whose names suggest a credential.
+Authors reads every matching regular file. It exits 0 with at least one header,
+even if some files could not be read, and 2 with none.
 
   -h, --help  show this summary and exit
 
-exit: 0 complete, 1 complete but a file was not read or a table has a finding,
-      2 DEAD or cannot run
+exit: 0 complete, 1 a file was not read, a table has a finding, or no declaring
+      repo remains, 2 DEAD or cannot run
 """
 
 
@@ -400,7 +414,7 @@ class CommandLine(Case):
 
     def test_usage_errors(self):
         cases = (
-            (("gather",), "gather needs a subcommand: inventory, mine or evidence"),
+            (("gather",), "gather needs a subcommand: inventory, mine, evidence, authors or fleet"),
             (("gather", "other"), "unknown gather subcommand other"),
             (("gather", "--bogus"), "unknown option --bogus"),
             (("gather", "inventory"), "gather inventory needs a DECLARATION file"),

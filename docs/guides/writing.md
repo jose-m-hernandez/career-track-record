@@ -23,6 +23,18 @@ Two or three wordings for each line, each from the same source and quote, each w
 - **To test: a hedged-only line is cut.** If the only true wording of a line is hedged, cut the line rather than keep it softened. A hedge that says how sure you are stays in any line you do keep, as the rule above says. An accurate `helped`, a team credit or `about` is not a hedge.
 - **To test: check again after any rewrite or reorder.** Read each verb's tense and whether its action is complete, and count the numbers again. "Replacing" is not "replaced".
 
+## A sell pass, before any reader reads
+
+The claim check proves a line is true. It does not ask whether the line is the strongest true way to say it. Readers choose between versions, and none of them asks whether a line sells, so a rough line can survive several rounds. This is a step to test on your top lines (the summary, the headline and the first bullets of any new wording). It adds no command.
+
+1. **Say what the line sells, and to whom.** Say it in one sentence. Your AI app may draft a guess for you to correct. It never writes your intent for you unasked, because a guess you did not correct is the app's intent, not yours.
+2. **Look first for credit the line leaves out.** Before you tighten a number or a verb, ask what the line misses: work you did with others, work you were asked for, later uses of what you built. A denominator or qualifier that only shrinks the claim is a hedge ([rules above](#rules-to-test)). Keep a word that says who did the work. Anything you add is a fact for the record first: it goes through [approve](approve.md) with its quote, like any other line.
+3. **Draft two or three wordings** from the same source and quote, as "What comes out" says.
+4. **Run the fact gate on each wording.** Each is kept, reworded or out against the record. A wording that reads better and says more than the record is out.
+5. **You pick one.** The pick goes through the normal checks. Keep your own words from step 1 with the pick, in the notes for the round.
+
+Invented example. A records clerk's bullet reads "Answered counter questions". Step 1: it sells reliability at the counter to a hiring manager. Step 2 finds credit left out: the clerk also wrote the one-page guide the other clerks used. That is a new fact, so it goes through `approve` with its source before any wording uses it. Step 4 puts out the wording "ran the counter team", because the record says the clerk staffed the counter, not that they ran a team.
+
 ## How to test a rule
 
 Keep two versions that differ only in the rule, and compare them with [ab](ab.md) under a plan you freeze first. A result is what those readers said. An employer may read it differently.
