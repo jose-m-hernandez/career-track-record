@@ -1,8 +1,9 @@
 """``track-record setup``: choose your record folder.
 
 Asks once where the record folder is (or takes it from --folder), refuses a folder git
-tracks, makes the folder and its four layout folders, and writes a small config naming it.
-It runs no check and writes nothing else. Output goes through the ``out`` and ``err``
+tracks, makes the folder with the layout `start` uses (layout.txt, README.md, sources/, record/
+with its tables, applications/), and writes a small config naming it. An earlier record folder
+is left as it is. It runs no check and writes nothing else. Output goes through the ``out`` and ``err``
 functions the command line hands in, so output failures end as they do for every command."""
 
 import os
@@ -13,18 +14,25 @@ from career_track_record.barred import printed_path
 
 LAYOUT = (
     ("sources", "old résumés, letters and notes you collect here; approve reads them"),
-    ("postings", "saved job postings; keywords looks here"),
-    ("drafts", "your own document versions, kept here if you like; no command looks here yet"),
-    ("plans", "frozen plans for ab and panel, kept here if you like; no command looks here "
-              "yet"),
+    ("record", "your tables: claims.csv, approvals.csv, jobs.csv, sources.csv, facts.csv, "
+               "terms.csv"),
+    ("applications", "one folder per job, made by start: the posting, your versions, reader "
+                     "tests and the files to send"),
 )
+LAYOUT_FILES = (
+    ("layout.txt", "which layout this record folder uses"),
+    ("README.md", "what every file and column is"),
+)
+# The folders setup made before the record folder had layout.txt. A record folder that holds
+# only these and the layout's own folders is new, not an earlier one: start and setup lay it
+# out without asking, and nothing in it is moved.
+EARLIER_LAYOUT = ("postings", "drafts", "plans")
 FILES = (
     ("barred-list.txt", "your barred wording list (barred)"),
-    ("claims-list.txt", "your approved claims (claims)"),
     ("tone-rules.json", "your tone rules (tone; the shipped rules are used without it)"),
-    ("terms.tsv", "your keyword terms (keywords)"),
 )
-NEXT = "next: list the folders you want to gather from. See docs/guides/gather.md"
+NEXT = ("next: start an application with track-record start (docs/guides/start.md), or list "
+        "the folders you want to gather from (docs/guides/gather.md)")
 OPTION_2_WARNING = ('Files in this folder stay private only while git ignores it. '
                     'Do not run "git add -f" or "git clean -x" on it, and a fresh clone '
                     'will not carry it.')
@@ -179,10 +187,24 @@ def _make_folder(session, path, parents=False):
 
 
 def _create(session, folder):
-    """The record folder, then the four layout folders in order."""
+    """The record folder and its layout folders, each with mode 0700, then the layout's files
+    and tables, as ``start`` makes them. Returns (whether the layout is there, lines to print).
+    An earlier record folder is left as it is, with a line that names ``upgrade``."""
+    # setup is imported by application, which lays the folder out; imported here, not above.
+    from career_track_record import application
     _make_folder(session, folder, parents=True)
+    if application.earlier_folder(folder):
+        return False, ["%s is a record folder from an earlier version of track-record; nothing in it "
+                "was changed. Run \"track-record upgrade --folder %s\" to see what would "
+                "change." % (printed_path(folder), printed_path(folder))]
     for name, _meaning in LAYOUT:
-        _make_folder(session, os.path.join(folder, name))
+        if not os.path.islink(os.path.join(folder, name)):
+            _make_folder(session, os.path.join(folder, name))
+    try:
+        said = application.ensure_folder(folder, session.environ)
+    except (application.ApplicationError, storage.StorageError, OSError) as exc:
+        session.refuse(2, "cannot run: setup: %s" % exc)
+    return True, [line for line in said if not line.startswith("made your record folder")]
 
 
 def run(folder_option, out, err, environ=None):
@@ -218,7 +240,7 @@ def _run(session, folder_option):
         session.refuse(2, "cannot run: setup: cannot create %s" % printed_path(folder))
     keep = old is not None and folder == old
     _check_folder(session, folder, asking)
-    _create(session, folder)
+    laid_out, notes = _create(session, folder)
     if not keep:
         try:
             config.write_config(folder, session.environ)
@@ -226,13 +248,17 @@ def _run(session, folder_option):
             session.refuse(2, "cannot run: setup: cannot write the config")
     lines = ["Setup done.", "config: %s" % printed_path(path),
              "record folder: %s" % printed_path(folder)]
-    for name, meaning in LAYOUT:
-        lines.append("  %-11s%s" % (name + "/", meaning))
-    lines.append("Create these in your record folder when you need them; the commands look "
-                 "for them there:")
-    for name, meaning in FILES:
-        lines.append("  %-18s%s" % (name, meaning))
-    lines.append(NEXT)
+    if laid_out:
+        for name, meaning in LAYOUT_FILES + tuple((name + "/", meaning)
+                                                  for name, meaning in LAYOUT):
+            lines.append("  %-15s%s" % (name, meaning))
+        lines.append("Create these in your record folder when you need them; the commands "
+                     "look for them there:")
+        for name, meaning in FILES:
+            lines.append("  %-18s%s" % (name, meaning))
+    lines.extend(notes)
+    if laid_out:
+        lines.append(NEXT)
     if old is not None and not keep:
         lines.append("The old folder is unchanged: %s" % printed_path(old))
     session.out("\n".join(lines) + "\n")

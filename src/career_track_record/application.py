@@ -287,6 +287,19 @@ def _check_inside(path, record):
             % (path, record))
 
 
+def earlier_folder(folder):
+    """Whether ``folder`` is a record folder from an earlier version: it holds something and
+    has no layout.txt. A folder that holds only the layout's own parts (a sources/ the person
+    linked in, say, or the folders setup made before, postings/, drafts/ and plans/) is a new
+    record folder, not an earlier one: there is nothing in it to upgrade."""
+    if not (os.path.isdir(folder) and os.listdir(folder)):
+        return False
+    if storage.layout_version(folder) is not None:
+        return False
+    own = ("sources", "record", "applications") + setup_cmd.EARLIER_LAYOUT
+    return any(name not in own for name in os.listdir(folder))
+
+
 def ensure_folder(folder, environ):
     """Make the record folder with the layout, or check an existing one. Returns lines to
     print. An earlier record folder is left as it is."""
@@ -297,13 +310,7 @@ def ensure_folder(folder, environ):
     said = []
     exists = os.path.isdir(folder) and os.listdir(folder)
     version = storage.layout_version(folder) if exists else None
-    # A folder that holds only the layout's own parts (a sources/ the person linked in, say,
-    # or the folders setup makes) is a new record folder, not an earlier one: there is
-    # nothing in it to upgrade.
-    own = ("sources", "record", "applications") + tuple(name for name, _ in setup_cmd.LAYOUT)
-    earlier = exists and version is None and any(
-        name not in own for name in os.listdir(folder))
-    if earlier:
+    if earlier_folder(folder):
         raise ApplicationError(
             "%s is a record folder from an earlier version of track-record. Nothing in it is "
             "moved without your yes: run \"track-record upgrade --folder %s\" to see what "

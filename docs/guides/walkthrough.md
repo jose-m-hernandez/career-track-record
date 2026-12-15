@@ -138,7 +138,7 @@ track-record approve --proposals record/proposals.txt
 Read each block. The listing ends with a `shown:` value, and your yes must carry it. The value below is the one these files give; if yours differs, use yours. Say yes only to sentences you have read.
 
 ```sh
-track-record approve --proposals record/proposals.txt --shown 8e588b165181fff0ca27ab8c34f0b45de80ebe1be6e19aebec05e5e6d727e10c --yes 1,2,3,4
+track-record approve --proposals record/proposals.txt --shown d44dbd094b14e8c618d90d761c36adb32eb740dd7136fd5ce41385d431d86698 --yes 1,2,3,4
 ```
 
 ## 3. Aim: at one posting
@@ -146,6 +146,7 @@ track-record approve --proposals record/proposals.txt --shown 8e588b165181fff0ca
 Save the posting yourself. In this example use the fixture as your saved posting:
 
 ```sh
+mkdir -p record/postings
 cp "$CLONE/examples/keywords/postings/support-lead.txt" record/postings/
 ```
 
@@ -264,9 +265,9 @@ track-record claims --control "reply" --require-local-sources --require-approval
 Your name and a short heading such as "Experience" cannot pass the strict run: `approve` offers no sentence of fewer than three words, and an entry you type by hand has no approval row. Keep such entries out of your claims list, because one there fails every strict run. Check the whole draft against a copy of the list, with your name, title and heading added by you:
 
 ```sh
-cp record/claims-list.txt draft-list.txt
-printf 'approved\tJordan Example\napproved\tSupport Operations Lead\napproved\tExperience\n' >> draft-list.txt
-track-record claims --list draft-list.txt --control "Jordan Example" draft.txt
+cp record/record/claims.csv draft-list.csv
+printf 'approved,Jordan Example,,,\napproved,Support Operations Lead,,,\napproved,Experience,,,\n' >> draft-list.csv
+track-record claims --list draft-list.csv --control "Jordan Example" draft.txt
 ```
 
 Jordan's cover letter can lead with years in support, an approved claim the résumé did not use, and relate that experience to the team's monthly reporting. The app judges the emphasis from the research notes. For the exercise, use these approved lines as the body:
@@ -289,9 +290,9 @@ track-record drafts check record/letter-versions.txt
 track-record drafts extract record/letter-versions.txt v1 --out record/letter.txt
 sed -n '/^I have /p; /^Built /p' record/letter.txt > record/letter-lines.txt
 track-record claims --control "customer support" --require-local-sources --require-approval-record record/letter-lines.txt
-cp record/claims-list.txt record/letter-list.txt
-printf 'approved\tDear hiring team,\napproved\tJordan Example\n' >> record/letter-list.txt
-track-record claims --list record/letter-list.txt --control "Jordan Example" record/letter.txt
+cp record/record/claims.csv record/letter-list.csv
+printf 'approved,"Dear hiring team,",,,\napproved,Jordan Example,,,\n' >> record/letter-list.csv
+track-record claims --list record/letter-list.csv --control "Jordan Example" record/letter.txt
 ```
 
 For your own letter, propose any new wording with its own quote and get your yes before use. Read both documents for structure and run each applicable check on each file. Keep the greeting and signature in the letter's check copy of the claims list, as in this example.
