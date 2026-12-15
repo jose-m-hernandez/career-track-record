@@ -164,6 +164,26 @@ def places(quote, path, data=None):
     return ((claims._LINE_BREAK.split(text), runs), "")
 
 
+def searchable(path):
+    """The folded text of the source at ``path`` that ``found_in`` searches, or None when it
+    cannot be read: what ``check_quote`` reads and folds for one quote, kept to check many."""
+    try:
+        text, _reason = _source_text(path)
+        return None if text is None else claims._squash(text)
+    except Exception:
+        return None
+
+
+def found_in(quote, squashed):
+    """Whether ``check_quote(quote, path)`` would say FOUND, given ``searchable(path)``."""
+    try:
+        q = claims.prepare(quote)
+        return (squashed is not None and claims._has_letter_or_digit(q)
+                and bool(_search(q, squashed)))
+    except Exception:
+        return False
+
+
 def check_quote(quote, path, data=None):
     """Return (status, reason). reason is "" unless status is DEAD. ``data`` is as for
     ``_source_text``."""

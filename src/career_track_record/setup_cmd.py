@@ -28,6 +28,7 @@ LAYOUT_FILES = (
 # out without asking, and nothing in it is moved.
 EARLIER_LAYOUT = ("postings", "drafts", "plans")
 FILES = (
+    ("postings/", "job postings you save to scan together (keywords reads them by default)"),
     ("barred-list.txt", "your barred wording list (barred)"),
     ("tone-rules.json", "your tone rules (tone; the shipped rules are used without it)"),
 )
@@ -246,7 +247,9 @@ def _run(session, folder_option):
             config.write_config(folder, session.environ)
         except config.ConfigWriteError:
             session.refuse(2, "cannot run: setup: cannot write the config")
-    lines = ["Setup done.", "config: %s" % printed_path(path),
+    # "Setup done." only when the layout is there; an earlier folder gains nothing.
+    first = "Setup done." if laid_out else "Config written; nothing was made in the record folder."
+    lines = [first, "config: %s" % printed_path(path),
              "record folder: %s" % printed_path(folder)]
     if laid_out:
         for name, meaning in LAYOUT_FILES + tuple((name + "/", meaning)

@@ -169,7 +169,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | src/career_track_record/pdf_text.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-14 |
 | src/career_track_record/pdf_write.py | claude-code | claude-sonnet-5-5 | 2026-12-15 |
 | src/career_track_record/posting_file.py | claude-code | claude-sonnet-5-5 | 2026-12-11 |
-| src/career_track_record/quote_check.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-12-12 |
+| src/career_track_record/quote_check.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-12-15 |
 | src/career_track_record/reader_harness.py | claude-code, codex | claude-fable-5-1, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-14 |
 | src/career_track_record/ready.py | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | src/career_track_record/record_check.py | claude-code | claude-sonnet-5-5 | 2026-11-16 |

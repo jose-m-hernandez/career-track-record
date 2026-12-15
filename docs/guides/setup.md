@@ -23,13 +23,14 @@ One config file, which names the record folder, and the folders below. The confi
       record/        your tables: claims.csv, approvals.csv, jobs.csv, sources.csv, facts.csv, terms.csv
       applications/  one folder per job, made by start: the posting, your versions, reader tests and the files to send
     Create these in your record folder when you need them; the commands look for them there:
+      postings/         job postings you save to scan together (keywords reads them by default)
       barred-list.txt   your barred wording list (barred)
       tone-rules.json   your tone rules (tone; the shipped rules are used without it)
     next: start an application with track-record start (docs/guides/start.md), or list the folders you want to gather from (docs/guides/gather.md)
 
-Besides the config, `setup` writes `layout.txt`, `README.md` and the six tables in `record/`, each with its header row and no other row, and makes the three folders, as `start` does the first time it uses a folder. An existing file or table is not written again. The two files at the end are the ones you write yourself, in the record folder, when you need them. Job postings are saved by `start`, in each application's folder.
+Besides the config, `setup` writes `layout.txt`, `README.md` and the six tables in `record/`, each with its header row and no other row, and makes the three folders, as `start` does the first time it uses a folder. An existing file or table is not written again. The three at the end are the ones you make yourself, in the record folder, when you need them. `start` saves each application's posting in that application's `posting/` folder; `postings/` is for postings you save yourself to scan together with `keywords`.
 
-A folder that holds only `sources/`, `postings/`, `drafts/` and `plans/`, the folders earlier versions of `setup` made, gains the layout, and those folders stay as they are. A record folder from an earlier version, one with other files and no `layout.txt`, is left as it is: `setup` still records it, changes nothing in it, and names `track-record upgrade --folder PATH`, which shows what would move.
+A folder that already holds things, such as `postings/`, `drafts/` and `plans/` from an earlier `setup`, a `.DS_Store` or files of your own, gains the layout beside them, and nothing there is moved. A record folder from an earlier version, one with `claims-list.txt`, `approvals.tsv` or `terms.tsv` at its top and no `layout.txt`, is left as it is: `setup` still records it, says `Config written; nothing was made in the record folder.` in place of `Setup done.`, and names `track-record upgrade --folder PATH`, which shows what would move.
 
 `approve` reads the files in `sources/` when it lists a proposal, so the old résumés and letters you keep there are the ones it quotes. See [the approve guide](approve.md).
 
@@ -47,7 +48,7 @@ Once `setup` has named a folder, `barred`, `claims`, `tone` and `keywords` look 
     keywords --postings: /home/you/my-record/postings (not checked)
     keywords --terms: /home/you/my-record/record/terms.csv (not checked)
 
-`keywords` still looks in a `postings/` folder by default, which `setup` no longer makes. Give it `--postings` with the folder of the postings you want, such as an application's `posting/` folder, which `start` writes.
+`keywords --postings` is the `postings/` folder you make yourself, as listed above; until it holds a `.txt` posting, `keywords` refuses with `postings folder has no .txt files`. To scan one application's posting instead, give `--postings` that application's `posting/` folder.
 
 For `barred`, which lists its default as `$BARRED_STRINGS_PATH`, else your record folder, see [the barred guide](barred.md).
 

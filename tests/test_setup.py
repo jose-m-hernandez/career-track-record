@@ -40,6 +40,8 @@ SUMMARY_TAIL = (
     "tests and the files to send\n"
     "Create these in your record folder when you need them; the commands look for them "
     "there:\n"
+    "  postings/         job postings you save to scan together (keywords reads them by "
+    "default)\n"
     "  barred-list.txt   your barred wording list (barred)\n"
     "  tone-rules.json   your tone rules (tone; the shipped rules are used without it)\n"
     + NEXT)
@@ -308,12 +310,30 @@ class SetupWithFolder(SetupCase):
         done = self.run_setup("--folder", folder, folder=folder)
         self.assertEqual((done.code, done.err), (0, ""), done.err)
         self.assertEqual(done.out, (
-            "Setup done.\nconfig: %s\nrecord folder: %s\n%s is a record folder from an "
+            "Config written; nothing was made in the record folder.\nconfig: %s\n"
+            "record folder: %s\n%s is a record folder from an "
             "earlier version of track-record; nothing in it was changed. Run \"track-record "
             "upgrade --folder %s\" to see what would change.\n") % (self.cfg, folder, folder,
                                                                   folder))
         self.assertEqual(os.listdir(folder), ["claims-list.txt"])
         self.assertEqual(self.read_cfg()["record-folder"], folder)
+
+    def test_s20_a_folder_of_your_own_files_or_dot_files_gains_the_layout(self):
+        # Only claims-list.txt, approvals.tsv or terms.tsv at the top mark an earlier folder.
+        for own in ([".DS_Store"], ["notes.txt", ".DS_Store"], ["cv-2019.pdf"]):
+            with self.subTest(own=own):
+                folder = self.p("own-" + own[0].strip("."))
+                os.mkdir(folder)
+                for name in own:
+                    write(os.path.join(folder, name), "mine\n")
+                done = self.run_setup("--folder", folder, folder=folder)
+                self.assertTrue(done.out.startswith("Setup done.\n"), done.out)
+                self.assertNotIn("earlier version", done.out)
+                self.assertLayout(folder)
+                self.assertEqual(sorted(os.listdir(folder)), sorted(set(ENTRIES) | set(own)))
+                for name in own:
+                    with open(os.path.join(folder, name), encoding="utf-8") as kept:
+                        self.assertEqual(kept.read(), "mine\n")
 
     def test_s29_the_folder_is_a_file(self):
         folder = write(self.p("afile"))
@@ -638,6 +658,8 @@ class SummaryCases(SetupCase):
             "reader tests and the files to send\n"
             "Create these in your record folder when you need them; the commands look for "
             "them there:\n"
+            "  postings/         job postings you save to scan together (keywords reads "
+            "them by default)\n"
             "  barred-list.txt   your barred wording list (barred)\n"
             "  tone-rules.json   your tone rules (tone; the shipped rules are used without "
             "it)\n"

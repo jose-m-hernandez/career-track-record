@@ -287,17 +287,20 @@ def _check_inside(path, record):
             % (path, record))
 
 
+# The files an earlier record folder kept at its top, which upgrade copies into record/.
+EARLIER_FILES = (storage.LEGACY_CLAIMS, storage.LEGACY_APPROVALS, "terms.tsv")
+
+
 def earlier_folder(folder):
-    """Whether ``folder`` is a record folder from an earlier version: it holds something and
-    has no layout.txt. A folder that holds only the layout's own parts (a sources/ the person
-    linked in, say, or the folders setup made before, postings/, drafts/ and plans/) is a new
-    record folder, not an earlier one: there is nothing in it to upgrade."""
-    if not (os.path.isdir(folder) and os.listdir(folder)):
+    """Whether ``folder`` is a record folder from an earlier version: it has no layout.txt and
+    holds one of the files such a folder kept at its top (claims-list.txt, approvals.tsv,
+    terms.tsv). A folder that holds none of them is not one, whatever else is in it: the
+    folders setup made before (postings/, drafts/, plans/), a sources/ the person linked in,
+    a .DS_Store or the person's own files. Nothing in it needs upgrading, so the layout is
+    made beside what is there and nothing there is moved."""
+    if not os.path.isdir(folder) or storage.layout_version(folder) is not None:
         return False
-    if storage.layout_version(folder) is not None:
-        return False
-    own = ("sources", "record", "applications") + setup_cmd.EARLIER_LAYOUT
-    return any(name not in own for name in os.listdir(folder))
+    return any(os.path.lexists(os.path.join(folder, name)) for name in EARLIER_FILES)
 
 
 def ensure_folder(folder, environ):
@@ -874,6 +877,22 @@ def _fake_run(run):
     return False
 
 
+_READER_LINE = re.compile(r"\s*reader-[0-9]+ \|.*")
+
+
+def _not_blind_run(run):
+    """Whether every reader in the run's plans is marked not-blind: the reader did not pass
+    the blindness check, so try showed its scores marked "not counted"."""
+    readers = []
+    for part in sorted(os.listdir(run)):
+        plan = os.path.join(run, part, "plan.txt")
+        if os.path.isfile(plan):
+            with open(plan, encoding="utf-8", errors="replace") as handle:
+                readers += [line.rstrip() for line in handle if _READER_LINE.fullmatch(
+                    line.rstrip("\n"))]
+    return bool(readers) and all(line.endswith("| not-blind") for line in readers)
+
+
 def _read_run(run):
     """Whether a run folder holds reads: the summary try writes after a live run, or a
     result file of a panel or A/B run. A preview that started no reader holds neither."""
@@ -885,16 +904,23 @@ def _read_run(run):
 
 def _reader_test_row(tests):
     """The status row for the reader test. A run with the fake reader is not a test, and
-    neither is a preview that read nothing: each is named, and the step stays left until a
+    neither is a preview that read nothing, nor a run whose readers all failed the blindness
+    check, whose scores try marks "not counted": each is named, and the step stays left until a
     run with a real reader has read the page."""
     runs = sorted(name for name in os.listdir(tests)
                   if os.path.isdir(os.path.join(tests, name))) if os.path.isdir(tests) else []
     fake = [name for name in runs if _fake_run(os.path.join(tests, name))]
     unread = [name for name in runs if name not in fake
               and not _read_run(os.path.join(tests, name))]
-    real = [name for name in runs if name not in fake and name not in unread]
+    not_blind = [name for name in runs if name not in fake and name not in unread
+                 and _not_blind_run(os.path.join(tests, name))]
+    real = [name for name in runs
+            if name not in fake and name not in unread and name not in not_blind]
     if real:
         return ("reader test", "done", real[-1])
+    if not_blind:
+        return ("reader test", "left", "none yet (%s: failed the blindness check)"
+                % not_blind[-1])
     if fake:
         return ("reader test", "left", "none yet (%s: fake reader, not a test)" % fake[-1])
     if unread:
@@ -946,9 +972,10 @@ def plain_letter(text):
     format comes back unchanged with no note. Otherwise it is read by fixed rules, and the
     note says so: the lines before the first blank line are the name, then the contact lines
     (a leading "Contact:" taken off, each "|" shown as "·"); each later run of lines is one
-    paragraph, its lines joined with a space as Markdown joins them; and a run that starts
-    with a sign-off such as "Sincerely," keeps each of its lines as its own paragraph, so the
-    name signed under it stays on its own line. A text these rules cannot read comes back
+    paragraph, its lines joined with a space as Markdown joins them; and a line that is only a
+    sign-off such as "Sincerely," starts a new paragraph, blank line before it or not, and it
+    and each line under it in its run are a paragraph of their own, so the name signed under
+    it stays on its own line. A text these rules cannot read comes back
     unchanged, for the page-format check to refuse with its own message."""
     try:
         build.parse_source(text)
@@ -975,11 +1002,13 @@ def plain_letter(text):
         return text, None
     lines = ["# " + name] + ["Contact: " + contact for contact in contacts]
     for run in runs[1:]:
-        if _SIGN_OFF.fullmatch(run[0]):
-            for line in run:
-                lines += ["", line]
-        else:
-            lines += ["", " ".join(run)]
+        # The sign-off may follow the last paragraph with no blank line before it: the lines
+        # above it are that paragraph, and it and each line under it stand alone.
+        cut = next((at for at, line in enumerate(run) if _SIGN_OFF.fullmatch(line)), len(run))
+        if cut:
+            lines += ["", " ".join(run[:cut])]
+        for line in run[cut:]:
+            lines += ["", line]
     page = "\n".join(lines) + "\n"
     if page == text:
         return text, None
@@ -1028,6 +1057,11 @@ def _check_report(record, app, document, text):
 
 
 
+def _read_bytes(path):
+    with open(path, "rb") as handle:
+        return handle.read()
+
+
 def _source_files(record):
     """The files under the record folder's sources/, as (path from the record folder with "/",
     full path), sorted, for proposals that quote the person's own documents."""
@@ -1061,6 +1095,7 @@ def approval_offer(record, app, document, ident, text):
     listed = set(prepared for _n, _status, prepared in claims.current_entries(list_path)) \
         if os.path.isfile(list_path) else set()
     sources = _source_files(record)
+    texts = {}  # each source is read and folded once, not once per line
     entries, short, elsewhere = [], 0, 0
     for line in _claim_lines(lines, document):
         if line.number not in numbers:
@@ -1073,11 +1108,9 @@ def approval_offer(record, app, document, ident, text):
             short += 1
             continue
         for shown, full in sources:
-            try:
-                status, _reason = quote_check.check_quote(line.text, full)
-            except (OSError, ValueError):
-                continue
-            if status == quote_check.FOUND:
+            if full not in texts:
+                texts[full] = quote_check.searchable(full)
+            if quote_check.found_in(line.text, texts[full]):
                 entries.append("proposed\t%s\t%s\nquote\t%s\n" % (line.text, shown, line.text))
                 break
         else:
@@ -1085,8 +1118,12 @@ def approval_offer(record, app, document, ident, text):
     out = []
     if entries:
         path = os.path.join(app, "%s-%s-proposals.txt" % (document, ident))
-        if not os.path.exists(path):
-            storage.write_new_or_replace(path, "".join(entries).encode("utf-8"), new_only=True)
+        data = "".join(entries).encode("utf-8")
+        # Written again whenever what is offered changes (a line approved since, a file added
+        # to sources/), so the file always holds what the counts printed below say. A listing
+        # shown from the old file no longer matches its --shown value, so approve refuses it.
+        if os.path.islink(path) or not os.path.isfile(path) or _read_bytes(path) != data:
+            storage.write_new_or_replace(path, data)
         command = "track-record approve --proposals %s" % shlex.quote(
             os.path.join(_command_path(app), os.path.basename(path)))
         out.append("approve in one step: %d line%s not approved yet %s word for word in your "

@@ -167,6 +167,12 @@ class PlainLetter(FirstRun):
                                "Avery Quintal\n")
         self.assertIn("line 2 as your contact line", note)
 
+    def test_a_sign_off_with_no_blank_line_before_it_stands_alone(self):
+        text = self.PLAIN.replace("each week.\n\nSincerely,", "each week.\nSincerely,")
+        page, note = application.plain_letter(text)
+        self.assertEqual(page, application.plain_letter(self.PLAIN)[0])
+        self.assertIn("each line from the sign-off on as its own line", note)
+
     def test_a_letter_in_the_page_format_is_unchanged(self):
         self.assertEqual(application.plain_letter(LETTER), (LETTER, None))
 
@@ -183,6 +189,28 @@ class PlainLetter(FirstRun):
         _ident, text = application.latest(app, "letter")
         self.assertTrue(text.startswith("# Avery Quintal\nContact: "), text)
 
+
+
+class OwnFilesFolder(FirstRun):
+    """start lays out a folder that holds only a .DS_Store or the person's own files; only
+    claims-list.txt, approvals.tsv or terms.tsv at its top mark an earlier record folder."""
+
+    def test_a_folder_with_a_ds_store_and_your_own_files_is_laid_out(self):
+        self.write("record/.DS_Store", "x")
+        self.write("record/old-cv.txt", "mine\n")
+        app = self.started()
+        self.assertTrue(os.path.isdir(app))
+        folder = os.path.join(self.dir, "record")
+        self.assertTrue(os.path.isfile(os.path.join(folder, storage.LAYOUT_FILE)))
+        self.assertEqual(Path(folder, "old-cv.txt").read_text(encoding="utf-8"), "mine\n")
+
+    def test_a_folder_with_an_earlier_claims_list_is_refused(self):
+        self.write("record/claims-list.txt", "")
+        code, out, err = self.run_cli("start", "--resume", self.write("cv.txt", RESUME),
+                                      "--posting", self.write("posting.txt", POSTING),
+                                      "--folder", os.path.join(self.dir, "record"))
+        self.assertEqual(code, 2, out + err)
+        self.assertIn("upgrade --folder", err)
 
 
 class ReaderTestCount(FirstRun):
@@ -213,6 +241,17 @@ class ReaderTestCount(FirstRun):
         row = self.reader_row(app)
         self.assertIn("| left ", row)
         self.assertIn("no reads, a preview", row)
+
+    def test_a_run_whose_reader_failed_the_blindness_check_is_not_a_test(self):
+        app = self.started()
+        run = os.path.join(app, "tests", "2026-12-15-03")
+        self.write(os.path.join(run, "panel", "plan.txt"),
+                   "reader:\n  reader-1 | claude | not-blind\n")
+        self.write(os.path.join(run, "panel", "result-panel.txt"), "Not counted\n")
+        self.write(os.path.join(run, "SUMMARY.md"), "# Résumé reader test\n")
+        row = self.reader_row(app)
+        self.assertIn("| left ", row)
+        self.assertIn("2026-12-15-03: failed the blindness check", row)
 
     def test_a_run_with_a_real_reader_counts(self):
         app = self.started()
@@ -299,6 +338,37 @@ class JobLines(FirstRun):
         self.assertIn("v1: 1 line not approved", status)
         self.approve("Excel, SQL")
         self.assertIn("v1: every line approved", self.run_cli("status", app)[1])
+
+    def test_the_proposals_file_is_written_again_when_the_offer_changes(self):
+        app = self.started(self.RESUME)
+        record = os.path.join(self.dir, "record")
+        self.approve("Stock Lead, Example Grocers, 2020 - 2024")
+        text = application.latest(app, "resume")[1]
+        out = "\n".join(application.approval_offer(record, app, "resume", "v1", text))
+        self.assertIn("approve in one step: 2 lines", out)
+        written = self.proposals(app).read_text("utf-8")
+        self.assertEqual(written.count("proposed\t"), 2)
+        self.assertNotIn("Stock Lead", written)
+
+    def test_each_source_is_read_once_however_many_lines_are_checked(self):
+        from unittest import mock
+        from career_track_record import quote_check
+        app = self.started(self.RESUME)
+        for number in range(4):
+            self.write("record/sources/other-%d.txt" % number, "Nothing that matches.\n")
+        self.proposals(app).unlink()
+        reads = []
+        real = quote_check._source_text
+
+        def counted(path, data=None):
+            reads.append(path)
+            return real(path, data)
+
+        with mock.patch.object(quote_check, "_source_text", counted):
+            application.approval_offer(os.path.join(self.dir, "record"), app, "resume", "v1",
+                                       application.latest(app, "resume")[1])
+        self.assertEqual(sorted(reads), sorted(set(reads)))
+        self.assertTrue(self.proposals(app).is_file())
 
     def test_a_line_not_in_sources_is_not_offered(self):
         app = self.started()
