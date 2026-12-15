@@ -263,7 +263,9 @@ def _command_path(path):
     inside it, otherwise in full, never as a chain of ../ steps."""
     full = os.path.abspath(path)
     try:
-        relative = os.path.relpath(full)
+        # Both sides resolved, so a temporary folder reached through a link (/var is
+        # /private/var on macOS) still reads as inside the current folder.
+        relative = os.path.relpath(os.path.realpath(full), os.path.realpath(os.getcwd()))
     except ValueError:  # another drive on Windows
         return full
     if relative == os.pardir or relative.startswith(os.pardir + os.sep):

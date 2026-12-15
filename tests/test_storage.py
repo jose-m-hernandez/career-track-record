@@ -437,7 +437,21 @@ class CommandPaths(StorageCase):
     def test_a_near_application_is_named_relative_to_here(self):
         os.chdir(self.dir)
         app = self.started()
-        self.assertEqual(application._command_path(app), os.path.relpath(app))
+        named = application._command_path(app)
+        self.assertFalse(os.path.isabs(named), named)
+        self.assertNotIn("..", named.split(os.sep))
+        self.assertEqual(os.path.realpath(named), os.path.realpath(app))
+
+    @unittest.skipIf(os.name == "nt", "making a symbolic link needs a privilege on Windows")
+    def test_a_near_application_reached_through_a_link_is_still_relative(self):
+        # macOS keeps temporary folders under /var, a link to /private/var.
+        linked = os.path.join(tempfile.mkdtemp(prefix="ctr-link-"), "here")
+        self.addCleanup(shutil.rmtree, os.path.dirname(linked), ignore_errors=True)
+        os.symlink(self.dir, linked)
+        os.chdir(linked)
+        app = self.started()
+        self.assertEqual(application._command_path(os.path.join(linked, os.path.relpath(app, self.dir))),
+                         os.path.relpath(app, self.dir))
 
 
 @unittest.skipIf(os.name == "nt", "making a symbolic link needs a privilege on Windows")
