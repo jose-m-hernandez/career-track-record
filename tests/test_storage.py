@@ -188,13 +188,44 @@ class CheckedVersions(StorageCase):
         self.changed(path, text, "900 shelves each", "9000 shelves each")
         self.refused(path, "sha256 does not match the text")
 
-    def test_a_version_without_its_sha256_line_is_refused(self):
+    def test_a_version_without_its_sha256_line_is_read_as_it_stands(self):
+        # The drafts spec makes the sha256 line optional, and drafts check passes such a file.
         path, text = self.saved()
         lines = text.split("\n")
         last = max(n for n, line in enumerate(lines) if line.startswith("sha256: "))
         with open(path, "w", encoding="utf-8") as handle:
             handle.write("\n".join(lines[:last] + lines[last + 1:]))
-        self.refused(path, "no sha256 line")
+        self.assertEqual([found[0] for found in storage.versions(path)], ["v1", "v2"])
+        self.assertEqual(storage.add_version(path, "# A\nthird\n", "third"), "v3")
+
+    def test_a_wrong_sha256_says_to_put_the_text_back(self):
+        path, text = self.saved()
+        self.changed(path, text, "900 shelves each", "9000 shelves each")
+        self.refused(path, "put back the text this version was saved with")
+
+    def test_a_hand_written_record_without_sha256_goes_through_version_and_finish(self):
+        app = self.started()
+        Finished.approve_all(self, app)
+        listing = Path(self.dir, "record", "record", "claims.csv")
+        header, rows = tables.read(listing)
+        body = ["I admire Example Foods.", "I would count every aisle.", "Thank you for reading."]
+        rows.extend([["approved", line, "", "", ""] for line in body])
+        listing.write_bytes(tables.data(header, rows))
+        letter = (PAGE.split("\n## ")[0].rstrip() + "\n\n" + "\n\n".join(
+            [body[0], "Counted 900 shelves each week.", body[1], body[2]]) + "\n")
+        for name, text in (("resume.md", PAGE), ("letter.md", letter)):
+            with open(os.path.join(app, name), "w", encoding="utf-8") as handle:
+                handle.write("## v1\nparent: none\ndate: 2026-12-01\nchange: written by hand\n"
+                             "text:\n" + text)
+        code, out, err = self.run_cli("drafts", "check", os.path.join(app, "resume.md"))
+        self.assertEqual(code, 0, out + err)
+        code, out, err = self.run_cli("version", app, "resume", "--from",
+                                      self.write("new.md", PAGE + "- Counted 900 shelves each "
+                                                 "week.\n"), "--change", "a second line")
+        self.assertEqual(code, 0, out + err)
+        code, out, err = self.run_cli("finish", app)
+        self.assertEqual(code, 0, out + err)
+        self.assertTrue(os.path.isdir(os.path.join(app, "final")), "finish made nothing")
 
     def test_a_repeated_id_or_a_wrong_parent_is_refused(self):
         path, text = self.saved()
@@ -393,6 +424,23 @@ class HeadingsAndContacts(StorageCase):
                 self.assertIn("1 line not approved", out)
                 self.assertIn(contact, out)
 
+    def test_a_year_or_a_year_range_is_not_a_claim(self):
+        head = "# Avery Quintal\nContact: avery.quintal@example.com · Fresno, since 2019\n"
+        for section in ("Acme, 2019-2023", "Support Coordinator, Example Health Clinic, 2019 to "
+                        "2023", "Example Grocers 2020 – 2024", "Volunteer work, 2021–present"):
+            with self.subTest(section=section):
+                out = self.checked(head, section)
+                self.assertIn("claim check: every line is approved", out)
+
+    def test_a_count_beside_a_year_still_needs_approval(self):
+        for heading in ("Acme, 2019-2023, 40 stores", "2023: $2 million in sales",
+                        "Staff of 12 since 2019", "2019 to 2023, I led the team"):
+            with self.subTest(heading=heading):
+                out = self.checked("# Avery Quintal\nContact: avery.quintal@example.com\n",
+                                   heading)
+                self.assertIn("1 line not approved", out)
+                self.assertIn(heading, out)
+
     def test_ordinary_headings_and_contact_lines_pass(self):
         contacts = ["avery.quintal@example.com · +1 555 0142", "(555) 010-0100",
                     "12 Elm St, Fresno, CA 93701-1234", "Apt 4B, 900 Oak Avenue, Springfield",
@@ -452,6 +500,20 @@ class CommandPaths(StorageCase):
         app = self.started()
         self.assertEqual(application._command_path(os.path.join(linked, os.path.relpath(app, self.dir))),
                          os.path.relpath(app, self.dir))
+
+
+class SetupThenStart(StorageCase):
+    def test_start_uses_the_folder_setup_made(self):
+        folder = os.path.join(self.dir, "record")
+        code, out, err = self.run_cli("setup", "--folder", folder)
+        self.assertEqual(code, 0, out + err)
+        self.write("record/postings/saved.txt", POSTING)
+        code, out, err = self.run_cli("start", "--resume", self.write("cv.txt", RESUME),
+                                      "--posting", self.write("posting.txt", POSTING))
+        self.assertEqual(code, 0, out + err)
+        self.assertNotIn("upgrade", out + err)
+        self.assertEqual(len(os.listdir(os.path.join(folder, "applications"))), 1)
+        self.assertTrue(os.path.isfile(os.path.join(folder, "postings", "saved.txt")))
 
 
 @unittest.skipIf(os.name == "nt", "making a symbolic link needs a privilege on Windows")

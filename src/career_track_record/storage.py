@@ -315,12 +315,20 @@ def today():
 
 # ------------------------------------------------------------------ versions files
 
+# Correcting the sha256 line would pass the changed text under the id it was approved as, so
+# the message says to put the text back and save a changed text as a new version.
+_CHANGED_TEXT = ("sha256 does not match the text, so the text changed after it was saved; put "
+                 "back the text this version was saved with, then save any change as a new "
+                 "version with \"track-record version\"")
+
+
 def versions(path):
     """[(id, text, change, date)] of the versions in one versions file, oldest first. A file
     that is missing has none. Raises StorageError when the file breaks the drafts form, or when
-    a version's text no longer matches its sha256 line, a version has no sha256 line, or an id
-    or a parent link is wrong (drafts spec rules 2, 3 and 7), so that a changed text is never
-    used under the version id it was approved as."""
+    a version's text no longer matches its sha256 line, or an id or a parent link is wrong
+    (drafts spec rules 2, 3 and 7), so that a changed text is never used under the version id
+    it was approved as. The sha256 line is optional, as the drafts spec says: a version
+    without one is read as it stands."""
     try:
         with open(path, "rb") as handle:
             data = handle.read()
@@ -338,9 +346,8 @@ def versions(path):
     problems = [section.fault for section in draft.sections if section.fault is not None]
     if not problems:
         accepted = draft.accepted()
-        problems = (drafts.rule_2(accepted) + drafts.rule_3(accepted) + drafts.rule_7(accepted)
-                    + [(section.header, "no sha256 line") for section in accepted
-                       if section.kind == "version" and "sha256" not in section.keys])
+        problems = (drafts.rule_2(accepted) + drafts.rule_3(accepted)
+                    + [(line, _CHANGED_TEXT) for line, _what in drafts.rule_7(accepted)])
     if problems:
         line, what = min(problems)
         raise StorageError("%s line %d: %s; run \"track-record drafts check %s\" to see every "

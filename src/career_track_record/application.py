@@ -23,7 +23,7 @@ import unicodedata
 from pathlib import Path
 
 from career_track_record import (build, claims, config, docx_text, pdf_read, pdf_text,
-                                 record_folder, storage, tables, write_guard)
+                                 record_folder, setup_cmd, storage, tables, write_guard)
 from career_track_record.storage import StorageError
 
 DOCUMENTS = ("resume", "letter")
@@ -292,10 +292,12 @@ def ensure_folder(folder, environ):
     said = []
     exists = os.path.isdir(folder) and os.listdir(folder)
     version = storage.layout_version(folder) if exists else None
-    # A folder that holds only the layout's own parts (a sources/ the person linked in, say)
-    # is a new record folder, not an earlier one: there is nothing in it to upgrade.
+    # A folder that holds only the layout's own parts (a sources/ the person linked in, say,
+    # or the folders setup makes) is a new record folder, not an earlier one: there is
+    # nothing in it to upgrade.
+    own = ("sources", "record", "applications") + tuple(name for name, _ in setup_cmd.LAYOUT)
     earlier = exists and version is None and any(
-        name not in ("sources", "record", "applications") for name in os.listdir(folder))
+        name not in own for name in os.listdir(folder))
     if earlier:
         raise ApplicationError(
             "%s is a record folder from an earlier version of track-record. Nothing in it is "
@@ -656,6 +658,9 @@ _FIGURE = re.compile(
     r"thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|"
     r"fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|millions?|billions?|"
     r"trillions?|dozens?|percent|per cent)\b", re.I)
+# A year, or a year range such as 2019-2023 or 2019 to 2023, dates a heading or a contact
+# line and is not a claim; a count or an amount beside it still is.
+_YEAR = re.compile(r"(?<![0-9.,$€£¥₹])\b(?:19|20)[0-9]{2}\b(?![.,]?[0-9]|\s*%)")
 _FIRST_PERSON = re.compile(r"\b(?:I|I['’](?:m|ve|d|ll)|we|we['’](?:re|ve|d|ll))(?![\w'’])",
                            re.I)
 
@@ -663,10 +668,11 @@ _FIRST_PERSON = re.compile(r"\b(?:I|I['’](?:m|ve|d|ll)|we|we['’](?:re|ve|d|l
 def holds_claim(line):
     """Whether a name, contact line or section heading holds a figure or a first-person
     sentence, and so needs approval like any other line. An ordinary name, heading or
-    contact line does not."""
+    contact line does not, and neither does a year or a year range there."""
     text = line.text
     if line.kind == "contact":
         text = _CONTACT_PARTS.sub(" ", text)
+    text = _YEAR.sub(" ", text)
     return bool(_FIGURE.search(text) or _FIRST_PERSON.search(text))
 
 
