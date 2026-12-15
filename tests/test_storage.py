@@ -6,6 +6,7 @@ interrupts. All data is invented."""
 import contextlib
 import io
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -16,7 +17,7 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
 
-from career_track_record import cli, claims, storage, tables  # noqa: E402
+from career_track_record import application, cli, claims, storage, tables  # noqa: E402
 
 RESUME = """Avery Quintal
 avery.quintal@example.com · +1 555 0142
@@ -255,6 +256,7 @@ class GreetingPosition(StorageCase):
     # "team", "committee", "manager" or "panel".
     def test_an_ordinary_greeting_passes(self):
         for line in ("Dear Hiring Manager,", "Dear Ms. O'Neil,", "Hello,", "Hi there,",
+                     "Dear Sir or Madam,",
                      "Dear hiring team,", "To whom it may concern,",
                      "To the Example Foods hiring committee,"):
             with self.subTest(line=line):
@@ -268,6 +270,118 @@ class GreetingPosition(StorageCase):
         self.assertIn("1 line not approved", out)
         self.assertIn(self.CLAIM, out)
         self.assertNotIn("Dear hiring team", out)
+
+
+class HeadingsAndContacts(StorageCase):
+    """A name, contact line or section heading that holds a figure or a first-person sentence
+    is checked like any other line; an ordinary one is not."""
+
+    def checked(self, head, section="Experience"):
+        app = self.started()
+        listing = Path(self.dir, "record", "record", "claims.csv")
+        listing.write_bytes(tables.data(list(claims.LIST_COLUMNS), [
+            ["approved", "Stock Lead, Example Grocers | 2020 – 2024", "", "", ""],
+            ["approved", "Counted 900 shelves each week.", "", "", ""]]))
+        text = head + PAGE.split("\n", 2)[2].replace("## Experience", "## " + section)
+        code, out, err = self.run_cli("version", app, "resume", "--from",
+                                      self.write("new.md", text), "--change", "a test line")
+        self.assertEqual(code, 0, out + err)
+        return out
+
+    def test_a_heading_with_a_figure_needs_approval(self):
+        for heading in ("I have generated $2 million", "Top 5% of sellers",
+                        "Led five teams", "We tripled the count"):
+            with self.subTest(heading=heading):
+                out = self.checked("# Avery Quintal\nContact: avery.quintal@example.com\n",
+                                   heading)
+                self.assertIn("1 line not approved", out)
+                self.assertIn(heading, out)
+
+    def test_a_contact_line_with_a_claim_needs_approval(self):
+        for contact in ("github: I have generated 2 million dollars",
+                        "avery.quintal@example.com · $2M in sales", "Led 40 people"):
+            with self.subTest(contact=contact):
+                out = self.checked("# Avery Quintal\nContact: %s\n" % contact)
+                self.assertIn("1 line not approved", out)
+                self.assertIn(contact, out)
+
+    def test_ordinary_headings_and_contact_lines_pass(self):
+        contacts = ["avery.quintal@example.com · +1 555 0142", "(555) 010-0100",
+                    "12 Elm St, Fresno, CA 93701-1234", "Apt 4B, 900 Oak Avenue, Springfield",
+                    "linkedin.com/in/avery-q2020 · github.com/avery-q",
+                    "https://example.org/2024/work", "London SW1A 1AA", "Toronto, ON K1A 0B6"]
+        head = "# Avery Quintal, CPA\n" + "".join("Contact: %s\n" % c for c in contacts)
+        for section in ("Experience", "My Projects", "About me", "US Operations"):
+            with self.subTest(section=section):
+                out = self.checked(head, section)
+                self.assertIn("claim check: every line is approved", out)
+
+
+class CommandPaths(StorageCase):
+    """A hint names an application outside the current folder in full, not through ../."""
+
+    def setUp(self):
+        super().setUp()
+        here = os.getcwd()
+        self.addCleanup(os.chdir, here)
+        elsewhere = tempfile.mkdtemp(prefix="ctr-elsewhere-")
+        self.addCleanup(shutil.rmtree, elsewhere, ignore_errors=True)
+        os.chdir(elsewhere)
+
+    def test_start_and_finish_name_a_far_application_in_full(self):
+        app = self.started()
+        Finished.approve_all(self, app)
+        storage.add_version(os.path.join(app, "resume.md"), PAGE, "page form")
+        body = ["I admire Example Foods.", "Counted 900 shelves each week.",
+                "I would count every aisle.", "Thank you for reading."]
+        listing = Path(self.dir, "record", "record", "claims.csv")
+        header, rows = tables.read(listing)
+        rows.extend([["approved", line, "", "", ""] for line in body if line != body[1]])
+        listing.write_bytes(tables.data(header, rows))
+        letter = PAGE.split("\n## ")[0].rstrip() + "\n\n" + "\n\n".join(body) + "\n"
+        storage.add_version(os.path.join(app, "letter.md"), letter, "first letter")
+        code, out, err = self.run_cli("finish", app)
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("track-record take-back %s FILE" % os.path.realpath(app),
+                      out.replace(app, os.path.realpath(app)))
+        self.assertNotIn("../", out)
+
+    def test_a_near_application_is_named_relative_to_here(self):
+        os.chdir(self.dir)
+        app = self.started()
+        self.assertEqual(application._command_path(app), os.path.relpath(app))
+
+
+@unittest.skipIf(os.name == "nt", "making a symbolic link needs a privilege on Windows")
+class NewFolderWithSources(StorageCase):
+    """A new folder holding only a sources/ folder is a new record folder, not an earlier
+    one, so start does not ask for an upgrade."""
+
+    def start_in(self, folder):
+        return self.run_cli("start", "--resume", self.write("cv.txt", RESUME), "--posting",
+                            self.write("posting.txt", POSTING), "--folder", folder)
+
+    def test_a_linked_sources_outside_is_refused_without_naming_upgrade(self):
+        folder = os.path.join(self.dir, "new")
+        elsewhere = os.path.join(self.dir, "my-files")
+        os.makedirs(folder)
+        os.makedirs(elsewhere)
+        os.symlink(elsewhere, os.path.join(folder, "sources"))
+        code, _out, err = self.start_in(folder)
+        self.assertEqual(code, 2, err)
+        self.assertIn("outside the record folder", err)
+        self.assertNotIn("upgrade", err)
+        self.assertEqual(os.listdir(elsewhere), [])
+
+    def test_a_folder_holding_only_sources_starts_a_new_record(self):
+        folder = os.path.join(self.dir, "new")
+        self.write("new/sources/old-cv.txt", "Ran counts.\n")
+        code, out, err = self.start_in(folder)
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("made your record folder", out)
+        self.assertTrue(os.path.isfile(os.path.join(folder, "layout.txt")))
+        self.assertEqual(Path(folder, "sources", "old-cv.txt").read_text(encoding="utf-8"),
+                         "Ran counts.\n")
 
 
 class Withdrawn(StorageCase):

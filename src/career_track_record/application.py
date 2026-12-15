@@ -55,7 +55,7 @@ _SALUTATION = re.compile(r"(?:Dear|Hello|Hi)\b(?P<to>[^,]*),|To whom it may conc
                          r"To the\b(?P<group>[^,]*) (?:team|committee|manager|panel),")
 # The words a greeting may hold besides capitalised ones.
 _GREETING_WORDS = frozenset(
-    ("there", "all", "everyone", "hiring", "team", "manager", "committee", "the", "and"))
+    ("there", "all", "everyone", "hiring", "team", "manager", "committee", "the", "and", "or"))
 _SIGN_OFF = re.compile(r"(Sincerely|Best regards|Kind regards|Regards|Thank you|Thanks|"
                        r"Best|Warm regards|Yours truly|With thanks),?\Z", re.I)
 _FORWARD = re.compile(r"\b(I would|I'd|I will|I'll|I plan to|I want to|I aim to|"
@@ -252,6 +252,19 @@ def _readme():
     return "\n".join(lines)
 
 
+def _command_path(path):
+    """A folder as a command line should name it: relative to the current folder when it is
+    inside it, otherwise in full, never as a chain of ../ steps."""
+    full = os.path.abspath(path)
+    try:
+        relative = os.path.relpath(full)
+    except ValueError:  # another drive on Windows
+        return full
+    if relative == os.pardir or relative.startswith(os.pardir + os.sep):
+        return full
+    return relative
+
+
 def _check_inside(path, record):
     """Refuse a folder of the record that leads, through a link, to a place outside it."""
     if not write_guard.inside(os.path.realpath(path), record):
@@ -271,7 +284,11 @@ def ensure_folder(folder, environ):
     said = []
     exists = os.path.isdir(folder) and os.listdir(folder)
     version = storage.layout_version(folder) if exists else None
-    if exists and version is None:
+    # A folder that holds only the layout's own parts (a sources/ the person linked in, say)
+    # is a new record folder, not an earlier one: there is nothing in it to upgrade.
+    earlier = exists and version is None and any(
+        name not in ("sources", "record", "applications") for name in os.listdir(folder))
+    if earlier:
         raise ApplicationError(
             "%s is a record folder from an earlier version of track-record. Nothing in it is "
             "moved without your yes: run \"track-record upgrade --folder %s\" to see what "
@@ -522,7 +539,7 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
     out.append("")
     out.append("Next: ask your AI app to walk the method with this application (skill: "
                "walk-the-method). Check where things stand any time with: track-record "
-               "status %s" % os.path.relpath(app))
+               "status %s" % _command_path(app))
     out.append(_PRIVACY)
     return "\n".join(out) + "\n"
 
@@ -598,16 +615,53 @@ def _is_greeting(text):
         for word in words)
 
 
+# A name, contact line or section heading is read by the claim check only when it holds a
+# figure or a first-person sentence. Before a contact line is read for a figure, the parts a
+# contact line is made of are taken out: addresses for mail and the web, phone numbers,
+# postal codes and a street address's number.
+_CONTACT_PARTS = re.compile(
+    r"\S+@\S+|(?:https?://|www\.)\S+"
+    r"|[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?:/\S*)?"
+    r"|\+?\(?[0-9][0-9 ().-]{6,}[0-9]"
+    r"|\b[0-9]{5}(?:-[0-9]{4})?\b|\b[A-Z][0-9][A-Z] ?[0-9][A-Z][0-9]\b"
+    r"|\b[A-Z]{1,2}[0-9][A-Z0-9]? ?[0-9][A-Z]{2}\b"
+    r"|\b(?:Apt|Apartment|Suite|Ste|Unit|Floor|Fl)\.? ?#?[A-Za-z0-9-]+"
+    r"|\b[0-9]+[A-Za-z]?(?= [A-Z][A-Za-z.]*(?: [A-Z][A-Za-z.]*)* (?:St|Street|Ave|Avenue|Rd|"
+    r"Road|Blvd|Boulevard|Ln|Lane|Dr|Drive|Way|Ct|Court|Pl|Place|Terrace|Pkwy|Parkway|"
+    r"Hwy|Highway|Sq|Square|Cir|Circle)\b)")
+_FIGURE = re.compile(
+    r"[0-9$€£¥₹%]|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
+    r"thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|"
+    r"fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|millions?|billions?|"
+    r"trillions?|dozens?|percent|per cent)\b", re.I)
+_FIRST_PERSON = re.compile(r"\b(?:I|I['’](?:m|ve|d|ll)|we|we['’](?:re|ve|d|ll))(?![\w'’])",
+                           re.I)
+
+
+def holds_claim(line):
+    """Whether a name, contact line or section heading holds a figure or a first-person
+    sentence, and so needs approval like any other line. An ordinary name, heading or
+    contact line does not."""
+    text = line.text
+    if line.kind == "contact":
+        text = _CONTACT_PARTS.sub(" ", text)
+    return bool(_FIGURE.search(text) or _FIRST_PERSON.search(text))
+
+
 def _claim_lines(lines, document):
-    """The lines a claim check reads: everything but the name, contact lines, section
-    headings, a sign-off, the name signed under it, and a letter's greeting, which is its
-    first body line and nowhere else."""
+    """The lines a claim check reads: everything but a sign-off, the name signed under it, a
+    letter's greeting, which is its first body line and nowhere else, and the name, contact
+    lines and section headings that hold no figure and no first-person sentence."""
     lines = list(lines)
     body = [line for line in lines if line.kind not in ("name", "contact", "section")]
     greeting = None
     if document == "letter" and body and _is_greeting(body[0].text):
         greeting = body[0]
-    for line in body:
+    for line in lines:
+        if line.kind in ("name", "contact", "section"):
+            if holds_claim(line):
+                yield line
+            continue
         if line.kind == "paragraph" and (line is greeting or _SIGN_OFF.fullmatch(line.text)
                                          or line.text == lines[0].text):
             continue
@@ -899,7 +953,7 @@ def finish(app_path, *, versions, max_pages, environ):
     if code == 0:
         out.append("Each Markdown file matches its PDF. To make an edit, copy the Markdown "
                    "file out of final/, edit the copy, then run: track-record take-back %s FILE"
-                   % os.path.relpath(app))
+                   % _command_path(app))
     else:
         out.append("Resolve the failed checks before sending.")
     out.append("Before sending: open the posting's page again and check that it is still "

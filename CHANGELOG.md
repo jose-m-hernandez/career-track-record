@@ -6,6 +6,13 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- The claim check of `version`, `status`, `take-back` and `finish` no longer passes a name, contact line or section heading that holds a figure or a first-person sentence: `## I have generated $2 million` and `Contact: github: I have generated 2 million dollars` used to export with "every line is approved". Such a line now needs approval like any other. An ordinary name, heading or contact line (email, web address, phone number, postal code, street address) still does not.
+- "Dear Sir or Madam," now passes as a letter's greeting, as other greetings do.
+- `finish` and `start` name an application outside the current folder by its full path in the command they suggest, instead of a chain of `../`.
+- `start` no longer calls a new folder that holds only a `sources/` folder or link "a record folder from an earlier version" and asks for `upgrade`. It makes the layout there, and refuses a `sources/` link that leads outside the folder, as before.
+
 ## [0.26.0] - 2026-12-14
 
 ### Added

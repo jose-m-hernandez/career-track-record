@@ -30,6 +30,8 @@ New versions of the résumé and the letter are added, never written over:
 
 `version` says which lines are not approved yet and, for a letter, whether it has its four parts: why this employer, proof, what you would do there, and a close.
 
+The claim check reads every line except a sign-off, the name signed under it and a letter's greeting. Your name, contact lines and section headings are read too when they hold a figure (a digit, a currency sign, `%` or a number word such as `million`) or a first-person sentence (`I` or `we`): `## I have generated $2 million` and `Contact: github: I led 40 people` need approval like any other line. In a contact line, email and web addresses, phone numbers, postal codes and a street address's number are not read as figures. An ordinary name, heading such as `## Experience` or `## My Projects`, or contact line needs no approval.
+
 ## 3. See where you stand
 
     ./track-record status
