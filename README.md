@@ -94,7 +94,7 @@ You need Python 3.9 or later and this folder. Nothing else: no git, no virtual e
 
         ./track-record --help
 
-    On Windows, run `track-record.cmd --help` instead. If your system says permission denied, run `python3 track-record --help` (on Windows, `py track-record --help`).
+    On Windows, run `track-record.cmd --help` instead. If your system says permission denied, run `python3 track-record --help` (on Windows, `py track-record --help`). `python3 track-record` from this folder is also the supported way to run it on a stock Python 3.9, where installing it with pip offline does not work (see [For developers](#for-developers)).
 
 That is the whole install. Nothing is copied anywhere else, and there is no environment to switch on in each new terminal: run `./track-record` from this folder each time, or give its full path. The examples in this README write `track-record`; read that as `./track-record` from this folder.
 
@@ -108,7 +108,7 @@ The older install still works and puts a `track-record` command on your `PATH` i
     .venv/bin/python -m pip install .
     . .venv/bin/activate
 
-Installing from source needs setuptools 70.1 or later; with no network, use `python -m pip install --no-build-isolation .` in an environment that has it. `pdftotext` (from Poppler) is optional: with it, every PDF check reads any PDF; without it, the checks read only the PDFs this project writes. With git, `git clone https://github.com/jose-m-hernandez/career-track-record.git` gets the same files as the zip.
+Installing from source needs setuptools 70.1 or later, which provides the `bdist_wheel` step that pip builds with. With no network, `python -m pip install --no-build-isolation .` works only in an environment that already has it. A stock Python 3.9 virtual environment does not: whichever 3.9 release made it, the pip it comes with varies, but its setuptools is older than 70.1 and it has no `wheel` package, so nothing there provides `bdist_wheel` and the offline install fails. On a stock Python 3.9 with no network, run `python3 track-record` from this folder instead, as in [Install](#install); it needs nothing but Python. `pdftotext` (from Poppler) is optional: with it, every PDF check reads any PDF; without it, the checks read only the PDFs this project writes. With git, `git clone https://github.com/jose-m-hernandez/career-track-record.git` gets the same files as the zip.
 
 ## First run
 

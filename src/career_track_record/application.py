@@ -18,12 +18,14 @@ import io
 import json
 import os
 import re
+import shlex
 import tempfile
 import unicodedata
 from pathlib import Path
 
 from career_track_record import (build, claims, config, docx_text, pdf_read, pdf_text,
-                                 record_folder, setup_cmd, storage, tables, write_guard)
+                                 quote_check, record_folder, setup_cmd, storage, tables,
+                                 write_guard)
 from career_track_record.storage import StorageError
 
 DOCUMENTS = ("resume", "letter")
@@ -56,8 +58,10 @@ _SALUTATION = re.compile(r"(?:Dear|Hello|Hi)\b(?P<to>[^,]*),|To whom it may conc
 # The words a greeting may hold besides capitalised ones.
 _GREETING_WORDS = frozenset(
     ("there", "all", "everyone", "hiring", "team", "manager", "committee", "the", "and", "or"))
-_SIGN_OFF = re.compile(r"(Sincerely|Best regards|Kind regards|Regards|Thank you|Thanks|"
-                       r"Best|Warm regards|Yours truly|With thanks),?\Z", re.I)
+_SIGN_OFF = re.compile(r"(Sincerely|Sincerely yours|Yours sincerely|Yours faithfully|"
+                       r"Yours truly|Respectfully|Respectfully yours|Cordially|Best regards|"
+                       r"Kind regards|Warm regards|Regards|Thank you|Thanks|With thanks|Best|"
+                       r"All the best),?\Z", re.I)
 _FORWARD = re.compile(r"\b(I would|I'd|I will|I'll|I plan to|I want to|I aim to|"
                       r"I hope to|my first|in my first)\b", re.I)
 
@@ -122,10 +126,52 @@ def read_text(path):
 _SECTION_WORDS = ("experience", "work experience", "professional experience", "employment",
                   "education", "skills", "summary", "profile", "projects", "certifications",
                   "awards", "publications", "volunteer", "volunteering", "languages",
-                  "training", "interests", "technical skills", "core skills", "achievements")
-_CONTACT = re.compile(r"@|\+?[0-9][0-9 ().-]{6,}[0-9]|linkedin|github|https?://|www\.", re.I)
+                  "training", "interests", "technical skills", "core skills", "achievements",
+                  "key skills", "professional summary", "career summary", "work history",
+                  "employment history", "career history", "career highlights",
+                  "relevant experience", "selected projects", "education and training",
+                  "skills and tools", "volunteer experience", "honors", "honours",
+                  "additional information")
+# The one rule for a contact line, used by start, the plain-letter reader and the claim check: the
+# WHOLE line is contact items, each with an optional label, separated by "|", "·", "•", "◦" or
+# commas. The items are an email address with a dotted domain, a web address (a scheme, www. or a
+# domain ending in a listed top-level name), a phone number of seven or more digits that is not a
+# year range, a place with a postal code, a city and state (one to three capitalised words, a
+# comma, a US state code in capitals), and a street address. A line that holds anything else is
+# ordinary text and needs approval: exempting a sentence is the dangerous direction, so doubt means
+# no.
+_EMAIL_ITEM = r"[\w.+%-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}"
+_WEB_ITEM = (r"(?:(?i:https?://(?:www\.)?|www\.)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+(?::[0-9]+)?"
+             r"(?:[/?#][^\s,|·]*)?"
+             r"|(?:[A-Za-z0-9-]+\.)+(?:com|org|net|edu|gov|io|dev|me|info|app|ai|tech|co|us|uk|ca|au"
+             r"|nz|de)(?:/[^\s,|·]*)?)")
+_PHONE_ITEM = (r"(?!(?:19|20)[0-9]{2} ?[-–] ?(?:19|20)[0-9]{2}(?![0-9]))"
+               r"(?=(?:[+ ().-]*[0-9]){7})\+?\(?[0-9][0-9 ().-]*[0-9]")
+_PLACE = r"(?:[A-Z][A-Za-z'’.-]*(?: [A-Z][A-Za-z'’.-]*){0,3},? )?"
+_US_STATE = ("(?:A[KLRZ]|C[AOT]|D[CE]|FL|G[AU]|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|O[HKR]"
+             "|P[AR]|RI|S[CD]|T[NX]|UT|V[AIT]|W[AIVY])")
+_POSTAL_ITEM = (_PLACE + r"(?:" + _US_STATE + r",? [0-9]{5}(?:-[0-9]{4})?"
+                r"|(?:(?:AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT) )?[A-Z][0-9][A-Z] ?[0-9][A-Z][0-9]"
+                r"|[A-Z]{1,2}[0-9][A-Z0-9]? ?[0-9][A-Z]{2})")
+_CITY_STATE_ITEM = (r"[A-Z][A-Za-z'’.-]*(?: [A-Z][A-Za-z'’.-]*){0,2}, " + _US_STATE)
+_UNIT = r"(?:Apt|Apartment|Suite|Ste|Unit|Floor|Fl)\.? #?[0-9]+[A-Za-z]?"
+_STREET_ITEM = (r"(?:" + _UNIT + r", )?[0-9]+[A-Za-z]? (?:(?:[A-Z][A-Za-z'’.-]*|[0-9]+(?:st|nd|rd|th))"
+                r" ){1,4}(?:St|Street|Ave|Avenue|Rd|Road|Blvd|Boulevard|Ln|Lane|Dr|Drive|Way|Ct|Court|"
+                r"Pl|Place|Terrace|Pkwy|Parkway|Hwy|Highway|Sq|Square|Cir|Circle)\.?"
+                r"(?: (?:N|S|E|W|NE|NW|SE|SW))?(?:,? " + _UNIT + r")?")
+_ITEM = (r"(?:(?i:contact|e-?mail|phone|tel|telephone|mobile|cell|web|website|portfolio|linkedin|"
+         r"github|address|location)(?: ?: ?| ))?(?:%s)"
+         % "|".join((_EMAIL_ITEM, _WEB_ITEM, _PHONE_ITEM, _POSTAL_ITEM, _CITY_STATE_ITEM,
+                     _STREET_ITEM)))
+_CONTACT_LINE = re.compile(r"%s(?: ?[|·•◦,] ?%s)*" % (_ITEM, _ITEM))
+_CONTACT_LABEL = re.compile(r"\Acontact\s*:\s*", re.I)
 _BULLET = re.compile(r"[•\-*–·▪►◦]\s*")
 _UNSUPPORTED = re.compile(r"[\[\]`*\\|<>_~]")
+
+
+def is_contact_line(line):
+    """Whether the whole line is contact items; a sentence that only mentions one is not."""
+    return bool(_CONTACT_LINE.fullmatch(" ".join(line.split()).strip(" |·")))
 
 
 def _clean(line):
@@ -136,7 +182,8 @@ def _clean(line):
 
 def to_build_markdown(text):
     """Best-effort Markdown in build's form from a résumé's plain text: the first line is the
-    name, contact lines follow, short headings become sections and marked lines bullets. The
+    name, contact lines follow, known section names become headings and marked lines bullets.
+    Another line in capitals is kept as written, so it needs a yes like any line. The
     result is a first draft for the person and their AI app to correct, not a finished page."""
     lines = [line.strip() for line in text.split("\n")]
     lines = [line for line in lines if line != ""]
@@ -147,16 +194,17 @@ def to_build_markdown(text):
     out.append("# " + (first or "Your Name"))
     rest = lines[1:]
     contacts = []
-    while rest and _CONTACT.search(rest[0]) and len(rest[0]) < 120:
-        contacts.append(_clean(rest.pop(0).lstrip("-").strip()))
+    while rest and is_contact_line(rest[0].lstrip("-")):
+        # A contact line that already starts "Contact:" keeps one label, not two.
+        contact = _CONTACT_LABEL.sub("", rest.pop(0).lstrip("-").strip(), count=1)
+        contacts.append(_clean(_PIPE.sub(" · ", contact).strip(" ·")))
     out.extend("Contact: " + contact for contact in contacts if contact)
     if not contacts:
         out.append("Contact: your email and phone")
     for raw in rest:
         heading = raw.lstrip("#").strip()
         plain = _clean(heading).rstrip(":")
-        if (raw.startswith("#") or plain.lower() in _SECTION_WORDS
-                or (plain.isupper() and len(plain) < 40 and len(plain.split()) <= 4)):
+        if raw.startswith("#") or plain.lower() in _SECTION_WORDS:
             out.append("")
             out.append("## " + plain.title())
             continue
@@ -282,6 +330,22 @@ def _check_inside(path, record):
             % (path, record))
 
 
+# The files an earlier record folder kept at its top, which upgrade copies into record/.
+EARLIER_FILES = (storage.LEGACY_CLAIMS, storage.LEGACY_APPROVALS, "terms.tsv")
+
+
+def earlier_folder(folder):
+    """Whether ``folder`` is a record folder from an earlier version: it has no layout.txt and
+    holds one of the files such a folder kept at its top (claims-list.txt, approvals.tsv,
+    terms.tsv). A folder that holds none of them is not one, whatever else is in it: the
+    folders setup made before (postings/, drafts/, plans/), a sources/ the person linked in,
+    a .DS_Store or the person's own files. Nothing in it needs upgrading, so the layout is
+    made beside what is there and nothing there is moved."""
+    if not os.path.isdir(folder) or storage.layout_version(folder) is not None:
+        return False
+    return any(os.path.lexists(os.path.join(folder, name)) for name in EARLIER_FILES)
+
+
 def ensure_folder(folder, environ):
     """Make the record folder with the layout, or check an existing one. Returns lines to
     print. An earlier record folder is left as it is."""
@@ -292,13 +356,7 @@ def ensure_folder(folder, environ):
     said = []
     exists = os.path.isdir(folder) and os.listdir(folder)
     version = storage.layout_version(folder) if exists else None
-    # A folder that holds only the layout's own parts (a sources/ the person linked in, say,
-    # or the folders setup makes) is a new record folder, not an earlier one: there is
-    # nothing in it to upgrade.
-    own = ("sources", "record", "applications") + tuple(name for name, _ in setup_cmd.LAYOUT)
-    earlier = exists and version is None and any(
-        name not in own for name in os.listdir(folder))
-    if earlier:
+    if earlier_folder(folder):
         raise ApplicationError(
             "%s is a record folder from an earlier version of track-record. Nothing in it is "
             "moved without your yes: run \"track-record upgrade --folder %s\" to see what "
@@ -538,8 +596,9 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
         storage.write_new_or_replace(os.path.join(app, file_name), text.encode("utf-8"),
                                      new_only=True)
     draft = to_build_markdown(resume_text)
-    storage.add_version(os.path.join(app, "resume.md"), draft,
-                        "your résumé as it was, turned into Markdown by track-record start")
+    first = storage.add_version(os.path.join(app, "resume.md"), draft,
+                                "your résumé as it was, turned into Markdown by track-record "
+                                "start")
     try:
         build.parse_source(draft)
         shape = "it already follows the page format"
@@ -547,6 +606,12 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
         shape = "it needs work before it can become a PDF (%s)" % error
     out.append("saved the posting in %s" % os.path.relpath(app, chosen))
     out.append("made résumé version v1 from your résumé; %s" % shape)
+    offer = approval_offer(chosen, app, "resume", first, draft)
+    if offer:
+        out.append("Every line of the résumé needs your yes before finish, job lines (title, "
+                   "employer, dates) and skills lines included; a plain section heading does "
+                   "not.")
+        out.extend(offer)
     out.append("")
     rows = first_look(posting_text, resume_text)
     if rows:
@@ -639,58 +704,68 @@ def _is_greeting(text):
         for word in words)
 
 
-# A name, contact line or section heading is read by the claim check only when it holds a
-# figure or a first-person sentence. Before a contact line is read for a figure, the parts a
-# contact line is made of are taken out: addresses for mail and the web, phone numbers,
-# postal codes and a street address's number.
-_CONTACT_PARTS = re.compile(
-    r"\S+@\S+|(?:https?://|www\.)\S+"
-    r"|[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?:/\S*)?"
-    r"|\+?\(?[0-9][0-9 ().-]{6,}[0-9]"
-    r"|\b[0-9]{5}(?:-[0-9]{4})?\b|\b[A-Z][0-9][A-Z] ?[0-9][A-Z][0-9]\b"
-    r"|\b[A-Z]{1,2}[0-9][A-Z0-9]? ?[0-9][A-Z]{2}\b"
-    r"|\b(?:Apt|Apartment|Suite|Ste|Unit|Floor|Fl)\.? ?#?[A-Za-z0-9-]+"
-    r"|\b[0-9]+[A-Za-z]?(?= [A-Z][A-Za-z.]*(?: [A-Z][A-Za-z.]*)* (?:St|Street|Ave|Avenue|Rd|"
-    r"Road|Blvd|Boulevard|Ln|Lane|Dr|Drive|Way|Ct|Court|Pl|Place|Terrace|Pkwy|Parkway|"
-    r"Hwy|Highway|Sq|Square|Cir|Circle)\b)")
+# A line that is only a date, such as "December 14, 2026", "14 December 2026" or "2026-12-14", is
+# no claim when it sits above a letter's greeting: the letter's date, not a sentence.
+_MONTH = (r"(?:January|February|March|April|May|June|July|August|September|October|November|"
+          r"December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec)")
+_DATE_LINE = re.compile(
+    r"(?:" + _MONTH + r"\.? [0-9]{1,2}(?:st|nd|rd|th)?,? [0-9]{4}"
+    r"|[0-9]{1,2}(?:st|nd|rd|th)? " + _MONTH + r"\.?,? [0-9]{4}"
+    r"|[0-9]{4}-[0-9]{2}-[0-9]{2})")
+
+
+def _above_greeting(body):
+    """(dates, greeting) for a letter's body lines: the date-only paragraphs directly above its
+    greeting, which need no yes, and the greeting. ([], None) when no greeting follows them."""
+    at = 0
+    while (at < len(body) and body[at].kind == "paragraph"
+           and _DATE_LINE.fullmatch(body[at].text)):
+        at += 1
+    if at < len(body) and _is_greeting(body[at].text):
+        return body[:at], body[at]
+    return [], None
+
+
+# A name or section heading is read by the claim check only when it holds a figure or a
+# first-person sentence; a contact line only when it is not wholly contact items.
 _FIGURE = re.compile(
     r"[0-9$€£¥₹%]|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
     r"thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|"
     r"fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|millions?|billions?|"
     r"trillions?|dozens?|percent|per cent)\b", re.I)
-# A year, or a year range such as 2019-2023 or 2019 to 2023, dates a heading or a contact
-# line and is not a claim; a count or an amount beside it still is.
+# A year, or a year range such as 2019-2023 or 2019 to 2023, dates a heading and is not a
+# claim; a count or an amount beside it still is.
 _YEAR = re.compile(r"(?<![0-9.,$€£¥₹])\b(?:19|20)[0-9]{2}\b(?![.,]?[0-9]|\s*%)")
 _FIRST_PERSON = re.compile(r"\b(?:I|I['’](?:m|ve|d|ll)|we|we['’](?:re|ve|d|ll))(?![\w'’])",
                            re.I)
 
 
 def holds_claim(line):
-    """Whether a name, contact line or section heading holds a figure or a first-person
-    sentence, and so needs approval like any other line. An ordinary name, heading or
-    contact line does not, and neither does a year or a year range there."""
-    text = line.text
+    """Whether a name, contact line or section heading needs approval like any other line. A name
+    or heading does when it holds a figure or a first-person sentence, a year or a year range
+    apart. A contact line does unless the whole of it is contact items."""
     if line.kind == "contact":
-        text = _CONTACT_PARTS.sub(" ", text)
-    text = _YEAR.sub(" ", text)
+        return not is_contact_line(line.text)
+    text = _YEAR.sub(" ", line.text)
     return bool(_FIGURE.search(text) or _FIRST_PERSON.search(text))
 
 
 def _claim_lines(lines, document):
     """The lines a claim check reads: everything but a sign-off, the name signed under it, a
-    letter's greeting, which is its first body line and nowhere else, and the name, contact
-    lines and section headings that hold no figure and no first-person sentence."""
+    letter's greeting, which is its first body line and nowhere else (a date-only line above it
+    is set aside too), the name and section headings that hold no figure and no first-person
+    sentence, and contact lines made wholly of contact items."""
     lines = list(lines)
     body = [line for line in lines if line.kind not in ("name", "contact", "section")]
-    greeting = None
-    if document == "letter" and body and _is_greeting(body[0].text):
-        greeting = body[0]
+    dated, greeting = _above_greeting(body) if document == "letter" else ([], None)
+    dated = {line.number for line in dated}
     for line in lines:
         if line.kind in ("name", "contact", "section"):
             if holds_claim(line):
                 yield line
             continue
-        if line.kind == "paragraph" and (line is greeting or _SIGN_OFF.fullmatch(line.text)
+        if line.kind == "paragraph" and (line.number in dated or line is greeting
+                                         or _SIGN_OFF.fullmatch(line.text)
                                          or line.text == lines[0].text):
             continue
         yield line
@@ -715,9 +790,11 @@ def letter_parts(lines, company):
     """[(part, found, where)] for the four parts of a cover letter: why them, proof, what I
     would do there, and a close. A paragraph is one body line that is not a greeting or a
     sign-off."""
-    body = [line for line in lines if line.kind == "paragraph"
-            and not _is_greeting(line.text) and not _SIGN_OFF.fullmatch(line.text)
-            and line.text != lines[0].text]
+    paragraphs = [line for line in lines if line.kind == "paragraph"
+                  and line.text != lines[0].text]
+    dated = {line.number for line in _above_greeting(paragraphs)[0]}
+    body = [line for line in paragraphs if line.number not in dated
+            and not _is_greeting(line.text) and not _SIGN_OFF.fullmatch(line.text)]
     parts = []
     first = body[0] if body else None
     # The employer counts as named by its full name or by the first word of it.
@@ -821,9 +898,7 @@ def status(app_path, environ):
                        if not ok]
             rows.append(("letter structure", "done" if not missing else "left",
                          "all four parts" if not missing else "missing: " + ", ".join(missing)))
-    tests = os.path.join(app, "tests")
-    runs = sorted(os.listdir(tests)) if os.path.isdir(tests) else []
-    rows.append(("reader test", "done" if runs else "left", runs[-1] if runs else "none yet"))
+    rows.append(_reader_test_row(os.path.join(app, "tests")))
     final = os.path.join(app, "final")
     made = sorted(name for name in os.listdir(final) if name.endswith(".pdf")) if \
         os.path.isdir(final) else []
@@ -842,6 +917,77 @@ def status(app_path, environ):
     return "\n".join(out) + "\n"
 
 
+def _fake_run(run):
+    """Whether a run folder under tests/ used the fake reader: a plan in it names the reader
+    "fake" or holds a fake-reader: rule. Synthetic replies test the workflow, not the page."""
+    for part in sorted(os.listdir(run)):
+        plan = os.path.join(run, part, "plan.txt")
+        if not os.path.isfile(plan):
+            continue
+        with open(plan, encoding="utf-8", errors="replace") as handle:
+            for line in handle:
+                if line.startswith("fake-reader:") or re.fullmatch(
+                        r"\s*reader-[0-9]+ \| fake(?: \|.*)?\s*", line):
+                    return True
+    return False
+
+
+_READER_LINE = re.compile(r"\s*reader-[0-9]+ \|.*")
+
+
+def _has_results(folder):
+    return os.path.isdir(folder) and any(n.startswith("result-") for n in os.listdir(folder))
+
+
+def _not_blind_run(run):
+    """Whether every reader that read is marked not-blind: the reader did not pass the
+    blindness check, so try showed its scores marked "not counted". The plans asked are those
+    of the parts that hold results, since a planned reader may never have read; a run with no
+    result files is judged by all its plans."""
+    readers = []
+    parts = sorted(os.listdir(run))
+    for part in [p for p in parts if _has_results(os.path.join(run, p))] or parts:
+        plan = os.path.join(run, part, "plan.txt")
+        if os.path.isfile(plan):
+            with open(plan, encoding="utf-8", errors="replace") as handle:
+                readers += [line.rstrip() for line in handle if _READER_LINE.fullmatch(
+                    line.rstrip("\n"))]
+    return bool(readers) and all(line.endswith("| not-blind") for line in readers)
+
+
+def _read_run(run):
+    """Whether a run folder holds reads: the summary try writes after a live run, or a
+    result file of a panel or A/B run. A preview that started no reader holds neither."""
+    return os.path.isfile(os.path.join(run, "SUMMARY.md")) or any(
+        _has_results(os.path.join(run, part)) for part in os.listdir(run))
+
+
+def _reader_test_row(tests):
+    """The status row for the reader test. A run with the fake reader is not a test, and
+    neither is a preview that read nothing, nor a run whose readers all failed the blindness
+    check, whose scores try marks "not counted": each is named, and the step stays left until a
+    run with a real reader has read the page."""
+    runs = sorted(name for name in os.listdir(tests)
+                  if os.path.isdir(os.path.join(tests, name))) if os.path.isdir(tests) else []
+    fake = [name for name in runs if _fake_run(os.path.join(tests, name))]
+    unread = [name for name in runs if name not in fake
+              and not _read_run(os.path.join(tests, name))]
+    not_blind = [name for name in runs if name not in fake and name not in unread
+                 and _not_blind_run(os.path.join(tests, name))]
+    real = [name for name in runs
+            if name not in fake and name not in unread and name not in not_blind]
+    if real:
+        return ("reader test", "done", real[-1])
+    if not_blind:
+        return ("reader test", "left", "none yet (%s: failed the blindness check)"
+                % not_blind[-1])
+    if fake:
+        return ("reader test", "left", "none yet (%s: fake reader, not a test)" % fake[-1])
+    if unread:
+        return ("reader test", "left", "none yet (%s: no reads, a preview)" % unread[-1])
+    return ("reader test", "left", "none yet")
+
+
 # ------------------------------------------------------------------ version
 
 def add_version(app_path, document, source, change, environ):
@@ -849,15 +995,105 @@ def add_version(app_path, document, source, change, environ):
     if document not in DOCUMENTS:
         raise ApplicationError("the document is resume or letter")
     text = read_text(source)
+    out = []
+    if document == "letter":
+        text, read_as = plain_letter(text)
+        if read_as:
+            out.append(read_as % os.path.basename(str(source)))
+    _page_format(document, text, source)
     before, _text = latest(app, document)
     ident = storage.add_version(os.path.join(app, document + ".md"), text, change)
-    out = []
     if ident == before:
         out.append("%s %s is the same text; nothing was added" % (document, ident))
     else:
         out.append("added %s version %s" % (document, ident))
     out.extend(_check_report(record, app, document, text))
+    out.extend(approval_offer(record, app, document, ident, text))
+    out.append(_extract_hint(app, document, ident))
     return "\n".join(out) + "\n"
+
+
+def _extract_hint(app, document, ident):
+    """The line that gives the exact command to write one version out as a page, which
+    claims and try read; they do not read the versions file itself."""
+    return ("To check %s %s with claims or try, write it out first: %s"
+            % (document, ident, storage.extract_command(
+                os.path.join(_command_path(app), document + ".md"), ident)))
+
+
+_PIPE = re.compile(r"\s*[|•◦]\s*")
+_PLAIN_LETTER_HINT = (" A plain letter is read too: your name on line 1, your contact details "
+                      "on the lines under it, a blank line, then the letter, with a blank line "
+                      "between paragraphs.")
+
+
+def plain_letter(text):
+    """(text, note) for a letter written as plain text. A text that already follows the page
+    format comes back unchanged with no note. Otherwise it is read by fixed rules, and the
+    note says so: the lines before the first blank line are the name, then the contact lines
+    (a leading "Contact:" taken off, each "|", "•" or "◦" shown as "·"); each later run of lines
+    is one paragraph, its lines joined with a space as Markdown joins them; and a line that is
+    only a sign-off such as "Sincerely," starts a new paragraph, blank line before it or not, and it
+    and each line under it in its run are a paragraph of their own, so the name signed under
+    it stays on its own line. A text these rules cannot read comes back
+    unchanged, for the page-format check to refuse with its own message."""
+    try:
+        build.parse_source(text)
+        return text, None
+    except build.BuildError:
+        pass
+    runs, run = [], []
+    for line in text.split("\n"):
+        line = " ".join(line.split())
+        if line:
+            run.append(line)
+        elif run:
+            runs.append(run)
+            run = []
+    if run:
+        runs.append(run)
+    if len(runs) < 2 or len(runs[0]) < 2:
+        return text, None
+    head = runs[0]
+    name = head[0][2:] if head[0].startswith("# ") else head[0]
+    contacts = [_PIPE.sub(" · ", _CONTACT_LABEL.sub("", line, count=1)).strip(" ·")
+                for line in head[1:]]
+    if not name or not all(is_contact_line(line) for line in head[1:]):
+        return text, None
+    lines = ["# " + name] + ["Contact: " + contact for contact in contacts]
+    for run in runs[1:]:
+        # The sign-off may follow the last paragraph with no blank line before it: the lines
+        # above it are that paragraph, and it and each line under it stand alone.
+        cut = next((at for at, line in enumerate(run) if _SIGN_OFF.fullmatch(line)), len(run))
+        if cut:
+            lines += ["", " ".join(run[:cut])]
+        for line in run[cut:]:
+            lines += ["", line]
+    page = "\n".join(lines) + "\n"
+    if page == text:
+        return text, None
+    try:
+        build.parse_source(page)
+    except build.BuildError:
+        return text, None
+    where = ("line 2 as your contact line" if len(contacts) == 1 else
+             "lines 2 to %d as your contact lines" % (len(contacts) + 1))
+    return page, ("read %%s as a plain letter: line 1 as your name, %s, each later paragraph "
+                  "on one line, and each line from the sign-off on as its own line. The new "
+                  "version holds it in the page format." % where)
+
+
+def _page_format(document, text, source):
+    """Refuse a text that cannot become a PDF, before it is added as a version, so a refusal
+    adds nothing and the command exits 2."""
+    try:
+        build.parse_source(text)
+    except build.BuildError as error:
+        raise ApplicationError(
+            "%s does not follow the page format (%s); nothing was added. Fix that line and "
+            "run the same command again. The page format is in docs/guides/build.md.%s"
+            % (os.path.basename(str(source)), error, _PLAIN_LETTER_HINT
+               if document == "letter" else "")) from None
 
 
 def _check_report(record, app, document, text):
@@ -877,6 +1113,149 @@ def _check_report(record, app, document, text):
     if document == "letter":
         for part, ok, where in letter_parts(lines, meta(app).get("company", "")):
             out.append("letter %s: %s (%s)" % (part, "found" if ok else "missing", where))
+    return out
+
+
+
+def _read_bytes(path):
+    with open(path, "rb") as handle:
+        return handle.read()
+
+
+def _source_files(record):
+    """The files under the record folder's sources/, as (path from the record folder with "/",
+    full path), sorted, for proposals that quote the person's own documents."""
+    root = os.path.join(record, "sources")
+    found = []
+    for here, folders, files in os.walk(root):
+        folders.sort()
+        for name in sorted(files):
+            if not name.startswith("."):
+                full = os.path.join(here, name)
+                found.append((os.path.relpath(full, record).replace(os.sep, "/"), full))
+    return found
+
+
+_STAMP = ("# Written by track-record. An edited copy is never written over.\n"
+          "# written: %s\n")
+
+
+def _stamped(body):
+    """A proposals file's bytes: two comment lines, which approve skips, over its entries."""
+    return (_STAMP % hashlib.sha256(body).hexdigest()).encode("ascii") + body
+
+
+def _as_written(data):
+    """Whether a proposals file is still byte for byte what track-record wrote."""
+    parts = data.split(b"\n", 2)
+    return len(parts) == 3 and _stamped(parts[2]) == data
+
+
+def _write_proposals(app, document, ident, data):
+    """(path, names kept) after writing ``data`` to the first proposals name that is free,
+    already holds it, or is still as track-record wrote it. A file holding anything else is
+    the person's and is left as it is."""
+    number, kept = 1, []
+    while True:
+        name = "%s-%s-proposals%s.txt" % (document, ident,
+                                          "" if number == 1 else "-%d" % number)
+        path = os.path.join(app, name)
+        if not os.path.lexists(path):
+            storage.write_new_or_replace(path, data, new_only=True)
+            return path, kept
+        if not os.path.islink(path) and os.path.isfile(path):
+            found = _read_bytes(path)
+            if found == data:
+                return path, kept
+            if _as_written(found):
+                storage.write_new_or_replace(path, data)
+                return path, kept
+        kept.append(name)
+        number += 1
+
+
+def approval_offer(record, app, document, ident, text):
+    """Lines that offer every line not approved yet, which is word for word in a file under
+    sources/, for approval in one step: a proposals file beside the versions file, one
+    proposal per line with the line as its own quote, and the approve commands to list it and
+    decide. A line is offered whole, as it stands on the page; nothing is shortened or split.
+    The person still reads each line in the listing and gives the yes. A line under three
+    words, or one already in the claims list, cannot be offered (approve.md), and is counted.
+    A line repeated on the page is proposed once, because approve refuses a file that holds a
+    sentence twice. A proposals file the person edited is never written over.
+    Nothing is offered, and nothing is written, when every line is approved."""
+    try:
+        lines = build.parse_source(text)
+    except build.BuildError:
+        return []
+    numbers = set(number for number, _reason, _shown in claim_check(record, lines, document))
+    if not numbers:
+        return []
+    list_path = storage.claims_paths(record)[0]
+    listed = set(prepared for _n, _status, prepared in claims.current_entries(list_path)) \
+        if os.path.isfile(list_path) else set()
+    sources = _source_files(record)
+    texts = {}  # each source is read and folded once, not once per line
+    entries, short, elsewhere = [], 0, 0
+    offered = set()
+    for line in _claim_lines(lines, document):
+        if line.number not in numbers:
+            continue
+        prepared = claims.prepare(line.text)
+        if prepared in offered:
+            continue
+        if prepared in listed or "\t" in line.text:
+            elsewhere += 1
+            continue
+        if len(prepared.split()) < 3:
+            short += 1
+            continue
+        for shown, full in sources:
+            if full not in texts:
+                texts[full] = quote_check.searchable(full)
+            if quote_check.found_in(line.text, texts[full]):
+                entries.append("proposed\t%s\t%s\nquote\t%s\n" % (line.text, shown, line.text))
+                offered.add(prepared)
+                break
+        else:
+            elsewhere += 1
+    out = []
+    if entries:
+        # Written again whenever what is offered changes (a line approved since, a file added
+        # to sources/), so the file named below always holds what the counts say. A listing
+        # shown from the old file no longer matches its --shown value, so approve refuses it.
+        path, kept = _write_proposals(app, document, ident,
+                                      _stamped("".join(entries).encode("utf-8")))
+        if kept:
+            out.append("%s %s changes of yours, so %s kept as %s; the lines offered now are in "
+                       "%s." % (" and ".join(kept), "holds" if len(kept) == 1 else "hold",
+                                "it is" if len(kept) == 1 else "they are",
+                                "it is" if len(kept) == 1 else "they are",
+                                os.path.basename(path)))
+        command = "track-record approve --proposals %s" % shlex.quote(
+            os.path.join(_command_path(app), os.path.basename(path)))
+        out.append("approve in one step: %d line%s not approved yet %s word for word in your "
+                   "own files under sources/, so %s proposed as it stands, quoting itself, in "
+                   "%s. List %s with: %s" % (
+                       len(entries), "" if len(entries) == 1 else "s",
+                       "is" if len(entries) == 1 else "are",
+                       "it is" if len(entries) == 1 else "each is", os.path.basename(path),
+                       "it" if len(entries) == 1 else "them", command))
+        out.append("  It shows each line and where it is found. Read each one, then run the "
+                   "same command with --shown and the value it prints, and --yes with the "
+                   "numbers you approve (--yes 1,2,3), --no for any you do not.")
+    if short:
+        out.append("  %d line%s under three words cannot be proposed, because approve takes "
+                   "three words or more: reword such a line or join it to another, then add "
+                   "the version again." % (short, "" if short == 1 else "s"))
+    if elsewhere:
+        out.append("  %d line%s %s not offered: %s not word for word in a file under "
+                   "sources/, or %s already in the claims list. Propose %s with a quote as "
+                   "docs/guides/approve.md says." % (
+                       elsewhere, "" if elsewhere == 1 else "s",
+                       "is" if elsewhere == 1 else "are", "it is" if elsewhere == 1 else
+                       "they are", "it is" if elsewhere == 1 else "they are",
+                       "it" if elsewhere == 1 else "them"))
     return out
 
 
@@ -938,6 +1317,7 @@ def finish(app_path, *, versions, max_pages, environ):
     out = []
     problems = []
     ready = []
+    offers = []
     for document in DOCUMENTS:
         ident, text = latest(app, document, versions.get(document))
         if ident is None:
@@ -952,6 +1332,7 @@ def finish(app_path, *, versions, max_pages, environ):
         for number, reason, shown in unapproved:
             problems.append("%s %s line %d is not approved (%s): %s"
                             % (document, ident, number, reason, shown))
+        offers.extend(approval_offer(record, app, document, ident, text))
         if document == "letter":
             for part, ok, where in letter_parts(lines, company):
                 if not ok:
@@ -959,7 +1340,8 @@ def finish(app_path, *, versions, max_pages, environ):
         ready.append((document, ident, text, lines))
     if problems:
         return 1, ("Not finished: fix these first, then run finish again.\n"
-                   + "".join("- %s\n" % line for line in problems))
+                   + "".join("- %s\n" % line for line in problems)
+                   + "".join("%s\n" % line for line in offers))
     _check_inside(os.path.join(app, "final"), record)
     rows = []
     code = 0
@@ -1040,16 +1422,22 @@ def take_back(app_path, edited, document, change, environ):
             raise ApplicationError("cannot tell whether %s is the résumé or the letter; add "
                                    "--document resume or --document letter" % name)
     text = read_text(edited)
+    out = []
+    if document == "letter":
+        text, read_as = plain_letter(text)
+        if read_as:
+            out.append(read_as % name)
+    _page_format(document, text, edited)
     before, _text = latest(app, document)
     ident = storage.add_version(os.path.join(app, document + ".md"), text,
                                 change or "your own edit, taken back from %s" % name)
-    out = []
     if ident == before:
         out.append("%s is the same as %s %s; nothing was added" % (name, document, ident))
     else:
         out.append("took your edit back as %s version %s; the files in final/ are unchanged"
                    % (document, ident))
     out.extend(_check_report(record, app, document, text))
+    out.extend(approval_offer(record, app, document, ident, text))
     out.append("Approve any changed line, then run finish again to make new files to send.")
     return "\n".join(out) + "\n"
 

@@ -2,6 +2,8 @@
 
 Prepare a résumé reader run for a saved posting. Give it UTF-8 plain text or a [build source](build.md) ending in `.md`. A saved posting can be plain UTF-8 text or use the [keyword scan's saved-posting format](../specs/keyword-scan.md). Add `--letter FILE` to have the panel read the résumé and cover letter together. Add `--alternate FILE` to compare the two résumés under A/B.
 
+An application's `resume.md` or `letter.md` holds every version, so `try` does not read it: it stops with the exact `track-record drafts extract` command that writes the latest version out beside it, and you give `try` the file that command writes. `track-record version` prints the same command for each version it adds.
+
 ```sh
 track-record try examples/build/resume.md examples/first-release/postings/support-coordinator.txt --out preview
 ```

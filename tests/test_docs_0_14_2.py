@@ -91,13 +91,14 @@ class SetupGuideCase(DocsCase):
         shown = self.block_starting(SETUP_GUIDE, "Setup done.")
         self.assertTrue(self.invented(out) == "\n".join(shown) + "\n",
                         "the summary in the setup guide differs from the printed one")
-        for name in ("sources", "postings", "drafts", "plans"):
+        for name in ("sources", "record", "applications"):
             self.assertTrue(os.path.isdir(os.path.join(self.folder, name)),
-                            "setup did not make one of the four folders")
+                            "setup did not make one of the layout's folders")
         self.assertTrue(os.path.isfile(self.cfg), "setup wrote no config in the config folder")
         written = sorted(os.listdir(self.folder))
-        self.assertTrue(written == ["drafts", "plans", "postings", "sources"],
-                        "setup made something besides the four folders")
+        self.assertTrue(written == ["README.md", "applications", "layout.txt", "record",
+                                    "sources"],
+                        "setup made something besides the layout start makes")
 
     def test_the_show_lines_in_the_guide_are_what_show_prints(self):
         self.track("setup", "--folder", self.folder)

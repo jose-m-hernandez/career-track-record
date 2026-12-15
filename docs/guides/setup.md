@@ -1,6 +1,6 @@
 # `track-record setup`
 
-Choose your record folder once, so the other commands can find your files without a path on every run. `setup` asks for the folder, writes a small config that names it, and makes the folder and four folders inside it. It runs no check.
+Choose your record folder once, so the other commands can find your files without a path on every run. `setup` asks for the folder, writes a small config that names it, and makes the folder with the same layout [`start`](start.md) makes. It runs no check.
 
     track-record setup
     track-record setup --folder PATH
@@ -17,18 +17,20 @@ One config file, which names the record folder, and the folders below. The confi
     Setup done.
     config: /home/you/.config/track-record/config.json
     record folder: /home/you/my-record
-      sources/   old résumés, letters and notes you collect here; approve reads them
-      postings/  saved job postings; keywords looks here
-      drafts/    your own document versions, kept here if you like; no command looks here yet
-      plans/     frozen plans for ab and panel, kept here if you like; no command looks here yet
+      layout.txt     which layout this record folder uses
+      README.md      what every file and column is
+      sources/       old résumés, letters and notes you collect here; approve reads them
+      record/        your tables: claims.csv, approvals.csv, jobs.csv, sources.csv, facts.csv, terms.csv
+      applications/  one folder per job, made by start: the posting, your versions, reader tests and the files to send
     Create these in your record folder when you need them; the commands look for them there:
+      postings/         job postings you save to scan together (keywords reads them by default)
       barred-list.txt   your barred wording list (barred)
-      claims-list.txt   your approved claims (claims)
       tone-rules.json   your tone rules (tone; the shipped rules are used without it)
-      terms.tsv         your keyword terms (keywords)
-    next: list the folders you want to gather from. See docs/guides/gather.md
+    next: start an application with track-record start (docs/guides/start.md), or list the folders you want to gather from (docs/guides/gather.md)
 
-Besides the config, `setup` makes the four folders and no file. The four files at the end are the ones you write yourself, in the record folder, when you need them.
+Besides the config, `setup` writes `layout.txt`, `README.md` and the six tables in `record/`, each with its header row and no other row, and makes the three folders, as `start` does the first time it uses a folder. An existing file or table is not written again. The three at the end are the ones you make yourself, in the record folder, when you need them. `start` saves each application's posting in that application's `posting/` folder; `postings/` is for postings you save yourself to scan together with `keywords`.
+
+A folder that already holds things, such as `postings/`, `drafts/` and `plans/` from an earlier `setup`, a `.DS_Store` or files of your own, gains the layout beside them, and nothing there is moved. A record folder from an earlier version, one with `claims-list.txt`, `approvals.tsv` or `terms.tsv` at its top and no `layout.txt`, is left as it is: `setup` still records it, says `Config written; nothing was made in the record folder.` in place of `Setup done.`, and names `track-record upgrade --folder PATH`, which shows what would move.
 
 `approve` reads the files in `sources/` when it lists a proposal, so the old résumés and letters you keep there are the ones it quotes. See [the approve guide](approve.md).
 
@@ -41,10 +43,12 @@ Once `setup` has named a folder, `barred`, `claims`, `tone` and `keywords` look 
     config: /home/you/.config/track-record/config.json (found)
     record folder: /home/you/my-record (not checked)
     barred --list: /home/you/my-record/barred-list.txt (not checked)
-    claims --list: /home/you/my-record/claims-list.txt (not checked)
+    claims --list: /home/you/my-record/record/claims.csv (not checked)
     tone --rules: /home/you/my-record/tone-rules.json (not checked)
     keywords --postings: /home/you/my-record/postings (not checked)
-    keywords --terms: /home/you/my-record/terms.tsv (not checked)
+    keywords --terms: /home/you/my-record/record/terms.csv (not checked)
+
+`keywords --postings` is the `postings/` folder you make yourself, as listed above; until it holds a `.txt` posting, `keywords` refuses with `postings folder has no .txt files`. To scan one application's posting instead, give `--postings` that application's `posting/` folder.
 
 For `barred`, which lists its default as `$BARRED_STRINGS_PATH`, else your record folder, see [the barred guide](barred.md).
 

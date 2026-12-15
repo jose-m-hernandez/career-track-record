@@ -25,20 +25,26 @@ from career_track_record import cli  # noqa: E402
 from tests.test_record_folder import git, git_env, make_repo, write  # noqa: E402
 
 CMD = [sys.executable, "-m", "career_track_record", "setup"]
-LAYOUT = ("sources", "postings", "drafts", "plans")
+LAYOUT = ("sources", "record", "applications")
+ENTRIES = LAYOUT + ("layout.txt", "README.md")
+TABLES = ["approvals.csv", "claims.csv", "facts.csv", "jobs.csv", "sources.csv", "terms.csv"]
+NEXT = ("next: start an application with track-record start (docs/guides/start.md), or list "
+        "the folders you want to gather from (docs/guides/gather.md)\n")
 SUMMARY_TAIL = (
-    "  sources/   old résumés, letters and notes you collect here; approve reads them\n"
-    "  postings/  saved job postings; keywords looks here\n"
-    "  drafts/    your own document versions, kept here if you like; no command looks here yet\n"
-    "  plans/     frozen plans for ab and panel, kept here if you like; no command looks here "
-    "yet\n"
+    "  layout.txt     which layout this record folder uses\n"
+    "  README.md      what every file and column is\n"
+    "  sources/       old résumés, letters and notes you collect here; approve reads them\n"
+    "  record/        your tables: claims.csv, approvals.csv, jobs.csv, sources.csv, facts.csv, "
+    "terms.csv\n"
+    "  applications/  one folder per job, made by start: the posting, your versions, reader "
+    "tests and the files to send\n"
     "Create these in your record folder when you need them; the commands look for them "
     "there:\n"
+    "  postings/         job postings you save to scan together (keywords reads them by "
+    "default)\n"
     "  barred-list.txt   your barred wording list (barred)\n"
-    "  claims-list.txt   your approved claims (claims)\n"
     "  tone-rules.json   your tone rules (tone; the shipped rules are used without it)\n"
-    "  terms.tsv         your keyword terms (keywords)\n"
-    "next: list the folders you want to gather from. See docs/guides/gather.md\n")
+    + NEXT)
 TITLE = "Where should your record folder be?\n"
 ASKED = "; re-run setup and choose 1"
 TRACKED_ASKED = ASKED
@@ -239,6 +245,9 @@ class SetupCase(unittest.TestCase):
     def assertLayout(self, folder):
         for name in LAYOUT:
             self.assertTrue(os.path.isdir(os.path.join(folder, name)), name)
+        self.assertEqual(sorted(os.listdir(os.path.join(folder, "record"))), TABLES)
+        with open(os.path.join(folder, "layout.txt"), encoding="utf-8") as handle:
+            self.assertTrue(handle.read().startswith("record folder layout 1"))
 
     def assertRefused(self, done, code, err):
         self.assertEqual((done.code, done.out, done.err), (code, "", err + "\n"))
@@ -268,7 +277,7 @@ class SetupWithFolder(SetupCase):
         self.assertDone(done, folder)
         self.assertEqual(self.read_cfg(), {"config-version": 1, "record-folder": folder})
         self.assertLayout(folder)
-        self.assertEqual(sorted(os.listdir(folder)), sorted(LAYOUT))
+        self.assertEqual(sorted(os.listdir(folder)), sorted(ENTRIES))
         self.assertEqual(os.listdir(self.cfg_dir), ["config.json"])
 
     def test_s20_the_equals_form_a_tilde_and_a_relative_path(self):
@@ -280,13 +289,51 @@ class SetupWithFolder(SetupCase):
         self.assertDone(done, relative, old=os.path.join(self.home, "from-home"))
         self.assertEqual(self.read_cfg()["record-folder"], relative)
 
-    def test_s20_a_folder_that_already_exists_gains_only_the_layout(self):
+    def test_s20_an_empty_folder_or_one_setup_made_before_gains_the_layout(self):
+        old = None
+        for made in ((), ("sources", "postings", "drafts", "plans")):
+            with self.subTest(made=made):
+                folder = self.p("existing-%d" % len(made))
+                os.mkdir(folder)
+                for name in made:
+                    os.mkdir(os.path.join(folder, name))
+                done = self.run_setup("--folder", folder, folder=folder)
+                self.assertDone(done, folder, old)
+                old = folder
+                self.assertLayout(folder)
+                self.assertEqual(sorted(os.listdir(folder)), sorted(set(ENTRIES + made)))
+
+    def test_s20_an_earlier_record_folder_is_left_as_it_is(self):
         folder = self.p("existing")
         os.mkdir(folder)
-        write(os.path.join(folder, "mine.txt"), "keep me\n")
+        write(os.path.join(folder, "claims-list.txt"), "keep me\n")
         done = self.run_setup("--folder", folder, folder=folder)
-        self.assertDone(done, folder)
-        self.assertEqual(sorted(os.listdir(folder)), sorted(LAYOUT + ("mine.txt",)))
+        self.assertEqual((done.code, done.err), (0, ""), done.err)
+        self.assertEqual(done.out, (
+            "Config written; nothing was made in the record folder.\nconfig: %s\n"
+            "record folder: %s\n%s is a record folder from an "
+            "earlier version of track-record; nothing in it was changed. Run \"track-record "
+            "upgrade --folder %s\" to see what would change.\n") % (self.cfg, folder, folder,
+                                                                  folder))
+        self.assertEqual(os.listdir(folder), ["claims-list.txt"])
+        self.assertEqual(self.read_cfg()["record-folder"], folder)
+
+    def test_s20_a_folder_of_your_own_files_or_dot_files_gains_the_layout(self):
+        # Only claims-list.txt, approvals.tsv or terms.tsv at the top mark an earlier folder.
+        for own in ([".DS_Store"], ["notes.txt", ".DS_Store"], ["cv-2019.pdf"]):
+            with self.subTest(own=own):
+                folder = self.p("own-" + own[0].strip("."))
+                os.mkdir(folder)
+                for name in own:
+                    write(os.path.join(folder, name), "mine\n")
+                done = self.run_setup("--folder", folder, folder=folder)
+                self.assertTrue(done.out.startswith("Setup done.\n"), done.out)
+                self.assertNotIn("earlier version", done.out)
+                self.assertLayout(folder)
+                self.assertEqual(sorted(os.listdir(folder)), sorted(set(ENTRIES) | set(own)))
+                for name in own:
+                    with open(os.path.join(folder, name), encoding="utf-8") as kept:
+                        self.assertEqual(kept.read(), "mine\n")
 
     def test_s29_the_folder_is_a_file(self):
         folder = write(self.p("afile"))
@@ -320,10 +367,10 @@ class SetupWithFolder(SetupCase):
     def test_s29a_a_file_where_a_layout_folder_should_be(self):
         folder = self.p("rec")
         os.mkdir(folder)
-        blocker = write(os.path.join(folder, "postings"), "a file\n")
+        blocker = write(os.path.join(folder, "record"), "a file\n")
         done = self.run_setup("--folder", folder, folder=folder)
         self.assertRefused(done, 2, "cannot run: setup: cannot create %s" % blocker)
-        self.assertEqual(sorted(os.listdir(folder)), ["postings", "sources"])
+        self.assertEqual(sorted(os.listdir(folder)), ["record", "sources"])
         self.assertFalse(os.path.exists(self.cfg))
         os.unlink(blocker)
         done = self.run_setup("--folder", folder, folder=folder)
@@ -336,7 +383,7 @@ class SetupWithFolder(SetupCase):
         before = self.cfg_bytes()
         folder = self.p("rec")
         os.mkdir(folder)
-        write(os.path.join(folder, "plans"), "a file\n")
+        write(os.path.join(folder, "applications"), "a file\n")
         done = self.run_setup("--folder", folder, folder=folder)
         self.assertEqual(done.code, 2)
         self.assertEqual(self.cfg_bytes(), before)
@@ -601,24 +648,28 @@ class SummaryCases(SetupCase):
             "Setup done.\n"
             "config: %s\n"
             "record folder: %s\n"
-            "  sources/   old résumés, letters and notes you collect here; approve reads them\n"
-            "  postings/  saved job postings; keywords looks here\n"
-            "  drafts/    your own document versions, kept here if you like; no command looks "
-            "here yet\n"
-            "  plans/     frozen plans for ab and panel, kept here if you like; no command "
-            "looks here yet\n"
+            "  layout.txt     which layout this record folder uses\n"
+            "  README.md      what every file and column is\n"
+            "  sources/       old résumés, letters and notes you collect here; approve reads "
+            "them\n"
+            "  record/        your tables: claims.csv, approvals.csv, jobs.csv, sources.csv, "
+            "facts.csv, terms.csv\n"
+            "  applications/  one folder per job, made by start: the posting, your versions, "
+            "reader tests and the files to send\n"
             "Create these in your record folder when you need them; the commands look for "
             "them there:\n"
+            "  postings/         job postings you save to scan together (keywords reads "
+            "them by default)\n"
             "  barred-list.txt   your barred wording list (barred)\n"
-            "  claims-list.txt   your approved claims (claims)\n"
             "  tone-rules.json   your tone rules (tone; the shipped rules are used without "
             "it)\n"
-            "  terms.tsv         your keyword terms (keywords)\n"
-            "next: list the folders you want to gather from. See docs/guides/gather.md\n"
+            "next: start an application with track-record start (docs/guides/start.md), or "
+            "list the folders you want to gather from (docs/guides/gather.md)\n"
         ) % (self.cfg, folder))
 
     def test_s42_the_next_line_points_at_a_guide_that_exists(self):
-        self.assertTrue(os.path.isfile(os.path.join(ROOT, "docs", "guides", "gather.md")))
+        for guide in ("gather.md", "start.md"):
+            self.assertTrue(os.path.isfile(os.path.join(ROOT, "docs", "guides", guide)))
 
     def test_s42_the_question_and_the_prompts_stay_on_standard_error(self):
         folder = os.path.join(self.home, "career-record")
@@ -627,7 +678,7 @@ class SummaryCases(SetupCase):
         self.assertNotIn("Choice", done.out)
         self.assertNotIn("Where should", done.out)
         self.assertTrue(done.out.startswith("Setup done.\n"))
-        self.assertTrue(done.out.endswith(". See docs/guides/gather.md\n"))
+        self.assertTrue(done.out.endswith(NEXT))
 
     def test_s42_no_text_the_person_reads_says_your_files(self):
         done = self.run_setup("-h", writes=[])
@@ -671,14 +722,14 @@ class RerunCases(SetupCase):
     def test_s30_enter_at_keep_it_keeps_the_folder_and_the_config_bytes(self):
         folder = self.first()
         before = self.cfg_bytes()
-        os.rmdir(os.path.join(folder, "drafts"))
+        os.rmdir(os.path.join(folder, "applications"))
         mine = write(os.path.join(folder, "sources", "mine.txt"), "mine\n")
         done = self.run_setup(tty="\n", writes=[folder])
         self.assertEqual(done.code, 0, done.err)
         self.assertEqual(done.err, "Record folder: %s\nKeep it? [Y/n] " % folder)
         self.assertEqual(done.out, self.summary(folder))
         self.assertEqual(self.cfg_bytes(), before)
-        self.assertTrue(os.path.isdir(os.path.join(folder, "drafts")))
+        self.assertTrue(os.path.isdir(os.path.join(folder, "applications")))
         with open(mine) as handle:
             self.assertEqual(handle.read(), "mine\n")
 
@@ -692,11 +743,11 @@ class RerunCases(SetupCase):
     def test_s30_the_same_folder_with_folder_asks_nothing_and_keeps_the_bytes(self):
         folder = self.first()
         before = self.cfg_bytes()
-        os.rmdir(os.path.join(folder, "plans"))
+        os.rmdir(os.path.join(folder, "applications"))
         done = self.run_setup("--folder", folder, writes=[folder])
         self.assertDone(done, folder)
         self.assertEqual(self.cfg_bytes(), before)
-        self.assertTrue(os.path.isdir(os.path.join(folder, "plans")))
+        self.assertTrue(os.path.isdir(os.path.join(folder, "applications")))
 
     def test_s30_a_kept_folder_is_checked_again(self):
         repo = self.repo(ignore="rec/\n")
@@ -724,7 +775,7 @@ class RerunCases(SetupCase):
         self.assertEqual(self.read_cfg()["record-folder"], new)
         with open(os.path.join(old, "sources", "old.txt")) as handle:
             self.assertEqual(handle.read(), "old\n")
-        self.assertEqual(sorted(os.listdir(old)), sorted(LAYOUT))
+        self.assertEqual(sorted(os.listdir(old)), sorted(ENTRIES))
 
     def test_s31_n_at_keep_it_goes_on_to_the_question(self):
         old = self.first()
@@ -815,10 +866,10 @@ class ShowCases(SetupCase):
         self.assertEqual(done.out, (
             "config: %s (found)\nrecord folder: %s (not checked)\n"
             "barred --list: %s/barred-list.txt (not checked)\n"
-            "claims --list: %s/claims-list.txt (not checked)\n"
+            "claims --list: %s/record/claims.csv (not checked)\n"
             "tone --rules: %s/tone-rules.json (not checked)\n"
             "keywords --postings: %s/postings (not checked)\n"
-            "keywords --terms: %s/terms.tsv (not checked)\n")
+            "keywords --terms: %s/record/terms.csv (not checked)\n")
             % ((self.cfg,) + (folder,) * 6))
         self.assertEqual(len(done.out.splitlines()), 7)
 
@@ -1017,12 +1068,12 @@ class ModeCases(SetupCase):
         done = self.run_setup("--folder", folder, folder=folder, umask="022")
         self.assertEqual(done.code, 0, done.err)
         self.assertEqual(self.mode(folder), 0o755)
-        os.rmdir(os.path.join(folder, "plans"))
+        os.rmdir(os.path.join(folder, "applications"))
         os.chmod(os.path.join(folder, "sources"), 0o750)
         done = self.run_setup("--folder", folder, folder=folder, umask="022")
         self.assertEqual(done.code, 0, done.err)
         self.assertEqual(self.mode(folder), 0o755)
-        self.assertEqual(self.mode(os.path.join(folder, "plans")), 0o700)
+        self.assertEqual(self.mode(os.path.join(folder, "applications")), 0o700)
         self.assertEqual(self.mode(os.path.join(folder, "sources")), 0o750)
 
     def test_s40_a_replaced_config_is_0600(self):

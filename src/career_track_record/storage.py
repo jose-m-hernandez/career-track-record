@@ -19,6 +19,7 @@ import errno
 import hashlib
 import os
 import re
+import shlex
 import tempfile
 import unicodedata
 
@@ -359,6 +360,26 @@ def versions(path):
             found.append((section.ident, body, section.keys["change"][1],
                           section.keys["date"][1]))
     return found
+
+
+def latest_in_text(text):
+    """The id of the last version in ``text`` when it is a versions file (its first line that
+    is not blank opens a version), else None. Nothing is checked beyond that."""
+    if text.startswith("\ufeff"):
+        text = text[1:]
+    draft = drafts.read_draft(drafts.split_lines(text))
+    if draft.before or not draft.sections or draft.sections[0].kind != "version":
+        return None
+    found = [section.ident for section in draft.sections if section.kind == "version"]
+    return found[-1]
+
+
+def extract_command(path, ident):
+    """The command that writes out one version of a versions file as a page, beside it."""
+    path = str(path)
+    stem = os.path.splitext(path)[0]
+    return "track-record drafts extract %s %s --out %s" % (
+        shlex.quote(path), ident, shlex.quote("%s-%s.md" % (stem, ident)))
 
 
 def add_version(path, text, change, day=None):
