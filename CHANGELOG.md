@@ -10,9 +10,9 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - `start` no longer writes `Contact: Contact: …` for a résumé whose contact line already starts with `Contact:`. The doubled label reached the finished Markdown and the PDF that `finish` makes; the résumé's first version now carries the label once.
 - `version` and `take-back` refuse a file that does not follow the page format and exit 2, with nothing added. They used to add it as a version, print `page format: …` and exit 0.
-- `version` takes a cover letter written as plain text: the name on line 1, contact details under it (a `|` between them is fine), a blank line, then the letter, with the name under the sign-off on its own line. It used to refuse such a letter until it had a `# Name` line, a `Contact:` line without `|` and a blank line before the closing name. The start guide now says what each form needs.
+- `version` takes a cover letter written as plain text: the name on the first line, contact details under it (a `|` between them is fine), a blank line, then the letter, with the name under the sign-off on its own line. It used to refuse such a letter until it had a `# Name` line, a `Contact:` line without `|` and a blank line before the closing name. The start guide now says what each form needs.
 - `status` no longer marks the reader test done for a run with `--reader fake`, whose replies are invented, or for a preview that read nothing. It names that run and leaves the step open until a run with a real reader has read the page.
-- `try` given an application's `resume.md` or `letter.md`, which holds every version, stops with the exact `track-record drafts extract` command that writes the latest version out, instead of `line 1: start with # Name`. `version` ends with the same command for the version it added, so the page `claims` and `try` read is one command away. `claims` itself is unchanged.
+- `try` given an application's `resume.md` or `letter.md`, which holds every version, stops with the exact `track-record drafts extract` command that writes the latest version out, instead of saying the file should start with `# Name`. `version` ends with the same command for the version it added, so the page `claims` and `try` read is one command away. `claims` itself is unchanged.
 
 ## [0.27.0] - 2026-12-14
 
