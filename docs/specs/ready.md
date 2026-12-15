@@ -116,3 +116,25 @@ Drafted on 2026-12-13 for the maintainer's signature. Nothing above is edited. T
 - A skip whose reason says inconclusive or preview passes as a skip, and is printed.
 
 **This changes an answer:** a sheet whose `Fresh reader` line starts with `inconclusive` or `preview` was `READY` (exit `0`) under revision 1 and is `NOT READY` (exit `1`) under revision 2. No other sheet changes its answer.
+
+## Revision 3 (draft, not signed)
+
+Drafted on 2026-12-15 on the owner's written instruction of the same day, for the maintainer's signature. Nothing above is edited, and the `Revision:` header stays at 2 until the maintainer signs this section. Until then the code follows this draft. It adds three notes to the verdict line of section 8. None of them is a problem, and none changes a verdict or an exit status.
+
+**R3.1 What revision 2 leaves unsaid.** A sheet with no `Resume` line in its Checks section is `READY` without saying that no résumé file was checked. A line `Status: NOT SENT` and a line `- Hold: <reason>` are read like any other line: outside the section they are ignored, and inside it a `Hold` line is a result line that is not required, so its value passes unless it is empty, a placeholder or a failure.
+
+**R3.2 The notes.** The verdict line, `READY` or `NOT READY`, gains these endings, in this order, before the ending of section 7:
+
+- `; resume: NOT CHECKED (no Resume line in ## Checks)` when the Checks section has no `Resume` result line, also when a `Resume` line stands outside it (which section 5 already makes a problem).
+- `; status: NOT SENT` when any line of the sheet is `Status: <value>` or `- Status: <value>` and the value starts with the words `not sent` (case ignored, whole words, judged on the copy that "How a value is read" describes, trailing `.` removed). Markdown emphasis characters around the name are not read, so `**Status:** Not sent.` counts. Another value adds no note.
+- `; on hold (<n> Hold line)` or `; on hold (<n> Hold lines)` when the sheet holds `<n>` lines of the form `- Hold: <value>`, inside the Checks section or outside it, the name compared as above. The value is not printed.
+
+**R3.3 Output and exit.** Every other line of section 8 is unchanged, and so are the verdict word and the exit status of every sheet. A configured barred list leaves no ending of section 7, so the notes then end the line.
+
+**R3.4 Known limits.** Section 10 gains:
+
+- Only a `Status` value that starts with `not sent` is said; `Status: draft`, `Status: on hold` or `Status: unsent` add no note.
+- An `Attachment` line is not asked for: a letter sheet with no `Attachment` line gets no note for it.
+- A `Hold` line is counted, never judged: `- Hold: none` counts as one.
+
+**This changes no answer:** the verdict word and exit status of every sheet are as under revision 2. The verdict line of a sheet with no `Resume` line in its Checks section, or with a `Status` line that says not sent, or with a `Hold` line, is longer.

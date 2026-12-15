@@ -11,6 +11,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The claim check of `version`, `status`, `take-back` and `finish` no longer passes a name, contact line or section heading that holds a figure or a first-person sentence: `## I have generated $2 million` and `Contact: github: I have generated 2 million dollars` used to export with "every line is approved". Such a line now needs approval like any other. An ordinary name, heading or contact line (email, web address, phone number, postal code, street address) still does not.
 - "Dear Sir or Madam," now passes as a letter's greeting, as other greetings do.
 - `finish` and `start` name an application outside the current folder by its full path in the command they suggest, instead of a chain of `../`.
+- `ready` says on its verdict line, before any barred ending, what it used to pass in silence: `; resume: NOT CHECKED (no Resume line in ## Checks)` when the sheet names no résumé file, `; status: NOT SENT` when a `Status:` line says so, and `; on hold (N Hold lines)` for `- Hold:` lines. No verdict or exit status changes: a sheet that was `READY` is still `READY`, with a longer verdict line. The rule is revision 3 of the ready spec, a draft not yet signed.
 - `start` no longer calls a new folder that holds only a `sources/` folder or link "a record folder from an earlier version" and asks for `upgrade`. It makes the layout there, and refuses a `sources/` link that leads outside the folder, as before.
 
 ## [0.26.0] - 2026-12-14
