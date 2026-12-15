@@ -20,14 +20,27 @@ BOM = b"\xef\xbb\xbf"
 _BREAK = re.compile(r"\r\n|\r|\n")
 _LINE_BREAK = re.compile(rb"\r\n|\r|\n")
 _HEADER = re.compile(r"## (v(?:0|[1-9][0-9]*)|result|send)")
+# A ``## why`` line opens a section only when the next line starts with one of its keys, so a
+# text that held a ``## why`` line before why entries existed reads as it did (revision 3).
+_WHY_HEADER = "## why"
+_WHY_NEXT = re.compile(r"(version|date|by|source|line|reason|caught-by|kind)(?![A-Za-z0-9-])")
 
 # The keys of each kind of section, in file order, and the ones that may be left out.
 _ORDER = {
     "version": ("parent", "date", "change", "sha256"),
     "result": ("version", "date", "run", "note"),
     "send": ("version", "date"),
+    "why": ("version", "date", "by", "source", "line", "reason", "caught-by", "kind"),
 }
-_OPTIONAL = {"version": ("sha256",), "result": ("note",), "send": ()}
+# A why entry's ``reason`` is required unless its source is ``not stated`` (rule 10).
+_OPTIONAL = {"version": ("sha256",), "result": ("note",), "send": (),
+             "why": ("reason", "caught-by", "kind")}
+
+WHY_BY = ("person", "app")
+WHY_SOURCES = ("person", "reader", "posting", "check", "not stated")
+WHY_CAUGHT_BY = ("person", "check", "reader")
+WHY_KINDS = ("wrong fact", "overclaim", "order", "voice", "omission")
+NOT_STATED = "not stated"
 
 NO_EARLIER = "no earlier copy given"
 NO_EARLIER_LINE = "no earlier copy given: rule 8 not applied"
@@ -152,6 +165,14 @@ def _form(section):
     return found
 
 
+def opens_why(lines, index):
+    """True when ``lines[index]`` opens a why entry: it reads ``## why`` and the line after it
+    starts with one of the why entry's keys. The reader and ``storage.add_version`` both use
+    this condition."""
+    return (lines[index] == _WHY_HEADER and index + 1 < len(lines)
+            and _WHY_NEXT.match(lines[index + 1]) is not None)
+
+
 def read_draft(lines):
     """The Draft that a list of lines makes: its sections, each judged by rule 1, and the
     lines that are not blank before the first header."""
@@ -163,6 +184,8 @@ def read_draft(lines):
             word = match.group(1)
             kind = "version" if word.startswith("v") else word
             sections.append(Section(kind, word if kind == "version" else None, number))
+        elif opens_why(lines, number - 1):
+            sections.append(Section("why", None, number))
         elif sections:
             sections[-1].body.append((number, line))
         elif not is_blank(line):
@@ -261,7 +284,7 @@ def rule_3(accepted):
             if value == section.ident:
                 found.append((line, "parent is itself"))
                 continue
-        elif section.kind in ("result", "send"):
+        elif section.kind in ("result", "send", "why"):
             line, value = section.keys["version"]
         else:
             continue
@@ -356,6 +379,59 @@ def rule_9(accepted, folder, lookup=os.path.isdir):
     return found
 
 
+def _version_lines(accepted, position, ident):
+    """The text lines of the version ``ident`` that stands before ``position``, and of its
+    parent, or None when no such version stands there."""
+    found = None
+    for section in accepted[:position]:
+        if section.kind == "version" and section.ident == ident:
+            found = section
+            break
+    if found is None:
+        return None
+    lines = list(found.text_lines)
+    parent = found.keys["parent"][1]
+    for section in accepted[:position]:
+        if section.kind == "version" and section.ident == parent and section is not found:
+            lines += section.text_lines
+            break
+    return lines
+
+
+def rule_10(accepted):
+    """Why entries (revision 3). Each finding names a key's line, never its value."""
+    found = []
+    for position, section in enumerate(accepted):
+        if section.kind != "why":
+            continue
+        keys = section.keys
+        if keys["by"][1] not in WHY_BY:
+            found.append((keys["by"][0], "by is not person or app"))
+        source = keys["source"][1]
+        if source not in WHY_SOURCES:
+            found.append((keys["source"][0], "unknown source"))
+        piece = keys["line"][1].strip(" \t")
+        if not piece:
+            found.append((keys["line"][0], "empty line"))
+        else:
+            lines = _version_lines(accepted, position, keys["version"][1])
+            if lines is not None and not any(piece in line for line in lines):
+                found.append((keys["line"][0], "line not found in the version or its parent"))
+        if source == NOT_STATED:
+            if "reason" in keys:
+                found.append((keys["reason"][0], "reason given when the source is not stated"))
+        elif "reason" not in keys:
+            found.append((section.header, "no reason line"))
+        elif is_blank(keys["reason"][1]):
+            found.append((keys["reason"][0], "empty reason"))
+        if "caught-by" in keys and keys["caught-by"][1] not in WHY_CAUGHT_BY:
+            found.append((keys["caught-by"][0], "unknown caught-by"))
+        if "kind" in keys and keys["kind"][1] not in WHY_KINDS:
+            found.append((keys["kind"][0], "unknown kind"))
+    found.sort(key=lambda item: item[0])
+    return found
+
+
 # ------------------------------------------------------------------ the self-test
 
 def _built(*parts):
@@ -370,6 +446,9 @@ def _version(ident, parent="none", date="2026-01-01", change="first", extra="",
 
 def _entry(kind, ident, date="2026-01-01", extra=""):
     return "## %s\nversion: %s\ndate: %s\n%s" % (kind, ident, date, extra)
+
+
+_WHY_KEYS = "by: app\nsource: reader\nline: %s\nreason: one line\n"
 
 
 def _read(text):
@@ -409,6 +488,10 @@ def _planted():
                                     + _entry("result", "v1", extra="run: runs/gone\n")),
                            "folder", present),
          [(14, "run folder not found")]),
+        (10, lambda: rule_10(accepted(_version("v1")
+                                      + _entry("why", "v1", extra=_WHY_KEYS % "Words")
+                                      + _entry("why", "v1", extra=_WHY_KEYS % "Gone"))),
+         [(19, "line not found in the version or its parent")]),
     ]
 
 
@@ -435,6 +518,7 @@ class Report(object):
         self.by_rule = {}
         self.findings = []
         self.versions = []
+        self.why = ""
 
 
 def _counts(accepted, found3, found9):
@@ -447,6 +531,16 @@ def _counts(accepted, found3, found9):
     found = sum(1 for s in results if s.keys["run"][0] not in missing)
     return ("versions %d, parents resolved %d, results %d, run folders found %d, "
             "send entries %d" % (len(versions), resolved, len(results), found, len(sends)))
+
+
+def _why_counts(accepted):
+    """The count line's counts, or "" when the file has no why entry that rule 1 accepts."""
+    whys = [s for s in accepted if s.kind == "why"]
+    if not whys:
+        return ""
+    unstated = sum(1 for s in whys if s.keys["source"][1] == NOT_STATED)
+    caught = sum(1 for s in whys if "caught-by" in s.keys)
+    return "why entries %d, reasons not stated %d, corrections %d" % (len(whys), unstated, caught)
 
 
 def _same_file(first, second):
@@ -479,8 +573,10 @@ def build_report(data, draft_path, earlier=None, lookup=os.path.isdir):
     folder = os.path.dirname(draft_path)
     by_rule = {1: rule_1(draft), 2: rule_2(accepted), 3: rule_3(accepted),
                4: rule_4(accepted), 5: rule_5(accepted), 6: rule_6(accepted),
-               7: rule_7(accepted), 8: [], 9: rule_9(accepted, folder, lookup)}
+               7: rule_7(accepted), 8: [], 9: rule_9(accepted, folder, lookup),
+               10: rule_10(accepted)}
     report.counts = _counts(accepted, by_rule[3], by_rule[9])
+    report.why = _why_counts(accepted)
     report.versions = [s for s in accepted if s.kind == "version"]
     for section in accepted:
         if section.kind == "send":
@@ -501,7 +597,7 @@ def build_report(data, draft_path, earlier=None, lookup=os.path.isdir):
         report.earlier = "earlier copy %d bytes, file %d bytes" % (len(old), len(data))
     report.by_rule = by_rule
     merged = []
-    for number in range(1, 10):
+    for number in range(1, 11):
         merged += by_rule[number]
     merged.sort(key=lambda item: (item[0] is None, item[0] or 0))
     report.findings = merged
@@ -515,15 +611,17 @@ def finding_lines(shown, report):
 
 
 def status_lines(shown, report):
-    """The status line of spec section 6, then the finding lines of a check that FAILs."""
+    """The status line of spec section 6, the why count line when the file has a why entry
+    (revision 3), then the finding lines of a check that FAILs."""
+    why = ["why   %s: %s" % (shown, report.why)] if report.why else []
     if report.dead is not None:
-        return ["DEAD  %s: %s; %s" % (shown, report.dead, report.counts)]
+        return ["DEAD  %s: %s; %s" % (shown, report.dead, report.counts)] + why
     if not report.findings:
         return ["OK    %s: %s; send copy %s; %s"
-                % (shown, report.counts, report.send_copy, report.earlier)]
+                % (shown, report.counts, report.send_copy, report.earlier)] + why
     head = ("FAIL  %s: %s; faults %d; %s"
             % (shown, report.counts, len(report.findings), report.earlier))
-    return [head] + finding_lines(shown, report)
+    return [head] + why + finding_lines(shown, report)
 
 
 # ------------------------------------------------------------------ the run
@@ -562,6 +660,12 @@ def check(path, earlier=None):
     report = build_report(data, path, earlier)
     lines = status_lines(_shown(path), report)
     return reader_harness.Result(_exit_code(report), True, text="\n".join(lines) + "\n")
+
+
+def passing(report):
+    """The findings that do not stop extract or journey: a missing run folder (rule 9) and a
+    why entry's value (rule 10), in line order."""
+    return sorted(report.by_rule[9] + report.by_rule[10], key=lambda item: item[0])
 
 
 def _discard(_text):
@@ -634,7 +738,7 @@ def extract(path, version_id, out, earlier=None, emit=_discard, facts_only=False
         lines = status_lines(shown, report)
         code = _exit_code(report)
     else:
-        lines = ["%s:%d: %s" % (shown, line, text) for line, text in report.by_rule[9]]
+        lines = ["%s:%d: %s" % (shown, line, text) for line, text in passing(report)]
         if earlier is None:
             lines.append(NO_EARLIER_LINE)
         code = 0

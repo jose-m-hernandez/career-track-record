@@ -6,6 +6,8 @@ Revision: 1. The signed spec (sha256 e75158e6844427dfc19ffcbb5f6616fafb4b79454f1
 
 Revision 2 (2026-12-14, on the owner's written instruction of 2026-12-13) adds the option `--facts-only` to `extract`. It is recorded in its own section after the signed text, is not signed, and changes parts of the signed text that the section names. The signed text below is unchanged.
 
+Revision 3 (2026-12-14, on the owner's written instruction of 2026-12-14) adds `## why` entries and the subcommand `journey`. It is recorded in its own section at the end of this file, is not signed, and changes parts of the signed text that the section names.
+
 ## Signed spec
 
 <!-- signed spec begins: sha256 e75158e6844427dfc19ffcbb5f6616fafb4b79454f186ef3592c13f01c374426 -->
@@ -350,5 +352,106 @@ This line is added directly above the `-h, --help` line:
 And this item follows it:
 
 - `--facts-only` is given a value (`--facts-only takes no value`), or given more than once (`--facts-only given more than once`);
+
+Nothing else in this file changes.
+
+## Revision 3 (draft, not signed)
+
+Written on 2026-12-14 on the owner's written instruction of 2026-12-14. It adds a fourth kind of section, the why entry, which records why a line changed, and rule 10, which checks it. It changes these parts of the signed text above, which is left as signed, and of revision 2. The `Revision:` line is not edited.
+
+**Section 3.1, a fourth kind of section.** A **why entry** is added when a version is written, one for each line that changed, and says why that line changed:
+
+```text
+## why
+version: <id>
+date: <YYYY-MM-DD>
+by: person | app
+source: person | reader | posting | check | not stated
+line: <the changed sentence or bullet>
+reason: <one line>
+caught-by: person | check | reader
+kind: wrong fact | overclaim | order | voice | omission
+```
+
+It is an entry, as a result and a send entry are: it is added at the end of the file, names the version it is about, comes after that version, and its key lines end at the first blank line or the next header. Its keys stand in the order above.
+
+- `by` says who made the change: the person or their app.
+- `source` says where the reason came from: the person, a reader, the posting, a check, or `not stated` when nobody said.
+- `line` is the changed sentence or bullet, or a piece of it: a piece of one text line of the version the entry names or of that version's parent. A line that was removed is found in the parent.
+- `reason` is one line. It is required, unless `source` is `not stated`; then it is absent.
+- `caught-by` is optional. It marks the change as a correction of the app's text and says who caught it: the person, a check or a reader.
+- `kind` is optional and names the kind of change.
+
+A why entry is written at the moment the change is made, by whoever makes it. It is never written later from memory: a reason nobody gave is recorded as `source: not stated`, with no `reason` line.
+
+A line that reads `## why` is a header only when the line after it starts with one of the why entry's keys (`version`, `date`, `by`, `source`, `line`, `reason`, `caught-by` or `kind`). Otherwise it is a line of the section it stands in, as it was before this revision, so a file that was checked before reads the same. **Known limit:** a text that holds a `## why` line followed by a line that starts with one of those keys is read as a why entry. `track-record version` refuses to add a version whose text holds such a pair of lines, as it refuses one that holds a version header, so the file it writes stays readable.
+
+**Section 3.1, the form.** A header line is also `## why`, under the condition above.
+
+**Section 4, rule 3.** A why entry names a version earlier in the file, as the other entries do.
+
+**Section 4, rule 10.** This rule is added:
+
+10. **Why entries.** In each why entry that rule 1 accepts: `by` is `person` or `app`: `by is not person or app`; `source` is one of its five values: `unknown source`; `line` is not blank: `empty line`, and is a piece of one text line of the version it names or of that version's parent: `line not found in the version or its parent` (not applied when rule 3 reports the version); a `reason` line stands unless the source is `not stated`: `no reason line` (at the header's line) or `empty reason`, and stands not at all when it is: `reason given when the source is not stated`; `caught-by` and `kind`, when present, are one of their values: `unknown caught-by`, `unknown kind`. Each is reported at its key's line. A piece is compared with each text line as written, after the spaces and tabs at its own two ends are dropped.
+
+**Section 5.2, the self-test.** Rule 10 has its planted fault: a why entry whose `line` is in no text line.
+
+**Section 6, the count line.** When the file has a why entry that rule 1 accepts, one line follows the status line, before any finding line:
+
+```text
+why   <file>: why entries <w>, reasons not stated <n>, corrections <c>
+```
+
+`<w>` is the why entries, `<n>` those whose source is `not stated`, and `<c>` those with a `caught-by` line. A file with no why entry gets no count line, so its output is what it was before this revision.
+
+**Section 6, privacy.** No output line holds a why entry's `line` or `reason` value, as for a version's text and change note.
+
+**Section 7, extract.** A fault under rule 10 does not stop `extract`, as under rule 9: its finding line goes to standard error, in line order with any rule 9 finding, and the version is still written. A why entry that breaks the form is a rule 1 fault and stops it.
+
+**Section 1.** The tool still never writes to the draft file. The person, or their app on the person's behalf, adds each why entry at the end of the file.
+
+**Section 3.0, the usage rows.** This row follows the `extract` row:
+
+| Form | Meaning |
+|---|---|
+| `<cli> drafts journey FILE --out PAGE [--earlier COPY]` | Write the journey page of the draft file to the new file `PAGE` (section 7.1). `--earlier COPY` is as for `check`. |
+
+`<cli> drafts journey` writes the same help summary as the other subcommands.
+
+**Section 3.3, the help lines.** This usage line follows the `extract` usage line:
+
+```text
+       track-record drafts journey FILE --out PAGE [--earlier COPY]
+```
+
+This line follows the line `Check the file that holds a document's versions, or write out one version.`:
+
+```text
+journey writes one page that shows each change and why it was made.
+```
+
+And the `--out` line reads:
+
+```text
+  --out OUT       the new file extract or journey writes; it must not exist
+```
+
+**Section 7.1, journey.** This section is added after section 7:
+
+`journey FILE --out PAGE` first applies the rules of section 4 to `FILE`, and stops, or goes on, exactly as `extract` does: a fault under rules 1 to 8, or a DEAD check, stops it with the same lines and exit; a fault under rule 9 or rule 10 does not, and its finding line goes to standard error; without `--earlier`, standard error says `no earlier copy given: rule 8 not applied`. Otherwise it writes one HTML page to `PAGE`, writes nothing to standard output, and exits `0`. `PAGE` must not exist, as for `extract`.
+
+The page holds the person's own text, so it is theirs to keep or share: it is written only to `PAGE`, and no output line holds any of it. The page is one static file. It loads nothing from the network: no font, style, script or image from another file or address. It is readable and printable without scripts; one small script, in the page, lets the reader choose two versions to compare, and does nothing else.
+
+The page shows, in order:
+
+- one line of counts, once, as text: the versions, the changes, how many have a reason and how many do not, and how many why entries mark a correction of the app's text;
+- the first version in full;
+- then each later version, in file order, with its date, its parent, whether it was chosen to send, its change note, and its changes against its parent. A version with no parent is shown in full. Each change shows the lines removed before the lines added. Prose is compared by sentence and a bullet or heading by line. Beside each change stands its note: the reason of each why entry whose `line` is in that change, with who made the change, where the reason came from and, when given, who caught a correction and its kind; or `Reason not stated` when no why entry covers it, or when the entry's source is `not stated`. A why entry for that version whose `line` is in no change is listed after the changes. A result entry for that version is noted under it;
+- the first and last versions side by side;
+- a second tab that compares any two versions, older against newer, in the same way. Without scripts the tabs and the second tab are hidden and the rest stays.
+
+A removed line is struck through and marked `−`, an added line is marked `+`, so colour is never the only mark. A bullet is shown as a bullet, without its `-`, `*` or `+`, and a heading without its `#` marks. When a change holds more than one line, or has more than one note, each note shows, in quiet text, the line it is about. The page's title is `Draft journey`, and the draft file's name stands in the quiet line under it. The page follows the reader's light or dark setting and fits a phone's width.
+
+**Section 8, the exit-2 lines.** `journey` is given no `--out` (`journey needs --out PAGE`); more than one FILE is named (`journey takes one FILE, not several`); no FILE is named (`journey needs a FILE`); `PAGE` already exists (`--out names a path that already exists`). The line `drafts needs check or extract` is unchanged.
 
 Nothing else in this file changes.

@@ -302,8 +302,10 @@ def add_version(path, text, change, day=None):
                      .split("\n")).strip("\n") + "\n"
     if not body.strip():
         raise StorageError("the new version is empty")
-    for line in body.split("\n"):
-        if re.fullmatch(r"## (v(?:0|[1-9][0-9]*)|result|send)", line):
+    lines = body.split("\n")
+    for index, line in enumerate(lines):
+        if (re.fullmatch(r"## (v(?:0|[1-9][0-9]*)|result|send)", line)
+                or drafts.opens_why(lines, index)):
             raise StorageError("a line of the new version looks like a version header (%s); "
                                "change that line" % line)
     if found and found[-1][1] == body:

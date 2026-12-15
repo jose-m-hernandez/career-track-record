@@ -1,0 +1,88 @@
+## v1
+parent: none
+date: 2026-01-05
+change: first draft from the requirement map
+text:
+Dear Example Corp data team,
+
+I am applying for the analyst role. I led the move of our weekly sales report from spreadsheets to a shared dashboard. I am passionate about data.
+
+- Built the weekly sales dashboard used by 40 store managers.
+- Cut the month-end close from five days to three.
+- Wrote the team's guide to SQL reviews.
+
+I would welcome a conversation about the role.
+
+## v2
+parent: v1
+date: 2026-01-06
+change: the app's first tightening
+text:
+Dear Example Corp data team,
+
+I am applying for the analyst role. I led the move of our weekly sales report from spreadsheets to a shared dashboard, and I designed its data model alone.
+
+- Built the weekly sales dashboard used by 40 store managers.
+- Cut the month-end close from five days to three.
+
+I would welcome a conversation about the role.
+
+## why
+version: v2
+date: 2026-01-06
+by: app
+source: reader
+line: I am passionate about data.
+reason: a reader called the line filler
+kind: voice
+
+## why
+version: v2
+date: 2026-01-06
+by: app
+source: not stated
+line: and I designed its data model alone.
+
+## why
+version: v2
+date: 2026-01-06
+by: app
+source: not stated
+line: Wrote the team's guide to SQL reviews.
+
+## v3
+parent: v2
+date: 2026-01-07
+change: takes back the claim about the data model
+text:
+Dear Example Corp data team,
+
+I am applying for the analyst role. I led the move of our weekly sales report from spreadsheets to a shared dashboard, and I designed its data model with two colleagues.
+
+- Cut the month-end close from five days to three.
+- Built the weekly sales dashboard used by 40 store managers.
+
+I would welcome a conversation about the role.
+
+## why
+version: v3
+date: 2026-01-07
+by: person
+source: person
+line: I designed its data model with two colleagues.
+reason: the model was shared work, not mine alone
+caught-by: person
+kind: overclaim
+
+## why
+version: v3
+date: 2026-01-07
+by: app
+source: posting
+line: Cut the month-end close from five days to three.
+reason: the posting asks first for faster closes
+kind: order
+
+## send
+version: v3
+date: 2026-01-08
