@@ -421,10 +421,11 @@ def run(options, environ, emit, disclose):
                                   require_unknown=True)
             harness.write_new(str(folder), str(folder / "CHECK.txt"), "".join(check_lines))
             not_blind = False
-            if (result.exit_code == 1 and result.ran and not fake
+            if (result.exit_code == 1 and result.ran and options.reader == "agent"
                     and "finding: name" not in "".join(check_lines)):
-                # The reader knew a name or missed the control: keep it marked not-blind and
-                # run anyway, so the person sees its scores, marked not counted.
+                # Your own agent app missed the control: keep it marked not-blind and run
+                # anyway, so the person sees its scores, marked not counted. The model reader
+                # stops here, before any draft text is sent (guides/try.md).
                 not_blind = True
                 emit(f"{folder.name}: the reader did not pass the blindness check; its scores "
                      "will be shown and not counted.\n")

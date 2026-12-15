@@ -13,6 +13,17 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `finish` and `start` name an application outside the current folder by its full path in the command they suggest, instead of a chain of `../`.
 - `ready` says on its verdict line, before any barred ending, what it used to pass in silence: `; resume: NOT CHECKED (no Resume line in ## Checks)` when the sheet names no résumé file, `; status: NOT SENT` when a `Status:` line says so, and `; on hold (N Hold lines)` for `- Hold:` lines. No verdict or exit status changes: a sheet that was `READY` is still `READY`, with a longer verdict line. The rule is revision 3 of the ready spec, a draft not yet signed.
 - `start` no longer calls a new folder that holds only a `sources/` folder or link "a record folder from an earlier version" and asks for `upgrade`. It makes the layout there, and refuses a `sources/` link that leads outside the folder, as before.
+- Two `version` commands at once no longer pick the same next id and lose one edit: adding a version, or a row of `record/sources.csv`, locks the folder from reading the file to writing it.
+- A saved version whose text was changed by hand after its `sha256:` line was written, a version with no `sha256:` line, and a repeated id or a wrong parent link now stop `status`, `version`, `finish` and `take-back`, naming the line. `finish` used to export the changed text under the same version number.
+- `status` and `finish` read the company and role only from the header above `posting.md`'s `---` line, so a posting that starts with `Company: Other` no longer replaces the company given to `start`. `start` refuses a company, role, URL, name or posting file name that holds a line break.
+- `upgrade --yes` checks every file it would write before it writes the first: one already there with the same bytes, left by a run that stopped part way, is kept, and one that holds something else stops the run with nothing changed. It used to write `record/claims.csv`, stop on an existing `record/approvals.csv`, and then stop on its own `claims.csv` the next time.
+- Text boxes inside a Word paragraph or table cell are left out of the extracted text, as the Word reader always said they were. A password-protected or damaged Word file stops with a plain message instead of a traceback.
+- Without Poppler, the built-in PDF reader refuses a content stream that inflates past 16 MB, or a document whose streams inflate past 64 MB in all, instead of reading it into memory: a 400 KB file used to take 800 MB and most of a minute.
+- A long unbroken word no longer stalls the built-in PDF writer: its widths are added up once. The breaks are the same as before.
+- `finish --resume-pages 0` (or `--letter-pages 0`, or a negative number) is refused, as `build --max-pages` refuses it, instead of turning the page check off.
+- `try --reader model --live` stops before any draft text is sent when the reader misses the public control, as the guide says. Only `--reader agent` runs on, marked not-blind and not counted.
+- A file that a cloud folder keeps online only, with no regular file on this computer yet, is reported as online only, not as missing.
+- A CSV term table with a note longer than the CSV field limit stops `keywords` with a plain message instead of a traceback.
 
 ## [0.26.0] - 2026-12-14
 

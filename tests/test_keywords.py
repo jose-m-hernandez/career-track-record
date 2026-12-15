@@ -832,6 +832,15 @@ class TermTableErrorHintCase(Base):
         self.assertIn("copy file cannot be read", str(caught.exception))
         self.assertNotIn("tab-separated", str(caught.exception))
 
+    def test_csv_note_past_the_field_limit_is_a_keyword_error(self):
+        # A quoted note longer than the csv module's field limit used to escape as csv.Error.
+        path = put(self.path("terms.csv"),
+                   'family,pattern,note\nagents,agents,"%s"\n' % ("x" * 200000))
+        with self.assertRaises(keywords.KeywordError) as caught:
+            keywords.load_terms(path)
+        self.assertIn("cannot be read as CSV", str(caught.exception))
+        self.assertIn(keywords.TERMS_HINT, str(caught.exception))
+
     def test_guide_pointer_carries_the_repository_address(self):
         url = "https://github.com/jose-m-hernandez/career-track-record"
         for text in (keywords.TERMS_HINT, keywords.TERMS_HELP, keywords.POSTING_HINT):

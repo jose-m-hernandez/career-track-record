@@ -104,7 +104,11 @@ def load_terms(path):
         # A CSV term table (family, pattern, note) is read with the csv module and the guard
         # tables.py adds taken off; each row keeps its line number for the messages below.
         reader = csv.reader(io.StringIO(text.lstrip("\ufeff"), newline=""))
-        numbered = [(reader.line_num, [tables.unguard(c) for c in row]) for row in reader]
+        try:
+            numbered = [(reader.line_num, [tables.unguard(c) for c in row]) for row in reader]
+        except csv.Error as exc:
+            raise KeywordError("term table line %d cannot be read as CSV: %s%s"
+                               % (reader.line_num, exc, TERMS_HINT))
         numbered = [(n, row) for n, row in numbered[1:] if row]
     else:
         lines = text.split("\n")

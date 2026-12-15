@@ -11,6 +11,7 @@ Heading or Title.
 
 import re
 import zipfile
+import zlib
 import xml.etree.ElementTree as ElementTree
 
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
@@ -21,9 +22,22 @@ class DocxError(Exception):
     """A file that cannot be read as Word; the message says what to do instead."""
 
 
+def _outside_text_boxes(node, tag=None):
+    """``node`` and the elements under it, in document order, leaving out everything inside
+    a text box (``w:txbxContent``), which this module does not read. With ``tag``, only the
+    elements with that tag."""
+    if node.tag == _W + "txbxContent":
+        return
+    if tag is None or node.tag == tag:
+        yield node
+    for child in node:
+        for found in _outside_text_boxes(child, tag):
+            yield found
+
+
 def _paragraph_text(paragraph):
     parts = []
-    for node in paragraph.iter():
+    for node in _outside_text_boxes(paragraph):
         if node.tag == _W + "t" and node.text:
             parts.append(node.text)
         elif node.tag == _W + "tab":
@@ -51,7 +65,11 @@ def text(path):
             if info.file_size > _MOST_BYTES:
                 raise DocxError("the Word file's text is over 50 MB")
             data = archive.read(info)
-    except (zipfile.BadZipFile, KeyError):
+    except RuntimeError:
+        raise DocxError("the Word file is protected with a password; open it in Word, remove "
+                        "the password, save it and try again")
+    except (zipfile.BadZipFile, KeyError, NotImplementedError, EOFError, ValueError,
+            zlib.error):
         raise DocxError("this is not a Word .docx file; save it from Word as .docx, or as "
                         "plain text, and try again")
     except OSError:
@@ -82,8 +100,8 @@ def text(path):
                 lines.append(words)
         elif block.tag == _W + "tbl":
             for row in block.iter(_W + "tr"):
-                cells = [" ".join(filter(None, (_paragraph_text(p)
-                                                for p in cell.iter(_W + "p"))))
+                cells = [" ".join(filter(None, (_paragraph_text(p) for p in
+                                                _outside_text_boxes(cell, _W + "p"))))
                          for cell in row.iter(_W + "tc")]
                 if any(cells):
                     lines.append(" | ".join(cells))

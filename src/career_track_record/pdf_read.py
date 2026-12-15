@@ -19,6 +19,11 @@ from career_track_record import pdf_write
 
 _OBJ = re.compile(rb"(\d+) 0 obj\s(.*?)\sendobj", re.S)
 _REF = rb"(\d+) 0 R"
+# The most bytes one content stream, and all of a document's streams together, may inflate
+# to. A page that pdf_write makes inflates to a few tens of kilobytes; a small file that
+# inflates past these is refused rather than read into memory.
+_MOST_STREAM_BYTES = 16 * 1024 * 1024
+_MOST_DOCUMENT_BYTES = 64 * 1024 * 1024
 
 
 class ReadError(Exception):
@@ -40,7 +45,9 @@ def _ref(body, key):
     return int(found.group(1))
 
 
-def _stream(body):
+def _stream(body, budget=None):
+    """The stream's bytes, inflated when it is FlateDecode. ``budget`` is a one-item list
+    holding the bytes the rest of the document may still inflate to; it is lowered here."""
     start = body.find(b"stream")
     end = body.rfind(b"endstream")
     if start < 0 or end < 0:
@@ -52,10 +59,21 @@ def _stream(body):
         start += 1
     raw = body[start:end].rstrip(b"\r\n")
     if b"/FlateDecode" in body[:body.find(b"stream")]:
+        most = _MOST_STREAM_BYTES
+        if budget is not None:
+            most = max(0, min(most, budget[0]))
+        inflater = zlib.decompressobj()
         try:
-            return zlib.decompress(raw)
+            data = inflater.decompress(raw, most + 1)
+            if len(data) <= most:
+                data += inflater.flush()
         except zlib.error:
             raise ReadError("damaged stream") from None
+        if len(data) > most:
+            raise ReadError("a stream inflates to more than this reader takes")
+        if budget is not None:
+            budget[0] -= len(data)
+        return data
     return raw
 
 
@@ -209,13 +227,14 @@ def read(data):
     pages = []
     _pages(objects, _ref(objects.get(int(catalog.group(1)), b""), b"Pages"), pages)
     out = []
+    budget = [_MOST_DOCUMENT_BYTES]
     for page in pages:
         box = re.search(rb"/MediaBox\s*\[\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)", page)
         width, height = (float(box.group(3)), float(box.group(4))) if box else (612.0, 792.0)
         contents = objects.get(_ref(page, b"Contents"))
         if contents is None:
             raise ReadError("missing content")
-        out.append((width, height, _runs(_stream(contents), _fonts(objects, page))))
+        out.append((width, height, _runs(_stream(contents, budget), _fonts(objects, page))))
     return out
 
 

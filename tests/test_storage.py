@@ -9,6 +9,7 @@ import os
 import shutil
 import sys
 import tempfile
+import threading
 import unittest
 import zipfile
 from pathlib import Path
@@ -41,6 +42,7 @@ Contact: avery.quintal@example.com · +1 555 0142
 class StorageCase(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp(prefix="ctr-storage-")
+        self.addCleanup(shutil.rmtree, self.dir, True)
         self.env = {"CTR_CONFIG_DIR": os.path.join(self.dir, "config")}
 
     def write(self, name, text):
@@ -127,6 +129,92 @@ class Versions(StorageCase):
         with open(path, encoding="utf-8") as handle:
             self.assertTrue(handle.read() == "old\n", "the old file changed")
         self.assertTrue(sorted(os.listdir(self.dir)) == ["keep.csv"], "a scratch file was left")
+
+
+    def test_commands_at_once_each_add_their_own_version(self):
+        # Known limit: on Windows the lock is taken on a file beside the versions file, a path
+        # these tests do not run.
+        path = os.path.join(self.dir, "resume.md")
+        storage.add_version(path, "# A\nfirst\n", "first")
+        start = threading.Barrier(6)
+        failures = []
+
+        def add(number):
+            start.wait()
+            try:
+                storage.add_version(path, "# A\nedit %d\n" % number, "edit %d" % number)
+            except Exception as error:  # noqa: BLE001 - reported below
+                failures.append(error)
+
+        workers = [threading.Thread(target=add, args=(n,)) for n in range(6)]
+        for worker in workers:
+            worker.start()
+        for worker in workers:
+            worker.join()
+        self.assertTrue(not failures, "an edit stopped")
+        found = storage.versions(path)
+        self.assertTrue([v[0] for v in found] == ["v1", "v2", "v3", "v4", "v5", "v6", "v7"],
+                        "an edit was lost or an id was used twice")
+        self.assertTrue(sorted(v[1] for v in found[1:]) == ["# A\nedit %d\n" % n
+                                                            for n in range(6)],
+                        "an edit's text is missing")
+
+
+class CheckedVersions(StorageCase):
+    def saved(self):
+        path = os.path.join(self.dir, "resume.md")
+        storage.add_version(path, "# A\nCounted 900 shelves.\n", "first")
+        storage.add_version(path, "# A\nCounted 900 shelves each week.\n", "second")
+        with open(path, encoding="utf-8") as handle:
+            return path, handle.read()
+
+    def changed(self, path, text, old, new):
+        self.assertTrue(old in text, "the test's text is not in the file")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text.replace(old, new, 1))
+
+    def refused(self, path, words):
+        with self.assertRaises(storage.StorageError):
+            storage.versions(path)
+        try:
+            storage.versions(path)
+        except storage.StorageError as error:
+            self.assertTrue(words in str(error), "the message does not say what is wrong")
+        with self.assertRaises(storage.StorageError):
+            storage.add_version(path, "# A\nthird\n", "third")
+
+    def test_a_text_changed_after_its_sha256_is_refused(self):
+        path, text = self.saved()
+        self.changed(path, text, "900 shelves each", "9000 shelves each")
+        self.refused(path, "sha256 does not match the text")
+
+    def test_a_version_without_its_sha256_line_is_refused(self):
+        path, text = self.saved()
+        lines = text.split("\n")
+        last = max(n for n, line in enumerate(lines) if line.startswith("sha256: "))
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("\n".join(lines[:last] + lines[last + 1:]))
+        self.refused(path, "no sha256 line")
+
+    def test_a_repeated_id_or_a_wrong_parent_is_refused(self):
+        path, text = self.saved()
+        self.changed(path, text, "## v2", "## v1")
+        self.refused(path, "repeated id")
+        self.changed(path, text, "parent: v1", "parent: v7")
+        self.refused(path, "parent not found")
+
+    def test_finish_does_not_send_a_changed_text(self):
+        app = self.started()
+        Finished.approve_all(self, app)
+        storage.add_version(os.path.join(app, "resume.md"), PAGE, "page form")
+        path = os.path.join(app, "resume.md")
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+        self.changed(path, text, "Counted 900 shelves", "Counted 9000 shelves")
+        code, _out, err = self.run_cli("finish", app)
+        self.assertEqual(code, 2, "finish did not stop")
+        self.assertTrue("sha256 does not match" in err, "the message does not say why")
+        self.assertFalse(os.path.exists(os.path.join(app, "final")), "finish made files")
 
 
 class WriteOnce(StorageCase):
@@ -643,6 +731,85 @@ class Upgrade(StorageCase):
         self.assertEqual(code, 2, "start did not stop")
         self.assertTrue("upgrade" in err, "the message does not name upgrade")
         self.assertTrue(os.listdir(folder) == ["claims-list.txt"], "the folder changed")
+
+
+    def test_a_target_that_holds_something_else_stops_before_any_write(self):
+        folder = os.path.join(self.dir, "old")
+        self.write("old/claims-list.txt", "approved\tRan counts.\n")
+        self.write("old/approvals.tsv", "")
+        self.write("old/record/approvals.csv", "kept by hand\n")
+        code, _out, err = self.run_cli("upgrade", "--folder", folder, "--yes")
+        self.assertEqual(code, 2, "upgrade did not stop")
+        self.assertTrue("nothing was changed" in err, "the message does not say so")
+        self.assertTrue(sorted(os.listdir(os.path.join(folder, "record"))) == ["approvals.csv"],
+                        "upgrade wrote a file before it stopped")
+        self.assertFalse(os.path.exists(os.path.join(folder, "layout.txt")), "it changed")
+
+    def test_a_retry_keeps_what_an_earlier_attempt_wrote(self):
+        folder = os.path.join(self.dir, "old")
+        self.write("old/claims-list.txt", "approved\tRan counts.\n")
+        converted = tables.data(list(claims.LIST_COLUMNS),
+                                application._legacy_claims_rows(
+                                    os.path.join(folder, "claims-list.txt")))
+        os.makedirs(os.path.join(folder, "record"))
+        with open(os.path.join(folder, "record", "claims.csv"), "wb") as handle:
+            handle.write(converted)
+        code, _out, _err = self.run_cli("upgrade", "--folder", folder, "--yes")
+        self.assertEqual(code, 0, "the retry did not finish")
+        self.assertTrue(storage.layout_version(folder) == 1, "the folder has no layout")
+
+
+class PostingHeader(StorageCase):
+    def test_the_company_given_is_kept_over_a_posting_that_names_another(self):
+        posting = self.write("p.txt", "Company: Other Grocers\nRole: Buyer\n\n" + POSTING)
+        code, _out, err = self.run_cli("start", "--resume", self.write("cv.txt", RESUME),
+                                       "--posting", posting, "--company", "Acme Grocers",
+                                       "--role", "Stock Lead",
+                                       "--folder", os.path.join(self.dir, "record"))
+        self.assertEqual(code, 0, "start did not finish")
+        apps = os.path.join(self.dir, "record", "applications")
+        app = os.path.join(apps, os.listdir(apps)[0])
+        self.assertTrue(application.meta(app).get("company") == "Acme Grocers",
+                        "the posting's own Company line was read as the header")
+        code, out, _err = self.run_cli("status", app)
+        self.assertEqual(code, 0, "status did not finish")
+        self.assertTrue(out.startswith("Stock Lead, Acme Grocers"), "status names another")
+
+    def test_a_line_break_in_a_header_value_is_refused(self):
+        for option, value in (("--company", "Acme\nRole: Buyer"), ("--role", "Lead\u2028x"),
+                              ("--url", "https://example.invalid/\rCompany: Other")):
+            with self.subTest(option=option):
+                code, _out, err = self.run_cli(
+                    "start", "--resume", self.write("cv.txt", RESUME),
+                    "--posting", self.write("p.txt", POSTING), "--company", "Acme",
+                    "--role", "Lead", option, value,
+                    "--folder", os.path.join(self.dir, "record"))
+                self.assertEqual(code, 2, "start did not stop")
+                self.assertTrue("line break" in err, "the message does not say why")
+                self.assertFalse(os.path.exists(os.path.join(self.dir, "record",
+                                                             "applications")),
+                                 "start made an application")
+
+
+class OnlineOnly(StorageCase):
+    def test_a_placeholder_without_the_file_is_reported_online_only(self):
+        self.write(".cv.txt.icloud", "placeholder")
+        with self.assertRaises(application.ApplicationError):
+            application.read_text(os.path.join(self.dir, "cv.txt"))
+        try:
+            application.read_text(os.path.join(self.dir, "cv.txt"))
+        except application.ApplicationError as error:
+            self.assertTrue("online only" in str(error), "it was reported missing")
+
+
+class FinishPages(StorageCase):
+    def test_a_page_limit_below_one_is_refused(self):
+        for option in ("--resume-pages", "--letter-pages"):
+            for value in ("0", "-1", "two"):
+                with self.subTest(option=option, value=value):
+                    code, _out, err = self.run_cli("finish", "anything", option, value)
+                    self.assertEqual(code, 2, "finish accepted the limit")
+                    self.assertTrue("whole number from 1" in err, "the message does not say")
 
 
 class SyncConflicts(StorageCase):

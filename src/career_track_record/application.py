@@ -62,6 +62,10 @@ _FORWARD = re.compile(r"\b(I would|I'd|I will|I'll|I plan to|I want to|I aim to|
                       r"I hope to|my first|in my first)\b", re.I)
 
 
+# Every character that ends a line for str.splitlines.
+_LINE_BREAK = re.compile("[\n\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029]")
+
+
 class ApplicationError(Exception):
     """A step that cannot go on; the message says, in plain words, what to do next."""
 
@@ -69,11 +73,13 @@ class ApplicationError(Exception):
 # ------------------------------------------------------------------ reading what the person gives
 
 def _check_input(path):
-    if not os.path.isfile(path):
-        raise ApplicationError("cannot find %s; check the name and the folder" % path)
+    # A file kept online only may have no regular file on this computer at all, only a
+    # placeholder, so this is asked before whether the file is there.
     if storage.online_only(path):
         raise ApplicationError("%s is kept online only by your cloud folder; download it to "
                                "this computer first" % path)
+    if not os.path.isfile(path):
+        raise ApplicationError("cannot find %s; check the name and the folder" % path)
 
 
 def _word_text(path, source):
@@ -335,6 +341,11 @@ def _keep_source(folder, name, data):
 def _add_source_row(folder, relative, maker, kind,
                     note="date not given; added by track-record start"):
     path = os.path.join(folder, "record", "sources.csv")
+    with storage.locked(os.path.dirname(path)):
+        return _add_source_row_locked(path, relative, maker, kind, note)
+
+
+def _add_source_row_locked(path, relative, maker, kind, note):
     header, rows = tables.read(path)
     at = dict((column, index) for index, column in enumerate(header))
     for row in rows:
@@ -351,8 +362,12 @@ def _add_source_row(folder, relative, maker, kind,
 # ------------------------------------------------------------------ the posting
 
 def _posting_meta(text):
+    """The header ``start`` wrote above the posting: its lines up to the ``---`` line. The
+    posting's own text after that line is never read as the header."""
     meta = {}
     for line in text.split("\n")[:12]:
+        if line.rstrip("\r") == "---":
+            break
         match = re.match(r"(Company|Role|Saved|Source file|URL|Address): (.*)\Z", line)
         if match:
             meta[match.group(1).lower()] = match.group(2).strip()
@@ -450,6 +465,11 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
     guessed_role, guessed_company = guess_role_and_company(posting_text)
     role = role or guessed_role
     company = company or guessed_company
+    for label, value in (("--company", company), ("--role", role), ("--url", url),
+                         ("--name", name), ("the posting's file name",
+                                            os.path.basename(str(posting)))):
+        if value and _LINE_BREAK.search(value):
+            raise ApplicationError("%s holds a line break; give it on one line" % label)
     if not company or not role:
         raise ApplicationError(
             "cannot tell the %s from the posting; run start again with %s"
@@ -1051,6 +1071,17 @@ def _legacy_claims_rows(path):
     return rows
 
 
+def _holds_exactly(path, data):
+    """True when ``path`` is a regular file, not a link, whose bytes are ``data``."""
+    if os.path.islink(path) or not os.path.isfile(path):
+        return False
+    try:
+        with open(path, "rb") as handle:
+            return handle.read() == data
+    except OSError:
+        return False
+
+
 def upgrade(folder, yes, environ):
     if folder is None:
         folder, _configured = default_folder(environ)
@@ -1103,18 +1134,31 @@ def upgrade(folder, yes, environ):
             with open(source, "rb") as handle:
                 data = tables.convert(handle.read())
         made[new] = data
+    if made.get("record/claims.csv") is not None:
+        # The converted list must read back to the same entries as the original; this is
+        # checked before anything is written.
+        old_entries = claims.load_list(os.path.join(folder, "claims-list.txt"))
+        new_entries = claims._parse_list(claims.csv_list_bytes(made["record/claims.csv"]))[0]
+        if old_entries != new_entries:
+            raise ApplicationError("the converted claims list did not read back the same; "
+                                   "nothing was changed")
+    # Every file to write is checked before the first is written: one that is already there
+    # with the same bytes (an earlier attempt that stopped part way) is kept, and one that
+    # holds anything else stops the upgrade before it changes anything.
+    writes = []
+    for new, data in made.items():
+        target = os.path.join(folder, new)
+        if os.path.lexists(target):
+            if not _holds_exactly(target, data):
+                raise ApplicationError("%s is already there and holds something else; move it "
+                                       "out of the record folder, then run upgrade again; "
+                                       "nothing was changed" % target)
+            continue
+        writes.append((target, data))
     for part in ("sources", "record", "applications"):
         os.makedirs(os.path.join(folder, part), exist_ok=True)
-    for new, data in made.items():
-        storage.write_new_or_replace(os.path.join(folder, new), data, new_only=True)
-    if made.get("record/claims.csv") is not None:
-        # The converted list must read back to the same entries as the original.
-        old_entries = claims.load_list(os.path.join(folder, "claims-list.txt"))
-        new_entries = claims.load_list(os.path.join(folder, "record", "claims.csv"))
-        if old_entries != new_entries:
-            os.remove(os.path.join(folder, "record", "claims.csv"))
-            raise ApplicationError("the converted claims list did not read back the same; "
-                                   "it was removed and nothing else changed")
+    for target, data in writes:
+        storage.write_new_or_replace(target, data, new_only=True)
     for name, columns in TABLE_COLUMNS.items():
         path = os.path.join(folder, "record", name)
         if not os.path.exists(path):
