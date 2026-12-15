@@ -226,5 +226,36 @@ class ReaderTestCount(FirstRun):
         self.assertIn("2026-12-15-02", row)
 
 
+
+class VersionsFile(FirstRun):
+    """try names the exact extract command when it is given a versions file, and version
+    prints the same command for the version it added."""
+
+    def test_try_gives_the_extract_command_and_the_command_works(self):
+        app = self.started()
+        resume = os.path.join(app, "resume.md")
+        posting = os.path.join(app, "posting", "posting.txt")
+        code, out, err = self.run_cli("try", resume, posting, "--out",
+                                      os.path.join(self.dir, "run"))
+        self.assertEqual(code, 2, out + err)
+        command = "track-record drafts extract %s v1 --out %s" % (
+            resume, os.path.join(app, "resume-v1.md"))
+        self.assertIn(command, err)
+        code, out, err = self.run_cli(*command.split()[1:])
+        self.assertEqual(code, 0, out + err)
+        code, out, err = self.run_cli("try", os.path.join(app, "resume-v1.md"), posting,
+                                      "--out", os.path.join(self.dir, "run"))
+        self.assertEqual(code, 0, out + err)
+
+    def test_version_prints_the_extract_command(self):
+        app = self.started()
+        code, out, err = self.run_cli("version", app, "letter", "--from",
+                                      self.write("letter.md", LETTER), "--change", "first")
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("write it out first: track-record drafts extract %s v1 --out %s"
+                      % (os.path.join(app, "letter.md"), os.path.join(app, "letter-v1.md")),
+                      out)
+
+
 if __name__ == "__main__":
     unittest.main()

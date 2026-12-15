@@ -7,7 +7,7 @@ import shlex
 import sys
 import unicodedata
 
-from career_track_record import ab, barred, build, panel, posting_file, write_guard
+from career_track_record import ab, barred, build, panel, posting_file, storage, write_guard
 from career_track_record import reader_harness as harness
 
 
@@ -100,7 +100,13 @@ def redact(text, names, contacts=()):
 
 def _text(path):
     with path.open(encoding="utf-8-sig") as handle:
-        return handle.read()
+        text = handle.read()
+    ident = storage.latest_in_text(text)
+    if ident is not None:
+        raise TryError(f"{path} holds every version, not one; write out the version to test "
+                       f"first, then give try the file it writes: "
+                       f"{storage.extract_command(path, ident)}")
+    return text
 
 
 def _resume(path):

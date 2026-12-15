@@ -906,7 +906,16 @@ def add_version(app_path, document, source, change, environ):
     else:
         out.append("added %s version %s" % (document, ident))
     out.extend(_check_report(record, app, document, text))
+    out.append(_extract_hint(app, document, ident))
     return "\n".join(out) + "\n"
+
+
+def _extract_hint(app, document, ident):
+    """The line that gives the exact command to write one version out as a page, which
+    claims and try read; they do not read the versions file itself."""
+    return ("To check %s %s with claims or try, write it out first: %s"
+            % (document, ident, storage.extract_command(
+                os.path.join(_command_path(app), document + ".md"), ident)))
 
 
 _PIPE = re.compile(r"\s*\|\s*")
