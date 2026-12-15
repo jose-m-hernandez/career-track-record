@@ -184,5 +184,47 @@ class PlainLetter(FirstRun):
         self.assertTrue(text.startswith("# Avery Quintal\nContact: "), text)
 
 
+
+class ReaderTestCount(FirstRun):
+    """status counts a reader test only when a real reader read the page: a run with the
+    fake reader, or a preview that read nothing, leaves the step open."""
+
+    def reader_row(self, app):
+        code, out, err = self.run_cli("status", app)
+        self.assertEqual(code, 0, out + err)
+        return [line for line in out.splitlines() if line.startswith("| reader test")][0]
+
+    def test_a_fake_reader_run_is_not_a_test(self):
+        app = self.started()
+        page = self.write("resume-v1.md", application.latest(app, "resume")[1])
+        run = os.path.join(app, "tests", "2026-12-15-01")
+        code, out, err = self.run_cli("try", page, os.path.join(app, "posting", "posting.txt"),
+                                      "--out", run, "--reader", "fake", "--live")
+        self.assertEqual(code, 0, out + err)
+        self.assertTrue(os.path.isfile(os.path.join(run, "SUMMARY.md")), out + err)
+        row = self.reader_row(app)
+        self.assertIn("| left ", row)
+        self.assertIn("2026-12-15-01: fake reader, not a test", row)
+
+    def test_a_preview_is_not_a_test(self):
+        app = self.started()
+        self.write(os.path.join(app, "tests", "2026-12-15-01", "panel", "plan.txt"),
+                   "reader:\n  reader-1 | claude | not-blind\n")
+        row = self.reader_row(app)
+        self.assertIn("| left ", row)
+        self.assertIn("no reads, a preview", row)
+
+    def test_a_run_with_a_real_reader_counts(self):
+        app = self.started()
+        run = os.path.join(app, "tests", "2026-12-15-02")
+        self.write(os.path.join(run, "panel", "plan.txt"), "reader:\n  reader-1 | claude\n")
+        self.write(os.path.join(run, "SUMMARY.md"), "# Résumé reader test\n")
+        self.write(os.path.join(app, "tests", "2026-12-15-01", "panel", "plan.txt"),
+                   "fake-reader:\n  strong | score 9\n")
+        row = self.reader_row(app)
+        self.assertIn("| done ", row)
+        self.assertIn("2026-12-15-02", row)
+
+
 if __name__ == "__main__":
     unittest.main()

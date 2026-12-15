@@ -36,6 +36,7 @@ The project receives nothing. track-record sends nothing anywhere: no command op
 - `posting/posting.txt` holds the posting's text alone, with a `posting.txt.meta.json` sidecar in the format of the keywords guide (`source_url` is the `--url` given when it starts with `https://`, else `pasted`), so `keywords report --postings APPLICATION/posting` needs no hand-made file. Both are written once.
 - `resume.md` and `letter.md` follow the drafts spec ([drafts.md](drafts.md)): sections `## v1`, `## v2` and so on, each with `parent:`, `date:`, `change:`, `sha256:` and `text:`, only ever added at the end.
 - `final/` holds the files the person was given to send. They are never written again.
+- `status` marks the reader test done only for a run folder under `tests/` that holds reads (try's `SUMMARY.md`, or a panel or A/B `result-` file) and whose plans name no fake reader (a `fake` reader or a `fake-reader:` rule). A fake reader's replies are invented, so its run is named and the step stays open.
 
 ## 3. Versions and the files to send
 

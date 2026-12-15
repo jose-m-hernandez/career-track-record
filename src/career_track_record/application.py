@@ -824,9 +824,7 @@ def status(app_path, environ):
                        if not ok]
             rows.append(("letter structure", "done" if not missing else "left",
                          "all four parts" if not missing else "missing: " + ", ".join(missing)))
-    tests = os.path.join(app, "tests")
-    runs = sorted(os.listdir(tests)) if os.path.isdir(tests) else []
-    rows.append(("reader test", "done" if runs else "left", runs[-1] if runs else "none yet"))
+    rows.append(_reader_test_row(os.path.join(app, "tests")))
     final = os.path.join(app, "final")
     made = sorted(name for name in os.listdir(final) if name.endswith(".pdf")) if \
         os.path.isdir(final) else []
@@ -843,6 +841,49 @@ def status(app_path, environ):
         out.append("")
         out.extend(warnings)
     return "\n".join(out) + "\n"
+
+
+def _fake_run(run):
+    """Whether a run folder under tests/ used the fake reader: a plan in it names the reader
+    "fake" or holds a fake-reader: rule. Synthetic replies test the workflow, not the page."""
+    for part in sorted(os.listdir(run)):
+        plan = os.path.join(run, part, "plan.txt")
+        if not os.path.isfile(plan):
+            continue
+        with open(plan, encoding="utf-8", errors="replace") as handle:
+            for line in handle:
+                if line.startswith("fake-reader:") or re.fullmatch(
+                        r"\s*reader-[0-9]+ \| fake(?: \|.*)?\s*", line):
+                    return True
+    return False
+
+
+def _read_run(run):
+    """Whether a run folder holds reads: the summary try writes after a live run, or a
+    result file of a panel or A/B run. A preview that started no reader holds neither."""
+    return os.path.isfile(os.path.join(run, "SUMMARY.md")) or any(
+        name.startswith("result-") for part in os.listdir(run)
+        if os.path.isdir(os.path.join(run, part))
+        for name in os.listdir(os.path.join(run, part)))
+
+
+def _reader_test_row(tests):
+    """The status row for the reader test. A run with the fake reader is not a test, and
+    neither is a preview that read nothing: each is named, and the step stays left until a
+    run with a real reader has read the page."""
+    runs = sorted(name for name in os.listdir(tests)
+                  if os.path.isdir(os.path.join(tests, name))) if os.path.isdir(tests) else []
+    fake = [name for name in runs if _fake_run(os.path.join(tests, name))]
+    unread = [name for name in runs if name not in fake
+              and not _read_run(os.path.join(tests, name))]
+    real = [name for name in runs if name not in fake and name not in unread]
+    if real:
+        return ("reader test", "done", real[-1])
+    if fake:
+        return ("reader test", "left", "none yet (%s: fake reader, not a test)" % fake[-1])
+    if unread:
+        return ("reader test", "left", "none yet (%s: no reads, a preview)" % unread[-1])
+    return ("reader test", "left", "none yet")
 
 
 # ------------------------------------------------------------------ version

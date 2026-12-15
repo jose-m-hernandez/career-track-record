@@ -37,7 +37,7 @@ The claim check reads every line except a sign-off, the name signed under it and
     ./track-record status
     ./track-record status 2026-12-14-quillmark-foods-inventory-analyst
 
-The second prints a checklist: posting saved, research, requirement map, verdict, lines approved for each document, letter structure, reader test, files to send.
+The second prints a checklist: posting saved, research, requirement map, verdict, lines approved for each document, letter structure, reader test, files to send. The reader test is done only when a run folder under the application's `tests/` holds reads by a real reader: a run with `--reader fake` is not a test, and neither is a preview that read nothing, so `status` names such a run and leaves the step open.
 
 ## 4. Finish
 
