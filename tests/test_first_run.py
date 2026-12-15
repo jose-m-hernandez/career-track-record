@@ -261,6 +261,8 @@ class JobLines(FirstRun):
     """Job lines and skills lines need a yes like any other line, and start offers every line
     kept word for word from the résumé for approval in one step that lists each line."""
 
+    # Known limit: a line is offered whole, so a line holding two claims is offered as one.
+
     RESUME = RESUME + "\nSKILLS\nShelf counts, cycle counts, reorder reports\nExcel, SQL\n"
 
     def proposals(self, app):
