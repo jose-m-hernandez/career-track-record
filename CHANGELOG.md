@@ -6,6 +6,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-14
+
 ### Fixed
 
 - The claim check of `version`, `status`, `take-back` and `finish` no longer passes a name, contact line or section heading that holds a figure or a first-person sentence: `## I have generated $2 million` and `Contact: github: I have generated 2 million dollars` used to export with "every line is approved". Such a line now needs approval like any other. An ordinary name, heading or contact line (email, web address, phone number, postal code, street address, a year or a year range such as `## Acme, 2019-2023`) still does not.
