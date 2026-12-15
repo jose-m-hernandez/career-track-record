@@ -25,6 +25,10 @@ open an issue to report a bug or suggest a change, except for a security problem
 - Every date a change writes is the UTC day it is written (`date -u +%F`): a provenance row, a CHANGELOG release heading, a decision record's `Date:` or `Updated` line, and a spec's `Date:` line.
 - A test module's `if __name__ == "__main__":` guard is its last statement.
 
+## Running the tests
+
+CI runs the whole suite in one process (`python3 -m unittest discover -s tests -t . -v`), which takes many minutes. To get the same tests faster on your own machine, run `python3 ci/run_shards.py --shards 4`: it runs each test module in its own process, four at a time, largest first, and prints one merged `Ran <n> tests` count with `OK` or `FAILED (failures=<a>, errors=<b>)`; name modules (`test_cli test_tone`) to run only those. It exits 0 when everything passes, 1 on any failure or error, 2 on bad usage. Run the discover command before you ask for a review if you need the exact CI result.
+
 ## For the maintainer
 
 - Before merging a pull request from a fork, fetch its head commit, run the maintainer barred-strings scan (`ci/barred_strings.py`) locally with the private list, and merge only if the scan is clean. CI does not run the scan and never holds the private list, because a branch's own script could print it.

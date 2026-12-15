@@ -1,0 +1,58 @@
+# How much of this repository's history carries my commit identity?
+
+Use `track-record authorship` on one or more local Git repositories. To find
+the addresses recorded at HEAD, run `track-record authorship --list-identities example-app`.
+Only this listing prints addresses. Keep it private.
+
+For example, to count the work recorded under one invented address, run
+
+```sh
+track-record authorship --email dana@example.com example-app
+```
+
+Repeat `--email` for each address you used. The command matches whole author
+addresses, ignoring case. It never guesses from a name or your Git settings.
+All three views use the original addresses and ignore `.mailmap`. Each repository
+gets a separate result, numbered in argument order. Only commits reachable
+from HEAD count. Uncommitted edits stay out.
+
+## Read the three views
+
+- **Commits** counts all commits and shows your share of non-merge commits.
+  For example, of 130 commits, 118 might be non-merges and 72 of those yours
+  (61%). The separate count including merges can be higher. Rank, first and
+  last author dates and yearly counts use non-merges. Your addresses count as
+  one identity. Another person's two addresses count as two. Ties share a rank.
+- **Lines** counts additions and deletions in non-merge commits, reports the
+  difference and gives your share of all additions. A replacement counts as
+  a deletion and an addition. Moving a file counts as deleting and adding it.
+- **Surviving** counts the lines Git still attributes to you at HEAD, with a
+  repository total and your counts for code, docs and data. Git blame ignores
+  whitespace. It credits moves it detects as new lines to the mover. It does
+  not follow file renames or search for copied blocks.
+
+Both line views leave out lockfiles, vendored and built folders, snapshots,
+minified files, images, archives, other binaries and bulk data files. The
+command uses common names and extensions such as `vendor/`, `dist/`, `.min.js`
+and `.csv`, plus Git's binary check. Unusual names can fool it. For surviving
+lines it counts regular files, treating documentation formats and files in
+`docs/` as docs, structured files such as JSON and YAML and remaining files
+in `data/` as data, and the rest as code.
+
+## Limits
+
+An author address cannot tell you who typed the work. AI-assisted and pasted
+work carries the author's address. Lines measure neither effort nor value.
+Squash merges and co-author trailers can hide or move credit. Rewritten or
+imported history shows the rewrite or import, not the original work.
+
+## Exit codes
+
+- **0** means a result or identity listing.
+- **2** means bad usage, a failed read or **DEAD**. DEAD identifies each
+  address by its position when it matches no commit in that repository.
+  Check `--list-identities` before interpreting any counts. It prints every author
+  address in the history, other people's too, and the output stays in your terminal
+  and any transcript. Shallow and
+  partial clones are refused because missing history can change the result.
+  The command reads local objects only and never downloads missing history.

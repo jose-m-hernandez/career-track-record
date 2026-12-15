@@ -8,7 +8,7 @@ Your career record: yours to own, and to present as well as you can. It lives in
 
 ![Your AI drafts, you approve sentence by sentence, and you send, because the tool never sends for you.](docs/you-decide-visual.svg)
 
-Fifteen checks for the career copy you send, three tools for gathering evidence, a change page for a draft, a PDF builder, and a setup command. Open the repository in your own AI agent and ask in plain words. To try one now, go to [First run](#first-run). Use [`track-record try`](docs/guides/try.md) to prepare a redacted reader test for a saved posting.
+Sixteen checks for the career copy you send, six tools for gathering evidence, a change page for a draft, a PDF builder, and a setup command. Open the repository in your own AI agent and ask in plain words. To try one now, go to [First run](#first-run). Use [`track-record try`](docs/guides/try.md) to prepare a redacted reader test for a saved posting.
 
 To go from your old résumés and a job posting to a checked draft, paste this sentence into your AI app with the repository open:
 
@@ -64,7 +64,10 @@ track-record sends nothing anywhere and the project receives nothing. Your AI ap
 | `track-record ready` | Does each pre-send check on my sheet have a recorded result or a stated skip? | [ready](docs/guides/ready.md) |
 | `track-record gather inventory` | What is in these folders, which files are identical copies, and which were not opened? | [gather](docs/guides/gather.md) |
 | `track-record gather mine` | Which of those files hold my name or address? | [gather mine](docs/guides/gather.md#gather-mine) |
+| `track-record gather authors` | Who do the headers say created these files, and when? | [gather authors](docs/guides/gather-authors.md) |
+| `track-record gather fleet` | How many distinct repositories declare a package with this prefix in one snapshot? | [gather fleet](docs/guides/gather-fleet.md) |
 | `track-record gather evidence` | Do my tables of jobs, sources and facts point at each other, and is each fact confirmed and graded? | [gather evidence](docs/guides/gather.md#gather-evidence) |
+| `track-record authorship` | How much of a local Git repository's history carries my author address? | [authorship](docs/guides/authorship.md) |
 | `track-record page-budget` | Is my PDF within the pages and bullet lengths I set? | [page-budget](docs/guides/page-budget.md) |
 | `track-record change-page` | Which sentences in this draft have I not approved, which searched terms from my saved postings does it not say, and what were some of the choices made for me? | [change-page](docs/guides/change-page.md) |
 | `track-record build` | Can I build and check a PDF from one Markdown file? | [build](docs/guides/build.md) |

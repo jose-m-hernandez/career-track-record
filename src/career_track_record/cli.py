@@ -6,9 +6,10 @@ from pathlib import Path
 import re
 import sys
 
-from career_track_record import (ab, absence, application, approve, barred, build,
+from career_track_record import (ab, absence, application, approve, authorship, barred, build,
                                  change_page, claims, config, drafts, drafts_journey,
-                                 gather_evidence, gather_inventory, gather_mine, keywords, page_budget, packet,
+                                 gather_authors, gather_evidence, gather_fleet, gather_inventory,
+                                 gather_mine, keywords, page_budget, packet,
                                  panel, parse, reader_harness, ready, posting_file, record_check,
                                  setup_cmd, storage, tables, tone, try_cmd, write_guard,
                                  wrapped_compounds)
@@ -137,6 +138,8 @@ def _build_parser():
                    add_help=False)
     # Listed for --help only: main() hands "gather" to its own parser (_parse_gather).
     top.add_parser("gather", help="count and list the files in folders you name",
+                   add_help=False)
+    top.add_parser("authorship", help="count commits and lines by Git author address",
                    add_help=False)
     # Listed for --help only: main() hands "page-budget" to its own parser
     # (_parse_page_budget).
@@ -486,6 +489,10 @@ _GATHER_HELP = """\
 usage: track-record gather inventory DECLARATION
        track-record gather mine DECLARATION
        track-record gather evidence DECLARATION
+       track-record gather authors DIR [--ext LIST] [--head N]
+                                       [--group SUBSTR ...] [--list SUBSTR]
+       track-record gather fleet SNAPSHOT --prefix PREFIX [--exclude-repo NAME ...]
+                                 [--snapshot-date YYYY-MM-DD] [--list]
 
 Find out what is in the folders the declaration names, and check your evidence tables.
 
@@ -497,12 +504,22 @@ Find out what is in the folders the declaration names, and check your evidence t
               point at each other, and that each fact is confirmed and graded; it
               writes nothing and reads no source
 
-Files whose names suggest a credential are never opened.
+  authors     tally who created files according to @author headers, with
+              dates from @created. Repeat --group to combine matching names.
+              Use --list for paths, --ext for extensions and --head for characters.
+
+  fleet       count distinct repos declaring a package with a plain string prefix
+              in JSON or JSON.gz (shape A reads only node, shape B reads a repo map)
+              Repeat --exclude-repo to omit repos. --list shows the sorted names.
+
+Inventory and mine never open files whose names suggest a credential.
+Authors reads every matching regular file. It exits 0 with at least one header,
+even if some files could not be read, and 2 with none.
 
   -h, --help  show this summary and exit
 
-exit: 0 complete, 1 complete but a file was not read or a table has a finding,
-      2 DEAD or cannot run
+exit: 0 complete, 1 a file was not read, a table has a finding, or no declaring
+      repo remains, 2 DEAD or cannot run
 """
 
 
@@ -955,6 +972,70 @@ def _main_wrapped(args):
 
 _PAGE_BUDGET_LIMITS = ("--max-pages", "--max-bullet-lines", "--warn-bullet-lines")
 _PAGE_BUDGET_VALUE_OPTIONS = ("--control", "--mark") + _PAGE_BUDGET_LIMITS
+
+
+_AUTHORSHIP_HELP = """\
+usage: track-record authorship --email ADDRESS [--email ADDRESS]... REPO...
+       track-record authorship --list-identities REPO...
+
+Count commits, lines changed and surviving lines at HEAD in local Git repositories.
+
+  --email ADDRESS    match a whole author address, ignoring case (repeatable)
+  --list-identities  list the raw author addresses instead of counting; this prints
+                     every address in the history, other people's too, and the
+                     output stays in your terminal and any transcript
+  -h, --help         show this summary and exit
+
+exit: 0 result, 2 DEAD or cannot run
+"""
+
+
+def _parse_authorship(args):
+    if _asks_for_help(args):
+        return {"help": True}
+    repos = []
+    emails = []
+    listing = False
+    args = iter(args)
+    for arg in args:
+        if arg == "--":
+            repos.extend(args)
+            break
+        if arg == "--list-identities":
+            if listing:
+                raise _OptionError("--list-identities given twice")
+            listing = True
+        elif arg == "--email" or arg.startswith("--email="):
+            value = next(args, "") if arg == "--email" else arg.partition("=")[2]
+            if value.startswith("-") or not re.fullmatch(r"[^@\s<>]+@[^@\s<>]+", value):
+                raise _OptionError("--email needs a whole address")
+            emails.append(value.casefold())
+        elif arg.startswith("-"):
+            raise _OptionError("unknown authorship option")
+        else:
+            repos.append(arg)
+    if not repos or not all(repos):
+        raise _OptionError("authorship needs a local repository")
+    if listing == bool(emails):
+        raise _OptionError("give --email or --list-identities, but not both")
+    return dict(repos=repos, emails=emails, listing=listing)
+
+
+def _main_authorship(args):
+    try:
+        opts = _parse_authorship(args)
+    except _OptionError as exc:
+        _err("cannot run: %s\n" % exc)
+        return 2
+    if opts.get("help"):
+        _out(_AUTHORSHIP_HELP)
+        return 0
+    result = authorship.run(**opts)
+    if not result.ran:
+        _err(result.error + "\n")
+    else:
+        _out(result.text)
+    return result.exit_code
 
 
 def _parse_page_budget(args):
@@ -1641,17 +1722,100 @@ def _main_application(command, args, environ):
     return code
 
 
+def _parse_authors(args):
+    options = {"--ext": "ext", "--head": "head", "--list": "listing", "--group": "groups"}
+    found = {"groups": []}
+    folders = []
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        i += 1
+        if arg == "--":
+            folders.extend(args[i:])
+            break
+        if not arg.startswith("-") or arg == "-":
+            folders.append(arg)
+            continue
+        name, equals, value = arg.partition("=")
+        if name not in options:
+            raise _OptionError("unknown option %s" % barred.printed_path(name))
+        if not equals:
+            if i >= len(args) or args[i].startswith("--"):
+                raise _OptionError("%s needs a value" % name)
+            value = args[i]
+            i += 1
+        key = options[name]
+        if name == "--group":
+            found[key].append(value)
+        elif key in found:
+            raise _OptionError("%s given twice" % name)
+        else:
+            found[key] = value
+    if len(folders) != 1:
+        raise _OptionError("gather authors needs one DIR")
+    return {"subcommand": "authors", "folder": folders[0], **found}
+
+
+def _parse_fleet(args):
+    given = {}
+    excluded = []
+    files = []
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        i += 1
+        if arg == "--":
+            files.extend(args[i:])
+            break
+        if not arg.startswith("-") or arg == "-":
+            files.append(arg)
+            continue
+        name, equals, value = arg.partition("=")
+        if name in given:
+            raise _OptionError("%s given more than once" % name)
+        if name == "--list":
+            if equals:
+                raise _OptionError("--list takes no value")
+            given[name] = True
+            continue
+        if name not in ("--prefix", "--exclude-repo", "--snapshot-date"):
+            raise _OptionError("unknown option %s" % barred.printed_path(name))
+        if not equals:
+            if i >= len(args) or args[i].startswith("--"):
+                raise _OptionError("%s needs a value" % name)
+            value = args[i]
+            i += 1
+        if not value:
+            raise _OptionError("%s needs a value" % name)
+        if name == "--exclude-repo":
+            excluded.append(value)
+        else:
+            given[name] = value
+    if len(files) != 1:
+        raise _OptionError("gather fleet needs one SNAPSHOT file")
+    if "--prefix" not in given:
+        raise _OptionError("gather fleet needs --prefix")
+    return {"subcommand": "fleet", "declaration": files[0],
+            "options": {"prefix": given["--prefix"], "excluded": excluded,
+                        "snapshot_date": given.get("--snapshot-date"),
+                        "show_list": given.get("--list", False)}}
+
+
 def _parse_gather(args):
     """Parse the command line of ``gather``. Raises _OptionError on any problem."""
     if _asks_for_help(args):
         return {"help": True}
     if not args:
-        raise _OptionError("gather needs a subcommand: inventory, mine or evidence")
+        raise _OptionError("gather needs a subcommand: inventory, mine, evidence, authors or fleet")
     if args[0] not in _GATHER_SUBCOMMANDS:
         if args[0].startswith("-") and args[0] != "-":
             raise _OptionError("unknown option %s"
                                % barred.printed_path(args[0].partition("=")[0]))
         raise _OptionError("unknown gather subcommand %s" % barred.printed_path(args[0]))
+    if args[0] == "authors":
+        return _parse_authors(args[1:])
+    if args[0] == "fleet":
+        return _parse_fleet(args[1:])
     declarations = []
     i = 1
     while i < len(args):
@@ -1672,7 +1836,8 @@ def _parse_gather(args):
 
 
 _GATHER_SUBCOMMANDS = {"inventory": gather_inventory, "mine": gather_mine,
-                       "evidence": gather_evidence}
+                       "evidence": gather_evidence, "authors": gather_authors,
+                       "fleet": gather_fleet}
 
 
 def _main_gather(args, environ):
@@ -1684,10 +1849,15 @@ def _main_gather(args, environ):
     if opts.get("help"):
         _out(_GATHER_HELP)
         return 0
+    command = opts.pop("subcommand")
     try:
-        result = _GATHER_SUBCOMMANDS[opts["subcommand"]].run(opts["declaration"], environ)
+        module = _GATHER_SUBCOMMANDS[command]
+        if command == "authors":
+            result = module.run(**opts)
+        else:
+            result = module.run(opts["declaration"], environ, **opts.get("options", {}))
     except KeyboardInterrupt:
-        _err("cannot run: gather %s: interrupted\n" % opts["subcommand"])
+        _err("cannot run: gather %s: interrupted\n" % command)
         return 2
     if not result.ran:
         _err(result.error + "\n")
@@ -2042,6 +2212,8 @@ def _main(argv, environ):
         return _main_wrapped(argv[1:])
     if argv and argv[0] == "parse":
         return _main_parse(argv[1:])
+    if argv and argv[0] == "authorship":
+        return _main_authorship(argv[1:])
     if argv and argv[0] == "page-budget":
         return _main_page_budget(argv[1:])
     if argv and argv[0] == "change-page":

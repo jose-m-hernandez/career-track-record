@@ -193,6 +193,43 @@ No command does this step. Copy, or have your AI app copy, only the files you co
 
 Then name each copy in the sources table of [`gather evidence`](#gather-evidence).
 
+## Reading what you found
+
+No command does these steps. They are what you or your AI app judge between `gather mine` and the evidence tables. Each is a way of working to test.
+
+### Reopen the source in the run that files the fact
+
+A search report, from a tool or an agent, is a list of leads. Before a lead becomes a row in the facts table, reopen its source in the same run: the page or document line it cites, or the object in version control. Grade only on a source read then. Reopening catches example output reported as a real count, two counts that conflict, and a file credited to the wrong author. Say in the row that the source was reopened in the run that filed it.
+
+### Facts no file can hold
+
+Some things leave no document: a title agreed in conversation before the hire, the reason behind a choice, an informal change of role that nobody reissued, who was in the room, why something was done. A search that returns nothing for these says nothing, so do not write "unsupported". Write an open question: the claim, which of those five kinds it is, and who can answer ("ask the owner"). It is never a "not found" row.
+
+Two guards:
+
+- **A finding that proposes dropping a claim makes nobody examine its detail.** Check the detail anyway. A one-letter slip can sit inside a paragraph that argues the whole claim has no source.
+- **A file already filed can still be un-interrogated.** Reopen it before relying on the label it was filed under.
+
+Invented example. A records clerk says they were promised the title "records lead" at a talk before they were hired. No file holds it. The output is a question: "title promised in conversation; kind: agreed before the hire; ask the owner of the hiring decision", not a row that says the title is unsupported.
+
+### Meeting notes and transcripts
+
+A meeting's notes or a transcript is a source. Speech recognition garbles words and speaker labels, so read the passage line by line, confirm the speaker cue (who said it, not only a label that may have been guessed), and read the whole passage around a quote. Never grade a transcript highly on a quote cut short. Record the quote, the cue you confirmed and the lines around it.
+
+### Work samples
+
+Screenshots of a tool you built, diagrams, mockups, creative work and source files are a step of their own, not left to the end. Make a table beside the inventory, one row per sample:
+
+| Column | What it holds |
+| --- | --- |
+| file | the sample, as listed by `inventory` |
+| era | when it was made |
+| owner | whether it is the person's own work |
+| blemish | an evaluation watermark, placeholder data, a hand annotation |
+| safe to show | the person's own yes: see "[True is not the same as citable](grades.md#true-is-not-the-same-as-citable)" |
+
+Where there is a choice, prefer a sample that shows the person's own tool with real data, and only where the person says it is safe to show. `gather mine` cannot read text inside an image, so the person says what a sample shows.
+
 ## `gather evidence`
 
 `gather evidence` checks three tables you keep: one of your jobs, one of the sources your facts cite, and one of the facts themselves. It tells you where they break. It reads none of the sources, writes nothing, and does not say that a fact is true. You or your AI app write the tables; this command checks them.

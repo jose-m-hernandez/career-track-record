@@ -31,6 +31,21 @@ Invented example. A posting for a records clerk asks for three things.
 
 For the third row, suppose you say, "I filed permits under the office's schedule. I haven't worked with that law." The app saves your account and looks for support in the records you allow. If those show only filing under an office schedule, the requirement stays open. The app might recommend applying because the filing and counter work match, while making clear that the law remains an unmet requirement. You decide whether to apply.
 
+## Read the posting once more, line by line (a mirror)
+
+**To test.** The requirement map starts from the requirements you list. A second read starts from the posting's own lines and asks which of your stories answers each one. Your app does it with the map beside it, with no page limit in mind:
+
+1. Read the posting one line at a time, each line alone. For each, name the one story from your record that best answers it, and say why that one.
+2. Count how many posting lines each story answers. A story that answers four lines carries weight. A story that answers none is a candidate to cut when the page is too long.
+3. Read the posting once more as a whole and list where you and the posting disagree. List the ceilings too: a limit no wording fixes, such as a posting that asks for ten years when you have six.
+4. Save the result as `mirror.md` in the application folder: per line, the story, the reason and the count, then the list of disagreements.
+
+Cut from a draft only what mirrors nothing in the posting. Check any story you keep against the map and your claims list, and add no new fact.
+
+This read is your app's judgement, and no reader has tested it. A story that looks expendable here can turn out to matter once readers weigh in, so treat the count as a prompt for questions, not as a ruling.
+
+Invented example, a records-clerk posting of three lines. "Experience with a filing system" is answered by the permit archive story. "Customer-facing work" is answered by the records counter story, and so is "handles a steady volume", so the counter story answers two lines. "Familiarity with a records-retention law" has no story, and the disagreement list says so.
+
 ## One strong story for each
 
 Where several claims answer one requirement, choose the one strongest and use it. Don't stack three bullets about the same thing, because the stack makes the page longer and the point weaker. Strongest means the one whose facts a stranger could check most easily ([grades](grades.md)) and whose result is clearest.

@@ -28,6 +28,14 @@ If you grade a draft against a list of criteria (a clear opening, a figure on ea
 
 Invented example. Criterion 2 is "each role names a result". The reader answers "pass" and gives no line. That is a fail. Another reader answers "pass: 'Cut intake time from nine days to four'" and the line is on the page. That is a pass. No command applies this rule; you read the replies and mark them. [Testing a review](testing-a-review.md) uses the same rule to grade a reviewer.
 
+## Before you use a rubric
+
+**To test.** A rubric of your own is a reader too, and it needs the check the panel gives a lens. If the absolute scores stall at one number, first put an invented high anchor through the same prompt, written by you and never taken from your own text. If the anchor tops out where your text sits, the target is that anchor's score, and the next read is a rubric.
+
+Before a rubric's scores count, read two invented anchors through it: a plainly strong one and a plainly weak one. Starting values to try, on a scale where the five criteria are scored 0 to 2 and summed to 10: the strong anchor scores 9 or 10, and the weak anchor scores 3 or less. On a miss, fix the rubric and report no calibrated score. The numbers are yours to set, and no evidence makes these right for anyone.
+
+Two limits. A rubric cannot rank two strong texts that both sit near the top, so use a paired read there ([ab](ab.md)). And a rubric score is one reader family's view: confirm it on a second family before you quote it. Say who wrote the anchors, and whether whoever wrote the rubric also edited the text toward it; the panel records both ([panel](panel.md), "Plan keys added in revision 4"). No command runs this check on a rubric you keep outside a panel plan.
+
 ## When scores bunch, count the line
 
 When the scores sit close together near the top, they can't separate drafts, but the replies can. Ask each reader which line is weakest, or which would be cut first, and count how many reads name the same line, across readers and across passes. Three of three readers naming the bullet about "team lunches" is a signal that a score of 8 doesn't carry. Reads that scatter across the page are a different result: no line is the problem. The count of lines by read is positional, which scores are not. No command makes this count; it is a tally you keep.
@@ -43,4 +51,5 @@ When the scores sit close together near the top, they can't separate drafts, but
 | Median of three reads and the score gap | No |
 | Best and worst draft through your own scores | No, outside the panel's anchors |
 | Rubric gates with a cited line | No |
+| Strong and weak anchors read through a rubric you keep outside a panel plan | No |
 | Counting the line named weakest | No |
