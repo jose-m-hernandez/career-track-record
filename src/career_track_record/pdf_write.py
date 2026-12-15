@@ -104,17 +104,32 @@ def wrap(text, style, size, first_width, rest_width, number):
         if current:
             lines.append(current)
             limit = rest_width
-        current = b""
-        while text_width(data, style, size) > limit:
-            cut = len(data)
-            while cut > 1 and text_width(data[:cut], style, size) > limit:
-                cut -= 1
-            lines.append(data[:cut])
+        current = _break_word(data, style, size, limit, rest_width, lines)
+        if lines:
             limit = rest_width
-            data = data[cut:]
-        current = data
     lines.append(current)
     return lines
+
+
+def _break_word(data, style, size, limit, rest_width, lines):
+    """Break a word wider than ``limit`` between letters: each piece that fills a line is
+    added to ``lines``, and what is left is returned. The widths are added up in
+    one pass, in the order ``text_width`` adds them, so the pieces are the ones measuring every
+    prefix would give, without measuring the same letters again and again."""
+    table = widths()[style]
+    start = 0
+    while True:
+        total, cut = 0, None
+        for index in range(start, len(data)):
+            total += table[data[index]]
+            if total * size / 1000.0 > limit:
+                cut = max(index, start + 1)
+                break
+        if cut is None:
+            return data[start:]
+        lines.append(data[start:cut])
+        limit = rest_width
+        start = cut
 
 
 def _escape(data):

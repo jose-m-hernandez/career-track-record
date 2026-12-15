@@ -13,14 +13,16 @@ changed one file, and files that a cloud folder keeps online only, are found and
 is never picked in silence.
 """
 
+import contextlib
 import datetime
+import errno
 import hashlib
 import os
 import re
 import tempfile
 import unicodedata
 
-from career_track_record import drafts
+from career_track_record import drafts, series
 
 LAYOUT_FILE = "layout.txt"
 LAYOUT_VERSION = 1
@@ -169,6 +171,56 @@ def append_text(path, text):
     write_new_or_replace(path, before + text.encode("utf-8"))
 
 
+# The file a Windows computer locks in a folder; elsewhere the folder itself is locked.
+LOCK_FILE = ".track-record.lock"
+# Errors that say the file system keeps no locks; the write then goes ahead without one.
+_NO_LOCKS = (errno.ENOLCK, errno.EOPNOTSUPP, getattr(errno, "ENOTSUP", errno.EOPNOTSUPP))
+
+
+@contextlib.contextmanager
+def locked(folder):
+    """Hold the lock of ``folder`` while the block runs, so that two track-record commands
+    that each read a file in it, choose the next id and write the file back take turns and
+    neither loses the other's change. The lock ends with the block, or when the program ends.
+
+    Known limit: a file system that keeps no locks (some network and cloud folders) is used
+    without one, as before."""
+    folder = os.path.abspath(folder)
+    os.makedirs(folder, exist_ok=True)
+    # fcntl is imported in one place only, lazily (series spec 5a).
+    fcntl = series._fcntl()
+    if fcntl is not None:
+        handle = os.open(folder, os.O_RDONLY)
+        try:
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX)
+            except OSError as error:
+                if error.errno not in _NO_LOCKS:
+                    raise
+            yield
+        finally:
+            os.close(handle)
+        return
+    # Known limit: this branch runs on Windows only and is not exercised by the tests.
+    import msvcrt
+    handle = os.open(os.path.join(folder, LOCK_FILE), os.O_RDWR | os.O_CREAT)
+    try:
+        while True:
+            try:
+                msvcrt.locking(handle, msvcrt.LK_LOCK, 1)
+                break
+            except OSError as error:
+                if error.errno != errno.EDEADLK:
+                    raise
+        try:
+            yield
+        finally:
+            os.lseek(handle, 0, os.SEEK_SET)
+            msvcrt.locking(handle, msvcrt.LK_UNLCK, 1)
+    finally:
+        os.close(handle)
+
+
 # ------------------------------------------------------------------ cloud folders
 
 def online_only(path):
@@ -263,9 +315,20 @@ def today():
 
 # ------------------------------------------------------------------ versions files
 
+# Correcting the sha256 line would pass the changed text under the id it was approved as, so
+# the message says to put the text back and save a changed text as a new version.
+_CHANGED_TEXT = ("sha256 does not match the text, so the text changed after it was saved; put "
+                 "back the text this version was saved with, then save any change as a new "
+                 "version with \"track-record version\"")
+
+
 def versions(path):
     """[(id, text, change, date)] of the versions in one versions file, oldest first. A file
-    that is missing has none. Raises StorageError when the file breaks the drafts form."""
+    that is missing has none. Raises StorageError when the file breaks the drafts form, or when
+    a version's text no longer matches its sha256 line, or an id or a parent link is wrong
+    (drafts spec rules 2, 3 and 7), so that a changed text is never used under the version id
+    it was approved as. The sha256 line is optional, as the drafts spec says: a version
+    without one is read as it stands."""
     try:
         with open(path, "rb") as handle:
             data = handle.read()
@@ -280,12 +343,17 @@ def versions(path):
     except UnicodeDecodeError:
         raise StorageError("%s is not UTF-8 text" % path)
     draft = drafts.read_draft(drafts.split_lines(text))
+    problems = [section.fault for section in draft.sections if section.fault is not None]
+    if not problems:
+        accepted = draft.accepted()
+        problems = (drafts.rule_2(accepted) + drafts.rule_3(accepted)
+                    + [(line, _CHANGED_TEXT) for line, _what in drafts.rule_7(accepted)])
+    if problems:
+        line, what = min(problems)
+        raise StorageError("%s line %d: %s; run \"track-record drafts check %s\" to see every "
+                           "problem" % (path, line, what, path))
     found = []
     for section in draft.sections:
-        if section.fault is not None:
-            raise StorageError("%s line %d: %s; run \"track-record drafts check %s\" to see "
-                               "every problem" % (path, section.fault[0], section.fault[1],
-                                                  path))
         if section.kind == "version":
             body = drafts.version_bytes(section).decode("utf-8")
             found.append((section.ident, body, section.keys["change"][1],
@@ -296,7 +364,13 @@ def versions(path):
 def add_version(path, text, change, day=None):
     """Append a new version holding ``text`` to the versions file at ``path`` and return its
     id. Nothing already in the file is changed. A text equal to the latest version adds
-    nothing and returns that version's id."""
+    nothing and returns that version's id. The folder is locked from reading the file to
+    writing it, so two commands at once each add their own version."""
+    with locked(os.path.dirname(os.path.abspath(path))):
+        return _add_version(path, text, change, day)
+
+
+def _add_version(path, text, change, day):
     found = versions(path)
     body = "\n".join(line.rstrip() for line in text.replace("\r\n", "\n").replace("\r", "\n")
                      .split("\n")).strip("\n") + "\n"
@@ -311,7 +385,7 @@ def add_version(path, text, change, day=None):
     if found and found[-1][1] == body:
         return found[-1][0]
     change = " ".join(change.split()) or "edited"
-    ident = "v%d" % (len(found) + 1)
+    ident = "v%d" % (int(found[-1][0][1:]) + 1 if found else 1)
     parent = found[-1][0] if found else "none"
     digest = hashlib.sha256(body.encode("utf-8")).hexdigest()
     entry = ("\n" if found else "") + ("## %s\nparent: %s\ndate: %s\nchange: %s\nsha256: %s\n"

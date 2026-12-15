@@ -11,6 +11,7 @@ tests make. Invisible and control characters are written with chr(), never raw.
 import hashlib
 import html
 import os
+import re
 import shutil
 import sys
 import unittest
@@ -682,6 +683,31 @@ class JourneyTest(DraftsCase):
                         self.assertIn(piece.strip(), shown)
         for outside in ("http:", "https:", "//", "@import", "url("):
             self.assertNotIn(outside, page)
+
+    def test_a_removed_line_is_struck_through(self):
+        # Known limit: this reads the page's style rules; the page was not looked at in a
+        # browser. A rule that took the line off every .u, at a higher specificity than del.u,
+        # used to win over the strike-through.
+        folder = self.why_work()
+        code, _out, _err = self.journey("letter-why.txt", "--out", "page.html")
+        self.assertEqual(code, 0)
+        style = re.search(r"<style>(.*?)</style>", base.read(folder.path("page.html")),
+                          re.S).group(1)
+
+        def on_a_removed_line(selector):
+            last = selector.split()[-1]
+            tag = re.match(r"[a-z]+", last)
+            return "u" in re.findall(r"\.([\w-]+)", last) and (tag is None
+                                                               or tag.group(0) == "del")
+
+        decorations = []
+        for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", style):
+            found = re.search(r"text-decoration:([^;}]+)", body)
+            if found:
+                decorations += [(selector.strip(), found.group(1).split()[0])
+                                for selector in selectors.split(",")
+                                if on_a_removed_line(selector)]
+        self.assertEqual(decorations, [("del.u", "line-through")])
 
     def test_journey_writes_no_page_over_a_path_or_from_a_broken_file(self):
         folder = self.why_work()

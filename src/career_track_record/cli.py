@@ -1567,9 +1567,9 @@ def _application_parser(command):
         parser.add_argument("application", help="application folder or name")
         parser.add_argument("--resume-version", help="a résumé version other than the latest")
         parser.add_argument("--letter-version", help="a letter version other than the latest")
-        parser.add_argument("--resume-pages", type=int, default=2,
+        parser.add_argument("--resume-pages", type=_page_limit, default=2,
                             help="most pages for the résumé (default 2)")
-        parser.add_argument("--letter-pages", type=int, default=1,
+        parser.add_argument("--letter-pages", type=_page_limit, default=1,
                             help="most pages for the letter (default 1)")
     elif command == "take-back":
         parser = _Parser(prog="track-record take-back", description=(
@@ -1586,6 +1586,14 @@ def _application_parser(command):
         parser.add_argument("--folder", help="your record folder, if not the usual one")
         parser.add_argument("--yes", action="store_true", help="make the change")
     return parser
+
+
+def _page_limit(value):
+    """A page limit for finish, checked as build checks --max-pages, so 0 or a negative
+    number is refused and never turns the page-budget check off."""
+    if not page_budget.valid_limit(value):
+        raise argparse.ArgumentTypeError("needs a whole number from 1 to 999999999")
+    return int(value)
 
 
 def _main_application(command, args, environ):

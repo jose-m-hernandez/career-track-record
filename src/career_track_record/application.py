@@ -23,7 +23,7 @@ import unicodedata
 from pathlib import Path
 
 from career_track_record import (build, claims, config, docx_text, pdf_read, pdf_text,
-                                 record_folder, storage, tables, write_guard)
+                                 record_folder, setup_cmd, storage, tables, write_guard)
 from career_track_record.storage import StorageError
 
 DOCUMENTS = ("resume", "letter")
@@ -55,11 +55,15 @@ _SALUTATION = re.compile(r"(?:Dear|Hello|Hi)\b(?P<to>[^,]*),|To whom it may conc
                          r"To the\b(?P<group>[^,]*) (?:team|committee|manager|panel),")
 # The words a greeting may hold besides capitalised ones.
 _GREETING_WORDS = frozenset(
-    ("there", "all", "everyone", "hiring", "team", "manager", "committee", "the", "and"))
+    ("there", "all", "everyone", "hiring", "team", "manager", "committee", "the", "and", "or"))
 _SIGN_OFF = re.compile(r"(Sincerely|Best regards|Kind regards|Regards|Thank you|Thanks|"
                        r"Best|Warm regards|Yours truly|With thanks),?\Z", re.I)
 _FORWARD = re.compile(r"\b(I would|I'd|I will|I'll|I plan to|I want to|I aim to|"
                       r"I hope to|my first|in my first)\b", re.I)
+
+
+# Every character that ends a line for str.splitlines.
+_LINE_BREAK = re.compile("[\n\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029]")
 
 
 class ApplicationError(Exception):
@@ -69,11 +73,13 @@ class ApplicationError(Exception):
 # ------------------------------------------------------------------ reading what the person gives
 
 def _check_input(path):
-    if not os.path.isfile(path):
-        raise ApplicationError("cannot find %s; check the name and the folder" % path)
+    # A file kept online only may have no regular file on this computer at all, only a
+    # placeholder, so this is asked before whether the file is there.
     if storage.online_only(path):
         raise ApplicationError("%s is kept online only by your cloud folder; download it to "
                                "this computer first" % path)
+    if not os.path.isfile(path):
+        raise ApplicationError("cannot find %s; check the name and the folder" % path)
 
 
 def _word_text(path, source):
@@ -252,6 +258,21 @@ def _readme():
     return "\n".join(lines)
 
 
+def _command_path(path):
+    """A folder as a command line should name it: relative to the current folder when it is
+    inside it, otherwise in full, never as a chain of ../ steps."""
+    full = os.path.abspath(path)
+    try:
+        # Both sides resolved, so a temporary folder reached through a link (/var is
+        # /private/var on macOS) still reads as inside the current folder.
+        relative = os.path.relpath(os.path.realpath(full), os.path.realpath(os.getcwd()))
+    except ValueError:  # another drive on Windows
+        return full
+    if relative == os.pardir or relative.startswith(os.pardir + os.sep):
+        return full
+    return relative
+
+
 def _check_inside(path, record):
     """Refuse a folder of the record that leads, through a link, to a place outside it."""
     if not write_guard.inside(os.path.realpath(path), record):
@@ -271,7 +292,13 @@ def ensure_folder(folder, environ):
     said = []
     exists = os.path.isdir(folder) and os.listdir(folder)
     version = storage.layout_version(folder) if exists else None
-    if exists and version is None:
+    # A folder that holds only the layout's own parts (a sources/ the person linked in, say,
+    # or the folders setup makes) is a new record folder, not an earlier one: there is
+    # nothing in it to upgrade.
+    own = ("sources", "record", "applications") + tuple(name for name, _ in setup_cmd.LAYOUT)
+    earlier = exists and version is None and any(
+        name not in own for name in os.listdir(folder))
+    if earlier:
         raise ApplicationError(
             "%s is a record folder from an earlier version of track-record. Nothing in it is "
             "moved without your yes: run \"track-record upgrade --folder %s\" to see what "
@@ -318,6 +345,11 @@ def _keep_source(folder, name, data):
 def _add_source_row(folder, relative, maker, kind,
                     note="date not given; added by track-record start"):
     path = os.path.join(folder, "record", "sources.csv")
+    with storage.locked(os.path.dirname(path)):
+        return _add_source_row_locked(path, relative, maker, kind, note)
+
+
+def _add_source_row_locked(path, relative, maker, kind, note):
     header, rows = tables.read(path)
     at = dict((column, index) for index, column in enumerate(header))
     for row in rows:
@@ -334,8 +366,12 @@ def _add_source_row(folder, relative, maker, kind,
 # ------------------------------------------------------------------ the posting
 
 def _posting_meta(text):
+    """The header ``start`` wrote above the posting: its lines up to the ``---`` line. The
+    posting's own text after that line is never read as the header."""
     meta = {}
     for line in text.split("\n")[:12]:
+        if line.rstrip("\r") == "---":
+            break
         match = re.match(r"(Company|Role|Saved|Source file|URL|Address): (.*)\Z", line)
         if match:
             meta[match.group(1).lower()] = match.group(2).strip()
@@ -433,6 +469,11 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
     guessed_role, guessed_company = guess_role_and_company(posting_text)
     role = role or guessed_role
     company = company or guessed_company
+    for label, value in (("--company", company), ("--role", role), ("--url", url),
+                         ("--name", name), ("the posting's file name",
+                                            os.path.basename(str(posting)))):
+        if value and _LINE_BREAK.search(value):
+            raise ApplicationError("%s holds a line break; give it on one line" % label)
     if not company or not role:
         raise ApplicationError(
             "cannot tell the %s from the posting; run start again with %s"
@@ -522,7 +563,7 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
     out.append("")
     out.append("Next: ask your AI app to walk the method with this application (skill: "
                "walk-the-method). Check where things stand any time with: track-record "
-               "status %s" % os.path.relpath(app))
+               "status %s" % _command_path(app))
     out.append(_PRIVACY)
     return "\n".join(out) + "\n"
 
@@ -598,16 +639,57 @@ def _is_greeting(text):
         for word in words)
 
 
+# A name, contact line or section heading is read by the claim check only when it holds a
+# figure or a first-person sentence. Before a contact line is read for a figure, the parts a
+# contact line is made of are taken out: addresses for mail and the web, phone numbers,
+# postal codes and a street address's number.
+_CONTACT_PARTS = re.compile(
+    r"\S+@\S+|(?:https?://|www\.)\S+"
+    r"|[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?:/\S*)?"
+    r"|\+?\(?[0-9][0-9 ().-]{6,}[0-9]"
+    r"|\b[0-9]{5}(?:-[0-9]{4})?\b|\b[A-Z][0-9][A-Z] ?[0-9][A-Z][0-9]\b"
+    r"|\b[A-Z]{1,2}[0-9][A-Z0-9]? ?[0-9][A-Z]{2}\b"
+    r"|\b(?:Apt|Apartment|Suite|Ste|Unit|Floor|Fl)\.? ?#?[A-Za-z0-9-]+"
+    r"|\b[0-9]+[A-Za-z]?(?= [A-Z][A-Za-z.]*(?: [A-Z][A-Za-z.]*)* (?:St|Street|Ave|Avenue|Rd|"
+    r"Road|Blvd|Boulevard|Ln|Lane|Dr|Drive|Way|Ct|Court|Pl|Place|Terrace|Pkwy|Parkway|"
+    r"Hwy|Highway|Sq|Square|Cir|Circle)\b)")
+_FIGURE = re.compile(
+    r"[0-9$€£¥₹%]|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
+    r"thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|"
+    r"fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|millions?|billions?|"
+    r"trillions?|dozens?|percent|per cent)\b", re.I)
+# A year, or a year range such as 2019-2023 or 2019 to 2023, dates a heading or a contact
+# line and is not a claim; a count or an amount beside it still is.
+_YEAR = re.compile(r"(?<![0-9.,$€£¥₹])\b(?:19|20)[0-9]{2}\b(?![.,]?[0-9]|\s*%)")
+_FIRST_PERSON = re.compile(r"\b(?:I|I['’](?:m|ve|d|ll)|we|we['’](?:re|ve|d|ll))(?![\w'’])",
+                           re.I)
+
+
+def holds_claim(line):
+    """Whether a name, contact line or section heading holds a figure or a first-person
+    sentence, and so needs approval like any other line. An ordinary name, heading or
+    contact line does not, and neither does a year or a year range there."""
+    text = line.text
+    if line.kind == "contact":
+        text = _CONTACT_PARTS.sub(" ", text)
+    text = _YEAR.sub(" ", text)
+    return bool(_FIGURE.search(text) or _FIRST_PERSON.search(text))
+
+
 def _claim_lines(lines, document):
-    """The lines a claim check reads: everything but the name, contact lines, section
-    headings, a sign-off, the name signed under it, and a letter's greeting, which is its
-    first body line and nowhere else."""
+    """The lines a claim check reads: everything but a sign-off, the name signed under it, a
+    letter's greeting, which is its first body line and nowhere else, and the name, contact
+    lines and section headings that hold no figure and no first-person sentence."""
     lines = list(lines)
     body = [line for line in lines if line.kind not in ("name", "contact", "section")]
     greeting = None
     if document == "letter" and body and _is_greeting(body[0].text):
         greeting = body[0]
-    for line in body:
+    for line in lines:
+        if line.kind in ("name", "contact", "section"):
+            if holds_claim(line):
+                yield line
+            continue
         if line.kind == "paragraph" and (line is greeting or _SIGN_OFF.fullmatch(line.text)
                                          or line.text == lines[0].text):
             continue
@@ -899,7 +981,7 @@ def finish(app_path, *, versions, max_pages, environ):
     if code == 0:
         out.append("Each Markdown file matches its PDF. To make an edit, copy the Markdown "
                    "file out of final/, edit the copy, then run: track-record take-back %s FILE"
-                   % os.path.relpath(app))
+                   % _command_path(app))
     else:
         out.append("Resolve the failed checks before sending.")
     out.append("Before sending: open the posting's page again and check that it is still "
@@ -997,6 +1079,17 @@ def _legacy_claims_rows(path):
     return rows
 
 
+def _holds_exactly(path, data):
+    """True when ``path`` is a regular file, not a link, whose bytes are ``data``."""
+    if os.path.islink(path) or not os.path.isfile(path):
+        return False
+    try:
+        with open(path, "rb") as handle:
+            return handle.read() == data
+    except OSError:
+        return False
+
+
 def upgrade(folder, yes, environ):
     if folder is None:
         folder, _configured = default_folder(environ)
@@ -1049,18 +1142,31 @@ def upgrade(folder, yes, environ):
             with open(source, "rb") as handle:
                 data = tables.convert(handle.read())
         made[new] = data
+    if made.get("record/claims.csv") is not None:
+        # The converted list must read back to the same entries as the original; this is
+        # checked before anything is written.
+        old_entries = claims.load_list(os.path.join(folder, "claims-list.txt"))
+        new_entries = claims._parse_list(claims.csv_list_bytes(made["record/claims.csv"]))[0]
+        if old_entries != new_entries:
+            raise ApplicationError("the converted claims list did not read back the same; "
+                                   "nothing was changed")
+    # Every file to write is checked before the first is written: one that is already there
+    # with the same bytes (an earlier attempt that stopped part way) is kept, and one that
+    # holds anything else stops the upgrade before it changes anything.
+    writes = []
+    for new, data in made.items():
+        target = os.path.join(folder, new)
+        if os.path.lexists(target):
+            if not _holds_exactly(target, data):
+                raise ApplicationError("%s is already there and holds something else; move it "
+                                       "out of the record folder, then run upgrade again; "
+                                       "nothing was changed" % target)
+            continue
+        writes.append((target, data))
     for part in ("sources", "record", "applications"):
         os.makedirs(os.path.join(folder, part), exist_ok=True)
-    for new, data in made.items():
-        storage.write_new_or_replace(os.path.join(folder, new), data, new_only=True)
-    if made.get("record/claims.csv") is not None:
-        # The converted list must read back to the same entries as the original.
-        old_entries = claims.load_list(os.path.join(folder, "claims-list.txt"))
-        new_entries = claims.load_list(os.path.join(folder, "record", "claims.csv"))
-        if old_entries != new_entries:
-            os.remove(os.path.join(folder, "record", "claims.csv"))
-            raise ApplicationError("the converted claims list did not read back the same; "
-                                   "it was removed and nothing else changed")
+    for target, data in writes:
+        storage.write_new_or_replace(target, data, new_only=True)
     for name, columns in TABLE_COLUMNS.items():
         path = os.path.join(folder, "record", name)
         if not os.path.exists(path):
