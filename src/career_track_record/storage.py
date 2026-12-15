@@ -22,13 +22,7 @@ import re
 import tempfile
 import unicodedata
 
-try:
-    import fcntl
-except ImportError:  # Windows
-    fcntl = None
-    import msvcrt
-
-from career_track_record import drafts
+from career_track_record import drafts, series
 
 LAYOUT_FILE = "layout.txt"
 LAYOUT_VERSION = 1
@@ -193,6 +187,8 @@ def locked(folder):
     without one, as before."""
     folder = os.path.abspath(folder)
     os.makedirs(folder, exist_ok=True)
+    # fcntl is imported in one place only, lazily (series spec 5a).
+    fcntl = series._fcntl()
     if fcntl is not None:
         handle = os.open(folder, os.O_RDONLY)
         try:
@@ -206,6 +202,7 @@ def locked(folder):
             os.close(handle)
         return
     # Known limit: this branch runs on Windows only and is not exercised by the tests.
+    import msvcrt
     handle = os.open(os.path.join(folder, LOCK_FILE), os.O_RDWR | os.O_CREAT)
     try:
         while True:
