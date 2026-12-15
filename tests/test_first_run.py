@@ -241,6 +241,15 @@ class PlainLetter(FirstRun):
             "Avery\nPortland, OR | a@example.com\n\nI wrote this.\n")
         self.assertIn("Contact: Portland, OR · a@example.com\n", page)
 
+    def test_a_bullet_separates_contact_items_like_a_bar(self):
+        for line in ("Portland, OR • a@example.com • 503-555-0142", "Portland, OR ◦ a@example.com"):
+            with self.subTest(line=line):
+                self.assertTrue(application.is_contact_line(line))
+        self.assertFalse(application.is_contact_line("• a@example.com"))
+        page, _note = application.plain_letter(
+            "Avery\nPortland, OR • a@example.com • 503-555-0142\n\nI wrote this.\n")
+        self.assertIn("Contact: Portland, OR · a@example.com · 503-555-0142\n", page)
+
     # Known limit: a capitalised line in the shape of an address, such as "5 Years Leading Product Drive" or "Led Teams, FL 33101", is read as a contact line.
     def test_a_sentence_that_mentions_a_contact_detail_is_not_a_contact_line(self):
         for line in ("Built example.com for clients.", "I use GitHub.", "a@b", "GitHub",
@@ -276,6 +285,12 @@ class PlainLetter(FirstRun):
         app = self.started("Avery Quintal\navery@example.com | +1 555 0142\n\nSkills\n")
         _ident, text = application.latest(app, "resume")
         self.assertIn("\nContact: avery@example.com · +1 555 0142\n", text)
+
+    def test_start_reads_a_bullet_between_contact_items_as_a_bar(self):
+        app = self.started("Avery Quintal\nPortland, OR • a@example.com • 503-555-0142\n\nSkills\n")
+        _ident, text = application.latest(app, "resume")
+        self.assertIn("\nContact: Portland, OR · a@example.com · 503-555-0142\n", text)
+        self.assertNotIn("Contact: your email and phone", text)
 
     def test_a_sentence_on_a_contact_line_needs_a_yes(self):
         app = self.started()
@@ -313,6 +328,46 @@ class PlainLetter(FirstRun):
         _ident, text = application.latest(app, "letter")
         self.assertTrue(text.startswith("# Avery Quintal\nContact: "), text)
 
+
+
+class DateAboveGreeting(FirstRun):
+    """A line that is only a date, above a letter's greeting, needs no yes and does not stop the
+    letter's parts from being read; a sentence with a date in it still needs one."""
+
+    HEAD = "# Avery Quintal\nContact: avery.quintal@example.com\n\n"
+    BODY = "Dear Hiring Manager,\n\nI admire Example Foods.\n\nSincerely,\nAvery Quintal\n"
+
+    def version_out(self, app, text):
+        code, out, err = self.run_cli("version", app, "letter", "--from",
+                                      self.write("letter.md", text), "--change", "x")
+        self.assertEqual(code, 0, out + err)
+        return out
+
+    def asked(self, out):
+        return [line for line in out.splitlines() if line.startswith("  line ")]
+
+    def test_a_date_only_line_above_the_greeting_needs_no_yes(self):
+        app = self.started()
+        for date in ("December 14, 2026", "14 December 2026", "2026-12-14"):
+            with self.subTest(date=date):
+                out = self.version_out(app, self.HEAD + date + "\n\n" + self.BODY)
+                asked = self.asked(out)
+                self.assertFalse(any(date in line or "Dear Hiring Manager" in line
+                                     for line in asked), out)
+                self.assertIn("letter why them: found", out)
+
+    def test_a_sentence_with_a_date_still_needs_a_yes(self):
+        app = self.started()
+        out = self.version_out(app, self.HEAD + "On December 14, 2026 I counted shelves.\n\n"
+                                    + self.BODY)
+        self.assertTrue(any("On December 14, 2026 I counted shelves." in line
+                            for line in self.asked(out)), out)
+
+    def test_a_date_line_after_the_greeting_still_needs_a_yes(self):
+        app = self.started()
+        out = self.version_out(app, self.HEAD + "Dear Hiring Manager,\n\nDecember 14, 2026\n\n"
+                                    "I admire Example Foods.\n\nSincerely,\nAvery Quintal\n")
+        self.assertTrue(any("December 14, 2026" in line for line in self.asked(out)), out)
 
 
 class OwnFilesFolder(FirstRun):

@@ -133,12 +133,13 @@ _SECTION_WORDS = ("experience", "work experience", "professional experience", "e
                   "skills and tools", "volunteer experience", "honors", "honours",
                   "additional information")
 # The one rule for a contact line, used by start, the plain-letter reader and the claim check: the
-# WHOLE line is contact items, each with an optional label, separated by "|", "·" or commas. The
-# items are an email address with a dotted domain, a web address (a scheme, www. or a domain ending
-# in a listed top-level name), a phone number of seven or more digits that is not a year range, a
-# place with a postal code, a city and state (one to three capitalised words, a comma, a US state
-# code in capitals), and a street address. A line that holds anything else is ordinary text
-# and needs approval: exempting a sentence is the dangerous direction, so doubt means no.
+# WHOLE line is contact items, each with an optional label, separated by "|", "·", "•", "◦" or
+# commas. The items are an email address with a dotted domain, a web address (a scheme, www. or a
+# domain ending in a listed top-level name), a phone number of seven or more digits that is not a
+# year range, a place with a postal code, a city and state (one to three capitalised words, a
+# comma, a US state code in capitals), and a street address. A line that holds anything else is
+# ordinary text and needs approval: exempting a sentence is the dangerous direction, so doubt means
+# no.
 _EMAIL_ITEM = r"[\w.+%-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}"
 _WEB_ITEM = (r"(?:(?i:https?://(?:www\.)?|www\.)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+(?::[0-9]+)?"
              r"(?:[/?#][^\s,|·]*)?"
@@ -162,7 +163,7 @@ _ITEM = (r"(?:(?i:contact|e-?mail|phone|tel|telephone|mobile|cell|web|website|po
          r"github|address|location)(?: ?: ?| ))?(?:%s)"
          % "|".join((_EMAIL_ITEM, _WEB_ITEM, _PHONE_ITEM, _POSTAL_ITEM, _CITY_STATE_ITEM,
                      _STREET_ITEM)))
-_CONTACT_LINE = re.compile(r"%s(?: ?[|·,] ?%s)*" % (_ITEM, _ITEM))
+_CONTACT_LINE = re.compile(r"%s(?: ?[|·•◦,] ?%s)*" % (_ITEM, _ITEM))
 _CONTACT_LABEL = re.compile(r"\Acontact\s*:\s*", re.I)
 _BULLET = re.compile(r"[•\-*–·▪►◦]\s*")
 _UNSUPPORTED = re.compile(r"[\[\]`*\\|<>_~]")
@@ -703,6 +704,28 @@ def _is_greeting(text):
         for word in words)
 
 
+# A line that is only a date, such as "December 14, 2026", "14 December 2026" or "2026-12-14", is
+# no claim when it sits above a letter's greeting: the letter's date, not a sentence.
+_MONTH = (r"(?:January|February|March|April|May|June|July|August|September|October|November|"
+          r"December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec)")
+_DATE_LINE = re.compile(
+    r"(?:" + _MONTH + r"\.? [0-9]{1,2}(?:st|nd|rd|th)?,? [0-9]{4}"
+    r"|[0-9]{1,2}(?:st|nd|rd|th)? " + _MONTH + r"\.?,? [0-9]{4}"
+    r"|[0-9]{4}-[0-9]{2}-[0-9]{2})")
+
+
+def _above_greeting(body):
+    """(dates, greeting) for a letter's body lines: the date-only paragraphs directly above its
+    greeting, which need no yes, and the greeting. ([], None) when no greeting follows them."""
+    at = 0
+    while (at < len(body) and body[at].kind == "paragraph"
+           and _DATE_LINE.fullmatch(body[at].text)):
+        at += 1
+    if at < len(body) and _is_greeting(body[at].text):
+        return body[:at], body[at]
+    return [], None
+
+
 # A name or section heading is read by the claim check only when it holds a figure or a
 # first-person sentence; a contact line only when it is not wholly contact items.
 _FIGURE = re.compile(
@@ -729,20 +752,20 @@ def holds_claim(line):
 
 def _claim_lines(lines, document):
     """The lines a claim check reads: everything but a sign-off, the name signed under it, a
-    letter's greeting, which is its first body line and nowhere else, the name and section
-    headings that hold no figure and no first-person sentence, and contact lines made wholly of
-    contact items."""
+    letter's greeting, which is its first body line and nowhere else (a date-only line above it
+    is set aside too), the name and section headings that hold no figure and no first-person
+    sentence, and contact lines made wholly of contact items."""
     lines = list(lines)
     body = [line for line in lines if line.kind not in ("name", "contact", "section")]
-    greeting = None
-    if document == "letter" and body and _is_greeting(body[0].text):
-        greeting = body[0]
+    dated, greeting = _above_greeting(body) if document == "letter" else ([], None)
+    dated = {line.number for line in dated}
     for line in lines:
         if line.kind in ("name", "contact", "section"):
             if holds_claim(line):
                 yield line
             continue
-        if line.kind == "paragraph" and (line is greeting or _SIGN_OFF.fullmatch(line.text)
+        if line.kind == "paragraph" and (line.number in dated or line is greeting
+                                         or _SIGN_OFF.fullmatch(line.text)
                                          or line.text == lines[0].text):
             continue
         yield line
@@ -767,9 +790,11 @@ def letter_parts(lines, company):
     """[(part, found, where)] for the four parts of a cover letter: why them, proof, what I
     would do there, and a close. A paragraph is one body line that is not a greeting or a
     sign-off."""
-    body = [line for line in lines if line.kind == "paragraph"
-            and not _is_greeting(line.text) and not _SIGN_OFF.fullmatch(line.text)
-            and line.text != lines[0].text]
+    paragraphs = [line for line in lines if line.kind == "paragraph"
+                  and line.text != lines[0].text]
+    dated = {line.number for line in _above_greeting(paragraphs)[0]}
+    body = [line for line in paragraphs if line.number not in dated
+            and not _is_greeting(line.text) and not _SIGN_OFF.fullmatch(line.text)]
     parts = []
     first = body[0] if body else None
     # The employer counts as named by its full name or by the first word of it.
@@ -996,7 +1021,7 @@ def _extract_hint(app, document, ident):
                 os.path.join(_command_path(app), document + ".md"), ident)))
 
 
-_PIPE = re.compile(r"\s*\|\s*")
+_PIPE = re.compile(r"\s*[|•◦]\s*")
 _PLAIN_LETTER_HINT = (" A plain letter is read too: your name on line 1, your contact details "
                       "on the lines under it, a blank line, then the letter, with a blank line "
                       "between paragraphs.")
@@ -1006,9 +1031,9 @@ def plain_letter(text):
     """(text, note) for a letter written as plain text. A text that already follows the page
     format comes back unchanged with no note. Otherwise it is read by fixed rules, and the
     note says so: the lines before the first blank line are the name, then the contact lines
-    (a leading "Contact:" taken off, each "|" shown as "·"); each later run of lines is one
-    paragraph, its lines joined with a space as Markdown joins them; and a line that is only a
-    sign-off such as "Sincerely," starts a new paragraph, blank line before it or not, and it
+    (a leading "Contact:" taken off, each "|", "•" or "◦" shown as "·"); each later run of lines
+    is one paragraph, its lines joined with a space as Markdown joins them; and a line that is
+    only a sign-off such as "Sincerely," starts a new paragraph, blank line before it or not, and it
     and each line under it in its run are a paragraph of their own, so the name signed under
     it stays on its own line. A text these rules cannot read comes back
     unchanged, for the page-format check to refuse with its own message."""
