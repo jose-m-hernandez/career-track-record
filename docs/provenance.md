@@ -70,7 +70,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | docs/guides/record.md | claude-code | claude-sonnet-5-5 | 2026-11-18 |
 | docs/guides/scoring.md | claude-code | claude-sonnet-5-5 | 2026-11-20 |
 | docs/guides/setup.md | claude-code | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5 | 2026-12-15 |
-| docs/guides/start.md | claude-code, codex | claude-opus-5-5, gpt-6 | 2026-12-15 |
+| docs/guides/start.md | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | docs/guides/structure-read.md | claude-code | claude-sonnet-5-5 | 2026-12-13 |
 | docs/guides/tailoring.md | claude-code | claude-haiku-5-5, claude-sonnet-5-5 | 2026-12-14 |
 | docs/guides/testing-a-review.md | claude-code | claude-sonnet-5-5 | 2026-11-20 |
@@ -402,7 +402,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | tests/test_example_keywords.py | claude-code | claude-sonnet-5-5 | 2026-11-17 |
 | tests/test_example_reader.py | claude-code | claude-sonnet-5-5 | 2026-11-20 |
 | tests/test_file_limits.py | not recorded | not recorded | not recorded |
-| tests/test_first_run.py | claude-code | claude-opus-5-5 | 2026-12-15 |
+| tests/test_first_run.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-12-15 |
 | tests/test_forced_failures.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-11-23 |
 | tests/test_freeze_reader_warning.py | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-12 |
 | tests/test_gather_evidence.py | claude-code | claude-haiku-5-5 | 2026-12-14 |

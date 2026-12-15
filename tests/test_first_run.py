@@ -180,6 +180,35 @@ class PlainLetter(FirstRun):
         text = "Avery Quintal\n\nDear hiring team,\n\nI admire Example Foods.\n"
         self.assertEqual(application.plain_letter(text), (text, None))
 
+    # Known limit: a plain letter whose only contact line is a town or a bare name of a place is refused.
+    def test_a_greeting_is_not_a_contact_line(self):
+        app = self.started()
+        for head in ("Avery\nDear team,", "Avery\nTo whom it may concern,",
+                     "Avery\navery@example.com\nDear team,", "Avery\nHere is my letter"):
+            with self.subTest(head=head):
+                text = head + "\n\nI wrote this.\n"
+                self.assertEqual(application.plain_letter(text), (text, None))
+                code, out, err = self.run_cli("version", app, "letter", "--from",
+                                              self.write("letter.txt", text), "--change", "x")
+                self.assertEqual(code, 2, out + err)
+                self.assertFalse(Path(app, "letter.md").exists())
+
+    def test_each_kind_of_contact_detail_is_read(self):
+        for contact in ("avery@example.com", "Phone +1 555 0142", "averyquintal.dev",
+                        "linkedin: averyq", "12 Elm Street"):
+            with self.subTest(contact=contact):
+                page, note = application.plain_letter(
+                    "Avery\n%s\n\nI wrote this.\n" % contact)
+                self.assertIn("Contact: %s\n" % contact, page)
+
+    def test_a_formal_sign_off_stands_alone(self):
+        for sign_off in ("Respectfully,", "Sincerely yours,", "Yours faithfully,",
+                         "Cordially,", "All the best,"):
+            with self.subTest(sign_off=sign_off):
+                page, _note = application.plain_letter(
+                    self.PLAIN.replace("each week.\n\nSincerely,", "each week.\n" + sign_off))
+                self.assertIn("each week.\n\n%s\n\nAvery Quintal\n" % sign_off, page)
+
     def test_version_adds_the_plain_letter_and_says_how_it_was_read(self):
         app = self.started()
         code, out, err = self.run_cli("version", app, "letter", "--from",
@@ -252,6 +281,18 @@ class ReaderTestCount(FirstRun):
         row = self.reader_row(app)
         self.assertIn("| left ", row)
         self.assertIn("2026-12-15-03: failed the blindness check", row)
+
+    def test_a_planned_reader_that_read_nothing_is_not_counted(self):
+        app = self.started()
+        run = os.path.join(app, "tests", "2026-12-15-04")
+        self.write(os.path.join(run, "panel", "plan.txt"),
+                   "reader:\n  reader-1 | claude | not-blind\n")
+        self.write(os.path.join(run, "panel", "result-panel.txt"), "Not counted\n")
+        self.write(os.path.join(run, "ab", "plan.txt"), "reader:\n  reader-1 | claude\n")
+        self.write(os.path.join(run, "SUMMARY.md"), "# Résumé reader test\n")
+        row = self.reader_row(app)
+        self.assertIn("| left ", row)
+        self.assertIn("2026-12-15-04: failed the blindness check", row)
 
     def test_a_run_with_a_real_reader_counts(self):
         app = self.started()
@@ -380,6 +421,66 @@ class JobLines(FirstRun):
         self.assertNotIn("950", text)
         self.assertIn("Stock Lead, Example Grocers", text)
         self.assertIn("1 line is not offered", out)
+
+    def test_finish_does_not_write_over_a_proposals_file_you_edited(self):
+        app = self.started(self.RESUME)
+        edited = b"My revised proposals\n"
+        self.proposals(app).write_bytes(edited)
+        for _run in range(2):
+            code, out, err = self.run_cli("finish", app)
+            self.assertEqual(code, 1, out + err)
+            self.assertEqual(self.proposals(app).read_bytes(), edited)
+            self.assertIn("resume-v1-proposals.txt holds changes of yours", out)
+            self.assertIn("in resume-v1-proposals-2.txt", out)
+        self.assertFalse(Path(app, "resume-v1-proposals-3.txt").exists())
+        second = str(Path(app, "resume-v1-proposals-2.txt"))
+        code, listing, err = self.run_cli("approve", "--proposals", second)
+        self.assertEqual(code, 0, listing + err)
+
+    def test_an_edit_inside_the_written_lines_is_kept_too(self):
+        app = self.started(self.RESUME)
+        edited = self.proposals(app).read_bytes().replace(b"Stock Lead", b"Stock Clerk")
+        self.proposals(app).write_bytes(edited)
+        self.run_cli("finish", app)
+        self.assertEqual(self.proposals(app).read_bytes(), edited)
+
+    def test_a_line_repeated_on_the_page_is_proposed_once(self):
+        line = "- Counted 900 shelves each week.\n"
+        app = self.started(self.RESUME.replace(line, line + line))
+        self.assertEqual(self.proposals(app).read_text("utf-8").count("proposed\t"), 3)
+        proposals = str(self.proposals(app))
+        code, listing, err = self.run_cli("approve", "--proposals", proposals)
+        self.assertEqual(code, 0, listing + err)
+        shown = listing.split("shown: ")[1].strip()
+        code, out, err = self.run_cli("approve", "--proposals", proposals, "--shown", shown,
+                                      "--yes", "1,2,3")
+        self.assertEqual(code, 0, out + err)
+        self.approve("Excel, SQL")
+        self.assertIn("v1: every line approved", self.run_cli("status", app)[1])
+
+
+class CapitalLines(FirstRun):
+    """Only a known section name becomes a heading; another line in capitals stays as it is
+    written, and needs a yes like any other line."""
+
+    # Known limit: a heading of your own in capitals becomes an ordinary line; under three words it cannot be proposed until you put "## " in front.
+
+    def test_a_skills_line_in_capitals_is_not_a_heading(self):
+        app = self.started(RESUME + "\nSKILLS\nSQL PYTHON EXCEL\n")
+        _ident, text = application.latest(app, "resume")
+        self.assertIn("\nSQL PYTHON EXCEL\n", text)
+        self.assertNotIn("Sql", text)
+        self.assertIn("## Skills\n", text)
+        self.assertIn("proposed\tSQL PYTHON EXCEL\t",
+                      Path(app, "resume-v1-proposals.txt").read_text("utf-8"))
+
+    def test_common_headings_in_capitals_are_still_headings(self):
+        for heading in ("EXPERIENCE", "WORK HISTORY", "KEY SKILLS:", "PROFESSIONAL SUMMARY",
+                        "EDUCATION & TRAINING"):
+            with self.subTest(heading=heading):
+                page = application.to_build_markdown(
+                    "Avery Quintal\navery.quintal@example.com\n%s\n" % heading)
+                self.assertIn("\n## ", page)
 
 
 if __name__ == "__main__":

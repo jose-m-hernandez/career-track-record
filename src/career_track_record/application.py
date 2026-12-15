@@ -58,8 +58,10 @@ _SALUTATION = re.compile(r"(?:Dear|Hello|Hi)\b(?P<to>[^,]*),|To whom it may conc
 # The words a greeting may hold besides capitalised ones.
 _GREETING_WORDS = frozenset(
     ("there", "all", "everyone", "hiring", "team", "manager", "committee", "the", "and", "or"))
-_SIGN_OFF = re.compile(r"(Sincerely|Best regards|Kind regards|Regards|Thank you|Thanks|"
-                       r"Best|Warm regards|Yours truly|With thanks),?\Z", re.I)
+_SIGN_OFF = re.compile(r"(Sincerely|Sincerely yours|Yours sincerely|Yours faithfully|"
+                       r"Yours truly|Respectfully|Respectfully yours|Cordially|Best regards|"
+                       r"Kind regards|Warm regards|Regards|Thank you|Thanks|With thanks|Best|"
+                       r"All the best),?\Z", re.I)
 _FORWARD = re.compile(r"\b(I would|I'd|I will|I'll|I plan to|I want to|I aim to|"
                       r"I hope to|my first|in my first)\b", re.I)
 
@@ -124,7 +126,12 @@ def read_text(path):
 _SECTION_WORDS = ("experience", "work experience", "professional experience", "employment",
                   "education", "skills", "summary", "profile", "projects", "certifications",
                   "awards", "publications", "volunteer", "volunteering", "languages",
-                  "training", "interests", "technical skills", "core skills", "achievements")
+                  "training", "interests", "technical skills", "core skills", "achievements",
+                  "key skills", "professional summary", "career summary", "work history",
+                  "employment history", "career history", "career highlights",
+                  "relevant experience", "selected projects", "education and training",
+                  "skills and tools", "volunteer experience", "honors", "honours",
+                  "additional information")
 _CONTACT = re.compile(r"@|\+?[0-9][0-9 ().-]{6,}[0-9]|linkedin|github|https?://|www\.", re.I)
 _CONTACT_LABEL = re.compile(r"\Acontact\s*:\s*", re.I)
 _BULLET = re.compile(r"[•\-*–·▪►◦]\s*")
@@ -139,7 +146,8 @@ def _clean(line):
 
 def to_build_markdown(text):
     """Best-effort Markdown in build's form from a résumé's plain text: the first line is the
-    name, contact lines follow, short headings become sections and marked lines bullets. The
+    name, contact lines follow, known section names become headings and marked lines bullets.
+    Another line in capitals is kept as written, so it needs a yes like any line. The
     result is a first draft for the person and their AI app to correct, not a finished page."""
     lines = [line.strip() for line in text.split("\n")]
     lines = [line for line in lines if line != ""]
@@ -160,8 +168,7 @@ def to_build_markdown(text):
     for raw in rest:
         heading = raw.lstrip("#").strip()
         plain = _clean(heading).rstrip(":")
-        if (raw.startswith("#") or plain.lower() in _SECTION_WORDS
-                or (plain.isupper() and len(plain) < 40 and len(plain.split()) <= 4)):
+        if raw.startswith("#") or plain.lower() in _SECTION_WORDS:
             out.append("")
             out.append("## " + plain.title())
             continue
@@ -880,11 +887,18 @@ def _fake_run(run):
 _READER_LINE = re.compile(r"\s*reader-[0-9]+ \|.*")
 
 
+def _has_results(folder):
+    return os.path.isdir(folder) and any(n.startswith("result-") for n in os.listdir(folder))
+
+
 def _not_blind_run(run):
-    """Whether every reader in the run's plans is marked not-blind: the reader did not pass
-    the blindness check, so try showed its scores marked "not counted"."""
+    """Whether every reader that read is marked not-blind: the reader did not pass the
+    blindness check, so try showed its scores marked "not counted". The plans asked are those
+    of the parts that hold results, since a planned reader may never have read; a run with no
+    result files is judged by all its plans."""
     readers = []
-    for part in sorted(os.listdir(run)):
+    parts = sorted(os.listdir(run))
+    for part in [p for p in parts if _has_results(os.path.join(run, p))] or parts:
         plan = os.path.join(run, part, "plan.txt")
         if os.path.isfile(plan):
             with open(plan, encoding="utf-8", errors="replace") as handle:
@@ -897,9 +911,7 @@ def _read_run(run):
     """Whether a run folder holds reads: the summary try writes after a live run, or a
     result file of a panel or A/B run. A preview that started no reader holds neither."""
     return os.path.isfile(os.path.join(run, "SUMMARY.md")) or any(
-        name.startswith("result-") for part in os.listdir(run)
-        if os.path.isdir(os.path.join(run, part))
-        for name in os.listdir(os.path.join(run, part)))
+        _has_results(os.path.join(run, part)) for part in os.listdir(run))
 
 
 def _reader_test_row(tests):
@@ -967,6 +979,17 @@ _PLAIN_LETTER_HINT = (" A plain letter is read too: your name on line 1, your co
                       "between paragraphs.")
 
 
+_GREETING_START = re.compile(r"(?:Dear|Hello|Hi|To whom|To the)\b")
+
+
+def _are_contact_lines(lines):
+    """Whether the lines under a plain letter's name are its contact lines: at least one holds
+    a contact detail (an address for mail or the web, a phone number, a postal code or a street
+    number), and none opens like a greeting."""
+    return any(_CONTACT.search(line) or _CONTACT_PARTS.search(line) for line in lines) and \
+        not any(_GREETING_START.match(line) for line in lines)
+
+
 def plain_letter(text):
     """(text, note) for a letter written as plain text. A text that already follows the page
     format comes back unchanged with no note. Otherwise it is read by fixed rules, and the
@@ -998,7 +1021,7 @@ def plain_letter(text):
     name = head[0][2:] if head[0].startswith("# ") else head[0]
     contacts = [_PIPE.sub(" · ", _CONTACT_LABEL.sub("", line, count=1)).strip(" ·")
                 for line in head[1:]]
-    if not name or not all(contacts):
+    if not name or not all(contacts) or not _are_contact_lines(head[1:]):
         return text, None
     lines = ["# " + name] + ["Contact: " + contact for contact in contacts]
     for run in runs[1:]:
@@ -1076,6 +1099,44 @@ def _source_files(record):
     return found
 
 
+_STAMP = ("# Written by track-record. An edited copy is never written over.\n"
+          "# written: %s\n")
+
+
+def _stamped(body):
+    """A proposals file's bytes: two comment lines, which approve skips, over its entries."""
+    return (_STAMP % hashlib.sha256(body).hexdigest()).encode("ascii") + body
+
+
+def _as_written(data):
+    """Whether a proposals file is still byte for byte what track-record wrote."""
+    parts = data.split(b"\n", 2)
+    return len(parts) == 3 and _stamped(parts[2]) == data
+
+
+def _write_proposals(app, document, ident, data):
+    """(path, names kept) after writing ``data`` to the first proposals name that is free,
+    already holds it, or is still as track-record wrote it. A file holding anything else is
+    the person's and is left as it is."""
+    number, kept = 1, []
+    while True:
+        name = "%s-%s-proposals%s.txt" % (document, ident,
+                                          "" if number == 1 else "-%d" % number)
+        path = os.path.join(app, name)
+        if not os.path.lexists(path):
+            storage.write_new_or_replace(path, data, new_only=True)
+            return path, kept
+        if not os.path.islink(path) and os.path.isfile(path):
+            found = _read_bytes(path)
+            if found == data:
+                return path, kept
+            if _as_written(found):
+                storage.write_new_or_replace(path, data)
+                return path, kept
+        kept.append(name)
+        number += 1
+
+
 def approval_offer(record, app, document, ident, text):
     """Lines that offer every line not approved yet, which is word for word in a file under
     sources/, for approval in one step: a proposals file beside the versions file, one
@@ -1083,6 +1144,8 @@ def approval_offer(record, app, document, ident, text):
     decide. A line is offered whole, as it stands on the page; nothing is shortened or split.
     The person still reads each line in the listing and gives the yes. A line under three
     words, or one already in the claims list, cannot be offered (approve.md), and is counted.
+    A line repeated on the page is proposed once, because approve refuses a file that holds a
+    sentence twice. A proposals file the person edited is never written over.
     Nothing is offered, and nothing is written, when every line is approved."""
     try:
         lines = build.parse_source(text)
@@ -1097,10 +1160,13 @@ def approval_offer(record, app, document, ident, text):
     sources = _source_files(record)
     texts = {}  # each source is read and folded once, not once per line
     entries, short, elsewhere = [], 0, 0
+    offered = set()
     for line in _claim_lines(lines, document):
         if line.number not in numbers:
             continue
         prepared = claims.prepare(line.text)
+        if prepared in offered:
+            continue
         if prepared in listed or "\t" in line.text:
             elsewhere += 1
             continue
@@ -1112,18 +1178,23 @@ def approval_offer(record, app, document, ident, text):
                 texts[full] = quote_check.searchable(full)
             if quote_check.found_in(line.text, texts[full]):
                 entries.append("proposed\t%s\t%s\nquote\t%s\n" % (line.text, shown, line.text))
+                offered.add(prepared)
                 break
         else:
             elsewhere += 1
     out = []
     if entries:
-        path = os.path.join(app, "%s-%s-proposals.txt" % (document, ident))
-        data = "".join(entries).encode("utf-8")
         # Written again whenever what is offered changes (a line approved since, a file added
-        # to sources/), so the file always holds what the counts printed below say. A listing
+        # to sources/), so the file named below always holds what the counts say. A listing
         # shown from the old file no longer matches its --shown value, so approve refuses it.
-        if os.path.islink(path) or not os.path.isfile(path) or _read_bytes(path) != data:
-            storage.write_new_or_replace(path, data)
+        path, kept = _write_proposals(app, document, ident,
+                                      _stamped("".join(entries).encode("utf-8")))
+        if kept:
+            out.append("%s %s changes of yours, so %s kept as %s; the lines offered now are in "
+                       "%s." % (" and ".join(kept), "holds" if len(kept) == 1 else "hold",
+                                "it is" if len(kept) == 1 else "they are",
+                                "it is" if len(kept) == 1 else "they are",
+                                os.path.basename(path)))
         command = "track-record approve --proposals %s" % shlex.quote(
             os.path.join(_command_path(app), os.path.basename(path)))
         out.append("approve in one step: %d line%s not approved yet %s word for word in your "

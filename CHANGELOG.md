@@ -22,6 +22,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The README's stock Python 3.9 sentence named pip 21.2, which only some 3.9 releases bring. It now names what holds for every 3.9 release: a setuptools older than 70.1 and no `wheel` package.
 - The proposals file that `start`, `version`, `take-back` and `finish` write was written only once, so after you approved some of its lines it no longer matched the counts printed beside it. It is now written again whenever what it offers changes. Making it also read every file under `sources/` once per line not approved yet; each file is now read once.
 - `status` marked the reader test done for a run whose reader failed the blindness check, whose scores `try` shows as not counted. It now names such a run and leaves the step open.
+- `start`, `version`, `take-back` and `finish` no longer write over a proposals file you edited: it is kept and the offer goes to `…-proposals-2.txt`. A line repeated on the page is proposed once, so `approve` no longer refuses the whole file. A plain-text letter needs a contact detail under the name, so `Dear team,` is no longer saved as a contact line. `start` makes a heading only of a known section name, so a skills line in capitals such as `SQL PYTHON EXCEL` is no longer re-capitalised into a heading that skips approval; another heading in capitals now needs `## ` in front, or a yes. `status` no longer counts a planned reader that never read, and `Respectfully,`, `Sincerely yours,` and other formal sign-offs are read as sign-offs.
 
 ## [0.28.0] - 2026-12-14
 
