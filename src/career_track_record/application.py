@@ -852,16 +852,79 @@ def add_version(app_path, document, source, change, environ):
     if document not in DOCUMENTS:
         raise ApplicationError("the document is resume or letter")
     text = read_text(source)
+    out = []
+    if document == "letter":
+        text, read_as = plain_letter(text)
+        if read_as:
+            out.append(read_as % os.path.basename(str(source)))
     _page_format(document, text, source)
     before, _text = latest(app, document)
     ident = storage.add_version(os.path.join(app, document + ".md"), text, change)
-    out = []
     if ident == before:
         out.append("%s %s is the same text; nothing was added" % (document, ident))
     else:
         out.append("added %s version %s" % (document, ident))
     out.extend(_check_report(record, app, document, text))
     return "\n".join(out) + "\n"
+
+
+_PIPE = re.compile(r"\s*\|\s*")
+_PLAIN_LETTER_HINT = (" A plain letter is read too: your name on line 1, your contact details "
+                      "on the lines under it, a blank line, then the letter, with a blank line "
+                      "between paragraphs.")
+
+
+def plain_letter(text):
+    """(text, note) for a letter written as plain text. A text that already follows the page
+    format comes back unchanged with no note. Otherwise it is read by fixed rules, and the
+    note says so: the lines before the first blank line are the name, then the contact lines
+    (a leading "Contact:" taken off, each "|" shown as "·"); each later run of lines is one
+    paragraph, its lines joined with a space as Markdown joins them; and a run that starts
+    with a sign-off such as "Sincerely," keeps each of its lines as its own paragraph, so the
+    name signed under it stays on its own line. A text these rules cannot read comes back
+    unchanged, for the page-format check to refuse with its own message."""
+    try:
+        build.parse_source(text)
+        return text, None
+    except build.BuildError:
+        pass
+    runs, run = [], []
+    for line in text.split("\n"):
+        line = " ".join(line.split())
+        if line:
+            run.append(line)
+        elif run:
+            runs.append(run)
+            run = []
+    if run:
+        runs.append(run)
+    if len(runs) < 2 or len(runs[0]) < 2:
+        return text, None
+    head = runs[0]
+    name = head[0][2:] if head[0].startswith("# ") else head[0]
+    contacts = [_PIPE.sub(" · ", _CONTACT_LABEL.sub("", line, count=1)).strip(" ·")
+                for line in head[1:]]
+    if not name or not all(contacts):
+        return text, None
+    lines = ["# " + name] + ["Contact: " + contact for contact in contacts]
+    for run in runs[1:]:
+        if _SIGN_OFF.fullmatch(run[0]):
+            for line in run:
+                lines += ["", line]
+        else:
+            lines += ["", " ".join(run)]
+    page = "\n".join(lines) + "\n"
+    if page == text:
+        return text, None
+    try:
+        build.parse_source(page)
+    except build.BuildError:
+        return text, None
+    where = ("line 2 as your contact line" if len(contacts) == 1 else
+             "lines 2 to %d as your contact lines" % (len(contacts) + 1))
+    return page, ("read %%s as a plain letter: line 1 as your name, %s, each later paragraph "
+                  "on one line, and each line from the sign-off on as its own line. The new "
+                  "version holds it in the page format." % where)
 
 
 def _page_format(document, text, source):
@@ -872,8 +935,9 @@ def _page_format(document, text, source):
     except build.BuildError as error:
         raise ApplicationError(
             "%s does not follow the page format (%s); nothing was added. Fix that line and "
-            "run the same command again. The page format is in docs/guides/build.md."
-            % (os.path.basename(str(source)), error)) from None
+            "run the same command again. The page format is in docs/guides/build.md.%s"
+            % (os.path.basename(str(source)), error, _PLAIN_LETTER_HINT
+               if document == "letter" else "")) from None
 
 
 def _check_report(record, app, document, text):

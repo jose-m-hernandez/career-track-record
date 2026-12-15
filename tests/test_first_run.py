@@ -150,5 +150,39 @@ class PageFormatRefusal(FirstRun):
         self.assertIn("added letter version v1", out)
 
 
+
+class PlainLetter(FirstRun):
+    """A cover letter written as plain text is read by fixed rules into the page format."""
+
+    PLAIN = ("Avery Quintal\navery.quintal@example.com | +1 555 0142\n\nDear hiring team,\n\n"
+             "I admire Example Foods.\n\nCounted 900 shelves\neach week.\n\n"
+             "Sincerely,\nAvery Quintal\n")
+
+    # Known limit: an address block or a date above the greeting, with no blank line between its lines, becomes one paragraph.
+    def test_the_plain_form_becomes_the_page_format(self):
+        page, note = application.plain_letter(self.PLAIN)
+        self.assertEqual(page, "# Avery Quintal\nContact: avery.quintal@example.com · "
+                               "+1 555 0142\n\nDear hiring team,\n\nI admire Example Foods."
+                               "\n\nCounted 900 shelves each week.\n\nSincerely,\n\n"
+                               "Avery Quintal\n")
+        self.assertIn("line 2 as your contact line", note)
+
+    def test_a_letter_in_the_page_format_is_unchanged(self):
+        self.assertEqual(application.plain_letter(LETTER), (LETTER, None))
+
+    def test_a_letter_with_no_contact_line_is_left_to_the_page_format_check(self):
+        text = "Avery Quintal\n\nDear hiring team,\n\nI admire Example Foods.\n"
+        self.assertEqual(application.plain_letter(text), (text, None))
+
+    def test_version_adds_the_plain_letter_and_says_how_it_was_read(self):
+        app = self.started()
+        code, out, err = self.run_cli("version", app, "letter", "--from",
+                                      self.write("letter.txt", self.PLAIN), "--change", "first")
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("read letter.txt as a plain letter", out)
+        _ident, text = application.latest(app, "letter")
+        self.assertTrue(text.startswith("# Avery Quintal\nContact: "), text)
+
+
 if __name__ == "__main__":
     unittest.main()
