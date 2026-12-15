@@ -35,6 +35,31 @@ control characters. The subset excludes other Markdown constructs such as links,
 images, emphasis, numbered lists, nested lists, tables, block quotes, code and inline
 HTML. A source error names its original line number.
 
+## Use a local stylesheet
+
+Save these rules in `resume.css` and add `--renderer chrome --stylesheet resume.css`
+to the résumé command above. Chrome reads your rules after the built-in styles.
+
+```css
+body { font-family: Georgia, serif; }
+.date { color: #305878; }
+```
+
+Use `.name`, `.contact`, `.section`, `.role`, `.bullet` and `.paragraph` to style each
+kind of line. In a role, `.date` covers the text after the last comma if it contains
+a four-digit year or the word Present. In the example, that includes the library
+name. Bullets and paragraphs under a Skills heading also match `.skills`.
+
+Use a regular UTF-8 `.css` file of at most 64 KiB. The file name must end in
+`.css` (any case). The command refuses names that contain credential words
+such as `secret` or `token`. For a symbolic link, both rules apply to the link
+name and the target file name.
+
+The command rejects `@import`, `url(`, `<`, `expression(` and NUL characters,
+regardless of case. This is a convenience check only. The page’s
+Content-Security-Policy (`default-src 'none'`) stops the stylesheet from
+fetching anything.
+
 ## Output and checks
 
 The PDF uses one column and US Letter pages with 0.65in margins. Text is near black, the

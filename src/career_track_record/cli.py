@@ -1105,12 +1105,15 @@ def _main_build(args, environ):
     parser.add_argument("--renderer", choices=("builtin", "chrome"), default="builtin",
                         help="builtin needs nothing installed (default); chrome uses a local "
                              "Chrome or Chromium")
+    parser.add_argument("--stylesheet", metavar="FILE",
+                        help="apply local CSS with --renderer chrome (UTF-8, up to 64 KiB)")
     try:
         opts = parser.parse_args(args)
     except SystemExit as exc:
         return exc.code
     result = build.run(source=opts.source, out=opts.out, max_pages=opts.max_pages,
-                       force=opts.force, environ=environ, renderer=opts.renderer)
+                       force=opts.force, environ=environ, renderer=opts.renderer,
+                       stylesheet=opts.stylesheet)
     if result.text:
         _out(result.text)
     if result.error:

@@ -120,6 +120,13 @@ class AuthorshipCase(unittest.TestCase):
         self.assertTrue("cannot run" in self.invoke(self.repo.parent, "--email", MINE, code=2),
                         "missing expected authorship output")
 
+    def test_bare_repository_is_refused(self):
+        self.commit(MINE, a="one\n")
+        bare = self.repo.parent / "bare.git"
+        subprocess.run(["git", "clone", "--bare", "-q", str(self.repo), str(bare)], check=True)
+        self.assertTrue("cannot run" in self.invoke(bare, "--email", MINE, code=2),
+                        "a bare repository was read")
+
     def test_configured_programs_do_not_run(self):
         self.commit(MINE, **{".gitattributes": "*.txt diff=sample filter=sample\n",
                             "a.txt": "sample\n"})

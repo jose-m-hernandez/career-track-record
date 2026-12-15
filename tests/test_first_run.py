@@ -72,7 +72,8 @@ class FirstRun(unittest.TestCase):
     def approve(self, *sentences):
         listing = Path(self.dir, "record", "record", "claims.csv")
         header, rows = tables.read(listing)
-        rows.extend(["approved", sentence, "", "", ""] for sentence in sentences)
+        rows.extend(["approved", sentence, "", "", ""] + [""] * (len(header) - 5)
+                    for sentence in sentences)
         listing.write_bytes(tables.data(header, rows))
 
 

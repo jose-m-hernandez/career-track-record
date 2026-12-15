@@ -1,12 +1,14 @@
 """Build sources and output refusal, using invented text and no browser."""
 
+from contextlib import redirect_stderr
+import io
 import os
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from career_track_record import build, chrome_print, claims
+from career_track_record import build, chrome_print, claims, cli
 
 
 SOURCE = """\
@@ -22,6 +24,26 @@ Writes the weekly schedule.
 
 
 class BuildSourceTest(unittest.TestCase):
+    def test_default_html_matches_example_bytes(self):
+        root = Path(__file__).resolve().parents[1]
+        source = (root / "examples/build/resume.md").read_text(encoding="utf-8")
+        expected = (root / "tests/fixtures/build-resume.html").read_bytes()
+        self.assertEqual(build.render_html(build.parse_source(source)).encode("utf-8"), expected)
+
+    def test_stylesheet_adds_classes_and_scopes_skills(self):
+        source = SOURCE + "## SKILLS\n- Planning\nScheduling\n## Education\n- Certificate\n"
+        css = ".date { color: navy; }"
+        html = build.render_html(build.parse_source(source), stylesheet=css)
+        self.assertIn("<style>\n" + build._STYLE + css + "\n</style>", html)
+        for fragment in ('<h1 class="name">Mira Tern</h1>', '<p class="contact">',
+                         '<h2 class="section">SKILLS</h2>',
+                         '<h3 class="role">Monitor, <span class="date">Fen Library | '
+                         '2022-01 – Present</span></h3>',
+                         '<li class="bullet skills">• Planning</li>',
+                         '<p class="paragraph skills">Scheduling</p>',
+                         '<li class="bullet">• Certificate</li>'):
+            self.assertIn(fragment, html)
+
     def test_uses_only_source_text_and_keeps_line_numbers(self):
         lines = build.parse_source(SOURCE)
         self.assertEqual([line.number for line in lines], [1, 2, 4, 5, 6, 8])
@@ -67,6 +89,89 @@ class BuildOutputTest(unittest.TestCase):
     def run_build(self, force=False):
         return build.run(source=self.source, out=self.out, max_pages="1", force=force,
                          environ=self.child_env, renderer="chrome")
+
+    def test_styled_build_still_checks_the_pdf(self):
+        css = ".date { color: navy; }"
+
+        def print_pdf(html, pdf, _environ):
+            markup = html.read_text(encoding="utf-8")
+            self.assertIn(css, markup)
+            self.assertIn('<meta http-equiv="Content-Security-Policy" '
+                          'content="default-src \'none\'; style-src \'unsafe-inline\'">',
+                          markup.splitlines())
+            pdf.write_bytes(build.render_pdf(build.parse_source(SOURCE)))
+
+        for name in ("style.css", "STYLE.CSS"):
+            with self.subTest(name=name):
+                path = self.source.with_name(name)
+                path.write_text(css, encoding="utf-8")
+                with patch.object(chrome_print, "print_pdf", side_effect=print_pdf):
+                    result = build.run(source=self.source, out=self.out, max_pages="1", force=False,
+                                       environ=self.child_env, renderer="chrome", stylesheet=path)
+                self.assertEqual(result.exit_code, 0, result.error + result.text)
+                self.assertIn("parse:\n", result.text)
+                self.assertIn("page-budget:\n", result.text)
+                self.out.unlink()
+                path.unlink()
+
+    def test_stylesheet_needs_chrome(self):
+        error = io.StringIO()
+        with redirect_stderr(error):
+            code = cli.main(["build", str(self.source), "--out", str(self.out),
+                             "--stylesheet", "custom.css"], environ=self.child_env)
+        self.assertEqual(code, 2)
+        self.assertIn("--stylesheet needs --renderer chrome", error.getvalue())
+
+    def test_bad_stylesheet_reports_only_the_reason(self):
+        path = self.source.with_suffix(".css")
+        for data, reason in ((b"@ImPoRt", "@import"), (b"URL(", "url("), (b"<", "<"),
+                             (b"Expression(", "expression("), (b"\x00", "NUL"),
+                             (b"\xff", "UTF-8"), (b" " * 65536, "64 KiB")):
+            with self.subTest(reason=reason):
+                path.write_bytes(data + b" private-example")
+                self.assert_stylesheet_refused(path, reason)
+
+    def assert_stylesheet_refused(self, path, reason):
+        error = io.StringIO()
+        with patch.object(chrome_print, "print_pdf") as browser, redirect_stderr(error):
+            code = cli.main(["build", str(self.source), "--out", str(self.out),
+                             "--renderer", "chrome", "--stylesheet", str(path)],
+                            environ=self.child_env)
+        self.assertEqual(code, 2)
+        self.assertIn(reason, error.getvalue())
+        self.assertNotIn("private-example", error.getvalue())
+        browser.assert_not_called()
+
+    def test_stylesheet_needs_css_suffix(self):
+        path = self.source.with_name("style.txt")
+        path.write_bytes(b"private-example")
+        self.assert_stylesheet_refused(path, "stylesheet needs a .css file name")
+
+    def test_stylesheet_refuses_credential_target(self):
+        target = self.source.with_name("SeCrEt-notes.css")
+        target.write_bytes(b"private-example")
+        link = self.source.with_name("style.css")
+        link.symlink_to(target)
+        self.assert_stylesheet_refused(link, "stylesheet name looks like a credential")
+
+    def test_stylesheet_refuses_credential_link_name(self):
+        target = self.source.with_name("style.css")
+        target.write_bytes(b"private-example")
+        link = self.source.with_name("my-TOKEN.css")
+        link.symlink_to(target)
+        self.assert_stylesheet_refused(link, "stylesheet name looks like a credential")
+
+    def test_stylesheet_target_needs_css_suffix(self):
+        target = self.source.with_name("notes.txt")
+        target.write_bytes(b"private-example")
+        link = self.source.with_name("style.css")
+        link.symlink_to(target)
+        self.assert_stylesheet_refused(link, "stylesheet needs a .css file name")
+
+    def test_stylesheet_refuses_fifo(self):
+        path = self.source.with_name("x.css")
+        os.mkfifo(path)
+        self.assert_stylesheet_refused(path, "stylesheet is not a regular file")
 
     def test_refuses_existing_pdf_or_html_before_starting_chrome(self):
         for path in (self.out, self.html):

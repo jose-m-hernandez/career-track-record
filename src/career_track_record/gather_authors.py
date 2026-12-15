@@ -12,6 +12,8 @@ _SKIP = {".git", "node_modules", "vendor"}
 _AUTHOR = re.compile(r"@author\s+([^\r\n<*]+)")
 _CREATED = re.compile(r"@created\s+([A-Za-z0-9/-]+)")
 _MONTHS = "January February March April May June July August September October November December"
+_CREDENTIAL_WORDS = ("credential", "secret", "token", "password", "passwd", "apikey", "api-key",
+                     "api_key", "private", "id_rsa", ".env")
 
 
 def _date(token):
@@ -33,9 +35,9 @@ def _date(token):
 
 
 def _scan(folder, extensions, head):
-    """Return (relative path, declared name, created date) rows and the two exclusions."""
+    """Return (relative path, declared name, created date) rows and the three exclusions."""
     rows = []
-    missing = unreadable = 0
+    missing = unreadable = skipped_names = 0
     pending = [folder]
     while pending:
         with os.scandir(pending.pop()) as entries:
@@ -47,6 +49,9 @@ def _scan(folder, extensions, head):
                         continue
                     if not entry.name.lower().endswith(extensions) or not entry.is_file(
                             follow_symlinks=False):
+                        continue
+                    if any(word in entry.name.lower() for word in _CREDENTIAL_WORDS):
+                        skipped_names += 1
                         continue
                     with open(entry.path, encoding="utf-8", errors="replace", newline="") as source:
                         text = source.read(head)
@@ -61,14 +66,14 @@ def _scan(folder, extensions, head):
                 created = _CREATED.search(text)
                 rows.append((os.path.relpath(entry.path, folder), name,
                              _date(created[1]) if created else None))
-    return sorted(rows), missing, unreadable
+    return sorted(rows), missing, unreadable, skipped_names
 
 
 def _control():
     with tempfile.TemporaryDirectory() as folder:
         with open(os.path.join(folder, "control.js"), "w", encoding="utf-8") as planted:
             planted.write("/** @author Dana */")
-        rows, _, _ = _scan(folder, (".js",), 1500)
+        rows, _, _, _ = _scan(folder, (".js",), 1500)
         return rows == [("control.js", "Dana", None)]
 
 
@@ -84,10 +89,11 @@ Dates are the header's own text, not file times. Unrecognised text counts the fi
 Co-credited files count for each person named in a group line, so group totals can overlap."""
 
 
-def _report(folder, rows, missing, unreadable, groups, listing):
+def _report(folder, rows, missing, unreadable, skipped_names, groups, listing):
     lines = ["%d files with an @author header under %s" % (len(rows), barred.printed_path(folder)),
              "%d files with a listed extension had no header; %d could not be read"
              % (missing, unreadable)]
+    lines.append("%d files skipped because their name looks like a credential" % skipped_names)
     names = {}
     dates = {}
     for path, name, day in rows:
@@ -135,9 +141,9 @@ def run(folder, ext=EXTENSIONS, head="1500", groups=(), listing=None):
         return barred.Result(2, True, text="DEAD   gather authors: planted header not found\n"
                              + _LIMITS + "\n")
     try:
-        rows, missing, unreadable = _scan(folder, extensions, head)
+        rows, missing, unreadable, skipped_names = _scan(folder, extensions, head)
     except OSError as error:
         return cannot("cannot list DIR: " + barred.printed_path(error.filename or folder))
     except (OverflowError, MemoryError):
         return cannot("--head is too large to read")
-    return _report(folder, rows, missing, unreadable, groups, listing)
+    return _report(folder, rows, missing, unreadable, skipped_names, groups, listing)

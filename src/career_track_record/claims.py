@@ -127,13 +127,14 @@ def _read_list_and_sources(path):
     return _parse_list(data)
 
 
-LIST_COLUMNS = ("status", "sentence", "source", "quote", "note")
+LIST_COLUMNS = ("status", "sentence", "source", "quote", "note", "id", "facts")
 RECORD_COLUMNS = ("date", "decision", "key", "shown")
 
 
 def _csv_cells(data, columns, what):
     """The rows of a CSV table as dicts of ``columns``, the guard taken off; ListError when
-    the header lacks a column or a cell holds a tab or a line break."""
+    either of the first two columns is missing or a named cell holds a tab or line break.
+    Missing optional columns read as blanks. Ignore columns outside this list."""
     from career_track_record import record_check, tables
     table = record_check.parse_table(data, "csv")
     if table.reason is not None:
@@ -147,7 +148,8 @@ def _csv_cells(data, columns, what):
         if len(fields) != len(header):
             raise ListError("%s line %d has %d cells where the header has %d"
                             % (what, number, len(fields), len(header)))
-        cells = dict(zip(header, [tables.unguard(cell) for cell in fields]))
+        cells = {name: tables.unguard(cell) for name, cell in zip(header, fields)
+                 if name in columns}
         for column in columns:
             value = cells.get(column, "")
             if "\t" in value or "\n" in value or "\r" in value:
@@ -159,7 +161,7 @@ def _csv_cells(data, columns, what):
 
 def csv_list_bytes(data):
     """The claims list in its tab-separated form, made from ``claims.csv`` (columns status,
-    sentence, source, quote, note), so that every reader of the list reads one form. Entry
+    sentence, source, quote, note). The id and facts stay in the CSV. Entry
     numbers are the table's rows in order.
 
     Known limit: a list line number reported for a CSV list counts the lines of that form, not

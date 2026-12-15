@@ -34,7 +34,7 @@ TABLE_COLUMNS = {
     "jobs.csv": ("id", "employer", "title", "start", "end", "note"),
     "sources.csv": ("id", "path", "maker", "source-date", "kind", "note"),
     "facts.csv": ("id", "job", "statement", "fact-date", "cites", "grade", "recorded-date",
-                  "confirmed", "note"),
+                  "confirmed", "note", "corrects"),
     "claims.csv": claims.LIST_COLUMNS,
     "approvals.csv": claims.RECORD_COLUMNS,
     "terms.csv": ("family", "pattern", "note"),
@@ -274,11 +274,14 @@ def _readme():
             "fact in plain words", "fact-date": "when it happened", "cites": "source ids, "
             "separated by spaces", "grade": "how strong the backing is", "recorded-date":
             "when it was written down", "confirmed": "yes once you have said it is right",
-            "note": "anything else"}),
+            "note": "anything else",
+            "corrects": "the id of the fact this row corrects, blank if none"}),
         "claims.csv": ("A sentence that may go on a page, and whether you approved it.", {
             "status": "proposed, approved or refused", "sentence": "the sentence as it will "
             "appear", "source": "the file under sources/ that backs it", "quote": "the words "
-            "in that file that back it", "note": "anything else"}),
+            "in that file that back it", "note": "anything else",
+            "id": "a stable name assigned by approve, such as c1",
+            "facts": "the fact ids you enter, separated by spaces, blank if none"}),
         "approvals.csv": ("Each yes or no to a claim, in order. Only add, never change.", {
             "date": "the day", "decision": "approved, refused or withdrawn", "key": "a "
             "fingerprint of the sentence, source and quote", "shown": "a fingerprint of the "
@@ -592,9 +595,12 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
         "connections.md": "# People who might introduce you at %s\n\n| Who | How you know "
                           "them | Asked? |\n| --- | --- | --- |\n" % company,
     }
+    made = storage.today()
     for file_name, text in templates.items():
-        storage.write_new_or_replace(os.path.join(app, file_name), text.encode("utf-8"),
-                                     new_only=True)
+        kind = os.path.splitext(file_name)[0]
+        header = "Kind: %s\nMade from: none\nMade: %s\n---\n\n" % (kind, made)
+        storage.write_new_or_replace(os.path.join(app, file_name),
+                                     (header + text).encode("utf-8"), new_only=True)
     draft = to_build_markdown(resume_text)
     first = storage.add_version(os.path.join(app, "resume.md"), draft,
                                 "your résumé as it was, turned into Markdown by track-record "
@@ -1463,7 +1469,7 @@ def _legacy_claims_rows(path):
     rows = []
     for number, status, _prepared in entries:
         rows.append([status, sentences[number], sources[number], quoted.get(number, ""),
-                     notes.get(number, "")])
+                     notes.get(number, ""), "", ""])
     return rows
 
 

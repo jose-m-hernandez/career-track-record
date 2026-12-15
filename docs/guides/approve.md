@@ -6,6 +6,8 @@ Your AI app runs the command for you. You read the listing it shows you, and you
 
 `approve` uses the record folder set by `track-record start` or `track-record setup`. Put the proposals file inside that folder and cite files under its `sources/` directory. With the current layout, the command writes `record/claims.csv` and `record/approvals.csv`. In an earlier record folder it uses `claims-list.txt` and `approvals.tsv` at the top level. The `--list` option belongs to `claims`. [Storage layout](../specs/storage.md)
 
+In a new `claims.csv`, `approve` gives each added claim a stable `id` such as `c1` and leaves `facts` blank for you to enter the fact ids separated by spaces. An older five-column CSV keeps its columns and gets no ids; ids appear only when the list has an `id` column (then add `id` and `facts` to every row, blank where you have none, and `approve` gives each new claim the next free id above the highest `c<number>`), and `claims-list.txt` carries no ids.
+
 ## Before you start
 
 - Your AI app and the company that runs it receive what this command prints, and they can read the files in `sources/`. Treat the listing as shared with them.

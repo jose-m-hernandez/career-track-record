@@ -125,7 +125,7 @@ class Authors(unittest.TestCase):
                         "unreadable file not accounted for")
 
     def test_control_must_find_the_plant_before_reading_the_tree(self):
-        with mock.patch.object(gather_authors, "_scan", return_value=([], 1, 0)) as scan:
+        with mock.patch.object(gather_authors, "_scan", return_value=([], 1, 0, 0)) as scan:
             code, out, _ = self.command()
         self.assertEqual(code, 2, "failed control passed")
         self.assertTrue(scan.call_count == 1 and scan.call_args[0][0] != str(self.tree)
@@ -149,6 +149,24 @@ class Authors(unittest.TestCase):
         code, out, _ = self.command("--ext", ".rb,java")
         self.assertEqual(code, 0, "date selection failed")
         self.assertTrue("Dana\t4\t1\t2013-03-26\t2013-03-26" in out, "wrong first tag or date")
+
+    def test_credential_named_file_is_not_opened(self):
+        (self.tree / "src/secret-token.js").write_text("/** @author Pat Example */", encoding="utf-8")
+        real_open = open
+        opened = []
+
+        def record(path, *args, **kwargs):
+            opened.append(Path(path).name)
+            return real_open(path, *args, **kwargs)
+
+        with mock.patch.object(gather_authors, "open", record, create=True):
+            code, out, _ = self.command("--list", "pat")
+        self.assertEqual(code, 0, "skipping credential names failed")
+        self.assertTrue("1 files skipped because their name looks like a credential" in out,
+                        "credential-named file not counted in the new line")
+        self.assertTrue(opened, "the mock did not see any file opened")
+        self.assertTrue("secret-token.js" not in opened and "secret-token.js" not in out,
+                        "credential-named file was read or listed")
 
 
 if __name__ == "__main__":
