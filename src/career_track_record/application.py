@@ -136,7 +136,8 @@ _SECTION_WORDS = ("experience", "work experience", "professional experience", "e
 # WHOLE line is contact items, each with an optional label, separated by "|", "·" or commas. The
 # items are an email address with a dotted domain, a web address (a scheme, www. or a domain ending
 # in a listed top-level name), a phone number of seven or more digits that is not a year range, a
-# place with a postal code, and a street address. A line that holds anything else is ordinary text
+# place with a postal code, a city and state (one to three capitalised words, a comma, a US state
+# code in capitals), and a street address. A line that holds anything else is ordinary text
 # and needs approval: exempting a sentence is the dangerous direction, so doubt means no.
 _EMAIL_ITEM = r"[\w.+%-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}"
 _WEB_ITEM = (r"(?:(?i:https?://(?:www\.)?|www\.)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+(?::[0-9]+)?"
@@ -151,6 +152,7 @@ _US_STATE = ("(?:A[KLRZ]|C[AOT]|D[CE]|FL|G[AU]|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N
 _POSTAL_ITEM = (_PLACE + r"(?:" + _US_STATE + r",? [0-9]{5}(?:-[0-9]{4})?"
                 r"|(?:(?:AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT) )?[A-Z][0-9][A-Z] ?[0-9][A-Z][0-9]"
                 r"|[A-Z]{1,2}[0-9][A-Z0-9]? ?[0-9][A-Z]{2})")
+_CITY_STATE_ITEM = (r"[A-Z][A-Za-z'’.-]*(?: [A-Z][A-Za-z'’.-]*){0,2}, " + _US_STATE)
 _UNIT = r"(?:Apt|Apartment|Suite|Ste|Unit|Floor|Fl)\.? #?[0-9]+[A-Za-z]?"
 _STREET_ITEM = (r"(?:" + _UNIT + r", )?[0-9]+[A-Za-z]? (?:(?:[A-Z][A-Za-z'’.-]*|[0-9]+(?:st|nd|rd|th))"
                 r" ){1,4}(?:St|Street|Ave|Avenue|Rd|Road|Blvd|Boulevard|Ln|Lane|Dr|Drive|Way|Ct|Court|"
@@ -158,7 +160,8 @@ _STREET_ITEM = (r"(?:" + _UNIT + r", )?[0-9]+[A-Za-z]? (?:(?:[A-Z][A-Za-z'’.-]
                 r"(?: (?:N|S|E|W|NE|NW|SE|SW))?(?:,? " + _UNIT + r")?")
 _ITEM = (r"(?:(?i:contact|e-?mail|phone|tel|telephone|mobile|cell|web|website|portfolio|linkedin|"
          r"github|address|location)(?: ?: ?| ))?(?:%s)"
-         % "|".join((_EMAIL_ITEM, _WEB_ITEM, _PHONE_ITEM, _POSTAL_ITEM, _STREET_ITEM)))
+         % "|".join((_EMAIL_ITEM, _WEB_ITEM, _PHONE_ITEM, _POSTAL_ITEM, _CITY_STATE_ITEM,
+                     _STREET_ITEM)))
 _CONTACT_LINE = re.compile(r"%s(?: ?[|·,] ?%s)*" % (_ITEM, _ITEM))
 _CONTACT_LABEL = re.compile(r"\Acontact\s*:\s*", re.I)
 _BULLET = re.compile(r"[•\-*–·▪►◦]\s*")

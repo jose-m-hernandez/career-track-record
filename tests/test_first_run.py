@@ -206,7 +206,7 @@ class PlainLetter(FirstRun):
                 self.assertEqual(code, 2, out + err)
                 self.assertFalse(Path(app, "letter.md").exists())
 
-    # Known limit: a web address whose top-level name is not on the list (avery.xyz), a bare handle (LinkedIn: averyq), a town with no postal code and a ZIP code with no state code are not contact details.
+    # Known limit: a web address whose top-level name is not on the list (avery.xyz), a bare handle (LinkedIn: averyq), a town with no state code and a ZIP code with no state code are not contact details.
     def test_each_kind_of_contact_detail_is_read(self):
         for contact in ("avery@example.com", "Phone +1 555 0142", "averyquintal.dev",
                         "https://example.org/avery", "LinkedIn: linkedin.com/in/averyq",
@@ -227,6 +227,19 @@ class PlainLetter(FirstRun):
         page, _note = application.plain_letter(
             "Avery\navery@example.com | +1 555 0142\n\nI wrote this.\n")
         self.assertIn("Contact: avery@example.com · +1 555 0142\n", page)
+
+    def test_a_city_and_state_is_a_contact_item_without_a_postal_code(self):
+        for contact in ("Portland, OR", "San Luis Obispo, CA", "Washington, DC",
+                        "Portland, OR | a@example.com", "Location: Portland, OR"):
+            with self.subTest(contact=contact):
+                self.assertTrue(application.is_contact_line(contact))
+        for line in ("Led teams, OR so.", "Portland, ZZ", "I moved to Portland, OR",
+                     "Portland, or", "Portland, OR so."):
+            with self.subTest(line=line):
+                self.assertFalse(application.is_contact_line(line))
+        page, _note = application.plain_letter(
+            "Avery\nPortland, OR | a@example.com\n\nI wrote this.\n")
+        self.assertIn("Contact: Portland, OR · a@example.com\n", page)
 
     # Known limit: a capitalised line in the shape of an address, such as "5 Years Leading Product Drive" or "Led Teams, FL 33101", is read as a contact line.
     def test_a_sentence_that_mentions_a_contact_detail_is_not_a_contact_line(self):
