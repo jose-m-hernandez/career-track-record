@@ -17,6 +17,18 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `setup` makes the record folder layout that `start` uses: `layout.txt`, `README.md`, `sources/`, `record/` with its six tables, and `applications/`. It used to make `sources/`, `postings/`, `drafts/` and `plans/`, so a folder made by `setup` did not match one made by `start`. A folder that holds only those four gains the layout; a record folder from an earlier version is recorded and left as it is, with the `upgrade` command named. The walkthrough follows the new layout.
 - The README said an offline install works with `--no-build-isolation` in an environment that has setuptools 70.1, which read as if it worked anywhere. A stock Python 3.9 virtual environment (pip 21.2, no `wheel`) has nothing that provides `bdist_wheel`, so that install fails there. The README now says so and names `python3 track-record` from the folder as the supported route on stock Python 3.9, with nothing to install.
 
+## [0.28.0] - 2026-12-14
+
+### Fixed
+
+- `page-budget` no longer stops with one DEAD line when a PDF's bullets carry no mark and a bullet limit is given. The file is DEAD, exit 2, and names the bullet limit as not checked; its page limit is still judged, and the result line is printed beneath it. The file still never reads as a pass.
+
+### Changed
+
+- The walking skill and the method guides say more of what to check before a draft goes out: whether an employer restricts AI drafting (step 3.2); re-reading the draft file before each version, keeping hand edits (stage 4); a word-by-word quote check for dropped qualifiers, shifted subjects and absolute words (step 4.4); a second search phrasing before saying nothing is on file (step 3.6); reading the upload's file name before a form is sent; and checking a reader's criticism against the posting before a line is cut.
+- The grades guide says a copy of an earlier line is one source, not a second one.
+- The method rules say which rules have no outcome evidence: rules 1, 2, 4, 5, 6, 8 and 9 are one person's practice, as rules 3 and 7 already said.
+
 ## [0.27.0] - 2026-12-14
 
 ### Fixed

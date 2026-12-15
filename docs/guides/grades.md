@@ -25,6 +25,12 @@ In this method, a grade rises when a source that can be reopened backs it. The r
 
 Invented example. Entry 14 says "title: Lead", grade D, source "a colleague's message, remembered". Entry 31 corrects entry 14. It says "title: Lead", grade B, source "company page, saved 2026-02-01", reason "the page lists the title". Entry 14 is unedited.
 
+## A copy is one source
+
+A later résumé or letter that repeats an earlier line is not a second source for it. Question 4 asks who wrote the source, and a copy was written by the person who copied it, so it carries the grade of the original it came from. Two résumés that say the same thing from the same earlier draft count once. Corroboration needs a source with its own origin: an offer letter, a page you can reopen, a message from someone else that you saved with its date.
+
+Invented example. Entry 22 says "started 2019-03", grade B, source "résumé 2021, the job line". Entry 40 is "résumé 2024, the same job line", copied from the 2021 résumé. Entry 40 does not raise entry 22's grade. The line is still one source at grade B until an offer letter or a payroll page is entered as its own row.
+
 ## A number has its own source
 
 A figure inside a fact is a fact of its own. "Cut the backlog by forty percent" holds a claim about what happened and a number, and the number needs a source that shows forty, not a source that shows only that a backlog existed.

@@ -481,8 +481,10 @@ def measure(default_raw, bbox_raw, marks):
     return pages, bullets_of(pages, marks, frame._replace(ink=wrap_edge(pages, frame)))
 
 
-def report(shown, pages, bullets, limits):
-    """(kind, output lines) for a file that could be measured."""
+def report(shown, pages, bullets, limits, unchecked=None):
+    """(kind, output lines) for a file that could be measured. ``unchecked`` names a bullet
+    limit that could not be checked: the file is then DEAD, and the page limit is still judged
+    and shown under that reason."""
     body = []
     findings = 0
     total = len(pages)
@@ -506,6 +508,8 @@ def report(shown, pages, bullets, limits):
         elif limits.warn is not None and bullet.lines >= limits.warn:
             body.append("%s, at or above the warning count of %d (warning, not a finding)"
                         % (said, limits.warn))
+    if unchecked is not None:
+        return "DEAD", ["DEAD  %s: %s" % (shown, unchecked)] + body
     head = "%s: %d bullet(s) looked at, %d finding(s) (control found)" % (
         shown, len(bullets), findings)
     return ("FAIL", ["FAIL  " + head] + body) if findings else ("OK", ["OK    " + head] + body)
@@ -513,6 +517,7 @@ def report(shown, pages, bullets, limits):
 
 def _check_file(path, controls, limits, marks):
     shown = barred.printed_path(path)
+    unchecked = None
     try:
         if not path.lower().endswith(".pdf"):
             raise Dead("not a PDF; give the PDF file")
@@ -528,11 +533,11 @@ def _check_file(path, controls, limits, marks):
         if not any(control in joined for control in controls):
             raise Dead("control not found; check that the text in the PDF can be selected")
         if not bullets and (limits.max_bullet is not None or limits.warn is not None):
-            raise Dead("no bullet mark found, so no bullet was measured; name the mark your "
-                       "bullets use with --mark")
+            unchecked = ("bullet limit not checked: no bullet mark found, so no bullet was "
+                         "measured; name the mark your bullets use with --mark")
     except Dead as dead:
         return "DEAD", ["DEAD  %s: %s" % (shown, dead.reason)]
-    return report(shown, pages, bullets, limits)
+    return report(shown, pages, bullets, limits, unchecked)
 
 
 # ---------------------------------------------------------------- the run
