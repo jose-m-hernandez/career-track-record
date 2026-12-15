@@ -201,6 +201,17 @@ class DoneWhen(PdfCase):
         self.assertEqual(code, 0)
         self.assertIn(": 0 bullet(s) looked at", out)
 
+    def test_no_bullet_mark_with_a_bullet_limit_is_dead_and_still_judges_the_page_limit(self):
+        # The bullet limit is named as not checked; the file is DEAD (exit 2, never a pass),
+        # and the page limit is judged beneath that reason.
+        path = self.file(flow(*HEAD, (LEFT, "Built a zebra tool")))
+        code, out, err = self.check(path, "--max-pages", "1", "--max-bullet-lines", "2")
+        self.assertEqual((code, err), (2, ""))
+        self.assertEqual(out.split("\n")[0],
+                         "DEAD  %s: bullet limit not checked: no bullet mark found, so no "
+                         "bullet was measured; name the mark your bullets use with --mark" % path)
+        self.assertIn("  page budget: 1 page(s), within the maximum of 1\n", out)
+
 
 class Layouts(PdfCase):
     # Known limit: a narrow left column that never stands level with or overlaps the main one passes.

@@ -8,7 +8,7 @@ The rules hold at every step. Where a rule is marked **to test**, it is a habit 
 
 The composition rules (rule 3) and the testing rules (rule 7) come from one person's practice with model readers, and from no hiring outcomes. No employer's decision was measured. A model reader that prefers a version tells you what that model said under that plan. It does not tell you whether a person will be hired. Say this to the person whenever you report a reader result, in these words or close to them: "Model readers are not hiring outcomes."
 
-The claim, wording and research rules (1, 2, 4, 5, 8 and 9) follow from the method itself: nothing goes on the page that the person cannot stand behind.
+The other rules have no outcome evidence either: the claim, wording, cover letter, research and form rules (1, 2, 4, 5, 6, 8 and 9) are one person's practice too. They are kept on judgement; for claims and wording, the reason is that nothing goes on the page that the person cannot stand behind. That is the method's reason for them, not a measured result.
 
 ### Public practice, with sources
 
@@ -46,7 +46,7 @@ Save it as `requirement-map.md` in the application folder.
 
 For each gap or adjacent row:
 
-1. First search the whole record by topic (sources, facts, earlier answers) and show what was found, even when it is nothing: "I looked in resume-2024.txt, notes/ and answers/ for Tableau, dashboards and charts. Found: one line, 'shared charts with store managers', no tool named."
+1. First search the whole record by topic (sources, facts, earlier answers) and show what was found, even when it is nothing: "I looked in resume-2024.txt, notes/ and answers/ for Tableau, dashboards and charts. Found: one line, 'shared charts with store managers', no tool named." Then search a second time with another phrasing: a synonym, the posting's other word for the same thing, and the tool's short and full names. Say nothing is on file only after both searches have come up empty.
 2. Ask one question at a time. Allow "not sure".
 3. Save the answer, dated, in `sources/answers/` before using it.
 4. When the person picks an option you offered, mark it as the asker's wording: "Picked from options I offered: 'built dashboards in Tableau'."
@@ -72,6 +72,7 @@ Example cut order: "1. the 2016 internship line; 2. the second tools line; 3. th
 - **Numbers.** A number must be relevant, to scale and defensible. "Cut stock-outs 12%" across 40 stores is to scale; the same figure from one store is not, unless the line says one store.
 - **Never estimate a missing number.** Ask. If the person does not know, the line goes without it.
 - **Say when a figure is rounded**: "about 300 suppliers", if the source says 287 and the person wants a round figure.
+- **Quote check, word by word.** Read each sentence against its quote for a dropped qualifier ("usually", "part of"), a shifted subject (the team did it, not the person), an absolute word ("all", "always") the quote does not give, and a reason the quote does not state.
 
 ## 5. Writing
 
@@ -80,6 +81,7 @@ Example cut order: "1. the 2016 internship line; 2. the second tools line; 3. th
 - A rewrite never says more than its source.
 - Every rewrite, including one a reviewer or reader suggests, goes back through the claim check (`approve`, then `version`, which runs the claim check).
 - The person approves each new sentence, then the whole document.
+- **Employer and AI.** Before drafting, check whether the posting or the employer's application page restricts AI drafting. If it does, the person writes the lines, and the tools only order, cut and check them.
 - **To test: keep off the page** internal tool names, a family member's name, health details, and other applications still in progress.
 
 Example. Source: "Helped move the stock counts from paper to a shared sheet." Wordings: "Helped move weekly stock counts from paper to a shared spreadsheet." / "Helped replace paper stock counts with a shared spreadsheet." Not offered: "Led the digital transformation of inventory", which says more than the source.
@@ -105,7 +107,7 @@ Label it as context, give each finding a source and the date it was read, and ne
 
 ## 9. Form questions
 
-An application form's questions are claims too. A required answer the person cannot certify stays open, and the person answers it. Before finishing, recheck that the posting is still live and unchanged, and read its form. `finish` prints this reminder; it does not open the posting.
+An application form's questions are claims too. A required answer the person cannot certify stays open, and the person answers it. Before finishing, recheck that the posting is still live and unchanged, and read its form. `finish` prints this reminder; it does not open the posting. Before sending, read the file name the form's upload screen shows: a prefilled form can hold an old upload, so the name must be the send copy's name from `finish`.
 
 ## Tables to show the person
 

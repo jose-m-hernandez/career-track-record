@@ -31,6 +31,7 @@ Stop at the first hard failure. A step that names a command says which; a step t
 - Both texts in any comparison come from the same extraction, with the same flags. A difference voids the comparison.
 - A reader that may know the person is declared `not-blind`, and its reads count in no verdict (`docs/specs/reader-panel.md:139`; the option is defined at `:60`).
 - **Read the readers' paraphrase both ways.** A reader that restates a claim more strongly than the record supports means tighten the sentence. A reader that restates it more weakly means the line undersells, which is a framing finding.
+- **Check a criticism against the posting before cutting.** A reader sees only the draft and its lens, so it can ask for what the posting does not want. Before a line is cut because a reader criticised it, check the criticism against the saved posting. A criticism the posting does not support is written on the sheet and not acted on.
 - **Count each flag across rounds.** For each thing fixed, count the readers who still raise it. A fix that moved no count did not close its flag.
 - **Fresh or inherited.** Say on the sheet whether this draft's reads are its own or its parent's, and why. A draft whose summary or opening lines changed needs its own cold read.
 - **Stop rule.** A new draft replaces the current one only when the frozen plan's rule says so. Otherwise keep the current draft. A structural ceiling is not fixed by more rounds.

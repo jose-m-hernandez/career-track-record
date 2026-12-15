@@ -65,7 +65,7 @@ A DEAD line gives its reason after the path:
 - `a word has no height`: the positions cannot be used. Export the PDF again.
 - `--mark needs one character` stops the run: the mark must be one visible character, also after the text normalisation that turns `…` into three dots.
 - `control not found`: none of your controls is in the file.
-- `no bullet mark found`: you gave a bullet limit and no line starts with a mark, so nothing was measured. Some programs draw the bullet as a shape and not as a character; a web page printed with its default list style is one. A symbol font can also give the mark a different character: copy a bullet from the PDF and pass it with `--mark`.
+- `bullet limit not checked: no bullet mark found`: you gave a bullet limit and no line starts with a mark, so no bullet was measured. The file is DEAD, exit 2, and is not a pass. The page limit is still judged, and its line (`within the maximum` or `over the maximum`) is printed under the DEAD line. Some programs draw the bullet as a shape and not as a character; a web page printed with its default list style is one. A symbol font can also give the mark a different character: copy a bullet from the PDF and pass it with `--mark`.
 
 ## Known limits
 
