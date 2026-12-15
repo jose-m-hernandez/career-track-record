@@ -124,6 +124,7 @@ _SECTION_WORDS = ("experience", "work experience", "professional experience", "e
                   "awards", "publications", "volunteer", "volunteering", "languages",
                   "training", "interests", "technical skills", "core skills", "achievements")
 _CONTACT = re.compile(r"@|\+?[0-9][0-9 ().-]{6,}[0-9]|linkedin|github|https?://|www\.", re.I)
+_CONTACT_LABEL = re.compile(r"\Acontact\s*:\s*", re.I)
 _BULLET = re.compile(r"[•\-*–·▪►◦]\s*")
 _UNSUPPORTED = re.compile(r"[\[\]`*\\|<>_~]")
 
@@ -148,7 +149,9 @@ def to_build_markdown(text):
     rest = lines[1:]
     contacts = []
     while rest and _CONTACT.search(rest[0]) and len(rest[0]) < 120:
-        contacts.append(_clean(rest.pop(0).lstrip("-").strip()))
+        # A contact line that already starts "Contact:" keeps one label, not two.
+        contact = _CONTACT_LABEL.sub("", rest.pop(0).lstrip("-").strip(), count=1)
+        contacts.append(_clean(contact))
     out.extend("Contact: " + contact for contact in contacts if contact)
     if not contacts:
         out.append("Contact: your email and phone")

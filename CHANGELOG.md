@@ -6,6 +6,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- `start` no longer writes `Contact: Contact: …` for a résumé whose contact line already starts with `Contact:`. The doubled label reached the finished Markdown and the PDF that `finish` makes; the résumé's first version now carries the label once.
+
 ## [0.27.0] - 2026-12-14
 
 ### Fixed
