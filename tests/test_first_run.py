@@ -193,9 +193,23 @@ class PlainLetter(FirstRun):
                 self.assertEqual(code, 2, out + err)
                 self.assertFalse(Path(app, "letter.md").exists())
 
+    def test_prose_and_a_bare_at_sign_are_not_contact_lines(self):
+        app = self.started()
+        for head in ("I work in Florida.", "@", "Unit testing in Node.js.",
+                     "We served 10000 clients.", "I worked 2019 - 2023."):
+            with self.subTest(head=head):
+                text = "Avery\n%s\n\nI wrote this.\n" % head
+                self.assertEqual(application.plain_letter(text), (text, None))
+                code, out, err = self.run_cli("version", app, "letter", "--from",
+                                              self.write("letter.txt", text), "--change", "x")
+                self.assertEqual(code, 2, out + err)
+                self.assertFalse(Path(app, "letter.md").exists())
+
+    # Known limit: a web address whose top-level name is not on the list (avery.xyz) and a ZIP code with no state code are not read as contact details.
     def test_each_kind_of_contact_detail_is_read(self):
         for contact in ("avery@example.com", "Phone +1 555 0142", "averyquintal.dev",
-                        "linkedin: averyq", "12 Elm Street"):
+                        "linkedin: averyq", "12 Elm Street", "Miami, FL 33101",
+                        "(555) 010-0142"):
             with self.subTest(contact=contact):
                 page, note = application.plain_letter(
                     "Avery\n%s\n\nI wrote this.\n" % contact)

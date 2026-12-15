@@ -44,8 +44,11 @@ This ledger lists every file in the repository once, with the harness and model 
 | docs/decisions/2026-12-13-the-walking-skill-is-read-only-when-pointed-at.md | not recorded | not recorded | not recorded |
 | docs/decisions/2026-12-13-try-counts-the-example-reader-after-a-check.md | codex | gpt-6 | 2026-12-13 |
 | docs/decisions/2026-12-15-a-fake-reader-is-not-the-reader-test.md | claude-code | claude-opus-5-5 | 2026-12-15 |
+| docs/decisions/2026-12-15-a-plain-letter-needs-a-contact-line.md | claude-code | claude-haiku-5-5 | 2026-12-15 |
 | docs/decisions/2026-12-15-a-refused-version-exits-2.md | claude-code | claude-opus-5-5 | 2026-12-15 |
+| docs/decisions/2026-12-15-an-edited-proposals-file-is-never-overwritten.md | claude-code | claude-haiku-5-5 | 2026-12-15 |
 | docs/decisions/2026-12-15-job-lines-need-a-yes-offered-in-one-step.md | claude-code | claude-opus-5-5 | 2026-12-15 |
+| docs/decisions/2026-12-15-only-known-section-names-become-headings.md | claude-code | claude-haiku-5-5 | 2026-12-15 |
 | docs/decisions/2026-12-15-setup-makes-the-start-layout.md | claude-code | claude-opus-5-5 | 2026-12-15 |
 | docs/guides/ab.md | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-13 |
 | docs/guides/absence.md | claude-code | claude-sonnet-5-5 | 2026-12-04 |
@@ -142,7 +145,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | src/career_track_record/ab.py | claude-code, codex | claude-fable-5-1, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-13 |
 | src/career_track_record/ab_reader_command.py | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-12 |
 | src/career_track_record/absence.py | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-04 |
-| src/career_track_record/application.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
+| src/career_track_record/application.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | src/career_track_record/approve.py | claude-code | claude-sonnet-5-5 | 2026-12-14 |
 | src/career_track_record/barred.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-12 |
 | src/career_track_record/build.py | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-14 |
@@ -402,7 +405,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | tests/test_example_keywords.py | claude-code | claude-sonnet-5-5 | 2026-11-17 |
 | tests/test_example_reader.py | claude-code | claude-sonnet-5-5 | 2026-11-20 |
 | tests/test_file_limits.py | not recorded | not recorded | not recorded |
-| tests/test_first_run.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-12-15 |
+| tests/test_first_run.py | claude-code | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5 | 2026-12-15 |
 | tests/test_forced_failures.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-11-23 |
 | tests/test_freeze_reader_warning.py | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-12 |
 | tests/test_gather_evidence.py | claude-code | claude-haiku-5-5 | 2026-12-14 |

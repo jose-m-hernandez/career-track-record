@@ -132,7 +132,18 @@ _SECTION_WORDS = ("experience", "work experience", "professional experience", "e
                   "relevant experience", "selected projects", "education and training",
                   "skills and tools", "volunteer experience", "honors", "honours",
                   "additional information")
-_CONTACT = re.compile(r"@|\+?[0-9][0-9 ().-]{6,}[0-9]|linkedin|github|https?://|www\.", re.I)
+# A contact detail is matched as a whole token or pattern, never inside a word: an email address
+# with a dotted domain, a web address (a scheme, www. or a domain ending in a known top-level
+# name), a phone number of seven or more digits that is not a year range, and a US state code
+# with a ZIP code. A bare "@" or a word that contains "Fl" is not one.
+_EMAIL_RE = r"(?<![\w.+%-])[\w.+%-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}(?![\w-])"
+_WEB_RE = (r"(?i:(?:https?://|www\.)\S+)|(?<![\w@.-])[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*"
+           r"\.(?:com|org|net|edu|gov|io|dev|me|info|app|ai|tech|co|us|uk|ca|au|nz|de)"
+           r"(?![\w-])(?:/\S*)?")
+_PHONE_RE = (r"(?<![0-9A-Za-z])(?!(?:19|20)[0-9]{2} ?[-\u2013] ?(?:19|20)[0-9]{2}(?![0-9]))"
+             r"\+?\(?[0-9][0-9 ().-]{6,}[0-9]")
+_CONTACT = re.compile(r"%s|%s|(?i:\b(?:linkedin|github)\b)|%s|\b[A-Z]{2},? [0-9]{5}(?:-[0-9]{4})?\b"
+                      % (_EMAIL_RE, _WEB_RE, _PHONE_RE))
 _CONTACT_LABEL = re.compile(r"\Acontact\s*:\s*", re.I)
 _BULLET = re.compile(r"[•\-*–·▪►◦]\s*")
 _UNSUPPORTED = re.compile(r"[\[\]`*\\|<>_~]")
@@ -673,12 +684,10 @@ def _is_greeting(text):
 # contact line is made of are taken out: addresses for mail and the web, phone numbers,
 # postal codes and a street address's number.
 _CONTACT_PARTS = re.compile(
-    r"\S+@\S+|(?:https?://|www\.)\S+"
-    r"|[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?:/\S*)?"
-    r"|\+?\(?[0-9][0-9 ().-]{6,}[0-9]"
-    r"|\b[0-9]{5}(?:-[0-9]{4})?\b|\b[A-Z][0-9][A-Z] ?[0-9][A-Z][0-9]\b"
+    r"\S+@\S+|" + _WEB_RE + "|" + _PHONE_RE +
+    r"|\b[A-Z]{2},? [0-9]{5}(?:-[0-9]{4})?\b|\b[A-Z][0-9][A-Z] ?[0-9][A-Z][0-9]\b"
     r"|\b[A-Z]{1,2}[0-9][A-Z0-9]? ?[0-9][A-Z]{2}\b"
-    r"|\b(?:Apt|Apartment|Suite|Ste|Unit|Floor|Fl)\.? ?#?[A-Za-z0-9-]+"
+    r"|\b(?:Apt|Apartment|Suite|Ste|Unit|Floor|Fl)\b\.? ?#?[0-9]+[A-Za-z]?\b"
     r"|\b[0-9]+[A-Za-z]?(?= [A-Z][A-Za-z.]*(?: [A-Z][A-Za-z.]*)* (?:St|Street|Ave|Avenue|Rd|"
     r"Road|Blvd|Boulevard|Ln|Lane|Dr|Drive|Way|Ct|Court|Pl|Place|Terrace|Pkwy|Parkway|"
     r"Hwy|Highway|Sq|Square|Cir|Circle)\b)")
