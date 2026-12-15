@@ -11,6 +11,7 @@ import tempfile
 
 from career_track_record import (barred, chrome_print, claims, config, page_budget, parse,
                                  pdf_write, write_guard)
+from career_track_record.gather_authors import _CREDENTIAL_WORDS
 
 
 _DATE = r"[0-9]{4}(?:-(?:0[1-9]|1[0-2]))?"
@@ -111,15 +112,63 @@ def parse_source(text):
     return lines
 
 
-def render_html(lines):
+def _check_stylesheet_name(path):
+    name = path.name.casefold()
+    if not name.endswith(".css"):
+        raise BuildError("stylesheet needs a .css file name")
+    if any(word in name for word in _CREDENTIAL_WORDS):
+        raise BuildError("stylesheet name looks like a credential")
+
+
+def _read_stylesheet(path):
+    limit = 64 * 1024
+    try:
+        _check_stylesheet_name(path)
+        resolved = Path(os.path.realpath(path))
+        _check_stylesheet_name(resolved)
+        fd = os.open(resolved, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                raise BuildError("stylesheet is not a regular file")
+            with os.fdopen(fd, "rb", closefd=False) as stream:
+                data = stream.read(limit + 1)
+        finally:
+            os.close(fd)
+        if len(data) > limit:
+            raise BuildError("stylesheet exceeds 64 KiB")
+        css = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise BuildError("stylesheet is not UTF-8") from None
+    except OSError as exc:
+        raise BuildError("cannot read stylesheet (%s)" % exc.strerror) from None
+    folded = css.lower()
+    for token in ("@import", "url(", "<", "expression(", "\x00"):
+        if token in folded:
+            raise BuildError("stylesheet contains " + ("NUL" if token == "\x00" else token))
+    return css
+
+
+def _role_html(text):
+    _, comma, tail = text.rpartition(",")
+    if comma and re.search(r"\b(?:[0-9]{4}|present)\b", tail, re.IGNORECASE):
+        date = tail.lstrip()
+        return '%s<span class="date">%s</span>' % (escape(text[:-len(date)]), escape(date))
+    return escape(text)
+
+
+def render_html(lines, stylesheet=None):
     tags = {"name": "h1", "contact": "p", "section": "h2",
             "role": "h3", "bullet": "li", "paragraph": "p"}
+    style = _STYLE.rstrip()
+    if stylesheet is not None:
+        style += "\n" + stylesheet
     markup = ["<!doctype html>", '<html lang="en">', '<meta charset="utf-8">',
               '<meta http-equiv="Content-Security-Policy" '
               'content="default-src \'none\'; style-src \'unsafe-inline\'">',
               "<title>%s</title>" % escape(lines[0].text), "<style>",
-              _STYLE.rstrip(), "</style>", "<body>", "<header>"]
+              style, "</style>", "<body>", "<header>"]
     previous = None
+    skills = False
     for line in lines:
         kind = line.kind
         if previous == "contact" and kind != "contact":
@@ -131,7 +180,16 @@ def render_html(lines):
         tag = tags[kind]
         # The mark is text, so page-budget and other PDF readers can find each bullet.
         mark = "\u2022 " if kind == "bullet" else ""
-        markup.append("<%s>%s%s</%s>" % (tag, mark, escape(line.text), tag))
+        attrs = ""
+        text = escape(line.text)
+        if stylesheet is not None:
+            if kind == "section":
+                skills = line.text.lower() == "skills"
+            if kind == "role":
+                text = _role_html(line.text)
+            extra = " skills" if skills and kind in ("bullet", "paragraph") else ""
+            attrs = ' class="%s%s"' % (kind, extra)
+        markup.append("<%s%s>%s%s</%s>" % (tag, attrs, mark, text, tag))
         previous = kind
     if previous == "bullet":
         markup.append("</ul>")
@@ -213,7 +271,8 @@ def render_pdf(lines, *, version_id="", title=None):
         raise BuildError(str(exc)) from None
 
 
-def run(*, source, out, max_pages, force, environ, renderer="builtin", version_id=""):
+def run(*, source, out, max_pages, force, environ, renderer="builtin", version_id="",
+        stylesheet=None):
     """Build once, then report PDF and source checks with their highest exit code.
 
     The built-in renderer writes the PDF with the standard library; ``chrome`` prints the
@@ -222,6 +281,11 @@ def run(*, source, out, max_pages, force, environ, renderer="builtin", version_i
     report = []
     error = ""
     try:
+        css = None
+        if stylesheet is not None:
+            if renderer != "chrome":
+                raise BuildError("--stylesheet needs --renderer chrome")
+            css = _read_stylesheet(Path(stylesheet))
         if out.suffix.lower() != ".pdf":
             raise BuildError("--out needs a .pdf filename")
         sidecar = out.with_suffix(".html")
@@ -236,7 +300,7 @@ def run(*, source, out, max_pages, force, environ, renderer="builtin", version_i
         with tempfile.TemporaryDirectory(prefix="track-record-build-") as scratch:
             folder = Path(scratch).resolve()
             html_path, pdf_path = folder / "source.html", folder / "printed.pdf"
-            html_path.write_text(render_html(lines), encoding="utf-8")
+            html_path.write_text(render_html(lines, css), encoding="utf-8")
             try:
                 if renderer == "builtin":
                     pdf_path.write_bytes(render_pdf(lines, version_id=version_id))

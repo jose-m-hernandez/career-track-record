@@ -213,7 +213,7 @@ def _rows(data):
     has accepted, which is why nothing is checked again; lines are told apart as it tells them.
 
     ``claims._parse_list`` does not return everything that is needed here: it drops a note field
-    and a third quote-line field. A withdrawal also takes an entry's source from these rows.
+    and a third quote-line field.
     TODO(approve-fields): have the reader report these if its line rules ever change."""
     text = data.decode("utf-8")
     if text.startswith(chr(0xFEFF)):
@@ -286,22 +286,36 @@ def _list_bytes(folder):
         data = _read_contained(folder, resolved, folder)
     except (OSError, ValueError):
         raise _Refused(_UNREAD)
-    if _is_csv(path):
-        try:
-            return claims.csv_list_bytes(data)
-        except claims.ListError as error:
-            raise _Refused(str(error))
     return data
 
 
 def _claims_list(folder):
-    """(entries, quotes, sentences, bytes) of the claims list, all from one read. A missing
-    list is empty and its bytes are None."""
+    """Read the list once. Keep the original bytes for hashing and checking before append,
+    since the text form leaves out claim ids and facts."""
     data = _list_bytes(folder)
     if data is None:
-        return [], [], {}, None
-    entries, quotes, _unsourced, sentences = claims._parse_list(data)[:4]
-    return entries, quotes, sentences, data
+        return [], [], {}, {}, None
+    text = claims.csv_list_bytes(data) if _is_csv(_list_path(folder)) else data
+    entries, quotes, _unsourced, sentences, sources = claims._parse_list(text)
+    return entries, quotes, sentences, sources, data
+
+
+def _next_claim_number(data):
+    """Start above the largest c-number, leaving gaps alone. An old header without id
+    stays as it is because approve only appends."""
+    if data is None:
+        return 1
+    table = record_check.parse_table(data, "csv")
+    header = [tables.unguard(cell).strip() for cell in table.header]
+    if "id" not in header:
+        return None
+    index = header.index("id")
+    largest = 0
+    for _number, fields in table.whole:
+        name = fields[index].strip()
+        if name.startswith("c") and name[1:].isascii() and name[1:].isdigit():
+            largest = max(largest, int(name[1:]))
+    return largest + 1
 
 
 def _dots_leave(folder, source, root):
@@ -411,7 +425,7 @@ def _listing(proposals, folder):
     if not write_guard.inside(resolved, folder):
         raise _Refused("the proposals file is not inside the record folder")
     entries, data = _read_proposals(folder, resolved)
-    claim_entries, _quotes, _sentences, list_data = _claims_list(folder)
+    claim_entries, _quotes, _sentences, _sources, list_data = _claims_list(folder)
     listed = set(prepared for _number, _status, prepared in claim_entries)
     out = []
     refused = []
@@ -462,6 +476,7 @@ def _decide(proposals, folder, shown, yes, no, environ):
     claim_lines = []
     rows = []
     claim_cells = []
+    next_id = _next_claim_number(listing.list_data) if _is_csv(list_path) else None
     row_cells = []
     out = []
     # The reader refuses a sentence listed twice, so the set holds one item for each entry.
@@ -474,15 +489,16 @@ def _decide(proposals, folder, shown, yes, no, environ):
         if _offer(folder, listing.listed, item.prepared, item.source, item.quote,
                   again)[0] is None:
             raise _Refused(_CHANGED)
+        claim_id = "" if next_id is None else "c%d" % (next_id + len(claim_cells))
         if str(number) in (yes or []):
             decision = "approved"
             claim_lines.append("approved\t%s\t%s\nquote\t%s\n"
                                % (item.sentence, item.source, item.quote))
-            claim_cells.append(["approved", item.sentence, item.source, item.quote, ""])
+            claim_cells.append(["approved", item.sentence, item.source, item.quote, "", claim_id, ""])
         else:
             decision = "refused"
             claim_lines.append("refused\t%s\n" % item.sentence)
-            claim_cells.append(["refused", item.sentence, "", "", ""])
+            claim_cells.append(["refused", item.sentence, "", "", "", claim_id, ""])
         key = claims.record_key(item.prepared, item.source, item.quote)
         rows.append("%s\t%s\t%s\t%s\n" % (today, decision, key, shown))
         row_cells.append([today, decision, key, shown])
@@ -507,16 +523,13 @@ def _decide(proposals, folder, shown, yes, no, environ):
 
 
 def _withdraw(folder, number, environ):
-    entries, quotes, sentences, data = _claims_list(folder)
+    entries, quotes, sentences, sources, _data = _claims_list(folder)
     found = [(n, prepared) for n, status, prepared in entries
              if str(n) == number and status == "approved"]
     if not found:
         raise _Refused("entry #%s is not an approved entry" % number)
     entry, prepared = found[0]
-    source = ""
-    for owner, is_quote, fields in _rows(data):
-        if owner == entry and not is_quote and len(fields) > 2:
-            source = fields[2].strip()
+    source = sources[entry]
     quote = dict((n, text) for n, _status, _source, text in quotes).get(entry, "")
     cells = [datetime.date.today().isoformat(), "withdrawn",
              claims.record_key(prepared, source, quote), "none"]

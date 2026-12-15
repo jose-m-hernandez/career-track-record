@@ -2,8 +2,10 @@
 
 When you have a source folder without Git history, `track-record gather authors`
 counts the files that name each person in an `@author` header. Unpack an archive
-first. Choose a folder you have permission to read. The command opens every
-matching regular file, even if its name suggests it holds a credential. It prints every
+first. Choose a folder you have permission to read. The command does not open a
+matching file whose name contains one of these words, ignoring case, and counts
+those files instead: `credential`, `secret`, `token`, `password`, `passwd`,
+`apikey`, `api-key`, `api_key`, `private`, `id_rsa`, `.env`. It prints every
 name it finds in an `@author` header, not only the ones you ask about, so read the output
 before you share it.
 

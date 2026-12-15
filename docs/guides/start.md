@@ -22,7 +22,7 @@ Only add your own material. Old work files often hold colleagues' or customers' 
 
 ## 2. Walk the method with your AI app
 
-Your app follows the skill: employer research (kept as context, sourced and dated, never credited to you), a requirement map, one gap question at a time, an apply-or-drop verdict, the lines you approve, the writing, a reader test, and the checks. It saves what it finds in the application folder: `research.md`, `requirement-map.md`, `connections.md`. Your answers are saved, dated, in `sources/` before they are used. Each sentence that goes on a page is one you approved with `track-record approve`.
+Your app follows the skill: employer research (kept as context, sourced and dated, never credited to you), a requirement map, one gap question at a time, an apply-or-drop verdict, the lines you approve, the writing, a reader test, and the checks. It saves what it finds in the application folder: `research.md`, `requirement-map.md`, `connections.md`. Each new file starts with its kind, its sources and the date it was created. As you fill in the table, replace `none` on the `Made from:` line with the source ids or file names, separated by spaces. Your answers are saved, dated, in `sources/` before they are used. Each sentence that goes on a page is one you approved with `track-record approve`.
 
 New versions of the résumé and the letter are added, never written over:
 

@@ -246,10 +246,11 @@ Each table is CSV (a name ending `.csv`) or tab-separated (a name ending `.tsv`)
 | --- | --- |
 | jobs | `id` |
 | sources | `id`, `path`, `maker`, `source-date`, `kind` |
-| facts | `id`, `job`, `statement`, `fact-date`, `cites`, `grade`, `recorded-date`, `confirmed` |
+| facts | `id`, `job`, `statement`, `fact-date`, `cites`, `grade`, `recorded-date`, `confirmed`; and `corrects` when the file has that column |
 
 - A source whose `kind` is exactly `testimony` is the person's own word, and its `path` may be empty. Any other source needs a `path`.
 - For a source that is a file, `path` names the copy in the record folder's `sources/` folder, relative to the record folder, as `sources/offer-letter.txt`. That is where `approve` looks for it. `gather evidence` checks that the `path` is filled, not that the file is there.
+- `corrects`, when present and not blank, names the fact id the row corrects. The check reports a correction of a missing row, of itself, of a later row, or dated before its target (file and line only). A file with no `corrects` column passes as before. `record` can check the same column with a `corrections:` line in its declaration, and reports DEAD if the declaration names a column the file lacks.
 - `cites` holds source ids split at commas. `grade` is one of the grades your declaration lists.
 - `fact-date` is when the thing happened. `recorded-date` is when you wrote the row into the facts table.
 - A date is `YYYY`, `YYYY-MM` or `YYYY-MM-DD`.

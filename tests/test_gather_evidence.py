@@ -82,6 +82,23 @@ class EvidenceCase(unittest.TestCase):
         return [line for line in result.text.splitlines() if line.startswith("FAIL")]
 
 
+class Corrections(EvidenceCase):
+    def check_csv(self, rows):
+        self.write("declaration.txt", DECLARATION.replace("facts.tsv", "facts.csv"))
+        self.write("facts.csv", tsv(rows).replace("\t", ","))
+        return self.check()
+
+    def test_missing_fact(self):
+        rows = [row + [cell] for row, cell in zip(FACTS, ["corrects", "", "missing", ""])]
+        result = self.check_csv(rows)
+        self.assertEqual(result.exit_code, 1, result.text)
+        self.assertEqual(self.fails(result), ["FAIL  facts.csv:3: corrects a missing row"])
+
+    def test_old_facts_csv_without_corrects(self):
+        result = self.check_csv(FACTS)
+        self.assertEqual(result.exit_code, 0, result.text)
+
+
 class Findings(EvidenceCase):
     def assertOnlyFinding(self, expected, **tables):
         self.tables(**tables)

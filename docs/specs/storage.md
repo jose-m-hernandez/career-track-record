@@ -41,6 +41,16 @@ The project receives nothing. track-record sends nothing anywhere: no command op
 - `final/` holds the files the person was given to send. They are never written again.
 - `status` marks the reader test done only for a run folder under `tests/` that holds reads (try's `SUMMARY.md`, or a panel or A/B `result-` file) and whose plans name no fake reader (a `fake` reader or a `fake-reader:` rule). A fake reader's replies are invented, so its run is named and the step stays open.
 
+### Synthesis files
+
+Before the title in `research.md`, `requirement-map.md` and `connections.md`, `start` writes three lines followed by `---` on its own line.
+
+- `Kind:` gives the file name without `.md`.
+- `Made from:` lists source ids or file names separated by spaces. Empty tables start with `none`.
+- `Made:` gives the creation date as `YYYY-MM-DD`.
+
+Older files without this header remain valid. The tool writes the header by convention and does not yet check it.
+
 ## 3. Versions and the files to send
 
 - A version is added, never overwritten. A new version whose text equals the latest adds nothing. `version` and `take-back` refuse a text that does not follow the page format of docs/guides/build.md: they name the line, add nothing and exit 2. Before that check, `version` and `take-back` read a letter that does not follow the page format as a plain letter when it can: the lines before the first blank line are the name and then one contact line each (a leading `Contact:` taken off, each `|` shown as `·`), each later run of lines is one paragraph with its lines joined by a space, and a line that is only a sign-off starts a new paragraph, and it and each line under it in its run are their own paragraphs. The sign-offs are a fixed list: Sincerely, Sincerely yours, Yours sincerely, Yours faithfully, Yours truly, Respectfully, Respectfully yours, Cordially, Best regards, Kind regards, Warm regards, Regards, Thank you, Thanks, With thanks, Best and All the best, each with or without a comma. Every line under the name must be a contact line by the rule in section 2. It says it did so, and the version holds the page format. A text with no contact line, or with another line under the name, or that these rules do not make into the page format, is refused as above. Known limit: an address block or a date above the greeting, with no blank line between its lines, becomes one paragraph.

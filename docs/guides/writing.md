@@ -22,6 +22,7 @@ Two or three wordings for each line, each from the same source and quote, each w
 - **To test: no shrinking qualifier.** Cut words that only make your own part sound smaller. Keep every word that says who did the work or how sure you are, such as "helped", the team, or "about": those are part of the claim.
 - **To test: a hedged-only line is cut.** If the only true wording of a line is hedged, cut the line rather than keep it softened. A hedge that says how sure you are stays in any line you do keep, as the rule above says. An accurate `helped`, a team credit or `about` is not a hedge.
 - **To test: check again after any rewrite or reorder.** Read each verb's tense and whether its action is complete, and count the numbers again. "Replacing" is not "replaced".
+- **To test: a reader's overreading tightens the line.** When a test reader restates a line as claiming more than you did ("led" for "helped", a team result for your part), tighten the line to what you did; do not argue with the reader. Check that the tightened line is still word for word true.
 
 ## A sell pass, before any reader reads
 

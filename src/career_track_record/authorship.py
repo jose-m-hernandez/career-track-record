@@ -28,8 +28,8 @@ class _CannotRun(Exception):
     pass
 
 
-def _git(directory, verb, *args):
-    code, data = record_folder.history_git(directory, verb, *args)
+def _git(directory, verb, *args, pre=()):
+    code, data = record_folder.history_git(directory, *pre, verb, *args)
     if code:
         reason = " (check the repository and its HEAD)" if verb == "rev-parse" else ""
         raise _CannotRun("git %s exited %d%s" % (verb, code, reason))
@@ -40,11 +40,13 @@ def _isolate(repo, scratch):
     # Read only repository metadata in the original location. A private bare Git directory
     # sees the pinned commit and object store, never local drivers, hooks, index or remotes.
     info = _git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir",
-                "--is-shallow-repository", "--show-object-format", "--verify", "HEAD^{commit}")
+                "--is-shallow-repository", "--show-object-format", "--verify", "HEAD^{commit}",
+                pre=("-c", "safe.bareRepository=explicit"))
     common, shallow, algorithm, head = info.rstrip(b"\n").rsplit(b"\n", 3)
     if shallow != b"false":
         raise _CannotRun("shallow repository has incomplete history")
-    keys = _git(repo, "config", "--local", "--includes", "--name-only", "-z", "--list")
+    keys = _git(repo, "config", "--local", "--includes", "--name-only", "-z", "--list",
+                pre=("-c", "safe.bareRepository=explicit"))
     objects = Path(os.fsdecode(common)) / "objects"
     if (any(key.lower() == b"extensions.partialclone" or key.lower().endswith(b".promisor")
             for key in keys.split(b"\0")) or any((objects / "pack").glob("*.promisor"))):
