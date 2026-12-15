@@ -18,12 +18,14 @@ import io
 import json
 import os
 import re
+import shlex
 import tempfile
 import unicodedata
 from pathlib import Path
 
 from career_track_record import (build, claims, config, docx_text, pdf_read, pdf_text,
-                                 record_folder, setup_cmd, storage, tables, write_guard)
+                                 quote_check, record_folder, setup_cmd, storage, tables,
+                                 write_guard)
 from career_track_record.storage import StorageError
 
 DOCUMENTS = ("resume", "letter")
@@ -541,8 +543,9 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
         storage.write_new_or_replace(os.path.join(app, file_name), text.encode("utf-8"),
                                      new_only=True)
     draft = to_build_markdown(resume_text)
-    storage.add_version(os.path.join(app, "resume.md"), draft,
-                        "your résumé as it was, turned into Markdown by track-record start")
+    first = storage.add_version(os.path.join(app, "resume.md"), draft,
+                                "your résumé as it was, turned into Markdown by track-record "
+                                "start")
     try:
         build.parse_source(draft)
         shape = "it already follows the page format"
@@ -550,6 +553,12 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
         shape = "it needs work before it can become a PDF (%s)" % error
     out.append("saved the posting in %s" % os.path.relpath(app, chosen))
     out.append("made résumé version v1 from your résumé; %s" % shape)
+    offer = approval_offer(chosen, app, "resume", first, draft)
+    if offer:
+        out.append("Every line of the résumé needs your yes before finish, job lines (title, "
+                   "employer, dates) and skills lines included; a plain section heading does "
+                   "not.")
+        out.extend(offer)
     out.append("")
     rows = first_look(posting_text, resume_text)
     if rows:
@@ -906,6 +915,7 @@ def add_version(app_path, document, source, change, environ):
     else:
         out.append("added %s version %s" % (document, ident))
     out.extend(_check_report(record, app, document, text))
+    out.extend(approval_offer(record, app, document, ident, text))
     out.append(_extract_hint(app, document, ident))
     return "\n".join(out) + "\n"
 
@@ -1010,6 +1020,93 @@ def _check_report(record, app, document, text):
     return out
 
 
+
+def _source_files(record):
+    """The files under the record folder's sources/, as (path from the record folder with "/",
+    full path), sorted, for proposals that quote the person's own documents."""
+    root = os.path.join(record, "sources")
+    found = []
+    for here, folders, files in os.walk(root):
+        folders.sort()
+        for name in sorted(files):
+            if not name.startswith("."):
+                full = os.path.join(here, name)
+                found.append((os.path.relpath(full, record).replace(os.sep, "/"), full))
+    return found
+
+
+def approval_offer(record, app, document, ident, text):
+    """Lines that offer every line not approved yet, which is word for word in a file under
+    sources/, for approval in one step: a proposals file beside the versions file, one
+    proposal per line with the line as its own quote, and the approve commands to list it and
+    decide. A line is offered whole, as it stands on the page; nothing is shortened or split.
+    The person still reads each line in the listing and gives the yes. A line under three
+    words, or one already in the claims list, cannot be offered (approve.md), and is counted.
+    Nothing is offered, and nothing is written, when every line is approved."""
+    try:
+        lines = build.parse_source(text)
+    except build.BuildError:
+        return []
+    numbers = set(number for number, _reason, _shown in claim_check(record, lines, document))
+    if not numbers:
+        return []
+    list_path = storage.claims_paths(record)[0]
+    listed = set(prepared for _n, _status, prepared in claims.current_entries(list_path)) \
+        if os.path.isfile(list_path) else set()
+    sources = _source_files(record)
+    entries, short, elsewhere = [], 0, 0
+    for line in _claim_lines(lines, document):
+        if line.number not in numbers:
+            continue
+        prepared = claims.prepare(line.text)
+        if prepared in listed or "\t" in line.text:
+            elsewhere += 1
+            continue
+        if len(prepared.split()) < 3:
+            short += 1
+            continue
+        for shown, full in sources:
+            try:
+                status, _reason = quote_check.check_quote(line.text, full)
+            except (OSError, ValueError):
+                continue
+            if status == quote_check.FOUND:
+                entries.append("proposed\t%s\t%s\nquote\t%s\n" % (line.text, shown, line.text))
+                break
+        else:
+            elsewhere += 1
+    out = []
+    if entries:
+        path = os.path.join(app, "%s-%s-proposals.txt" % (document, ident))
+        if not os.path.exists(path):
+            storage.write_new_or_replace(path, "".join(entries).encode("utf-8"), new_only=True)
+        command = "track-record approve --proposals %s" % shlex.quote(
+            os.path.join(_command_path(app), os.path.basename(path)))
+        out.append("approve in one step: %d line%s not approved yet %s word for word in your "
+                   "own files under sources/, so %s proposed as it stands, quoting itself, in "
+                   "%s. List %s with: %s" % (
+                       len(entries), "" if len(entries) == 1 else "s",
+                       "is" if len(entries) == 1 else "are",
+                       "it is" if len(entries) == 1 else "each is", os.path.basename(path),
+                       "it" if len(entries) == 1 else "them", command))
+        out.append("  It shows each line and where it is found. Read each one, then run the "
+                   "same command with --shown and the value it prints, and --yes with the "
+                   "numbers you approve (--yes 1,2,3), --no for any you do not.")
+    if short:
+        out.append("  %d line%s under three words cannot be proposed, because approve takes "
+                   "three words or more: reword such a line or join it to another, then add "
+                   "the version again." % (short, "" if short == 1 else "s"))
+    if elsewhere:
+        out.append("  %d line%s %s not offered: %s not word for word in a file under "
+                   "sources/, or %s already in the claims list. Propose %s with a quote as "
+                   "docs/guides/approve.md says." % (
+                       elsewhere, "" if elsewhere == 1 else "s",
+                       "is" if elsewhere == 1 else "are", "it is" if elsewhere == 1 else
+                       "they are", "it is" if elsewhere == 1 else "they are",
+                       "it" if elsewhere == 1 else "them"))
+    return out
+
+
 # ------------------------------------------------------------------ finish
 
 def _final_name(app, document, person, company, ident, text, identity):
@@ -1068,6 +1165,7 @@ def finish(app_path, *, versions, max_pages, environ):
     out = []
     problems = []
     ready = []
+    offers = []
     for document in DOCUMENTS:
         ident, text = latest(app, document, versions.get(document))
         if ident is None:
@@ -1082,6 +1180,7 @@ def finish(app_path, *, versions, max_pages, environ):
         for number, reason, shown in unapproved:
             problems.append("%s %s line %d is not approved (%s): %s"
                             % (document, ident, number, reason, shown))
+        offers.extend(approval_offer(record, app, document, ident, text))
         if document == "letter":
             for part, ok, where in letter_parts(lines, company):
                 if not ok:
@@ -1089,7 +1188,8 @@ def finish(app_path, *, versions, max_pages, environ):
         ready.append((document, ident, text, lines))
     if problems:
         return 1, ("Not finished: fix these first, then run finish again.\n"
-                   + "".join("- %s\n" % line for line in problems))
+                   + "".join("- %s\n" % line for line in problems)
+                   + "".join("%s\n" % line for line in offers))
     _check_inside(os.path.join(app, "final"), record)
     rows = []
     code = 0
@@ -1181,6 +1281,7 @@ def take_back(app_path, edited, document, change, environ):
         out.append("took your edit back as %s version %s; the files in final/ are unchanged"
                    % (document, ident))
     out.extend(_check_report(record, app, document, text))
+    out.extend(approval_offer(record, app, document, ident, text))
     out.append("Approve any changed line, then run finish again to make new files to send.")
     return "\n".join(out) + "\n"
 

@@ -257,5 +257,58 @@ class VersionsFile(FirstRun):
                       out)
 
 
+class JobLines(FirstRun):
+    """Job lines and skills lines need a yes like any other line, and start offers every line
+    kept word for word from the résumé for approval in one step that lists each line."""
+
+    RESUME = RESUME + "\nSKILLS\nShelf counts, cycle counts, reorder reports\nExcel, SQL\n"
+
+    def proposals(self, app):
+        return Path(app, "resume-v1-proposals.txt")
+
+    def test_start_says_job_lines_need_a_yes_and_writes_the_proposals(self):
+        out = self.run_cli("start", "--resume", self.write("cv.txt", self.RESUME),
+                           "--posting", self.write("posting.txt", POSTING),
+                           "--folder", os.path.join(self.dir, "record"))[1]
+        self.assertIn("job lines (title, employer, dates) and skills lines included", out)
+        self.assertIn("approve in one step: 3 lines", out)
+        self.assertIn("1 line under three words cannot be proposed", out)
+        apps = os.path.join(self.dir, "record", "applications")
+        text = self.proposals(os.path.join(apps, os.listdir(apps)[0])).read_text("utf-8")
+        self.assertIn("proposed\tStock Lead, Example Grocers, 2020 - 2024\tsources/cv.txt\n"
+                      "quote\tStock Lead, Example Grocers, 2020 - 2024\n", text)
+        self.assertIn("Shelf counts, cycle counts, reorder reports", text)
+        self.assertNotIn("Excel, SQL", text)
+
+    def test_one_approve_step_lists_each_line_and_clears_them(self):
+        app = self.started(self.RESUME)
+        proposals = str(self.proposals(app))
+        code, listing, err = self.run_cli("approve", "--proposals", proposals)
+        self.assertEqual(code, 0, listing + err)
+        for line in ("Stock Lead, Example Grocers, 2020 - 2024",
+                     "Counted 900 shelves each week.",
+                     "Shelf counts, cycle counts, reorder reports"):
+            self.assertIn("    sentence: %s\n" % line, listing)
+        shown = listing.split("shown: ")[1].strip()
+        code, out, err = self.run_cli("approve", "--proposals", proposals, "--shown", shown,
+                                      "--yes", "1,2,3")
+        self.assertEqual(code, 0, out + err)
+        status = self.run_cli("status", app)[1]
+        self.assertIn("v1: 1 line not approved", status)
+        self.approve("Excel, SQL")
+        self.assertIn("v1: every line approved", self.run_cli("status", app)[1])
+
+    def test_a_line_not_in_sources_is_not_offered(self):
+        app = self.started()
+        page = application.latest(app, "resume")[1].replace(
+            "Counted 900 shelves each week.", "Counted 950 shelves each week.")
+        out = self.run_cli("version", app, "resume", "--from", self.write("r2.md", page),
+                           "--change", "a new count")[1]
+        text = Path(app, "resume-v2-proposals.txt").read_text("utf-8")
+        self.assertNotIn("950", text)
+        self.assertIn("Stock Lead, Example Grocers", text)
+        self.assertIn("1 line is not offered", out)
+
+
 if __name__ == "__main__":
     unittest.main()
