@@ -32,6 +32,7 @@ FULL = (
 CANARY = "barred-strings-canary-abcd1234"
 LIST = CANARY + "\nzebra-word\n"
 UNCHECKED = "; barred: NOT CHECKED (no list configured)"
+NO_RESUME = "; resume: NOT CHECKED (no Resume line in ## Checks)"
 MEANS = "READY means the checks are recorded, not that the sheet may be sent.\n"
 
 
@@ -87,15 +88,26 @@ class Case(unittest.TestCase):
         return "using %s (from config %s)\n" % (os.path.join(self.record, name),
                                                os.path.join(self.cfg, "config.json"))
 
-    def ready_out(self, path, recorded=4, skipped=0, extra=""):
-        return (extra + "barred: not run (no list configured)\n"
-                "READY  %s: %d required checks recorded, %d skipped%s\n%s"
-                % (path, recorded, skipped, UNCHECKED, MEANS))
+    @staticmethod
+    def notes(path):
+        """The note on an unchecked résumé that a sheet's verdict line ends with: none when a
+        Resume line stands in its Checks section. The other notes have their own tests."""
+        with open(path, encoding="utf-8-sig") as handle:
+            checks = handle.read().partition("## Checks")[2]
+        return "" if re.search(r"^- *Resume *:", checks, re.M | re.I) else NO_RESUME
 
-    def not_ready_out(self, path, problems, skips="", barred="barred: not run (no list configured)\n"):
+    def ready_out(self, path, recorded=4, skipped=0, extra="", notes=None):
+        notes = self.notes(path) if notes is None else notes
+        return (extra + "barred: not run (no list configured)\n"
+                "READY  %s: %d required checks recorded, %d skipped%s%s\n%s"
+                % (path, recorded, skipped, notes, UNCHECKED, MEANS))
+
+    def not_ready_out(self, path, problems, skips="", barred="barred: not run (no list configured)\n",
+                      notes=None):
+        notes = self.notes(path) if notes is None else notes
         unchecked = UNCHECKED if barred.startswith("barred: not run") else ""
         return ("".join("FAIL  %s\n" % line for line in problems) + skips + barred
-                + "NOT READY  %s: %d problems%s\n" % (path, len(problems), unchecked))
+                + "NOT READY  %s: %d problems%s%s\n" % (path, len(problems), notes, unchecked))
 
     def expect_ready(self, path, **counts):
         self.assertEqual(self.run_ready(path), (0, self.ready_out(path, **counts), ""))
@@ -248,7 +260,7 @@ class Sheet(Case):
         path = self.sheet(FULL + "- To\tne: TBD secret-value\n", name="a\tsheet.md")
         shown = path.replace("\t", "\\t")
         self.assertEqual(self.run_ready(path),
-                         (1, self.not_ready_out(shown, [EMPTY % "To\\tne"]), ""))
+                         (1, self.not_ready_out(shown, [EMPTY % "To\\tne"], notes=NO_RESUME), ""))
 
     def test_nothing_is_written(self):
         path = self.sheet(FULL)
@@ -460,8 +472,8 @@ class Barred(Case):
     def test_the_second_control_counts_and_the_equals_form_is_taken(self):
         self.use_env_list()
         path = self.sheet(FULL)
-        out = (self.ok_line(path) + "READY  %s: 4 required checks recorded, 0 skipped\n" % path
-               + MEANS)
+        out = (self.ok_line(path) + "READY  %s: 4 required checks recorded, 0 skipped%s\n"
+               % (path, NO_RESUME) + MEANS)
         self.assertEqual(self.run_ready("--control=absent text", path, "--control", "Dana"),
                          (0, out, ""))
 
@@ -519,8 +531,8 @@ class Barred(Case):
         self.configure()
         self.write("record/barred-list.txt", LIST)
         path = self.sheet(FULL)
-        out = (self.ok_line(path) + "READY  %s: 4 required checks recorded, 0 skipped\n" % path
-               + MEANS)
+        out = (self.ok_line(path) + "READY  %s: 4 required checks recorded, 0 skipped%s\n"
+               % (path, NO_RESUME) + MEANS)
         self.assertEqual(self.run_ready("--control", "Dana", path),
                          (0, out, self.using("barred-list.txt")))
 
@@ -529,8 +541,8 @@ class Barred(Case):
         self.write("record/barred-list.txt", CANARY + "\nDana\n")
         self.use_env_list()
         path = self.sheet(FULL)
-        out = (self.ok_line(path) + "READY  %s: 4 required checks recorded, 0 skipped\n" % path
-               + MEANS)
+        out = (self.ok_line(path) + "READY  %s: 4 required checks recorded, 0 skipped%s\n"
+               % (path, NO_RESUME) + MEANS)
         self.assertEqual(self.run_ready("--control", "Dana", path), (0, out, ""))
 
     def test_an_empty_variable_and_no_record_list_is_not_configured(self):
@@ -712,6 +724,69 @@ class Help(Case):
         self.assertLess(words.index("parse"), words.index("ready"))
         self.assertLess(words.index("ready"), words.index("setup"))
 
+
+
+class VerdictNotes(Case):
+    """Draft revision 3: the verdict line says what the sheet holds that ready does not judge.
+    No note changes a verdict or an exit status."""
+
+    def test_a_sheet_with_no_resume_line_says_the_resume_was_not_checked(self):
+        path = self.sheet(FULL)
+        self.assertEqual(self.run_ready(path), (0, (
+            "barred: not run (no list configured)\n"
+            "READY  %s: 4 required checks recorded, 0 skipped; resume: NOT CHECKED (no Resume "
+            "line in ## Checks); barred: NOT CHECKED (no list configured)\n" % path) + MEANS, ""))
+
+    def test_a_resume_line_outside_the_section_leaves_the_resume_unchecked(self):
+        self.write("resume.txt", "Dana Example")
+        path = self.sheet("- Resume: resume.txt\n" + FULL)
+        code, out, _err = self.run_ready(path)
+        self.assertEqual(code, 1)
+        self.assertIn("NOT READY  %s: 1 problems; resume: NOT CHECKED" % path, out)
+
+    def test_a_resume_line_in_the_section_adds_no_note(self):
+        self.write("resume.txt", "Dana Example")
+        path = self.sheet(FULL + "- Resume: resume.txt\n")
+        code, out, _err = self.run_ready(path)
+        self.assertEqual(code, 0)
+        self.assertNotIn("resume: NOT CHECKED", out)
+
+    def test_a_status_that_says_not_sent_is_said(self):
+        for line in ("Status: NOT SENT", "Status: not sent yet", "**Status:** Not sent.",
+                     "- Status: NOT SENT"):
+            with self.subTest(line=line):
+                path = self.sheet(line + "\n" + FULL)
+                self.assertEqual(self.run_ready(path), (0, self.ready_out(
+                    path, notes=NO_RESUME + "; status: NOT SENT"), ""))
+
+    def test_another_status_adds_no_note(self):
+        for line in ("Status: sent 2026-12-14", "Status: ready", "Status:"):
+            with self.subTest(line=line):
+                path = self.sheet(line + "\n" + FULL)
+                self.assertEqual(self.run_ready(path), (0, self.ready_out(path), ""))
+
+    def test_hold_lines_are_counted_on_the_verdict_line(self):
+        path = self.sheet("- Hold: the reference has not answered\n" + FULL
+                          + "- Hold: the posting may close\n")
+        self.assertEqual(self.run_ready(path), (0, self.ready_out(
+            path, notes=NO_RESUME + "; on hold (2 Hold lines)"), ""))
+        path = self.sheet(FULL + "- **Hold**: the reference has not answered\n")
+        self.assertEqual(self.run_ready(path), (0, self.ready_out(
+            path, notes=NO_RESUME + "; on hold (1 Hold line)"), ""))
+
+    def test_the_notes_ride_on_a_not_ready_line_too(self):
+        path = self.sheet("Status: NOT SENT\n" + sheet_with(claims="TBD") + "- Hold: wait\n")
+        self.assertEqual(self.run_ready(path), (1, self.not_ready_out(
+            path, [EMPTY % "Claims"],
+            notes=NO_RESUME + "; status: NOT SENT; on hold (1 Hold line)"), ""))
+
+    def test_the_notes_end_the_line_when_a_barred_list_runs(self):
+        self.env["BARRED_STRINGS_PATH"] = self.write("barred.txt", LIST)
+        path = self.sheet("Status: NOT SENT\n" + FULL)
+        code, out, _err = self.run_ready("--control", "Dana", path)
+        self.assertEqual(code, 0, out)
+        self.assertIn("0 skipped; resume: NOT CHECKED (no Resume line in ## Checks); status: "
+                      "NOT SENT\n" + MEANS, out)
 
 if __name__ == "__main__":
     unittest.main()

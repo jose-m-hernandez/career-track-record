@@ -4,7 +4,8 @@ The behaviour is stated in docs/specs/series.md (revision 2 of the series spec).
 series of drafts, made by hand; ``ab`` appends one row when it scores the round that admits a
 draft, and adds one item to that row's ``result`` cell when a follow-up round of the draft is
 scored. A plan with no ``series`` key never reaches this module's file code, and ``fcntl`` is
-imported only here, inside a function, only for a plan that names ``series``.
+imported only here, inside a function: for a plan that names ``series``, and when
+``storage.locked`` locks a record folder to add a version or a row.
 
 Every rule that can stop a command before it reads or writes anything is in ``plan_problems``
 (checks 1 to 6 of the spec's section 6). The one write is ``after_result``: it takes a lock on

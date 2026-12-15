@@ -327,7 +327,7 @@ p{margin:0 0 8px}
 .change{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;padding:12px 16px;
 border-top:1px solid var(--border)}
 .change:first-child{border-top:0}
-.diff .u,.text .u{display:block;padding:2px 6px;margin:0 -6px 2px;border-radius:6px;text-decoration:none}
+.diff .u,.text .u{display:block;padding:2px 6px;margin:0 -6px 2px;border-radius:6px}
 .text .u{margin-bottom:6px}
 .u.h{font-weight:500}
 .diff .u.b,.text .u.b{display:flex}

@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from career_track_record import cli, try_cmd
+from career_track_record import barred, cli, try_cmd
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -114,6 +114,31 @@ class TryCase(unittest.TestCase):
             for name in ("panel", "ab"):
                 self.assertTrue((folder / name / "plan.txt.freeze").is_file())
                 self.assertTrue((folder / name / "result-1.txt").is_file())
+
+
+    def test_a_model_reader_that_misses_the_control_reads_no_draft(self):
+        # Known limit: the live check itself is replaced here; no reader program is started.
+        def missed_control(path, names, control, live, report, disclose, require_unknown=True):
+            report("finding: control: the reader did not know the public control\n")
+            return barred.Result(1, True, text="")
+
+        for reader, reads in (("model", False), ("agent", True)):
+            with self.subTest(reader=reader), tempfile.TemporaryDirectory() as tmp:
+                done = barred.Result(0, True, text="")
+                with patch.object(try_cmd.panel, "check", side_effect=missed_control), \
+                        patch.object(try_cmd.ab, "check", side_effect=missed_control), \
+                        patch.object(try_cmd.panel, "run", return_value=done) as panel_run, \
+                        patch.object(try_cmd.ab, "run", return_value=done) as ab_run, \
+                        patch.object(try_cmd, "_summary", return_value="summary\n"), \
+                        redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+                    code = cli.main([
+                        "try", str(FIXTURE / "parts" / "resume.txt"),
+                        str(FIXTURE / "postings" / "alder-fen-volunteer-coordinator.txt"),
+                        "--name", "Priya Vandermolen", "--out", str(Path(tmp) / "run"),
+                        "--reader", reader, "--live"], environ={"OPENAI_API_KEY": "invented"})
+                self.assertTrue((panel_run.called or ab_run.called) == reads,
+                                "draft reads started, or did not, against the guide")
+                self.assertTrue((code == 2) != reads, "the exit status is not the expected one")
 
 
 if __name__ == "__main__":

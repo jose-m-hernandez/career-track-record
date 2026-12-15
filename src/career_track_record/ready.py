@@ -7,8 +7,10 @@ inconclusive or preview, and skips without a reason, check the Resume and Attach
 section names, and run the barred check over the sheet and those files when a
 barred list is configured; when none is, the verdict line says the check did not run. A Resume or
 Attachment line outside the section is a problem, and its file is not opened. Markdown emphasis
-characters are not read when a value is judged. A READY verdict is followed by one line saying what
-it means. It records and writes nothing, and it cannot judge whether a check was done well.
+characters are not read when a value is judged. The verdict line also says, without changing the
+verdict, when the section has no Resume line, when the sheet's Status says not sent, and how many
+Hold lines it holds (draft revision 3). A READY verdict is followed by one line saying what it
+means. It records and writes nothing, and it cannot judge whether a check was done well.
 
 Exit 0 is ready, 1 not ready, 2 cannot judge. Nothing is ready by default."""
 
@@ -40,6 +42,11 @@ _NOT_A_PASS = re.compile(r"(?:inconclusive|preview)(?!\w)")  # Fresh reader only
 _SKIPPED = re.compile(r"skipped(?!\w)")
 _SKIP = re.compile(r"skipped\s*(?::(?P<reason>.*)|[\s.]*)\Z", re.IGNORECASE)
 _SUM_LINE = re.compile(r"([0-9a-fA-F]{64}) [ *](.+)")
+# Draft revision 3: what the verdict line says besides the verdict. None changes a verdict.
+_NO_RESUME = "; resume: NOT CHECKED (no Resume line in ## Checks)"
+_NOT_SENT = re.compile(r"not\s+sent(?!\w)")
+_STATUS = "status"
+_HOLD = "hold"
 
 Entry = collections.namedtuple("Entry", "name key value")
 
@@ -104,7 +111,7 @@ def _read_names(path):
 
 def _read_sheet(path):
     """(the result lines of every ``## Checks`` section, the names of the Resume and Attachment
-    lines outside them, the captured sheet bytes)."""
+    lines outside them, the captured sheet bytes, the notes the verdict line carries)."""
     data = _read_bytes(path)
     if data is None:
         raise _Cannot("ready: cannot read the sheet: %s" % printed_path(path))
@@ -115,6 +122,8 @@ def _read_sheet(path):
     entries = []
     outside = []
     inside = False
+    not_sent = False
+    holds = 0
     for line in lines:
         if line.rstrip() == "## Checks":
             inside = True
@@ -125,11 +134,24 @@ def _read_sheet(path):
             name = name.strip()
             if not (colon and name):
                 continue
+            label = name.translate(_MARKS).strip().casefold()
+            holds += label == _HOLD
+            not_sent |= label == _STATUS and _says_not_sent(value)
             if inside:
                 entries.append(Entry(name, name.casefold(), value.strip()))
             elif name.casefold() in FILE_NAMES:
                 outside.append(name)
-    return entries, outside, data
+        else:
+            name, colon, value = line.partition(":")
+            not_sent |= bool(colon) and name.translate(_MARKS).strip().casefold() == _STATUS \
+                and _says_not_sent(value)
+    return entries, outside, data, (not_sent, holds)
+
+
+def _says_not_sent(value):
+    """True when a Status value starts with the words "not sent", read as a result is."""
+    plain = value.translate(_MARKS).strip().casefold().rstrip(".").strip()
+    return _NOT_SENT.match(plain) is not None
 
 
 def _wholly_inside(value, opening, closing):
@@ -207,7 +229,7 @@ def _file_problems(label, path, captured):
 def _judge(sheet, names, list_path, controls):
     """(exit code, standard output)."""
     required = _read_names(names)
-    entries, outside, data = _read_sheet(sheet)
+    entries, outside, data, (not_sent, holds) = _read_sheet(sheet)
     captured = {sheet: data}
     counts = collections.OrderedDict()
     for entry in entries:
@@ -278,14 +300,23 @@ def _judge(sheet, names, list_path, controls):
         if result.exit_code == 1:
             problems.append("barred: wording from your list was found")
 
+    # What the sheet says that ready does not judge: said before the barred ending, so that
+    # ending stays last.
+    notes = ""
+    if "resume" not in counts:
+        notes += _NO_RESUME
+    if not_sent:
+        notes += "; status: NOT SENT"
+    if holds:
+        notes += "; on hold (%d Hold line%s)" % (holds, "" if holds == 1 else "s")
     lines = ["FAIL  %s" % problem for problem in problems] + skips
     text = "".join(line + "\n" for line in lines) + barred_text
     if problems:
-        return 1, text + "NOT READY  %s: %d problems%s\n" % (
-            printed_path(sheet), len(problems), unchecked)
+        return 1, text + "NOT READY  %s: %d problems%s%s\n" % (
+            printed_path(sheet), len(problems), notes, unchecked)
     count = sum(1 for name in required if name.casefold() in skipped)
-    return 0, text + "READY  %s: %d required checks recorded, %d skipped%s\n%s\n" % (
-        printed_path(sheet), len(required) - count, count, unchecked, _MEANS)
+    return 0, text + "READY  %s: %d required checks recorded, %d skipped%s%s\n%s\n" % (
+        printed_path(sheet), len(required) - count, count, notes, unchecked, _MEANS)
 
 
 def run(*, sheet, names, list_path, controls):

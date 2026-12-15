@@ -48,6 +48,19 @@ The order to run them in is [the review method](../review.md).
 
 `- Resume: path` and `- Attachment: path` are optional. They belong in the `## Checks` section: anywhere else in the sheet, each such line is a problem and its file is not checked. A path may be absolute, start with `~`, or be relative to the sheet's folder. It is a problem if there is no such file, if the file is in a place whose name contains `superseded`, or if a `SHA256SUMS` file beside it does not list it with its current sha256. If a `SHA256SUMS` beside a named file is unreadable or malformed, the run ends with one `cannot run:` line and exits 2.
 
+## What the verdict line also says
+
+`ready` does not judge three things a sheet may hold, so the verdict line says them instead, before any barred ending, without changing the verdict or the exit status ([spec](../specs/ready.md), revision 3, a draft not yet signed):
+
+- `; resume: NOT CHECKED (no Resume line in ## Checks)` when the Checks section names no résumé file, so a `READY` sheet never hides that no résumé was checked;
+- `; status: NOT SENT` when a line such as `Status: NOT SENT` says the draft has not gone out;
+- `; on hold (1 Hold line)` for each `- Hold: <reason>` line, inside the section or outside it. The reason is not printed: read it in the sheet.
+
+For example, a sheet that records all four checks, names no `Resume`, and holds `Status: NOT SENT` and one `Hold` line ends with:
+
+    READY  sheet.md: 4 required checks recorded, 0 skipped; resume: NOT CHECKED (no Resume line in ## Checks); status: NOT SENT; on hold (1 Hold line); barred: NOT CHECKED (no list configured)
+    READY means the checks are recorded, not that the sheet may be sent.
+
 ## Barred wording
 
 You name your barred list with `BARRED_STRINGS_PATH`, or by keeping it as `barred-list.txt` in your record folder. With neither, the barred check does not run, and the verdict line, `READY` or `NOT READY`, ends `; barred: NOT CHECKED (no list configured)`. With either, `ready` also runs the [barred](barred.md) check over the sheet and each named file. Give `--control` a string that every one of them holds, such as your name. With the sheet above, a list named by `BARRED_STRINGS_PATH` and `--control "Dana Example"`, the output is:
