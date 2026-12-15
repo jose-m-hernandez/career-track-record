@@ -24,6 +24,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `try --reader model --live` stops before any draft text is sent when the reader misses the public control, as the guide says. Only `--reader agent` runs on, marked not-blind and not counted.
 - A file that a cloud folder keeps online only, with no regular file on this computer yet, is reported as online only, not as missing.
 - A CSV term table with a note longer than the CSV field limit stops `keywords` with a plain message instead of a traceback.
+- The journey page strikes through removed lines: a rule that took the line off every changed line outranked the one that drew it.
+- The drafts guide no longer says `drafts journey` prints nothing: none of your text is printed, and the check's findings and notes go to standard error. The [0.26.0] entry below and the walking skill now say the skill tells the app to write each why entry, and that the journey page shows why only where a reason was recorded.
 
 ## [0.26.0] - 2026-12-14
 
@@ -34,7 +36,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- The walking skill and the drafts guide write a why entry for each changed line at the moment the edit is made, never later from memory, and record a reason nobody gave as `not stated`. Once the documents are final, the skill shows the person the journey page.
+- The walking skill and the drafts guide tell the app to write a why entry for each changed line at the moment the edit is made, never later from memory, and to record a reason nobody gave as `not stated`. Once the documents are final, the skill shows the person the journey page.
 
 ## [0.25.1] - 2026-12-14
 
