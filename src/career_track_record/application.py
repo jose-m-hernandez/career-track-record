@@ -132,21 +132,42 @@ _SECTION_WORDS = ("experience", "work experience", "professional experience", "e
                   "relevant experience", "selected projects", "education and training",
                   "skills and tools", "volunteer experience", "honors", "honours",
                   "additional information")
-# A contact detail is matched as a whole token or pattern, never inside a word: an email address
-# with a dotted domain, a web address (a scheme, www. or a domain ending in a known top-level
-# name), a phone number of seven or more digits that is not a year range, and a US state code
-# with a ZIP code. A bare "@" or a word that contains "Fl" is not one.
-_EMAIL_RE = r"(?<![\w.+%-])[\w.+%-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}(?![\w-])"
-_WEB_RE = (r"(?i:(?:https?://|www\.)\S+)|(?<![\w@.-])[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*"
-           r"\.(?:com|org|net|edu|gov|io|dev|me|info|app|ai|tech|co|us|uk|ca|au|nz|de)"
-           r"(?![\w-])(?:/\S*)?")
-_PHONE_RE = (r"(?<![0-9A-Za-z])(?!(?:19|20)[0-9]{2} ?[-\u2013] ?(?:19|20)[0-9]{2}(?![0-9]))"
-             r"\+?\(?[0-9][0-9 ().-]{6,}[0-9]")
-_CONTACT = re.compile(r"%s|%s|(?i:\b(?:linkedin|github)\b)|%s|\b[A-Z]{2},? [0-9]{5}(?:-[0-9]{4})?\b"
-                      % (_EMAIL_RE, _WEB_RE, _PHONE_RE))
+# The one rule for a contact line, used by start, the plain-letter reader and the claim check: the
+# WHOLE line is contact items, each with an optional label, separated by "|", "·" or commas. The
+# items are an email address with a dotted domain, a web address (a scheme, www. or a domain ending
+# in a listed top-level name), a phone number of seven or more digits that is not a year range, a
+# place with a postal code, and a street address. A line that holds anything else is ordinary text
+# and needs approval: exempting a sentence is the dangerous direction, so doubt means no.
+_EMAIL_ITEM = r"[\w.+%-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}"
+_WEB_ITEM = (r"(?:(?i:https?://(?:www\.)?|www\.)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+(?::[0-9]+)?"
+             r"(?:[/?#][^\s,|·]*)?"
+             r"|(?:[A-Za-z0-9-]+\.)+(?:com|org|net|edu|gov|io|dev|me|info|app|ai|tech|co|us|uk|ca|au"
+             r"|nz|de)(?:/[^\s,|·]*)?)")
+_PHONE_ITEM = (r"(?!(?:19|20)[0-9]{2} ?[-–] ?(?:19|20)[0-9]{2}(?![0-9]))"
+               r"(?=(?:[+ ().-]*[0-9]){7})\+?\(?[0-9][0-9 ().-]*[0-9]")
+_PLACE = r"(?:[A-Z][A-Za-z'’.-]*(?: [A-Z][A-Za-z'’.-]*){0,3},? )?"
+_US_STATE = ("(?:A[KLRZ]|C[AOT]|D[CE]|FL|G[AU]|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|O[HKR]"
+             "|P[AR]|RI|S[CD]|T[NX]|UT|V[AIT]|W[AIVY])")
+_POSTAL_ITEM = (_PLACE + r"(?:" + _US_STATE + r",? [0-9]{5}(?:-[0-9]{4})?"
+                r"|(?:(?:AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT) )?[A-Z][0-9][A-Z] ?[0-9][A-Z][0-9]"
+                r"|[A-Z]{1,2}[0-9][A-Z0-9]? ?[0-9][A-Z]{2})")
+_UNIT = r"(?:Apt|Apartment|Suite|Ste|Unit|Floor|Fl)\.? #?[0-9]+[A-Za-z]?"
+_STREET_ITEM = (r"(?:" + _UNIT + r", )?[0-9]+[A-Za-z]? (?:(?:[A-Z][A-Za-z'’.-]*|[0-9]+(?:st|nd|rd|th))"
+                r" ){1,4}(?:St|Street|Ave|Avenue|Rd|Road|Blvd|Boulevard|Ln|Lane|Dr|Drive|Way|Ct|Court|"
+                r"Pl|Place|Terrace|Pkwy|Parkway|Hwy|Highway|Sq|Square|Cir|Circle)\.?"
+                r"(?: (?:N|S|E|W|NE|NW|SE|SW))?(?:,? " + _UNIT + r")?")
+_ITEM = (r"(?:(?i:contact|e-?mail|phone|tel|telephone|mobile|cell|web|website|portfolio|linkedin|"
+         r"github|address|location)(?: ?: ?| ))?(?:%s)"
+         % "|".join((_EMAIL_ITEM, _WEB_ITEM, _PHONE_ITEM, _POSTAL_ITEM, _STREET_ITEM)))
+_CONTACT_LINE = re.compile(r"%s(?: ?[|·,] ?%s)*" % (_ITEM, _ITEM))
 _CONTACT_LABEL = re.compile(r"\Acontact\s*:\s*", re.I)
 _BULLET = re.compile(r"[•\-*–·▪►◦]\s*")
 _UNSUPPORTED = re.compile(r"[\[\]`*\\|<>_~]")
+
+
+def is_contact_line(line):
+    """Whether the whole line is contact items; a sentence that only mentions one is not."""
+    return bool(_CONTACT_LINE.fullmatch(" ".join(line.split()).strip(" |·")))
 
 
 def _clean(line):
@@ -169,10 +190,10 @@ def to_build_markdown(text):
     out.append("# " + (first or "Your Name"))
     rest = lines[1:]
     contacts = []
-    while rest and _CONTACT.search(rest[0]) and len(rest[0]) < 120:
+    while rest and is_contact_line(rest[0].lstrip("-")):
         # A contact line that already starts "Contact:" keeps one label, not two.
         contact = _CONTACT_LABEL.sub("", rest.pop(0).lstrip("-").strip(), count=1)
-        contacts.append(_clean(contact))
+        contacts.append(_clean(_PIPE.sub(" · ", contact).strip(" ·")))
     out.extend("Contact: " + contact for contact in contacts if contact)
     if not contacts:
         out.append("Contact: your email and phone")
@@ -679,45 +700,35 @@ def _is_greeting(text):
         for word in words)
 
 
-# A name, contact line or section heading is read by the claim check only when it holds a
-# figure or a first-person sentence. Before a contact line is read for a figure, the parts a
-# contact line is made of are taken out: addresses for mail and the web, phone numbers,
-# postal codes and a street address's number.
-_CONTACT_PARTS = re.compile(
-    r"\S+@\S+|" + _WEB_RE + "|" + _PHONE_RE +
-    r"|\b[A-Z]{2},? [0-9]{5}(?:-[0-9]{4})?\b|\b[A-Z][0-9][A-Z] ?[0-9][A-Z][0-9]\b"
-    r"|\b[A-Z]{1,2}[0-9][A-Z0-9]? ?[0-9][A-Z]{2}\b"
-    r"|\b(?:Apt|Apartment|Suite|Ste|Unit|Floor|Fl)\b\.? ?#?[0-9]+[A-Za-z]?\b"
-    r"|\b[0-9]+[A-Za-z]?(?= [A-Z][A-Za-z.]*(?: [A-Z][A-Za-z.]*)* (?:St|Street|Ave|Avenue|Rd|"
-    r"Road|Blvd|Boulevard|Ln|Lane|Dr|Drive|Way|Ct|Court|Pl|Place|Terrace|Pkwy|Parkway|"
-    r"Hwy|Highway|Sq|Square|Cir|Circle)\b)")
+# A name or section heading is read by the claim check only when it holds a figure or a
+# first-person sentence; a contact line only when it is not wholly contact items.
 _FIGURE = re.compile(
     r"[0-9$€£¥₹%]|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
     r"thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|"
     r"fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|millions?|billions?|"
     r"trillions?|dozens?|percent|per cent)\b", re.I)
-# A year, or a year range such as 2019-2023 or 2019 to 2023, dates a heading or a contact
-# line and is not a claim; a count or an amount beside it still is.
+# A year, or a year range such as 2019-2023 or 2019 to 2023, dates a heading and is not a
+# claim; a count or an amount beside it still is.
 _YEAR = re.compile(r"(?<![0-9.,$€£¥₹])\b(?:19|20)[0-9]{2}\b(?![.,]?[0-9]|\s*%)")
 _FIRST_PERSON = re.compile(r"\b(?:I|I['’](?:m|ve|d|ll)|we|we['’](?:re|ve|d|ll))(?![\w'’])",
                            re.I)
 
 
 def holds_claim(line):
-    """Whether a name, contact line or section heading holds a figure or a first-person
-    sentence, and so needs approval like any other line. An ordinary name, heading or
-    contact line does not, and neither does a year or a year range there."""
-    text = line.text
+    """Whether a name, contact line or section heading needs approval like any other line. A name
+    or heading does when it holds a figure or a first-person sentence, a year or a year range
+    apart. A contact line does unless the whole of it is contact items."""
     if line.kind == "contact":
-        text = _CONTACT_PARTS.sub(" ", text)
-    text = _YEAR.sub(" ", text)
+        return not is_contact_line(line.text)
+    text = _YEAR.sub(" ", line.text)
     return bool(_FIGURE.search(text) or _FIRST_PERSON.search(text))
 
 
 def _claim_lines(lines, document):
     """The lines a claim check reads: everything but a sign-off, the name signed under it, a
-    letter's greeting, which is its first body line and nowhere else, and the name, contact
-    lines and section headings that hold no figure and no first-person sentence."""
+    letter's greeting, which is its first body line and nowhere else, the name and section
+    headings that hold no figure and no first-person sentence, and contact lines made wholly of
+    contact items."""
     lines = list(lines)
     body = [line for line in lines if line.kind not in ("name", "contact", "section")]
     greeting = None
@@ -988,17 +999,6 @@ _PLAIN_LETTER_HINT = (" A plain letter is read too: your name on line 1, your co
                       "between paragraphs.")
 
 
-_GREETING_START = re.compile(r"(?:Dear|Hello|Hi|To whom|To the)\b")
-
-
-def _are_contact_lines(lines):
-    """Whether the lines under a plain letter's name are its contact lines: at least one holds
-    a contact detail (an address for mail or the web, a phone number, a postal code or a street
-    number), and none opens like a greeting."""
-    return any(_CONTACT.search(line) or _CONTACT_PARTS.search(line) for line in lines) and \
-        not any(_GREETING_START.match(line) for line in lines)
-
-
 def plain_letter(text):
     """(text, note) for a letter written as plain text. A text that already follows the page
     format comes back unchanged with no note. Otherwise it is read by fixed rules, and the
@@ -1030,7 +1030,7 @@ def plain_letter(text):
     name = head[0][2:] if head[0].startswith("# ") else head[0]
     contacts = [_PIPE.sub(" · ", _CONTACT_LABEL.sub("", line, count=1)).strip(" ·")
                 for line in head[1:]]
-    if not name or not all(contacts) or not _are_contact_lines(head[1:]):
+    if not name or not all(is_contact_line(line) for line in head[1:]):
         return text, None
     lines = ["# " + name] + ["Contact: " + contact for contact in contacts]
     for run in runs[1:]:
@@ -1394,11 +1394,15 @@ def take_back(app_path, edited, document, change, environ):
             raise ApplicationError("cannot tell whether %s is the résumé or the letter; add "
                                    "--document resume or --document letter" % name)
     text = read_text(edited)
+    out = []
+    if document == "letter":
+        text, read_as = plain_letter(text)
+        if read_as:
+            out.append(read_as % name)
     _page_format(document, text, edited)
     before, _text = latest(app, document)
     ident = storage.add_version(os.path.join(app, document + ".md"), text,
                                 change or "your own edit, taken back from %s" % name)
-    out = []
     if ident == before:
         out.append("%s is the same as %s %s; nothing was added" % (name, document, ident))
     else:

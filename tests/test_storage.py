@@ -418,14 +418,16 @@ class HeadingsAndContacts(StorageCase):
 
     def test_a_contact_line_with_a_claim_needs_approval(self):
         for contact in ("github: I have generated 2 million dollars",
-                        "avery.quintal@example.com · $2M in sales", "Led 40 people"):
+                        "avery.quintal@example.com · $2M in sales", "Led 40 people",
+                       "avery.quintal@example.com · Fresno, since 2019",
+                       "Built example.com for clients."):
             with self.subTest(contact=contact):
                 out = self.checked("# Avery Quintal\nContact: %s\n" % contact)
                 self.assertIn("1 line not approved", out)
                 self.assertIn(contact, out)
 
     def test_a_year_or_a_year_range_is_not_a_claim(self):
-        head = "# Avery Quintal\nContact: avery.quintal@example.com · Fresno, since 2019\n"
+        head = "# Avery Quintal\nContact: avery.quintal@example.com\n"
         for section in ("Acme, 2019-2023", "Support Coordinator, Example Health Clinic, 2019 to "
                         "2023", "Example Grocers 2020 – 2024", "Volunteer work, 2021–present"):
             with self.subTest(section=section):
@@ -443,7 +445,8 @@ class HeadingsAndContacts(StorageCase):
 
     def test_ordinary_headings_and_contact_lines_pass(self):
         contacts = ["avery.quintal@example.com · +1 555 0142", "(555) 010-0100",
-                    "12 Elm St, Fresno, CA 93701-1234", "Apt 4B, 900 Oak Avenue, Springfield",
+                    "12 Elm St, Fresno, CA 93701-1234",
+                    "Apt 4B, 900 Oak Avenue, Springfield, IL 62704",
                     "linkedin.com/in/avery-q2020 · github.com/avery-q",
                     "https://example.org/2024/work", "London SW1A 1AA", "Toronto, ON K1A 0B6"]
         head = "# Avery Quintal, CPA\n" + "".join("Contact: %s\n" % c for c in contacts)

@@ -5,6 +5,7 @@ reader run counted as a reader test. All data is invented."""
 import contextlib
 import io
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -89,14 +90,14 @@ class ContactLabel(FirstRun):
 
     def test_a_contact_word_later_in_the_line_is_kept(self):
         page = application.to_build_markdown(
-            "Avery Quintal\navery.quintal@example.com, Contact: weekdays\n\nSkills\n")
-        self.assertIn("Contact: avery.quintal@example.com, Contact: weekdays\n", page)
+            "Avery Quintal\navery.quintal@example.com, Contact: +1 555 0142\n\nSkills\n")
+        self.assertIn("Contact: avery.quintal@example.com, Contact: +1 555 0142\n", page)
 
     def test_the_finished_files_say_contact_once(self):
         app = self.started()
         _ident, text = application.latest(app, "resume")
         self.assertNotIn("Contact: Contact:", text)
-        self.assertIn("\nContact: avery.quintal@example.com +1 555 0142\n", text)
+        self.assertIn("\nContact: avery.quintal@example.com · +1 555 0142\n", text)
         self.approve("Stock Lead, Example Grocers, 2020 - 2024", "Counted 900 shelves each week.",
                      "I admire Example Foods.", "I would count every aisle.",
                      "Thank you for reading.")
@@ -205,15 +206,82 @@ class PlainLetter(FirstRun):
                 self.assertEqual(code, 2, out + err)
                 self.assertFalse(Path(app, "letter.md").exists())
 
-    # Known limit: a web address whose top-level name is not on the list (avery.xyz) and a ZIP code with no state code are not read as contact details.
+    # Known limit: a web address whose top-level name is not on the list (avery.xyz), a bare handle (LinkedIn: averyq), a town with no postal code and a ZIP code with no state code are not contact details.
     def test_each_kind_of_contact_detail_is_read(self):
         for contact in ("avery@example.com", "Phone +1 555 0142", "averyquintal.dev",
-                        "linkedin: averyq", "12 Elm Street", "Miami, FL 33101",
+                        "https://example.org/avery", "LinkedIn: linkedin.com/in/averyq",
+                        "12 Elm Street", "12 Elm Street, Apt 4B", "Miami, FL 33101",
+                        "Springfield IL 62704", "London SW1A 1AA", "Toronto, ON K1A 0B6",
                         "(555) 010-0142"):
             with self.subTest(contact=contact):
                 page, note = application.plain_letter(
                     "Avery\n%s\n\nI wrote this.\n" % contact)
                 self.assertIn("Contact: %s\n" % contact, page)
+
+    def test_a_line_made_of_several_contact_items_is_read(self):
+        for contact in ("avery@example.com · +1 555 0142 · averyquintal.dev",
+                        "Email: avery@example.com, Phone: (555) 010-0142",
+                        "12 Elm Street, Fresno, CA 93701-1234, avery@example.com"):
+            with self.subTest(contact=contact):
+                self.assertTrue(application.is_contact_line(contact))
+        page, _note = application.plain_letter(
+            "Avery\navery@example.com | +1 555 0142\n\nI wrote this.\n")
+        self.assertIn("Contact: avery@example.com · +1 555 0142\n", page)
+
+    # Known limit: a capitalised line in the shape of an address, such as "5 Years Leading Product Drive" or "Led Teams, FL 33101", is read as a contact line.
+    def test_a_sentence_that_mentions_a_contact_detail_is_not_a_contact_line(self):
+        for line in ("Built example.com for clients.", "I use GitHub.", "a@b", "GitHub",
+                     "Contact: Dear team,", "Mail avery@example.com today",
+                     "avery@example.com I led the team", "Led 40 people, averyquintal.dev",
+                     "Fresno, since 2019", "We served AI 10000", "3 teams led the way",
+                     "2019-2023", "1 2 3 4", "LinkedIn: averyq", ""):
+            with self.subTest(line=line):
+                self.assertFalse(application.is_contact_line(line))
+
+    def test_every_line_under_the_name_must_be_a_contact_line(self):
+        app = self.started()
+        for head in ("I use GitHub.", "a@b", "Contact: Dear team,\navery@example.com",
+                     "avery@example.com\nI use GitHub.", "Built example.com for clients."):
+            with self.subTest(head=head):
+                text = "Avery\n%s\n\nI wrote this.\n" % head
+                self.assertEqual(application.plain_letter(text), (text, None))
+                code, out, err = self.run_cli("version", app, "letter", "--from",
+                                              self.write("letter.txt", text), "--change", "x")
+                self.assertEqual(code, 2, out + err)
+                self.assertFalse(Path(app, "letter.md").exists())
+
+    def test_start_keeps_a_sentence_that_mentions_a_web_address_as_text(self):
+        line = "Built example.com for clients."
+        app = self.started("Avery Quintal\n%s\n\nEXPERIENCE\n- Counted 900 shelves.\n" % line)
+        _ident, text = application.latest(app, "resume")
+        self.assertIn("\n%s\n" % line, text)
+        self.assertNotIn("Contact: Built", text)
+        self.assertIn("proposed\t%s\t" % line,
+                      Path(app, "resume-v1-proposals.txt").read_text("utf-8"))
+
+    def test_start_keeps_the_separators_of_a_contact_line(self):
+        app = self.started("Avery Quintal\navery@example.com | +1 555 0142\n\nSkills\n")
+        _ident, text = application.latest(app, "resume")
+        self.assertIn("\nContact: avery@example.com · +1 555 0142\n", text)
+
+    def test_a_sentence_on_a_contact_line_needs_a_yes(self):
+        app = self.started()
+        for contact in ("Built example.com for clients.", "I use GitHub.", "a@b"):
+            with self.subTest(contact=contact):
+                page = LETTER.replace("avery.quintal@example.com", contact)
+                code, out, err = self.run_cli("version", app, "letter", "--from",
+                                              self.write("letter.md", page), "--change", "x")
+                self.assertEqual(code, 0, out + err)
+                self.assertRegex(out, r"line 2 \([^)]*\): %s" % re.escape(contact))
+
+    def test_take_back_reads_a_plain_letter(self):
+        app = self.started()
+        code, out, err = self.run_cli("take-back", app, self.write(
+            "Avery-Quintal-Letter-Example-Foods.txt", self.PLAIN))
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("as a plain letter", out)
+        _ident, text = application.latest(app, "letter")
+        self.assertEqual(text, application.plain_letter(self.PLAIN)[0])
 
     def test_a_formal_sign_off_stands_alone(self):
         for sign_off in ("Respectfully,", "Sincerely yours,", "Yours faithfully,",
