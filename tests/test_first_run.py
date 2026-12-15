@@ -111,5 +111,44 @@ class ContactLabel(FirstRun):
         self.assertIn("avery.quintal@example.com", words)
 
 
+
+class PageFormatRefusal(FirstRun):
+    """A version or a taken-back edit that cannot become a PDF is refused: nothing is added
+    and the command exits 2, not 0."""
+
+    NO_CONTACT = "# Avery Quintal\n\nDear hiring team,\n\nI admire Example Foods.\n"
+
+    def test_version_refuses_and_adds_nothing(self):
+        app = self.started()
+        for document in ("letter", "resume"):
+            with self.subTest(document=document):
+                before = Path(app, document + ".md")
+                kept = before.read_bytes() if before.exists() else None
+                code, out, err = self.run_cli("version", app, document, "--from",
+                                              self.write("draft.md", self.NO_CONTACT),
+                                              "--change", "a draft")
+                self.assertEqual(code, 2, out + err)
+                self.assertIn("Stopped:", err)
+                self.assertIn("add a Contact: line before the body", err)
+                self.assertIn("nothing was added", err)
+                self.assertEqual(before.read_bytes() if before.exists() else None, kept)
+
+    def test_take_back_refuses_and_adds_nothing(self):
+        app = self.started()
+        kept = Path(app, "resume.md").read_bytes()
+        code, out, err = self.run_cli("take-back", app, self.write(
+            "Avery-Quintal-Resume-Example-Foods.md", self.NO_CONTACT))
+        self.assertEqual(code, 2, out + err)
+        self.assertIn("nothing was added", err)
+        self.assertEqual(Path(app, "resume.md").read_bytes(), kept)
+
+    def test_a_version_in_the_page_format_still_exits_0(self):
+        app = self.started()
+        code, out, err = self.run_cli("version", app, "letter", "--from",
+                                      self.write("letter.md", LETTER), "--change", "first")
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("added letter version v1", out)
+
+
 if __name__ == "__main__":
     unittest.main()

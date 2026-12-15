@@ -852,6 +852,7 @@ def add_version(app_path, document, source, change, environ):
     if document not in DOCUMENTS:
         raise ApplicationError("the document is resume or letter")
     text = read_text(source)
+    _page_format(document, text, source)
     before, _text = latest(app, document)
     ident = storage.add_version(os.path.join(app, document + ".md"), text, change)
     out = []
@@ -861,6 +862,18 @@ def add_version(app_path, document, source, change, environ):
         out.append("added %s version %s" % (document, ident))
     out.extend(_check_report(record, app, document, text))
     return "\n".join(out) + "\n"
+
+
+def _page_format(document, text, source):
+    """Refuse a text that cannot become a PDF, before it is added as a version, so a refusal
+    adds nothing and the command exits 2."""
+    try:
+        build.parse_source(text)
+    except build.BuildError as error:
+        raise ApplicationError(
+            "%s does not follow the page format (%s); nothing was added. Fix that line and "
+            "run the same command again. The page format is in docs/guides/build.md."
+            % (os.path.basename(str(source)), error)) from None
 
 
 def _check_report(record, app, document, text):
@@ -1043,6 +1056,7 @@ def take_back(app_path, edited, document, change, environ):
             raise ApplicationError("cannot tell whether %s is the résumé or the letter; add "
                                    "--document resume or --document letter" % name)
     text = read_text(edited)
+    _page_format(document, text, edited)
     before, _text = latest(app, document)
     ident = storage.add_version(os.path.join(app, document + ".md"), text,
                                 change or "your own edit, taken back from %s" % name)

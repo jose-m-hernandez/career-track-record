@@ -28,7 +28,7 @@ New versions of the résumé and the letter are added, never written over:
 
     ./track-record version 2026-12-14-quillmark-foods-inventory-analyst letter --from letter-draft.md --change "first draft"
 
-`version` says which lines are not approved yet and, for a letter, whether it has its four parts: why this employer, proof, what you would do there, and a close.
+`version` says which lines are not approved yet and, for a letter, whether it has its four parts: why this employer, proof, what you would do there, and a close. A file that does not follow the [page format](build.md#source-format) is refused: `version` names the line, adds nothing and exits 2, and so does `take-back`.
 
 The claim check reads every line except a sign-off, the name signed under it and a letter's greeting. Your name, contact lines and section headings are read too when they hold a figure (a digit, a currency sign, `%` or a number word such as `million`) or a first-person sentence (`I` or `we`): `## I have generated $2 million` and `Contact: github: I led 40 people` need approval like any other line. In a contact line, email and web addresses, phone numbers, postal codes and a street address's number are not read as figures. An ordinary name, heading such as `## Experience`, `## My Projects` or `## Acme, 2019-2023`, or contact line needs no approval: a year or a year range there is not a claim.
 
