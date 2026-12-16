@@ -6,6 +6,17 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-15
+
+### Added
+
+- `panel run`, `ab run` and `packet run` scan for the author’s name, check reader availability and exclude readers with prior knowledge from verdicts and gates.
+- A runnable panel example uses two fake readers and two lenses.
+
+### Changed
+
+- Reader guides and run help explain name scan limits. The guides show how to run from source, and preflight identifies unavailable commands, announces live probes and caps saved answers.
+
 ## [0.31.3] - 2026-12-15
 
 ### Changed

@@ -238,7 +238,8 @@ class Plan(object):
                  anchor_reads_per_reader=2, rules=(), spend_ceiling=None, amends=None,
                  read_timeout=DEFAULT_READ_TIMEOUT, sidedness="two", min_valid_reads=None,
                  replicate_of=None, written_by=None, notes=None, calibration_only=False,
-                 calibration=None, extends=None, prompt=None, prompt_line=None):
+                 calibration=None, extends=None, prompt=None, prompt_line=None, author=None):
+        self.author = author
         self.posting = posting
         self.prompt = prompt
         self.prompt_line = prompt_line
@@ -303,7 +304,7 @@ _LIST_KEYS = ("anchors", "lenses", "readers", "rules", "fake-reader")
 _SCALAR_KEYS = ("posting", "version", "reads-per-reader", "anchor-reads-per-reader",
                 "anchor-strong-at-least", "anchor-weak-at-most", "spend-ceiling", "amends",
                 "replicate-of", "read-timeout", "sidedness", "min-valid-reads",
-                "calibration-only", "calibration", "extends", "prompt")
+                "calibration-only", "calibration", "extends", "prompt", "author")
 _NAME = harness.NAME
 
 
@@ -503,7 +504,7 @@ def _parse_text(text):
                 min_valid_reads=min_valid_reads, replicate_of=replicate_of,
                 written_by=written_by, notes=notes, calibration_only=calibration_only,
                 calibration=calibration, extends=extends, prompt=prompt,
-                prompt_line=prompt_line)
+                prompt_line=prompt_line, author=scalars.get("author", (None, None))[1])
 
 
 def parse_lenses(state, items, reserved, strong_at_least=None, since=" (revision 4)"):
@@ -1382,10 +1383,12 @@ def fake_reply(read, rules, text, criteria=()):
 
 # ------------------------------------------------------------------ run
 
-def run(plan_path, live=False):
+def run(plan_path, live=False, author=None, author_variants=()):
     """Check, key, read and score. Writes the key, the reads, the run log and a result."""
     try:
-        return _run(plan_path, live)
+        return _run(plan_path, live, author, author_variants)
+    except harness.PlanError as exc:
+        return Result(2, False, error="\n".join(exc.problems))
     except RunFolderError as exc:
         return Result(2, False, error=exc.line)
 
@@ -1429,7 +1432,7 @@ def _first_run_problems(plan_path, plan):
     return problems
 
 
-def _run(plan_path, live):
+def _run(plan_path, live, author=None, author_variants=()):
     folder = harness.folder_of(plan_path)
     earlier = _earlier_revision(plan_path)
     if earlier is not None:
@@ -1463,6 +1466,18 @@ def _run(plan_path, live):
     file_prompt = (harness.frozen_prompt_bytes(folder, plan.prompt, recorded)
                    if plan.prompt is not None else None)
 
+    sources = [(plan.posting, posting_text)]
+    sources.extend((plan.document_path(doc), text) for doc, text in texts.items())
+    sources.extend((lens.path, lens_texts[lens.arm]) for lens in plan.lenses)
+    if file_prompt is not None:
+        sources.append((plan.prompt, file_prompt))
+    else:
+        for criteria in dict.fromkeys(lens.criteria for lens in plan.lenses):
+            sources.append((criteria_label(criteria) if criteria else PROMPT_LABEL,
+                            prompt_of(criteria)))
+    checked = harness.preflight(plan_path, plan, author, author_variants, sources,
+                                (READ_POSTING, READ_LENS, READ_DOCUMENT), programs)
+
     def prepare(where, read):
         harness.write_new(folder, os.path.join(where, READ_DOCUMENT), texts[read.document])
         harness.write_new(folder, os.path.join(where, READ_POSTING), posting_text)
@@ -1478,7 +1493,7 @@ def _run(plan_path, live):
         return fake_reply(read, plan.fake_rules, texts[read.document])
 
     stopped = harness.run_reads(folder, planned, plan.readers, plan.spend_ceiling,
-                                plan.read_timeout, key_text, prepare, reply_of, programs)
+                                plan.read_timeout, key_text, prepare, reply_of, programs, checked)
     return harness.scored_after_run(stopped, lambda: _score_and_write(
         plan_path, plan, recorded, freeze_hash, programs))
 
@@ -1866,7 +1881,7 @@ class OtherRun(object):
         self.folder = harness.folder_of(plan_path)
         self.log = harness.load_log(self.folder)
         self.reads, self.records = _load_records(self.folder, plan, self.log)
-        self.not_blind = set(r.name for r in plan.readers if r.not_blind)
+        self.not_blind = harness.excluded_readers(plan.readers, self.log)
 
 
 def _other_run(plan_path, text):
@@ -2005,8 +2020,8 @@ def _score_and_write_unlimited(plan_path, plan, recorded, freeze_hash, programs)
     # I-1 and D:130: from revision 3, reads from a not-blind reader are left out of every
     # rule, anchor gate, score, flag count and missing-read count; _valid and _planned
     # return blind readers' reads unless a caller names the readers it wants.
-    not_blind = set(r.name for r in plan.readers if r.not_blind)
-    none_blind = all(r.not_blind for r in plan.readers)
+    not_blind = harness.excluded_readers(plan.readers, log)
+    none_blind = len(not_blind) == len(plan.readers)
     first_blind = None
     first_counted = None
     if plan.replicate_of is not None:
@@ -2014,8 +2029,9 @@ def _score_and_write_unlimited(plan_path, plan, recorded, freeze_hash, programs)
         first_folder = _first_folder(plan_path, plan)
         first_log = harness.load_log(first_folder)
         first_reads, first_records = _load_records(first_folder, plan, first_log)
-        first_blind = [x for x in first_records if x.read.reader not in not_blind]
-        first_counted = _first_counted_arms(plan, first_blind, first_reads, not_blind)
+        first_excluded = harness.excluded_readers(plan.readers, first_log)
+        first_blind = [x for x in first_records if x.read.reader not in first_excluded]
+        first_counted = _first_counted_arms(plan, first_blind, first_reads, first_excluded)
     # An extension reads its first run's reads pooled with its own, each rule's counts at their
     # share of the pooled planned reads; it also gives the first run's own verdict of each rule.
     # A lens that failed a named calibration is not counted, in either.
@@ -2024,10 +2040,15 @@ def _score_and_write_unlimited(plan_path, plan, recorded, freeze_hash, programs)
     rules = plan.rules
     first_verdicts = None
     pool_reads, pool_records, pool_not_blind = reads, records, not_blind
+    runs = [(records, not_blind)]
     if ext is not None:
         rules = pooled_rules(plan, ext.plan)[0]
-        pool_reads, pool_records = ext.reads + reads, ext.records + records
-        pool_not_blind = ext.not_blind | not_blind
+        # The same reader can know the author in just one of the two runs.
+        runs.insert(0, (ext.records, ext.not_blind))
+        pool_reads = [r for r in ext.reads if r.reader not in ext.not_blind]
+        pool_reads.extend(r for r in reads if r.reader not in not_blind)
+        pool_records = [x for run, excluded in runs for x in run if x.read.reader not in excluded]
+        pool_not_blind = set()
         first = _standing(ext.plan, ext.reads, ext.records, ext.not_blind,
                           _calibration_failures(ext.plan_path, ext.plan))
         first_verdicts = [judge(ext.plan, rule, first.states, first.counted).verdict
@@ -2233,8 +2254,8 @@ def _score_and_write_unlimited(plan_path, plan, recorded, freeze_hash, programs)
             out.append("%s count: %s: %d of %d valid reads" % (label, clause.test(), count,
                                                                 len(recs)))
         covered = [x.arm for x in plan.lenses] if rule.lens is None else [rule.lens]
-        left_out = sum(len(_valid(pool_records, pool_not_blind, arm, VERSION, pool_not_blind))
-                       for arm in covered)
+        left_out = sum(len(_valid(run, excluded, arm, VERSION, excluded))
+                       for run, excluded in runs for arm in covered)
         out.append("%s verdict: %s [not blind: %d reads left out]%s"
                    % (label, outcome.verdict, left_out,
                       " [uncalibrated]" if uncalibrated else ""))
@@ -2272,7 +2293,7 @@ def _score_and_write_unlimited(plan_path, plan, recorded, freeze_hash, programs)
                    % (group, len([x for x in records
                                   if x.status == "valid" and x.read.reader in names])))
     out.append(harness.VALIDITY_LINE)
-    return harness.finish_result(folder, out, records, log, stopped)
+    return harness.finish_result(folder, out, records, log, stopped, plan.readers)
 
 
 def _rule_text(rule):

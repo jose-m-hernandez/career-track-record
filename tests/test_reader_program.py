@@ -29,6 +29,9 @@ def digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+DISCLOSURE = "preflight: Live probes send the supplied names to each reader's provider.\n"
+
+
 class ReaderProgramCase(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -110,11 +113,11 @@ class ReaderProgramCase(unittest.TestCase):
                 self.assertTrue(self.records(setup) == [
                     "reader-program: %s 1 %s" % (self.name(tool), digest(program))
                 ], "freeze did not hash the first PATH entry")
-                code, _, err = track(tool, "run", setup.plan_path, "--live", path=path)
-                self.assertTrue((code, err) == (0, ""), "run did not launch the frozen program")
+                code, _, err = track(tool, "run", setup.plan_path, "--live", "--author", "Ada Quill", path=path)
+                self.assertTrue((code, err) == (0, DISCLOSURE), "run did not launch the frozen program")
 
     @unittest.skipUnless(os.name == "posix", "uses POSIX executable scripts")
-    def test_legacy_run_looks_up_relative_path_from_the_read_folder(self):
+    def test_legacy_read_folder_only_path_is_unavailable_to_probe(self):
         for tool, reply in (("ab", test_ab_live.reply_stub()), ("panel", test_panel.reply_stub())):
             with self.subTest(tool=tool):
                 setup = self.plan(tool, "invented-reader")
@@ -125,23 +128,28 @@ class ReaderProgramCase(unittest.TestCase):
                 program = Path(setup.folder, "invented-reader")
                 program.write_text("#!" + sys.executable + "\n" + reply, encoding="utf-8")
                 program.chmod(0o700)
-                code, out, err = track(tool, "run", setup.plan_path, "--live",
+                code, out, err = track(tool, "run", setup.plan_path, "--live", "--author", "Ada Quill",
                                        path=os.path.join("..", "..", ".."))
-                self.assertTrue((code, err) == (0, ""), "legacy run did not start its reader")
-                self.assertTrue("reader-program %s: not recorded\n" % self.name(tool) in out,
-                                "the legacy program status was not reported")
+                self.assertTrue((code, out) == (2, ""),
+                                "missing command must exit 2 with empty stdout")
+                self.assertTrue(f"reader 1 ({self.name(tool)}, command invented-reader) "
+                                "unavailable (reader command not found)" in err,
+                                "missing command lookup diagnostic")
+                self.assertFalse(setup.exists("key.txt"), "missing command wrote a key")
 
-    def test_large_timeout_is_a_failed_live_read_for_both_tools(self):
+    def test_large_timeout_refuses_before_reads_for_both_tools(self):
         for tool, reply in (("ab", test_ab_live.reply_stub()), ("panel", test_panel.reply_stub())):
             with self.subTest(tool=tool):
                 setup = self.plan(tool, test_ab_live.stub_command(self, reply),
                                   read_timeout="1" + "0" * 400)
                 self.freeze(setup)
-                code, out, err = track(tool, "run", setup.plan_path, "--live")
-                self.assertTrue((code, err) == (1, ""),
-                                "run did not report the large timeout as a failed read")
-                self.assertTrue("reader command could not run" in out,
-                                "run did not explain the failed read")
+                code, out, err = track(tool, "run", setup.plan_path, "--live", "--author", "Ada Quill")
+                self.assertTrue((code, out) == (2, ""),
+                                "invalid timeout must exit 2 with empty stdout")
+                self.assertTrue(f"reader 1 ({self.name(tool)}, command {sys.executable}) "
+                                "unavailable (reader command could not run)" in err,
+                                "missing command failure diagnostic")
+                self.assertFalse(setup.exists("key.txt"), "invalid timeout wrote a key")
 
     def test_interpreter_script_and_other_absolute_files_keep_their_word_numbers(self):
         script = self.folder / "ask reader.py"
@@ -251,7 +259,7 @@ class ReaderProgramCase(unittest.TestCase):
                 script = self.folder / "changing.py"
                 marker = self.folder / "marker.txt"
                 script.write_text(
-                    "from pathlib import Path\n"
+                    test_ab_live.PASS_PROBE + "from pathlib import Path\n"
                     "with open(%r, 'ab') as marker:\n    marker.write(b'ran\\n')\n"
                     "with Path(__file__).open('ab') as source:\n    source.write(b'# changed\\n')\n"
                     % str(marker) + reply, encoding="utf-8")
@@ -259,10 +267,10 @@ class ReaderProgramCase(unittest.TestCase):
                                                    shlex.quote(str(script))))
                 frozen_digest = digest(script)
                 self.freeze(setup)
-                code, out, err = track(tool, "run", setup.plan_path, "--live")
+                code, out, err = track(tool, "run", setup.plan_path, "--live", "--author", "Ada Quill")
                 reason = ("stopped: changed since the freeze: reader %s program (word 2)"
                           % self.name(tool))
-                self.assertTrue((code, err) == (2, "cannot run: " + reason + "\n"),
+                self.assertTrue((code, err) == (2, DISCLOSURE + "cannot run: " + reason + "\n"),
                                 "wrong status or stderr after a reader changed")
                 self.assertTrue(reason + "\nexit status: 2\n" in out,
                                 "the partial result does not explain the stop")
@@ -284,20 +292,21 @@ class ReaderProgramCase(unittest.TestCase):
                 self.assertTrue((scored.exit_code, scored.text) == (2, out),
                                 "rescoring changed the partial result")
 
-    def test_missing_program_is_reported_in_results_and_score(self):
+    def test_missing_program_refuses_before_run_and_score(self):
         for tool in ("ab", "panel"):
             with self.subTest(tool=tool):
                 missing = shlex.quote(str(self.folder / "missing-reader"))
                 setup = self.plan(tool, missing)
                 self.freeze(setup)
                 result = setup.run(live=True)
-                self.assertTrue(result.exit_code == 1, "the missing reader did not fail a read")
-                lines = result.text.splitlines()
-                at = next(i for i, line in enumerate(lines) if line.startswith("prompt sha256:"))
-                self.assertTrue(lines[at + 1] == "reader-program %s word 1: not found at freeze"
-                                % self.name(tool), "the missing reader was not reported")
-                self.assertTrue(setup.score().text == result.text,
-                                "rescore lost the missing reader record")
+                code = result.exit_code
+                self.assertEqual(code, 2, "missing program must exit 2")
+                self.assertTrue(f"reader 1 ({self.name(tool)}, command {self.folder / 'missing-reader'}) "
+                                "unavailable (reader command not found)" in result.error,
+                                "missing program diagnostic changed")
+                self.assertFalse(setup.exists("key.txt"), "missing program wrote a key")
+                code = setup.score().exit_code
+                self.assertEqual(code, 2, "scoring without a program must exit 2")
 
     def test_legacy_freeze_skips_checks_and_says_not_recorded_after_panel_criteria(self):
         for tool, reply in (("ab", test_ab_live.reply_stub()),

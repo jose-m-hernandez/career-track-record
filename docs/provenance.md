@@ -51,7 +51,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | docs/decisions/2026-12-15-job-lines-need-a-yes-offered-in-one-step.md | claude-code | claude-opus-5-5 | 2026-12-15 |
 | docs/decisions/2026-12-15-only-known-section-names-become-headings.md | claude-code | claude-haiku-5-5 | 2026-12-15 |
 | docs/decisions/2026-12-15-setup-makes-the-start-layout.md | claude-code | claude-opus-5-5 | 2026-12-15 |
-| docs/guides/ab.md | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-13 |
+| docs/guides/ab.md | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | docs/guides/absence.md | claude-code | claude-sonnet-5-5 | 2026-12-04 |
 | docs/guides/approve.md | claude-code, codex | claude-haiku-5-5, gpt-6 | 2026-12-15 |
 | docs/guides/authorship.md | codex | gpt-6 | 2026-12-15 |
@@ -68,9 +68,9 @@ This ledger lists every file in the repository once, with the harness and model 
 | docs/guides/keywords.md | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-13 |
 | docs/guides/method-rules.md | claude-code | claude-haiku-5-5 | 2026-12-15 |
 | docs/guides/number-questions.md | claude-code | claude-sonnet-5-5 | 2026-12-13 |
-| docs/guides/packet.md | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-13 |
+| docs/guides/packet.md | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | docs/guides/page-budget.md | claude-code | claude-haiku-5-5, claude-sonnet-5-5 | 2026-12-15 |
-| docs/guides/panel.md | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-14 |
+| docs/guides/panel.md | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | docs/guides/parse.md | claude-code | claude-sonnet-5-5 | 2026-11-19 |
 | docs/guides/ready.md | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | docs/guides/recall.md | claude-code | claude-sonnet-5-5 | 2026-11-20 |
@@ -104,6 +104,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | docs/specs/reader-ab-aa-band.md | claude-code | claude-sonnet-5-5 | 2026-11-19 |
 | docs/specs/reader-ab.md | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-13 |
 | docs/specs/reader-panel.md | claude-code, codex | claude-fable-5-1, claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-14 |
+| docs/specs/reader-preflight.md | codex | gpt-6 | 2026-12-15 |
 | docs/specs/ready.md | claude-code | claude-haiku-5-5, claude-sonnet-5-5 | 2026-12-15 |
 | docs/specs/record-check.md | claude-code | claude-sonnet-5-5 | 2026-11-14 |
 | docs/specs/series.md | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-13 |
@@ -112,7 +113,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | docs/specs/wrapped-compounds.md | claude-code | claude-sonnet-5-5 | 2026-11-19 |
 | docs/you-decide-visual.svg | not recorded | not recorded | not recorded |
 | examples/ab-fake-plan.txt | claude-code | claude-sonnet-5-5 | 2026-11-20 |
-| examples/ab-first-plan.txt | claude-code | claude-sonnet-5-5 | 2026-11-18 |
+| examples/ab-first-plan.txt | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | examples/ab-first/posting.txt | claude-code | claude-sonnet-5-5 | 2026-11-17 |
 | examples/ab-first/resume-base.txt | claude-code | claude-sonnet-5-5 | 2026-11-17 |
 | examples/ab-first/resume-skills-top.txt | claude-code | claude-sonnet-5-5 | 2026-11-17 |
@@ -138,6 +139,13 @@ This ledger lists every file in the repository once, with the harness and model 
 | examples/keywords/postings/support-lead.txt | claude-code | claude-sonnet-5-5 | 2026-11-17 |
 | examples/keywords/resume.txt | claude-code | claude-sonnet-5-5 | 2026-11-17 |
 | examples/keywords/terms.tsv | claude-code | claude-sonnet-5-5 | 2026-11-17 |
+| examples/panel-fake-plan.txt | codex | gpt-6 | 2026-12-15 |
+| examples/panel-first/anchor-strong.txt | codex | gpt-6 | 2026-12-15 |
+| examples/panel-first/anchor-weak.txt | codex | gpt-6 | 2026-12-15 |
+| examples/panel-first/lenses/hiring-manager.lens.txt | codex | gpt-6 | 2026-12-15 |
+| examples/panel-first/lenses/recruiter.lens.txt | codex | gpt-6 | 2026-12-15 |
+| examples/panel-first/posting.txt | codex | gpt-6 | 2026-12-15 |
+| examples/panel-first/resume.txt | codex | gpt-6 | 2026-12-15 |
 | examples/readers/__init__.py | codex | gpt-6 | 2026-12-13 |
 | examples/readers/model_reader.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-13 |
 | pyproject.toml | not recorded | not recorded | not recorded |
@@ -146,7 +154,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | skills/walk-the-method/example-walk-log.md | codex | gpt-6 | 2026-12-14 |
 | src/career_track_record/__init__.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-14 |
 | src/career_track_record/__main__.py | not recorded | not recorded | not recorded |
-| src/career_track_record/ab.py | claude-code, codex | claude-fable-5-1, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-13 |
+| src/career_track_record/ab.py | claude-code, codex | claude-fable-5-1, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | src/career_track_record/ab_reader_command.py | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-12 |
 | src/career_track_record/absence.py | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-04 |
 | src/career_track_record/application.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
@@ -171,16 +179,16 @@ This ledger lists every file in the repository once, with the harness and model 
 | src/career_track_record/gather_inventory.py | claude-code | claude-sonnet-5-5 | 2026-12-13 |
 | src/career_track_record/gather_mine.py | claude-code | claude-haiku-5-5, claude-sonnet-5-5 | 2026-12-13 |
 | src/career_track_record/keywords.py | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
-| src/career_track_record/packet.py | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-14 |
+| src/career_track_record/packet.py | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | src/career_track_record/page_budget.py | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
-| src/career_track_record/panel.py | claude-code, codex | claude-fable-5-1, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-14 |
+| src/career_track_record/panel.py | claude-code, codex | claude-fable-5-1, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | src/career_track_record/parse.py | claude-code | claude-sonnet-5-5 | 2026-11-19 |
 | src/career_track_record/pdf_read.py | not recorded | not recorded | not recorded |
 | src/career_track_record/pdf_text.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-14 |
 | src/career_track_record/pdf_write.py | claude-code | claude-sonnet-5-5 | 2026-12-15 |
 | src/career_track_record/posting_file.py | claude-code | claude-sonnet-5-5 | 2026-12-11 |
 | src/career_track_record/quote_check.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-12-15 |
-| src/career_track_record/reader_harness.py | claude-code, codex | claude-fable-5-1, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-14 |
+| src/career_track_record/reader_harness.py | claude-code, codex | claude-fable-5-1, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | src/career_track_record/ready.py | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | src/career_track_record/record_check.py | claude-code | claude-sonnet-5-5 | 2026-11-16 |
 | src/career_track_record/record_folder.py | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-15 |
@@ -372,21 +380,21 @@ This ledger lists every file in the repository once, with the harness and model 
 | tests/fixtures/tone/rules-r1.json | not recorded | not recorded | not recorded |
 | tests/fixtures/tone/rules-r2.json | not recorded | not recorded | not recorded |
 | tests/live_profile_check.py | claude-code | claude-sonnet-5-5 | 2026-11-19 |
-| tests/test_ab.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-11-17 |
+| tests/test_ab.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | tests/test_ab_document.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-11-14 |
 | tests/test_ab_escape.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-11-17 |
-| tests/test_ab_live.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-11-16 |
+| tests/test_ab_live.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | tests/test_ab_reader_command.py | claude-code | claude-sonnet-5-5 | 2026-11-16 |
 | tests/test_ab_rev2.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-11-14 |
-| tests/test_ab_rev3.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-11-17 |
+| tests/test_ab_rev3.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | tests/test_ab_rev4.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-11-15 |
 | tests/test_ab_rev4_runs.py | claude-code | claude-sonnet-5-5 | 2026-11-16 |
 | tests/test_ab_rev5_series.py | claude-code | claude-sonnet-5-5 | 2026-11-19 |
 | tests/test_ab_rev5_series_recheck.py | claude-code | claude-sonnet-5-5 | 2026-11-19 |
-| tests/test_ab_rev5_tie.py | claude-code | claude-sonnet-5-5 | 2026-11-19 |
-| tests/test_ab_run_failures.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-11-14 |
+| tests/test_ab_rev5_tie.py | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-15 |
+| tests/test_ab_run_failures.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | tests/test_ab_vr1.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-11-17 |
-| tests/test_ab_vr2.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-11-16 |
+| tests/test_ab_vr2.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | tests/test_absence.py | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-04 |
 | tests/test_absence_pdf.py | claude-code | claude-sonnet-5-5 | 2026-11-20 |
 | tests/test_approve.py | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-15 |
@@ -412,7 +420,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | tests/test_drafts_docs.py | claude-code | claude-haiku-5-5, claude-sonnet-5-5 | 2026-12-14 |
 | tests/test_drafts_inputs.py | claude-code | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5 | 2026-12-14 |
 | tests/test_example_keywords.py | claude-code | claude-sonnet-5-5 | 2026-11-17 |
-| tests/test_example_reader.py | claude-code | claude-sonnet-5-5 | 2026-11-20 |
+| tests/test_example_reader.py | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | tests/test_file_limits.py | not recorded | not recorded | not recorded |
 | tests/test_first_run.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | tests/test_forced_failures.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-11-23 |
@@ -430,9 +438,9 @@ This ledger lists every file in the repository once, with the harness and model 
 | tests/test_packaging.py | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-13 |
 | tests/test_packet.py | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-13 |
 | tests/test_page_budget.py | claude-code | claude-haiku-5-5, claude-sonnet-5-5 | 2026-12-15 |
-| tests/test_panel.py | claude-code, codex | claude-fable-5-1, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-12 |
+| tests/test_panel.py | claude-code, codex | claude-fable-5-1, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | tests/test_panel_rev2.py | claude-code | claude-sonnet-5-5 | 2026-11-19 |
-| tests/test_panel_rev3.py | claude-code | claude-sonnet-5-5 | 2026-11-19 |
+| tests/test_panel_rev3.py | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | tests/test_panel_rev4.py | claude-code | claude-sonnet-5-5 | 2026-11-19 |
 | tests/test_panel_rev4_runs.py | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-12 |
 | tests/test_parse.py | claude-code | claude-sonnet-5-5 | 2026-11-19 |
@@ -443,9 +451,10 @@ This ledger lists every file in the repository once, with the harness and model 
 | tests/test_provenance.py | claude-code | claude-sonnet-5-5 | 2026-11-01 |
 | tests/test_quote_check.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-11-05 |
 | tests/test_reader_check.py | claude-code, codex | gpt-6 | 2026-12-14 |
-| tests/test_reader_contract.py | claude-code | claude-sonnet-5-5 | 2026-11-20 |
+| tests/test_reader_contract.py | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-15 |
+| tests/test_reader_preflight.py | codex | gpt-6 | 2026-12-15 |
 | tests/test_reader_profile.py | claude-code | claude-sonnet-5-5 | 2026-11-20 |
-| tests/test_reader_program.py | codex | gpt-6 | 2026-12-12 |
+| tests/test_reader_program.py | codex | gpt-6 | 2026-12-15 |
 | tests/test_reader_prompt_file.py | claude-code, codex | gpt-6 | 2026-12-13 |
 | tests/test_readme_diagram.py | claude-code | claude-sonnet-5-5 | 2026-11-20 |
 | tests/test_readme_truth.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
@@ -460,7 +469,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | tests/test_setup.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | tests/test_source_hygiene.py | not recorded | not recorded | not recorded |
 | tests/test_spec_readings.py | claude-code | claude-haiku-5-5, claude-sonnet-5-5 | 2026-12-11 |
-| tests/test_spec_revisions.py | claude-code, codex | claude-fable-5-1, claude-fable-5-2, claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-14 |
+| tests/test_spec_revisions.py | claude-code, codex | claude-fable-5-1, claude-fable-5-2, claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | tests/test_stats.py | claude-code | claude-sonnet-5-5 | 2026-11-10 |
 | tests/test_storage.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | tests/test_test_hygiene.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-11-23 |

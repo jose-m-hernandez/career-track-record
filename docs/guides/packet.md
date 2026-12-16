@@ -32,6 +32,8 @@ fake-reader:
   repeat | write "letter repeats the resume’s scheduling claim" in REPEATS
 ```
 
+If track-record is not on your PATH, run `python3 -m career_track_record` from the repo with PYTHONPATH=src instead; the rest of the line is the same.
+
 ```text
 track-record packet freeze plan.txt
 track-record packet run plan.txt
@@ -40,7 +42,11 @@ track-record packet score plan.txt
 
 A fake plan runs without `--live`. The example runs seven reads, fires both controls, and passes both rules. `score` scores the same replies again.
 
-To use your own reader in a new round folder, give a command that reads the `PART-<role>.txt` files and returns the packet reply fields (see the spec; the example reader does not), remove the `fake-reader` block, and freeze the plan. `run` then previews the commands and spend estimate. Add `--live` to start the reader.
+To use your own reader in a new round folder, give a command that reads the `PART-<role>.txt` files and returns the packet reply fields (see the spec; the example reader does not), remove the `fake-reader` block, and freeze the plan. `run` then previews the commands and spend estimate. Add `--live --author "Ada Quill"` to start the reader.
+
+Pass `--author "Ada Quill"` to `run` or put `author: Ada Quill` in the plan. The flag wins. Repeat `--author-variant` for other spellings. Remove those names from the prompt and inputs before freezing. A match stops the run. With `--live`, each live reader gets the author’s name in a separate probe that costs one read. The result saves the answer. A reader that knows the author or answers unclearly is labelled `not blind` and its reads are excluded from gates and verdicts. An unavailable reader stops the run before any read.
+
+The name scan matches the same spelling, case ignored, within one line. It does not catch other spellings, accents, or a name split across lines; add them with --author-variant.
 
 The plan takes no separate research file. Your AI app can judge what context matters and add a short, sourced paragraph to the plain-text lens file named under `lenses:` before freeze. Keep the role, scoring instructions and score scale in the lens. Give the source and date for each employer fact and use it as background for judging relevance. Each reader receives that lens as `LENS.txt`, including on the weak and repeat control reads. [How to keep research notes](tailoring.md#learn-about-the-employer-and-team).
 
@@ -52,7 +58,7 @@ The plan takes no separate research file. Your AI app can judge what context mat
 
 ## Keep the readers blind to you
 
-The tool never edits a part. When blindness matters, give each part to the reader as a copy without your name and contact line, and say so in that part's `drafted-by` text. A reader who sees your name may already know you, so `PRIOR` is the check: a read counts only when its `PRIOR` says exactly `nothing`.
+The tool never edits a part. For a live run, give each part to the reader as a copy without your name and contact line, and say so in that part's `drafted-by` text. A reader who sees your name may already know you, so `PRIOR` is the check: a read counts only when its `PRIOR` says exactly `nothing`.
 
 ## Lenses stay separate
 

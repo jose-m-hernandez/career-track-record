@@ -18,8 +18,9 @@ sys.path.insert(0, os.path.join(ROOT, "src"))
 
 from career_track_record import ab  # noqa: E402
 from tests.test_ab import Setup, sha256_of  # noqa: E402
-from tests.test_ab_live import reply_stub, stub_command  # noqa: E402
+from tests.test_ab_live import reply_stub, read_stub_command as stub_command  # noqa: E402
 from tests.test_cli import track  # noqa: E402
+from tests.test_reader_program import DISCLOSURE  # noqa: E402
 
 # Known limit: a user who ignores file modes (root, or a system with no user ids) can write
 # into a folder made read-only, so the tests that rely on a refused write are skipped there.
@@ -231,8 +232,8 @@ class ReaderWritesItsFolderCase(unittest.TestCase):
         self.assertIn("read c1/4: reader=r2 A=skills-top B=base FAILED (%s)" % reason, lines)
         self.assertIn("failed reads: 4", lines)
         self.assertIn("exit status: 1", lines)
-        # The declared cost counts as spent: 1 + 1 + 3 + 3 in each of the two arms.
-        self.assertIn("spend: 16", s.read(ab.RUN_LOG).splitlines())
+        # The declared cost counts as spent: 3 for the probe and 8 in each arm.
+        self.assertIn("spend: 19", s.read(ab.RUN_LOG).splitlines())
         # Scoring the folder again gives the same failed reads and leaves the files alone.
         again = s.score()
         self.assertEqual(again.exit_code, 1)
@@ -252,8 +253,8 @@ class ReaderWritesItsFolderCase(unittest.TestCase):
     def test_the_command_exits_1_for_a_reader_that_writes_reply_txt(self):
         s = self.live(writes_own(ab.READ_REPLY))
         self.assertEqual(track("ab", "freeze", s.plan_path)[0], 0)
-        code, out, err = track("ab", "run", s.plan_path, "--live")
-        self.assertEqual((code, err), (1, ""))
+        code, out, err = track("ab", "run", s.plan_path, "--live", "--author", "Ada Quill")
+        self.assertEqual((code, err), (1, DISCLOSURE))
         self.assertIn("read c1/4: reader=r2 A=skills-top B=base FAILED (the reader wrote "
                       "REPLY.txt into its folder)\n", out)
         self.assertNotIn("Traceback", out)
@@ -287,7 +288,7 @@ class StoppedRunCase(unittest.TestCase):
         self.assertEqual((result.exit_code, result.ran), (2, True))
         self.assertTrue(s.exists(ab.KEY_FILE))
         log = s.read(ab.RUN_LOG).splitlines()
-        self.assertEqual(log[:4], ["planned reads: 4", "reads run: 1", "spend: 1",
+        self.assertEqual(log[:4], ["planned reads: 4", "reads run: 1", "spend: 2",
                                    "spend ceiling: none"])
         self.assertEqual(log[4], "cut: no")
         self.assertEqual(log[5], "key sha256: " + sha256_of(s.path(ab.KEY_FILE)))
@@ -316,8 +317,8 @@ class StoppedRunCase(unittest.TestCase):
     @needs_modes
     def test_the_command_exits_2_and_prints_the_scored_reads_and_the_stopped_line(self):
         s = self.stopping_setup()
-        code, out, err = track("ab", "run", s.plan_path, "--live")
-        self.assertEqual((code, err), (2, self.STOPPED_ERR))
+        code, out, err = track("ab", "run", s.plan_path, "--live", "--author", "Ada Quill")
+        self.assertEqual((code, err), (2, DISCLOSURE + self.STOPPED_ERR))
         self.assertIn(self.STOPPED + "\n", out)
         self.assertNotIn("Traceback", out)
         self.assertEqual(s.read(ab.RUN_LOG).splitlines()[-1], self.STOPPED)
@@ -328,19 +329,19 @@ class StoppedRunCase(unittest.TestCase):
     @needs_modes
     def test_a_stop_writes_one_cannot_run_line_to_standard_error(self):
         s = self.stopping_setup()
-        code, out, err = track("ab", "run", s.plan_path, "--live")
+        code, out, err = track("ab", "run", s.plan_path, "--live", "--author", "Ada Quill")
         self.assertEqual(code, 2)
-        self.assertEqual(err, "cannot run: stopped: cannot write reads/aa/2: "
-                              "Permission denied\n")
-        self.assertEqual(err.count("\n"), 1)
+        stopped = "cannot run: stopped: cannot write reads/aa/2: Permission denied\n"
+        self.assertEqual(err, DISCLOSURE + stopped)
+        self.assertEqual(err.count("\n"), 2)
         self.assertNotIn("Traceback", err)
         # Standard output is the scored result, with the same reason on its own line.
         self.assertIn("\nstopped: cannot write reads/aa/2: Permission denied\n", out)
         self.assertIn("exit status: 2\n", out)
         self.assertNotIn("cannot run", out)
-        # Scoring again gives the same single line.
+        # Scoring again gives only the stopped line.
         again_code, _out, again_err = track("ab", "score", s.plan_path)
-        self.assertEqual((again_code, again_err), (2, err))
+        self.assertEqual((again_code, again_err), (2, stopped))
         # A run that is not stopped (a cut) writes nothing to standard error.
         cut = Setup(self, spend_ceiling="3")
         self.assertEqual(track("ab", "freeze", cut.plan_path)[0], 0)

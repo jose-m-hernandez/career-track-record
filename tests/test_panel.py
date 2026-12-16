@@ -28,7 +28,7 @@ sys.path.insert(0, SRC)
 
 from career_track_record import ab, barred, cli, panel, reader_harness  # noqa: E402
 from tests.test_ab import plan_text, sha256_of  # noqa: E402
-from tests.test_ab_live import stub_command  # noqa: E402
+from tests.test_ab_live import read_stub_command as stub_command  # noqa: E402
 from tests.test_cli import track  # noqa: E402
 
 PANEL_FIXTURES = ("anchor-strong.txt", "anchor-weak.txt", "recruiter.lens.txt",
@@ -130,7 +130,7 @@ class Setup(object):
         return panel.freeze(self.plan_path)
 
     def run(self, live=False):
-        return panel.run(self.plan_path, live=live)
+        return panel.run(self.plan_path, live=live, author="Ada Quill" if live else None)
 
     def score(self):
         return panel.score(self.plan_path)
@@ -1119,17 +1119,15 @@ class LiveReaderCase(unittest.TestCase):
         self.assertEqual((ran.exit_code, ran.error), (0, ""))
         self.assertTrue(os.path.exists(marker))
 
-    def test_a_null_byte_in_a_reader_command_is_a_failed_read(self):
+    def test_a_null_byte_in_a_reader_command_refuses_before_reads(self):
         reader = "r2 | " + stub_command(self, reply_stub()) + " a" + chr(0) + "b"
         s = Setup(self, readers=["r1 | fake", reader], reads_per_reader="1",
                   lenses=LENSES[:1])
         result = s.frozen_run(live=True)
-        self.assertEqual(result.exit_code, 1)
-        self.assertTrue(result.error.splitlines())
-        for line in result.error.splitlines():
-            self.assertTrue(line.startswith("failed read "), line)
-            self.assertTrue(line.endswith(": reader command could not run"), line)
-        self.assertTrue(s.exists(panel.RUN_LOG))
+        self.assertEqual(result.exit_code, 2)
+        self.assertIn(f"reader 2 (r2, command {sys.executable}) unavailable (reader command could not run)", result.error)
+        self.assertFalse(s.exists(panel.RUN_LOG))
+        self.assertFalse(s.exists(panel.KEY_FILE))
 
     def test_a_score_of_any_size_is_read_and_reported(self):
         before = (sys.get_int_max_str_digits() if hasattr(sys, "get_int_max_str_digits")

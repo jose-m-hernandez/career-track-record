@@ -19,8 +19,9 @@ sys.path.insert(0, os.path.join(ROOT, "src"))
 
 from career_track_record import ab, cli  # noqa: E402
 from tests.test_ab import EXAMPLE_PLAN, SCOPE, Setup, items  # noqa: E402
-from tests.test_ab_live import VALID_REPLY, stub_command  # noqa: E402
+from tests.test_ab_live import VALID_REPLY, read_stub_command as stub_command  # noqa: E402
 from tests.test_cli import track  # noqa: E402
+from tests.test_reader_program import DISCLOSURE  # noqa: E402
 
 # Known limit: a user who ignores file modes (root, or a system with no user ids) can write
 # into a folder made read-only, so the test that needs a refused write is skipped there.
@@ -231,9 +232,9 @@ class StopReasonAndInterruptCase(unittest.TestCase):
                   "time.sleep(5)\n")
         s = live_setup(self, source)
         self.assertEqual(s.freeze().exit_code, 0)
-        code, _out, err = track("ab", "run", s.plan_path, "--live")
+        code, _out, err = track("ab", "run", s.plan_path, "--live", "--author", "Ada Quill")
         self.assertEqual(code, 2, err)
-        self.assertEqual(err, "cannot run: stopped: interrupted\n")
+        self.assertEqual(err, DISCLOSURE + "cannot run: stopped: interrupted\n")
         self.assertNotIn("Traceback", err)
         self.assertEqual(s.read(ab.RUN_LOG).splitlines()[-1], "stopped: interrupted")
 

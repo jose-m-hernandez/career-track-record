@@ -565,7 +565,7 @@ _AB_SUBCOMMANDS = ("check", "freeze", "run", "score")
 _AB_HELP = """\
 usage: track-record ab check PLAN --name TEXT [--name TEXT]... [--control-name TEXT] [--live]
        track-record ab freeze PLAN
-       track-record ab run PLAN [--live]
+       track-record ab run PLAN [--live] [--author NAME] [--author-variant TEXT]...
        track-record ab score PLAN
 
 Compare two versions of your copy with test readers, under a plan you freeze first.
@@ -594,7 +594,7 @@ exit: 0 the freeze was written, 2 it cannot run
 """
 
 _AB_RUN_HELP = """\
-usage: track-record ab run PLAN [--live]
+usage: track-record ab run PLAN [--live] [--author NAME] [--author-variant TEXT]...
 
 Check the freeze and the versions, run the readers and score their replies. A plan with a
 live reader (a command you name) only prints that command and the spend estimate, and
@@ -603,6 +603,10 @@ Check recorded reader programs even for a preview, and again just before each li
 A change during the run stops it and scores the reads already made.
 
   --live      start the live readers
+  --author NAME          send the name to each live reader for a prior knowledge probe
+  --author-variant TEXT  also scan for this spelling (repeatable)
+  The name scan matches the same spelling, case ignored, within one line. It does not catch other spellings, accents, or a name split across lines; add them with --author-variant.
+  A reader that knows the author or gives an unclear answer is labelled not blind.
   -h, --help  show this summary and exit
 
 exit: 0 it completed, 1 a read failed or the run was cut, 2 it cannot run
@@ -641,7 +645,7 @@ _AB_HELPS = {"ab": _AB_HELP, "check": _CHECK_HELP.format(command="ab", exit_line
 _PANEL_HELP = """\
 usage: track-record panel check PLAN --name TEXT [--name TEXT]... [--control-name TEXT] [--live]
        track-record panel freeze PLAN
-       track-record panel run PLAN [--live]
+       track-record panel run PLAN [--live] [--author NAME] [--author-variant TEXT]...
        track-record panel score PLAN
 
 Read one version of your copy blind through named lenses, each gated by two planted
@@ -671,7 +675,7 @@ exit: 0 the freeze was written, 2 it cannot run
 """
 
 _PANEL_RUN_HELP = """\
-usage: track-record panel run PLAN [--live]
+usage: track-record panel run PLAN [--live] [--author NAME] [--author-variant TEXT]...
 
 Check the freeze and the documents, run the readers and score their replies. A plan with
 a live reader (a command you name) only prints that command and the spend estimate, and
@@ -680,6 +684,10 @@ Check recorded reader programs even for a preview, and again just before each li
 A change during the run stops it and scores the reads already made.
 
   --live      start the live readers
+  --author NAME          send the name to each live reader for a prior knowledge probe
+  --author-variant TEXT  also scan for this spelling (repeatable)
+  The name scan matches the same spelling, case ignored, within one line. It does not catch other spellings, accents, or a name split across lines; add them with --author-variant.
+  A reader that knows the author or gives an unclear answer is labelled not blind.
   -h, --help  show this summary and exit
 
 exit: 0 it completed, 1 a read failed or the run was cut, 2 it cannot run
@@ -701,7 +709,7 @@ _PANEL_HELPS = {"panel": _PANEL_HELP, "check": _CHECK_HELP.format(command="panel
 
 _PACKET_HELPS = {"packet": """\
 usage: track-record packet freeze PLAN
-       track-record packet run PLAN [--live]
+       track-record packet run PLAN [--live] [--author NAME] [--author-variant TEXT]...
        track-record packet score PLAN
 
 Read a packet, the documents you send together for one posting, through lenses you write.
@@ -736,7 +744,7 @@ must have at least one rule.
 
 exit: 0 the freeze was written, 2 it cannot run
 """, "run": """\
-usage: track-record packet run PLAN [--live]
+usage: track-record packet run PLAN [--live] [--author NAME] [--author-variant TEXT]...
 
 Check the freeze, run the readers and score their replies. A plan with a live reader (a
 command you name) only prints that command and the spend estimate, says "not run", and
@@ -744,6 +752,10 @@ starts and writes nothing, until you add --live. A fake plan runs without --live
 An actual run creates manifest.tsv from the parts it reads.
 
   --live      start the live readers
+  --author NAME          send the name to each live reader for a prior knowledge probe
+  --author-variant TEXT  also scan for this spelling (repeatable)
+  The name scan matches the same spelling, case ignored, within one line. It does not catch other spellings, accents, or a name split across lines; add them with --author-variant.
+  A reader that knows the author or gives an unclear answer is labelled not blind.
   -h, --help  show this summary and exit
 
 exit: 0 it completed or was a preview, 1 a read failed, the run was cut, no read was
@@ -2074,7 +2086,8 @@ def _parse_plan_command(command, args):
     subcommands = [x for x in _AB_SUBCOMMANDS if command != "packet" or x != "check"]
     listed = "freeze, run or score" if command == "packet" else "check, freeze, run or score"
     sub = args[0] if args and args[0] in subcommands else None
-    value_options = ("--name", "--control-name") if sub == "check" else ()
+    value_options = {"check": ("--name", "--control-name"),
+                     "run": ("--author", "--author-variant")}.get(sub, ())
     if _asks_for_help(args[1:] if sub else args, value_options, ("--",)):
         return {"help": sub or command}
     if not args:
@@ -2087,6 +2100,8 @@ def _parse_plan_command(command, args):
     live = False
     names = []
     control_name = None
+    author = None
+    variants = []
     plans = []
     rest = args[1:]
     i = 0
@@ -2108,6 +2123,12 @@ def _parse_plan_command(command, args):
                 i += 1
             if name == "--name":
                 names.append(value)
+            elif name == "--author-variant":
+                variants.append(value)
+            elif name == "--author":
+                if author is not None:
+                    raise _OptionError("--author takes one name")
+                author = value
             elif control_name is None:
                 control_name = value
             else:
@@ -2126,7 +2147,7 @@ def _parse_plan_command(command, args):
     if len(plans) > 1:
         raise _OptionError("%s %s takes one PLAN file, not several" % (command, sub))
     return {"sub": sub, "plan": plans[0], "live": live, "names": names,
-            "control_name": control_name}
+            "control_name": control_name, "author": author, "variants": variants}
 
 
 def _main_plan_command(command, args, environ):
@@ -2155,7 +2176,8 @@ def _main_plan_command(command, args, environ):
         elif opts["sub"] == "freeze":
             result = module.freeze(opts["plan"], **extra)
         elif opts["sub"] == "run":
-            result = module.run(opts["plan"], live=opts["live"], **extra)
+            result = module.run(opts["plan"], live=opts["live"], author=opts["author"],
+                                author_variants=opts["variants"], **extra)
         else:
             result = module.score(opts["plan"], **extra)
     except KeyboardInterrupt:
@@ -2333,3 +2355,7 @@ def _main_keywords(argv, environ):
         return result.exit_code
     _out(result.text)
     return result.exit_code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

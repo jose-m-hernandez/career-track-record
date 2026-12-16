@@ -27,12 +27,18 @@ A reader's program is an absolute path, as here, or a program name found on your
 
 **A worked example of `change-scope`.** Each `change-scope` line is a Python regular expression, tried with `re.search` against every line that differs between the two versions, so it matches anywhere in a line unless you anchor it with `^` and `$`. A changed line counts as a removal of the old text and an addition of the new, and both must match. Take an invented résumé, `base`, with the bullet `- Cut median first reply time from nine hours to three.`, and a second version, `rota`, whose only difference is that bullet reading `- Cut median first reply time from nine hours to three, by adding a weekend rota.` The scope `^- Cut median first reply time` lets the two versions differ on any line that begins with those words, and on no other line. `run` checks this before any read. Suppose `rota` also changes a line in the summary, from `plain language.` to `plain language, and weekend work.` No pattern matches that line, so `run` stops with exit 2 and runs no read, printing `cannot run: c1: changed line outside the change scope: - plain language.` and the same for the added line, marked `+`. `freeze` does not check this: in the same test it wrote the freeze file and exited 0, so a scope that is too narrow shows only at `run`. To go on, widen the scope, or make the versions differ only where it allows.
 
+If track-record is not on your PATH, run `python3 -m career_track_record` from the repo with PYTHONPATH=src instead; the rest of the line is the same.
+
 The tool has four subcommands:
 
-    track-record ab check plan.txt --name "Robin Example" [--control-name "A Public Person"] [--live]
+    track-record ab check plan.txt --name "Ada Quill" [--control-name "A Public Person"] [--live]
     track-record ab freeze plan.txt
-    track-record ab run plan.txt [--live]
+    track-record ab run plan.txt [--live --author "Ada Quill"]
     track-record ab score plan.txt
+
+Pass `--author "Ada Quill"` to `run`. Repeat `--author-variant` for other spellings. Remove those names from the prompt and inputs before freezing. A match stops the run. With `--live`, each live reader gets the author’s name in a separate probe that costs one read. The result saves the answer. A reader that knows the author or answers unclearly is labelled `not blind` and its reads are excluded from gates and verdicts. An unavailable reader stops the run before any read.
+
+The name scan matches the same spelling, case ignored, within one line. It does not catch other spellings, accents, or a name split across lines; add them with --author-variant.
 
 `freeze` finds every problem in the plan and writes a freeze file beside it. `run` checks the hashes and that the versions differ only where the plan says, runs the readers and writes a result. `score` scores the replies again into a new result and never overwrites an earlier one. The `fake` reader answers by the rules in the plan's `fake-reader` block, so it tests the plan and says nothing about your copy. A live reader is a command you name, run without a shell in a folder holding the two versions, the posting and the prompt; it inherits your whole environment, API keys included. A plan with a live reader prints its commands and a spend estimate, and starts nothing, until you add `--live`. What a live reader does with your files is up to that reader.
 
@@ -116,13 +122,13 @@ What that check left open: the hooks of the plugins that still load (the init ev
 
        track-record ab freeze my-first-test/ab-first-plan.txt
 
-4. Run it without `--live`. It prints the reader command, the number of reads (12: 6 for the comparison and 6 for the A/A control, because `reads-per-reader` is 6) and the estimated spend (12 units, one per read), starts nothing, and exits 0:
+4. Run it without `--live`. It prints the reader command, the number of reads (12: 6 for the comparison and 6 for the A/A control, because `reads-per-reader` is 6) and the estimated spend for reads (12 units, plus one unit for the author probe when you run live), starts nothing, and exits 0:
 
        track-record ab run my-first-test/ab-first-plan.txt
 
-5. When you are ready to spend, add `--live`. The `run` above printed `planned reads: 12`: `--live` makes that many model calls, one at a time, each on your own Codex subscription or account, and it can take several minutes. Adding `--live` is your consent to that spend; the tool cannot see the real cost; it tallies the units you declared in the plan:
+5. The example makes 13 calls, one author probe and 12 reads. They count against your own account and can take several minutes. The tool tallies declared costs and cannot see the actual bill. To start the calls, run
 
-       track-record ab run my-first-test/ab-first-plan.txt --live
+       track-record ab run my-first-test/ab-first-plan.txt --live --author "Ada Quill"
 
 **Try the tool with no model.** `examples/ab-fake-plan.txt` is a second plan whose only reader is the built-in `fake` reader, so it needs no account and costs nothing. Copy it and `examples/ab-first` into a new folder of its own, because a folder holds one plan only, then freeze, run and score it:
 
@@ -144,7 +150,7 @@ Add `prompt: <file>` to your plan to give every read your own `PROMPT.txt`. Reso
 
 ## Write a reader of your own
 
-A reader is a program that the plan's reader line names, run once per read. The spec says how, in [docs/specs/reader-ab.md](../specs/reader-ab.md), section "Live readers". The command "runs with its read folder as the working folder and gets no argument from the tool". When it starts, the folder holds "exactly `A.txt` and `B.txt`", the two versions as text, and `POSTING.txt` and `PROMPT.txt`. "The command's standard output is the reply", and a nonzero exit status is a failed read. "The command is split into a program and its arguments by POSIX shell-word rules and run without a shell", so the first word is an absolute path or a name found on `PATH`, and a relative path is refused at freeze. `read-timeout` is in seconds (default 600); a read that reaches it is a failed read. A value above 2,147,483 seconds gives a failed read or an unavailable probe with the reason `reader command could not run`. A `panel` read folder holds different files; see [the panel guide](panel.md#write-a-reader-of-your-own).
+A reader is a program that the plan's reader line names, run once for the author probe and once per read. The spec says how, in [docs/specs/reader-ab.md](../specs/reader-ab.md), section "Live readers". The command "runs with its read folder as the working folder and gets no argument from the tool". When it starts, the folder holds "exactly `A.txt` and `B.txt`", the two versions as text, and `POSTING.txt` and `PROMPT.txt`. "The command's standard output is the reply", and a nonzero exit status is a failed read. "The command is split into a program and its arguments by POSIX shell-word rules and run without a shell", so the first word is an absolute path or a name found on `PATH`, and a relative path is refused at freeze. `read-timeout` is in seconds (default 600); a read that reaches it is a failed read. A value above 2,147,483 seconds gives a failed read or an unavailable probe with the reason `reader command could not run`. A `panel` read folder holds different files; see [the panel guide](panel.md#write-a-reader-of-your-own).
 
 The reply has the fields in the spec's section 5.4, "Reply format": `READ`, `PRIOR`, `SCORE-A`, `SCORE-B`, `PREFER`, `DROVE-IT`, `DOUBTS`, `UNDERSOLD`, `OVEREXPLAINED`, `OWNED` and `FLAG-FIXES`, written as `FIELD: value` at the start of a line. `PREFER` is `PREFER: <A|B>, <slightly|clearly|strongly>`, or `PREFER: TIE`, which takes no strength (spec section 5.4). A reply that is missing `READ`, `SCORE-A`, `SCORE-B` or `PREFER`, or whose `PREFER` choice cannot be read, is a failed read. For what goes after `READ:` and what form the scores take, the prompt in `PROMPT.txt` says; the skeleton below writes a placeholder after `READ:` and keeps its scores between 1 and 10.
 
@@ -162,6 +168,9 @@ def read(name):
 
 
 prompt = read("PROMPT.txt")  # the instructions the tool wrote; read them, then match their format
+if prompt.startswith("Do you already know anything about the person named below?"):
+    print("KNOWS: nothing")
+    raise SystemExit
 posting, a, b = read("POSTING.txt"), read("A.txt"), read("B.txt")
 
 # Placeholder judgement: count the posting's words that each version repeats.
@@ -189,7 +198,7 @@ It carries a `family`, as every reader line does. Add `| not-blind` if the reade
 **Try the skeleton with no model.** The skeleton calls no model and opens no network connection, so running it with `--live` costs nothing and needs no account: `--live` only means "start the reader commands". With the skeleton saved as `my_reader.py`, copy `examples/ab-fake-plan.txt` and `examples/ab-first` into a new folder of their own, `my-skeleton-test`, as in "Try the tool with no model" above. In the copy, replace the reader line with the one above, with the full path to your `my_reader.py`, and delete the `fake-reader:` line and the line under it. Then freeze, run with `--live`, and read `result-1.txt`:
 
        track-record ab freeze my-skeleton-test/ab-fake-plan.txt
-       track-record ab run my-skeleton-test/ab-fake-plan.txt --live
+       track-record ab run my-skeleton-test/ab-fake-plan.txt --live --author "Ada Quill"
 
 In one trial of this on an invented plan, the run made 12 reads and exited 0, and the verdict was INCONCLUSIVE. The skeleton is a placeholder, so do not read anything into the verdict. The prompt the tool wrote for a read is kept as `PROMPT.txt` in that read's folder under `reads/`, for example `reads/c1/1/PROMPT.txt` after the run; the folder also holds `A.txt`, `B.txt`, `POSTING.txt`, and the reader's output in `REPLY.txt` and `STDERR.txt`.
 

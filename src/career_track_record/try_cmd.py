@@ -262,19 +262,20 @@ def _preview(plans, names, command, fake, emit):
     for module, path in plans:
         label = path.parent.name
         count = len(module._planned_reads(module.parse(str(path))))
-        probes = 0 if fake else len(names) + 1
+        probes = 0 if fake else len(names) + 2  # check, control and run preflight
         total += 0 if fake else count + probes
         quoted = shlex.quote(str(path))
         if not fake:
             emit(f"  track-record {label} check {quoted} --name NAME --control-name PUBLIC_NAME --live\n")
-        emit(f"  track-record {label} run {quoted}{' --live' if not fake else ''}\n")
+        emit(f"  track-record {label} run {quoted}{' --live --author NAME' if not fake else ''}\n")
         emit(f"  track-record {label} score {quoted}\n")
         emit(f"{label}: {count} planned reads, {probes} live probes.\n")
     emit(f"Reader command: {command}\n")
     emit(f"Estimated model requests: {total} (one per live read or probe). "
          + ("They count against your agent app's plan.\n" if command.endswith((" claude", " codex"))
             else "Actual API charges depend on token usage.\n"))
-    emit("No reader started. Repeat with --live and a new --out directory to check and run.\n")
+    flags = "--live" if fake else "--live --name NAME"
+    emit(f"No reader started. Repeat with {flags} and a new --out directory to check and run.\n")
 
 
 def _records(module, path):
@@ -301,8 +302,7 @@ _LENS_COUNTED = re.compile(r"^lens (l\d+): counted$")
 def _score_table(path, text):
     """A table of scores by lens and document. When no reader in the plan passed the
     blindness check, it is the not-counted table of the panel result."""
-    plan = panel.parse(str(path))
-    if all(reader.not_blind for reader in plan.readers):
+    if "Not counted" in text.splitlines():
         lines = text.splitlines()
         start = lines.index("Not counted") + 1
         table = []
@@ -384,6 +384,9 @@ def run(options, environ, emit, disclose):
     fake = options.reader == "fake"
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", options.model):
         raise TryError("--model must be a model ID made of letters, digits, periods, underscores or hyphens")
+    probe_names = () if fake else tuple(options.name or ())
+    if options.live and not fake and (not probe_names or not probe_names[0].strip()):
+        raise TryError("no author given: use --name for the live author probe")
     if options.live and options.reader == "model" and not environ.get("OPENAI_API_KEY", "").strip():
         raise TryError("the model reader needs OPENAI_API_KEY in the environment; "
                        "use --reader agent to read with your own agent app instead")
@@ -460,7 +463,8 @@ def run(options, environ, emit, disclose):
 
     results = []
     for module, path in plans:
-        result = module.run(str(path), live=True)
+        result = module.run(str(path), live=True, author=None if fake else probe_names[0],
+                            author_variants=probe_names[1:])
         results.append((module, path, result))
         if not result.ran:
             disclose((result.refusal or result.error) + "\n")

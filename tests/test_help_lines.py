@@ -163,6 +163,13 @@ class GatherHelp(unittest.TestCase):
 
 
 class HelpLines(unittest.TestCase):
+    def test_cli_module_panel_run_help(self):
+        result = subprocess.run(
+            [sys.executable, "-m", "career_track_record.cli", "panel", "run", "--help"],
+            cwd=ROOT, env=dict(os.environ, PYTHONPATH="src"), capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("--author", result.stdout)
+
     @classmethod
     def setUpClass(cls):
         try:
@@ -206,7 +213,7 @@ class HelpLines(unittest.TestCase):
                 self.assertEqual(self.base[command].count(before), 1)
                 self.assertEqual(help_of(command), self.base[command].replace(before, after))
 
-    def test_reader_help_changes_only_for_reader_programs_and_check(self):
+    def test_reader_help_changes_for_programs_check_and_preflight(self):
         for tool in ("ab", "panel"):
             for subcommand, (old, new) in READER_HELP_CHANGES.items():
                 command = tool + subcommand
@@ -222,6 +229,19 @@ class HelpLines(unittest.TestCase):
                             "  freeze PLAN", "  check PLAN         scan for names and optionally "
                             "probe the readers before freezing\n  freeze PLAN", 1)
                         expected += "For check exit codes, see check --help.\n"
+                    if subcommand in ("", " run"):
+                        expected = expected.replace(
+                            tool + " run PLAN [--live]", tool + " run PLAN [--live] "
+                            "[--author NAME] [--author-variant TEXT]...")
+                    if subcommand == " run":
+                        expected = expected.replace(
+                            "  -h, --help",
+                            "  --author NAME          send the name to each live reader for a "
+                            "prior knowledge probe\n"
+                            "  --author-variant TEXT  also scan for this spelling (repeatable)\n"
+                            "  The name scan matches the same spelling, case ignored, within one line. It does not catch other spellings, accents, or a name split across lines; add them with --author-variant.\n"
+                            "  A reader that knows the author or gives an unclear answer is "
+                            "labelled not blind.\n  -h, --help")
                     self.assertEqual(help_of(command), expected)
 
     def test_s39_the_three_new_lines_are_there_and_the_three_old_are_gone(self):

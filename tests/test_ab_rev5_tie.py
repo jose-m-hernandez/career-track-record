@@ -521,6 +521,8 @@ class OptInCase(unittest.TestCase):
         for text in (result.text.splitlines(), lines):
             no_band_text(self, text)
             for line in text:
+                if line == "preflight: skipped (no live reader, no author)":
+                    continue
                 self.assertTrue(line.startswith(self.REVISION_4) or line == ab.VALIDITY_LINE,
                                 "a line revision 4 does not write: " + line)
         # What this compares: the freeze file is exactly one hash per input and the prompt

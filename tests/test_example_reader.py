@@ -703,7 +703,7 @@ class FakePlanCase(unittest.TestCase):
         self.put_plan(plan.replace(old, line))
         code, out, err = self.track("ab", "freeze", "plan.txt")
         self.assertEqual(code, 0, "freeze of the skeleton plan did not exit 0")
-        code, out, err = self.track("ab", "run", "plan.txt", "--live")
+        code, out, err = self.track("ab", "run", "plan.txt", "--live", "--author", "Ada Quill")
         self.assertEqual(code, 0, "live run of the skeleton plan did not exit 0")
         self.assertTrue(any(line.startswith("hypothesis h1 verdict: ")
                             for line in out.splitlines()), "no verdict line in the output")

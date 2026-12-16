@@ -160,7 +160,10 @@ class BlindOnlyCase(unittest.TestCase):
                 with open(os.path.join(GOLDEN, name + ".txt"), encoding="utf-8",
                           newline="") as handle:
                     golden = handle.read()
-                self.assertEqual(result.text, golden)
+                # The only addition to the frozen revision 4 result is the skip notice.
+                expected = golden.replace(
+                    "spend tally:", "preflight: skipped (no live reader, no author)\nspend tally:", 1)
+                self.assertEqual(result.text, expected)
                 lines = golden.splitlines()
                 at = [i for i, x in enumerate(lines) if x.startswith("A/A gate: ")]
                 self.assertEqual(len(at), 1)

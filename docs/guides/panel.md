@@ -2,9 +2,25 @@
 
 Read one version of a résumé, or any career document, through several lenses: each a reader in a role you name, such as a recruiter or the hiring manager, given as a plain-text lens file you write. A reader is a command you name, or the built-in `fake`, as in `track-record ab`; but a `panel` read folder holds different files from an `ab` one, and [Write a reader of your own](#write-a-reader-of-your-own) says which. The plan is frozen by hash before the first read, lens files included.
 
-Every lens also reads two anchors you supply: a document you wrote to be plainly strong for the posting, and one you wrote to be plainly weak. If a lens does not score the strong anchor at or above `anchor-strong-at-least` and the weak anchor at or below `anchor-weak-at-most`, on every anchor read, that lens's reads of your version are reported INCONCLUSIVE and not counted. The anchors do for the panel what the control read does for `ab`: a lens that shows nothing also shows whether it could see anything. This plan is invented:
+Every lens also reads two anchors you supply: a document you wrote to be plainly strong for the posting, and one you wrote to be plainly weak. If a lens does not score the strong anchor at or above `anchor-strong-at-least` and the weak anchor at or below `anchor-weak-at-most`, on every anchor read, that lens's reads of your version are reported INCONCLUSIVE and not counted. The anchors do for the panel what the control read does for `ab`: a lens that shows nothing also shows whether it could see anything.
+
+## Try a panel without a model
+
+Copy the invented files into a new folder from the repository root. Both fake readers return the scores in the plan, so the verdict tests the rules and tells you nothing about the résumé.
+
+If track-record is not on your PATH, run `python3 -m career_track_record` from the repo with PYTHONPATH=src instead; the rest of the line is the same.
+
+    mkdir my-panel
+    cp -R examples/panel-first examples/panel-fake-plan.txt my-panel/
+    track-record panel freeze my-panel/panel-fake-plan.txt
+    track-record panel run my-panel/panel-fake-plan.txt
+
+## Use a live reader
+
+This example plan is not runnable as written. Replace the program path and supply the files it names before freezing.
 
 ```
+# live reader: replace the path with your own program
 posting: posting.txt
 version: resume.txt
 anchors:
@@ -33,10 +49,14 @@ Each reader reads the version three times per lens and each anchor twice, unless
 
 The tool has the same four subcommands as `ab`:
 
-    track-record panel check plan.txt --name "Robin Example" [--control-name "A Public Person"] [--live]
+    track-record panel check plan.txt --name "Ada Quill" [--control-name "A Public Person"] [--live]
     track-record panel freeze plan.txt
-    track-record panel run plan.txt [--live]
+    track-record panel run plan.txt [--live --author "Ada Quill"]
     track-record panel score plan.txt
+
+Pass `--author "Ada Quill"` to `run` or put `author: Ada Quill` in the plan. The flag wins. Repeat `--author-variant` for other spellings. Remove those names from the prompt and inputs before freezing. A match stops the run. With `--live`, each live reader gets the author’s name in a separate probe that costs one read. The result saves the answer. A reader that knows the author or answers unclearly is labelled `not blind` and its reads are excluded from gates and verdicts. An unavailable reader stops the run before any read.
+
+The name scan matches the same spelling, case ignored, within one line. It does not catch other spellings, accents, or a name split across lines; add them with --author-variant.
 
 The `--live` rule, the spend ceiling, the `fake` reader and the exit codes are those of `ab`, and `run` and `score` also exit 2 for a plan frozen under an earlier revision. The spec is signed (revision 4). How far to trust a score: [scoring](scoring.md). Spec: [docs/specs/reader-panel.md](../specs/reader-panel.md).
 
@@ -141,6 +161,9 @@ def read(name):
 
 
 prompt = read("PROMPT.txt")  # the instructions the tool wrote; they name every field to write
+if prompt.startswith("Do you already know anything about the person named below?"):
+    print("KNOWS: nothing")
+    raise SystemExit
 lens = read("LENS.txt")  # the role you read in; it gives the scale (this placeholder ignores it)
 posting, document = read("POSTING.txt"), read("DOCUMENT.txt")
 

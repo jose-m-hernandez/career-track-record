@@ -35,4 +35,5 @@ change-scope:
   ^(Tools|Practices):
 
 # The most the whole run may cost, in the same units as "cost".
-spend-ceiling: 12
+# Allow one author probe and 12 reads. Run with --live --author "Ada Quill".
+spend-ceiling: 13
