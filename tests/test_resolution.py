@@ -1,9 +1,9 @@
 """Tests for the resolution layer: flag, then environment, then the setup config, then the
 command's own default. All data here is invented.
 
-Every case runs the command line in a child process with CTR_CONFIG_DIR, HOME and the working
-directory set to fresh temporary folders, and with git's global and system configuration
-pointed at the null device, so no case reads or writes a real config.
+Every case runs the command line in this process with an environment of CTR_CONFIG_DIR, HOME
+and the working directory set to fresh temporary folders, and with git's global and system
+configuration pointed at the null device, so no case reads or writes a real config.
 
 The case "no config means no change" compares each command with outputs captured by running
 the code of the release before the config existed (tests/fixtures/resolution/base-outputs.json,
@@ -14,8 +14,8 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src")
@@ -27,9 +27,11 @@ from career_track_record import cli, config  # noqa: E402
 from tests.test_ab import Setup as AbSetup  # noqa: E402
 from tests.test_panel import Setup as PanelSetup  # noqa: E402
 from tests.test_record_folder import git_env  # noqa: E402
+from tests.support.cli import run_cli  # noqa: E402
+from tests.support.workspace import Workspace  # noqa: E402
 
-# The source folder the child processes run from. Only the capture of the base outputs
-# changes it.
+# The source folder the command line runs from. Only the capture of the base outputs
+# changes it, and then each command runs in a child process from that folder.
 RUN_SRC = SRC
 
 CLAIMS_LIST = "approved\tLed a team of six engineers at Example Corp.\n"
@@ -62,9 +64,9 @@ class Sandbox(unittest.TestCase):
     """Fresh config folder, home and working folders, and a way to run the command line."""
 
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.tmp = os.path.realpath(self._tmp.name)
+        workspace = Workspace().__enter__()
+        self.addCleanup(workspace.__exit__, None, None, None)
+        self.tmp = os.path.realpath(str(workspace.root))
         self.home = os.path.join(self.tmp, "home")
         self.cwd = os.path.join(self.tmp, "cwd")
         self.record = os.path.join(self.tmp, "record")
@@ -85,7 +87,15 @@ class Sandbox(unittest.TestCase):
         return env
 
     def cli(self, *args, cwd=None, extra=None, path=None):
-        """(exit code, standard output, standard error) of the command line."""
+        """(exit code, standard output, standard error) of the command line, run in this
+        process with this case's environment in place of the real one."""
+        if RUN_SRC != SRC:
+            return self.cli_from(args, cwd, extra, path)
+        with mock.patch.dict(os.environ, self.env(extra, path), clear=True):
+            return run_cli(list(args), cwd=cwd or self.cwd)
+
+    def cli_from(self, args, cwd, extra, path):
+        """The same, in a child process that imports the code in RUN_SRC."""
         proc = subprocess.run([sys.executable, "-m", "career_track_record"] + list(args),
                               cwd=cwd or self.cwd, env=self.env(extra, path),
                               stdin=subprocess.DEVNULL, capture_output=True, timeout=120)

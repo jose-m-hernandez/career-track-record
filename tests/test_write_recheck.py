@@ -4,12 +4,11 @@ creates anew being opened without following a link. All data here is invented.
 The commands that write: ``keywords demand --out``, ``drafts extract --out`` and ``freeze``,
 ``run`` and ``score`` of ``ab`` and ``panel``. Every case builds its own throwaway git work
 tree (git's global and system configuration pointed at the null device), its own config folder
-and its own home, so no case reads or writes a real config. Cases that must stop a link being
-planted between the check and the open run the command line in this process and patch the one
-helper that makes the check."""
+and its own home, so no case reads or writes a real config. Every case runs the command line in
+this process; cases that must stop a link being planted between the check and the open also
+patch the one helper that makes the check."""
 
 import contextlib
-import io
 import os
 import shutil
 import sys
@@ -25,6 +24,8 @@ from career_track_record import cli, drafts, reader_harness, write_guard  # noqa
 from tests.test_ab import Setup as AbSetup  # noqa: E402
 from tests.test_panel import Setup as PanelSetup  # noqa: E402
 from tests.test_record_folder import git, make_repo  # noqa: E402
+from tests.support.cli import run_cli  # noqa: E402
+from tests.support.workspace import Workspace  # noqa: E402
 from tests.test_resolution import (BREAKAGES, CLAIMS_FILE, CLAIMS_LIST, CONTROL, ODD,  # noqa: E402
                                    ODD_SHOWN, Sandbox, message_6)
 
@@ -78,24 +79,13 @@ class Recheck(Sandbox):
         self.assertEqual((done[0], done[1], done[2]), (code, "", line + "\n"))
 
     def inproc(self, args, patches=(), extra=None):
-        """Run the command line in this process: (code, standard output, standard error)."""
-        out = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
-        err = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
-        before = os.getcwd()
+        """Run the command line in this process, with patches in place: (code, standard
+        output, standard error)."""
         with contextlib.ExitStack() as stack:
             stack.enter_context(mock.patch.dict(os.environ, self.env(extra), clear=True))
-            stack.enter_context(mock.patch.object(sys, "stdout", out))
-            stack.enter_context(mock.patch.object(sys, "stderr", err))
             for patch in patches:
                 stack.enter_context(patch)
-            os.chdir(self.cwd)
-            try:
-                code = cli.main(list(args))
-            except SystemExit as stop:
-                code = stop.code
-            finally:
-                os.chdir(before)
-        return code, out.buffer.getvalue().decode("utf-8"), err.buffer.getvalue().decode("utf-8")
+            return run_cli(list(args), cwd=self.cwd)
 
 
 class WritesIntoTheRecordFolder(Recheck):
@@ -678,10 +668,9 @@ class InsideIsAskedOfTheFileSystem(unittest.TestCase):
     """The helper that decides containment, on its own."""
 
     def setUp(self):
-        import tempfile
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.tmp = os.path.realpath(self._tmp.name)
+        workspace = Workspace().__enter__()
+        self.addCleanup(workspace.__exit__, None, None, None)
+        self.tmp = os.path.realpath(str(workspace.root))
         self.root = os.path.join(self.tmp, "root")
         os.makedirs(os.path.join(self.root, "sub"))
 

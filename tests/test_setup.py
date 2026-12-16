@@ -2,8 +2,9 @@
 
 Every case runs with CTR_CONFIG_DIR, HOME and the working directory set to fresh temporary
 folders, and with git's global and system configuration pointed at the null device, so no
-case reads or writes a real config or is changed by the user's own ignore file. Terminal
-input is supplied by a pseudo-terminal."""
+case reads or writes a real config or is changed by the user's own ignore file. A run is in
+this process unless it needs a real one: a pseudo-terminal, which supplies terminal input, a
+umask of its own, or a closed or unread standard output."""
 
 import hashlib
 import json
@@ -12,16 +13,17 @@ import select
 import stat
 import subprocess
 import sys
-import tempfile
 import termios
 import time
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src")
 sys.path.insert(0, SRC)
 
-from career_track_record import cli  # noqa: E402
+from tests.support.cli import run_cli  # noqa: E402
+from tests.support.workspace import Workspace  # noqa: E402
 from tests.test_record_folder import git, git_env, make_repo, write  # noqa: E402
 
 CMD = [sys.executable, "-m", "career_track_record", "setup"]
@@ -99,9 +101,9 @@ class Done:
 
 class SetupCase(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.tmp = os.path.realpath(self._tmp.name)
+        workspace = Workspace().__enter__()
+        self.addCleanup(workspace.__exit__, None, None, None)
+        self.tmp = os.path.realpath(str(workspace.root))
         self.home = os.path.join(self.tmp, "home")
         self.cwd = os.path.join(self.tmp, "cwd")
         self.work = os.path.join(self.tmp, "work")
@@ -133,6 +135,11 @@ class SetupCase(unittest.TestCase):
             + (" >&-" if closed else "")
         return ["/bin/sh", "-c", script] + CMD + list(args)
 
+    def in_process(self, args, env, cwd=None):
+        """The command line in this process, with env in place of the real environment."""
+        with mock.patch.dict(os.environ, env, clear=True):
+            return Done(*run_cli(list(args), cwd=cwd or self.cwd))
+
     def empty_path(self):
         folder = os.path.join(self.tmp, "no-programs")
         os.makedirs(folder, exist_ok=True)
@@ -148,7 +155,9 @@ class SetupCase(unittest.TestCase):
         before = snapshot(self.tmp)
         command = self.command(args, umask, closed)
         env = self.env(path, extra)
-        if tty is None:
+        if tty is None and umask is None and not closed:
+            done = self.in_process(["setup"] + list(args), env, cwd)
+        elif tty is None:
             proc = subprocess.run(command, cwd=cwd or self.cwd, env=env,
                                   stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                   stderr=subprocess.PIPE, timeout=60)
@@ -925,12 +934,10 @@ class ShowCases(SetupCase):
             json.dump({"config-version": 1, "record-folder": "/Users/example/rec"}, handle)
         env = self.env(extra={"XDG_CONFIG_HOME": xdg})
         del env["CTR_CONFIG_DIR"]
-        proc = subprocess.run(CMD + ["--show"], cwd=self.cwd, env=env, capture_output=True,
-                              stdin=subprocess.DEVNULL)
-        self.assertEqual(proc.returncode, 0)
-        self.assertIn(b"record folder: /Users/example/rec (not checked)\n", proc.stdout)
-        self.assertIn(("config: %s/track-record/config.json (found)" % xdg).encode(),
-                      proc.stdout)
+        done = self.in_process(["setup", "--show"], env)
+        self.assertEqual(done.code, 0)
+        self.assertIn("record folder: /Users/example/rec (not checked)\n", done.out)
+        self.assertIn("config: %s/track-record/config.json (found)" % xdg, done.out)
 
 
 class UsageCases(SetupCase):
@@ -1103,9 +1110,10 @@ class ConfigLocationCases(SetupCase):
         self.assertFalse(os.path.exists(os.path.join(self.home, ".config")))
 
     def test_s38_unset_empty_or_relative_ctr_config_dir_gives_way_to_xdg_then_home(self):
-        for value in (None, "", "relative"):
+        for number, value in enumerate((None, "", "relative")):
             with self.subTest(ctr=value):
-                tmp = tempfile.mkdtemp(dir=self.tmp)
+                tmp = os.path.join(self.tmp, "case-%d" % number)
+                os.mkdir(tmp)
                 xdg = os.path.join(tmp, "xdg")
                 folder = os.path.join(tmp, "rec")
                 env = self.env(extra={"XDG_CONFIG_HOME": xdg})
@@ -1113,9 +1121,8 @@ class ConfigLocationCases(SetupCase):
                     del env["CTR_CONFIG_DIR"]
                 else:
                     env["CTR_CONFIG_DIR"] = value
-                proc = subprocess.run(CMD + ["--folder", folder], cwd=tmp, env=env,
-                                      stdin=subprocess.DEVNULL, capture_output=True)
-                self.assertEqual(proc.returncode, 0, proc.stderr)
+                done = self.in_process(["setup", "--folder", folder], env, cwd=tmp)
+                self.assertEqual(done.code, 0, done.err)
                 self.assertTrue(os.path.isfile(os.path.join(xdg, "track-record",
                                                             "config.json")))
                 self.assertFalse(os.path.exists(os.path.join(tmp, "relative")))
@@ -1124,9 +1131,8 @@ class ConfigLocationCases(SetupCase):
         folder = self.p("rec")
         env = self.env()
         del env["CTR_CONFIG_DIR"]
-        proc = subprocess.run(CMD + ["--folder", folder], cwd=self.cwd, env=env,
-                              stdin=subprocess.DEVNULL, capture_output=True)
-        self.assertEqual(proc.returncode, 0, proc.stderr)
+        done = self.in_process(["setup", "--folder", folder], env)
+        self.assertEqual(done.code, 0, done.err)
         self.assertTrue(os.path.isfile(os.path.join(self.home, ".config", "track-record",
                                                     "config.json")))
 
@@ -1149,33 +1155,7 @@ exit: 0 done, kept or shown, 1 the folder is refused (git tracks it, or a work t
     not ignore it), 2 it cannot run
 """
 
-EIGHT = """\
-    keywords  scan saved job postings for terms
-    barred    report wording from your own barred list
-    tone      flag hype, hedges and filler in your copy
-    ab        compare two versions of your copy with test readers
-    claims    fail on sentences your claims list hasn't approved
-    panel     read one version blind through named lenses
-    record    check your record's tables against rules you declare
-    drafts    check a file of a document's versions, or extract one
-"""
-
-
 class HelpCases(SetupCase):
-    def test_s39_setup_help_is_the_pinned_text(self):
-        for flag in ("-h", "--help"):
-            with self.subTest(flag):
-                done = self.run_setup(flag, writes=[])
-                self.assertEqual((done.code, done.out, done.err), (0, HELP, ""))
-
-    def test_s39_setup_help_is_fixed_text_that_names_options_exit_codes_and_config(self):
-        self.assertEqual(cli._SETUP_HELP, HELP)
-        for needle in ("--folder PATH", "--show", "-h, --help", "exit: 0", "1 the folder is refused",
-                       "2 it cannot run", "$CTR_CONFIG_DIR/config.json",
-                       "$XDG_CONFIG_HOME/track-record/config.json",
-                       "~/.config/track-record/config.json"):
-            self.assertIn(needle, HELP)
-
     def test_s10_help_wins_over_other_arguments_and_reads_no_config(self):
         self.put_cfg(raw="not json at all")
         for args in (["-h"], ["--help"], ["--folder", "-h"], ["--show", "-h"],
@@ -1184,47 +1164,10 @@ class HelpCases(SetupCase):
                 done = self.run_setup(*args, writes=[])
                 self.assertEqual((done.code, done.out, done.err), (0, HELP, ""))
 
-    def test_s39_the_top_level_help_lists_the_eight_and_setup_apart(self):
-        done = subprocess.run([sys.executable, "-m", "career_track_record", "--help"],
-                              cwd=self.cwd, env=self.env(), capture_output=True,
-                              stdin=subprocess.DEVNULL)
-        text = done.stdout.decode("utf-8")
-        self.assertEqual((done.returncode, done.stderr), (0, b""))
-        # absence sits between record and drafts; wrapped-compounds and parse sit between the
-        # eight and setup (tests/test_help_lines.py pins the exact spacing); the long name
-        # widens every column, so compare by words.
-        words = " ".join(text.split())
-        base = EIGHT.splitlines()
-        eight = " ".join(" ".join(base[:-1]).split() + ["absence show that your listed terms "
-                         "appear nowhere in the files you declare"] + " ".join(base[-1:]).split())
-        eight = eight.replace(" claims fail on ",
-                              " approve approve or refuse proposed claims claims fail on ")
-        eight = eight.replace(" record check your ", " packet read a whole packet of documents "
-                              "through named lenses try prepare and test a résumé against a "
-                              "saved posting record check your ")
-        self.assertIn(eight + " wrapped-compounds find hyphenated words "
-                      "split across two lines in a PDF parse check what a text extractor gets from your résumé PDF "
-                      "ready check that each pre-send check is recorded or skipped "
-                      "gather count and list the files in folders you name "
-                      "authorship count commits and lines by Git author address "
-                      "page-budget check a PDF's pages and bullet lengths against limits "
-                      "change-page write one page of a draft's changes, gaps and choices "
-                      "build build and check a PDF from one Markdown source "
-                      "start begin an application from your résumé and a posting "
-                      "status show what is done and what is left for an application "
-                      "version add a version of an application's résumé or letter "
-                      "finish make and check the résumé and letter files to send "
-                      "take-back bring your own edit of a finished file back "
-                      "upgrade move an earlier record folder to the current layout "
-                      "setup choose your record folder ", words)
-        self.assertEqual(text.count("\n    setup "), 1)
-
     def test_a_name_that_only_starts_like_setup_is_not_setup(self):
-        done = subprocess.run([sys.executable, "-m", "career_track_record", "setupx"],
-                              cwd=self.cwd, env=self.env(), capture_output=True,
-                              stdin=subprocess.DEVNULL)
-        self.assertEqual(done.returncode, 2)
-        self.assertIn(b"invalid choice: 'setupx'", done.stderr)
+        done = self.in_process(["setupx"], self.env())
+        self.assertEqual(done.code, 2)
+        self.assertIn("invalid choice: 'setupx'", done.err)
 
 
 if __name__ == "__main__":

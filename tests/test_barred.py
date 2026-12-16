@@ -6,16 +6,19 @@ the environment it passes, and adds BARRED_STRINGS_PATH back only to name a fixt
 """
 
 import ast
+from contextlib import contextmanager
 import io
 import os
 import re
 import shutil
 import subprocess
 import sys
-import tempfile
 import unicodedata
 import unittest
 from unittest import mock
+
+from tests.support.cli import run_cli as run_in_process, run_cli_subprocess
+from tests.support.workspace import Workspace
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src")
@@ -49,12 +52,25 @@ def clean_env(extra=None):
     return env
 
 
+@contextmanager
+def no_real_list(extra=None):
+    """os.environ without either list variable, plus extra, for the length of one run."""
+    with mock.patch.dict(os.environ):
+        os.environ.pop("BARRED_STRINGS_PATH", None)
+        os.environ.pop("BARRED_STRINGS", None)
+        os.environ.update(extra or {})
+        yield
+
+
 def run_cli(args, cwd=FX, env_extra=None):
-    proc = subprocess.run(
-        [sys.executable, "-m", "career_track_record", "barred"] + list(args),
-        cwd=cwd, env=clean_env(env_extra), stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    return proc.returncode, proc.stdout.decode("utf-8"), proc.stderr.decode("utf-8")
+    with no_real_list(env_extra):
+        return run_in_process(["barred"] + list(args), cwd=cwd)
+
+
+def run_barred_process(args, cwd=FX):
+    """A real process, for an argument the operating system hands over as bytes."""
+    with no_real_list():
+        return run_cli_subprocess(["barred"] + list(args), cwd=cwd)
 
 
 def padded(block, eol="\n"):
@@ -129,7 +145,8 @@ class PassCase(RunCase):
                                       r"[0-9]+ chars\)\n\Z" % re.escape(name))
 
     def test_badutf8_must_pass(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             write(os.path.join(tmp, "badutf8.txt"), BADUTF8)
             self.assertRun(["--list", os.path.join(FX, L1)] + CTRL + ["badutf8.txt"], 0,
                            OK_BADUTF8, cwd=tmp)
@@ -205,7 +222,8 @@ class DeadAndCannotRunCase(RunCase):
             body = "Example Corp" + "a" * (length - 12 - (1 if final_lf else 0))
             return body + ("\n" if final_lf else "")
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             write(os.path.join(tmp, "n499.txt"), text(499, False))
             write(os.path.join(tmp, "n500.txt"), text(500, False))
             write(os.path.join(tmp, "n500lf.txt"), text(500, True))
@@ -262,25 +280,29 @@ class DeadAndCannotRunCase(RunCase):
         self.assertCannot(["--list", L1, "clean.txt"], "no --control given")
 
     def test_missing_list(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             gone = os.path.join(tmp, "gone.txt")
             self.assertCannot(["--list", gone] + CTRL + ["clean.txt"],
                               "the list file cannot be read", absent=[gone, "gone"])
 
     def test_unreadable_list_shares_the_message(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             self.assertCannot(["--list", tmp] + CTRL + ["clean.txt"],
                               "the list file cannot be read", absent=[tmp])
 
     def test_list_that_is_not_utf8(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             path = os.path.join(tmp, "bad.txt")
             write(path, b"caf\xe9\n")
             self.assertCannot(["--list", path] + CTRL + ["clean.txt"],
                               "the list is not valid UTF-8", absent=[path])
 
     def assertListCannot(self, content, message):
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             path = os.path.join(tmp, "case-list.txt")
             write(path, content)
             self.assertCannot(["--list", path] + CTRL + ["clean.txt"], message,
@@ -306,21 +328,24 @@ class DeadAndCannotRunCase(RunCase):
         self.assertListCannot(marked, "entry 1 is a canary and cannot carry the word flag")
 
     def test_a_later_canary_lookalike_may_carry_the_flag(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             path = os.path.join(tmp, "l.txt")
             write(path, "moonshot\nbarred-strings-canary-example0001\tWord\n")
             code, out, err = run_cli(["--list", path] + CTRL + ["clean.txt"])
             self.assertEqual((code, err), (0, ""))
 
     def test_short_canary_lookalike_is_an_ordinary_entry(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             path = os.path.join(tmp, "l.txt")
             write(path, "barred-strings-canary-short\tword\n")
             code, out, err = run_cli(["--list", path] + CTRL + ["clean.txt"])
             self.assertEqual((code, err), (0, ""))
 
     def test_form_feed_unicode_separators_and_lone_cr(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             base = ["--list", os.path.join(FX, L1)] + CTRL
             write(os.path.join(tmp, "ff.txt"), padded(["page\fturnkey synergy"]))
             write(os.path.join(tmp, "ls.txt"), padded(["x\u2028turnkey synergy\u2029y"]))
@@ -330,7 +355,8 @@ class DeadAndCannotRunCase(RunCase):
                     self.assertRun(base + [name], 1, fail_lines(name, [(13, 1, 1)]), cwd=tmp)
 
     def test_form_feed_after_a_hyphen_is_not_a_line_break(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             write(os.path.join(tmp, "f.txt"), padded(["turnkey syn-\fergy"]))
             code, out, err = run_cli(["--list", os.path.join(FX, L1)] + CTRL + ["f.txt"],
                                      cwd=tmp)
@@ -369,7 +395,8 @@ class ListSourceCase(RunCase):
                           env_extra={"BARRED_STRINGS_PATH": os.path.join(FX, L1)})
 
     def test_variable_pointing_nowhere_cannot_run(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             gone = os.path.join(tmp, "gone.txt")
             self.assertCannot(CTRL + ["clean.txt"], "the list file cannot be read",
                               env_extra={"BARRED_STRINGS_PATH": gone}, absent=[gone])
@@ -487,7 +514,8 @@ class ListFormatCase(RunCase):
         variant = "\ufeff" + text.replace("# an invented list", "  # an invented list")
         variant = variant.replace("\n", "\r\n")
         names = ["plain.txt", "clean.txt"]
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             path = os.path.join(tmp, "variant.txt")
             write(path, variant)
             got = run_cli(["--list", path] + CTRL + names)
@@ -498,7 +526,8 @@ class ListFormatCase(RunCase):
         self.assertIn("OK    clean.txt: 0 of 5 entries", want[1])
 
     def test_lone_cr_list_and_u2028_inside_an_entry(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             path = os.path.join(tmp, "l.txt")
             write(path, "turnkey synergy\rrockstar ninja\r")
             code, out, err = run_cli(["--list", path] + CTRL + ["two.txt"])
@@ -513,7 +542,8 @@ class ListFormatCase(RunCase):
             self.assertEqual(out, "FAIL  plain.txt: 1 entries\nplain.txt:13: entry #1 (1 x)\n")
 
     def test_load_list_numbers_and_flags(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             path = os.path.join(tmp, "l.txt")
             write(path, "\ufeff# c\n\nAlpha\tWoRd\tnote\r\n  # d\n Beta \tnote: word\n")
             entries = barred.load_list(path)
@@ -521,7 +551,8 @@ class ListFormatCase(RunCase):
                          [(1, "alpha", True), (2, "beta", False)])
 
     def test_load_list_errors_are_safe(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             path = os.path.join(tmp, "l.txt")
             with self.assertRaises(barred.ListError) as caught:
                 barred.load_list(path)
@@ -532,7 +563,8 @@ class PreparedCase(RunCase):
     """Spec revision 3: entries, controls and file names have whitespace runs collapsed."""
 
     def run_list(self, text, args):
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             path = os.path.join(tmp, "l.txt")
             write(path, text)
             return run_cli(["--list", path] + args)
@@ -566,7 +598,8 @@ class PreparedCase(RunCase):
         self.assertEqual(out, "FAIL  plain.txt: 1 entries\nplain.txt:13: entry #1 (1 x)\n")
 
     def test_file_name_is_prepared(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             name = "moon  shot notes.txt"
             write(os.path.join(tmp, name), read(os.path.join(FX, "clean.txt")))
             write(os.path.join(tmp, "l.txt"), "moon shot\n")
@@ -711,7 +744,8 @@ class NothingBarredIsPrintedCase(RunCase):
         self.assertNotIn(FX, captured_text)
 
     def test_the_badutf8_run_prints_no_entry(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             write(os.path.join(tmp, "badutf8.txt"), BADUTF8)
             code, out, err = run_cli(["--list", os.path.join(FX, L1)] + CTRL + ["badutf8.txt"],
                                      cwd=tmp)
@@ -775,7 +809,7 @@ class ListIsNotALabelCase(RunCase):
 
 class NonUtf8ArgumentCase(RunCase):
     def test_a_path_that_is_not_utf8_does_not_crash(self):
-        code, out, err = run_cli(["--list", L1] + CTRL + [b"bad\xffname.txt"])
+        code, out, err = run_barred_process(["--list", L1] + CTRL + [b"bad\xffname.txt"])
         self.assertEqual(code, 2)
         self.assertEqual(out, "DEAD  bad\\udcffname.txt: cannot read\n")
         self.assertNotIn("Traceback", err)
@@ -785,7 +819,8 @@ class GapCase(unittest.TestCase):
     """Rules the tool already follows, each pinned by one exact run in a temp directory."""
 
     def run_in(self, list_text, name, content, extra=()):
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             write(os.path.join(tmp, "list.txt"), list_text)
             write(os.path.join(tmp, name), content)
             return run_cli(["--list", "list.txt"] + CTRL + list(extra) + [name], cwd=tmp)
@@ -876,7 +911,8 @@ class RuleGapCase(RunCase):
 
     def expect(self, list_text, name, content, code, out, extra=(), ctrl=None):
         ctrl = CTRL if ctrl is None else ctrl
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             self.make(tmp, list_text, {name: content})
             got = run_cli(["--list", "list.txt"] + ctrl + list(extra) + [name], cwd=tmp)
         self.assertEqual(got, (code, out, ""))
@@ -942,7 +978,8 @@ class RuleGapCase(RunCase):
                     self.clean(), 0, self.ok("clean.txt", 1, 1209))
 
     def test_12_an_eight_character_tail_is_a_canary_and_cannot_be_word(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             self.make(tmp, "barred-strings-canary-abcdefgh\tword\n",
                       {"clean.txt": self.clean()})
             got = run_cli(["--list", "list.txt"] + CTRL + ["clean.txt"], cwd=tmp)
@@ -998,7 +1035,8 @@ class RuleGapCase(RunCase):
                     self.ok("notes.pdf.txt", 5, 1209))
 
     def test_24_a_symbolic_link_to_the_list_is_the_list(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             self.make(tmp, self.l1(), {})
             os.symlink("list.txt", os.path.join(tmp, "ll.txt"))
             got = run_cli(["--list", "list.txt"] + CTRL + ["--min-chars", "0", "ll.txt"],
@@ -1006,7 +1044,8 @@ class RuleGapCase(RunCase):
         self.assertEqual(got, (2, "DEAD  file #1: control not found\n", ""))
 
     def test_25_a_directory_named_for_an_entry_fails_by_file_name(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             self.make(tmp, self.l1(), {})
             os.mkdir(os.path.join(tmp, "moonshot"))
             write(os.path.join(tmp, "moonshot", "clean.txt"), self.clean())
@@ -1015,7 +1054,8 @@ class RuleGapCase(RunCase):
                                   "file #1:0: entry #4 (file name)\n", ""))
 
     def test_26_a_lone_dash_is_a_file_name(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             self.make(tmp, self.l1(), {})
             got = run_cli(["--list", "list.txt"] + CTRL + ["-"], cwd=tmp)
         self.assertEqual(got, (2, "DEAD  -: cannot read\n", ""))
@@ -1030,7 +1070,8 @@ class RuleGapCase(RunCase):
                        0, OK_CLEAN)
 
     def test_29_min_chars_of_18_digits_is_accepted(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             self.make(tmp, self.l1(), {"clean.txt": self.clean()})
             got = run_cli(["--list", "list.txt"] + CTRL
                           + ["--min-chars", "9" * 18, "clean.txt"], cwd=tmp)
@@ -1071,7 +1112,8 @@ class RuleGapCase(RunCase):
 
 class FixturesCase(unittest.TestCase):
     def test_generator_output_matches_the_committed_files(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             out = os.path.join(tmp, "fx")
             proc = subprocess.run(
                 [sys.executable, "-B", os.path.join(FX, "make_fixtures.py"), out],
@@ -1132,7 +1174,8 @@ def temp_run(files, extra=(), list_text=None):
 
     Names are passed relative, as given. With list_text, the list is list.txt in that
     directory; otherwise it is L1 by absolute path."""
-    with tempfile.TemporaryDirectory() as tmp:
+    with Workspace() as workspace:
+        tmp = str(workspace.root)
         for name, content in files:
             write(os.path.join(tmp, name), content)
         if list_text is None:
@@ -1368,26 +1411,17 @@ class HelpCase(RunCase):
     """barred -h and --help: fixed text, read nothing, win over option errors."""
 
     def in_process(self, args):
-        from career_track_record import cli as cli_module
-        old = (sys.stdout, sys.stderr)
-        try:
-            sys.stdout, sys.stderr = io.StringIO(), io.StringIO()
-            code = cli_module.main(["barred"] + list(args), environ={})
-            return code, sys.stdout.getvalue(), sys.stderr.getvalue()
-        finally:
-            sys.stdout, sys.stderr = old
+        """The same run with an empty environment."""
+        with mock.patch.dict(os.environ, clear=True):
+            return run_in_process(["barred"] + list(args))
 
     def assertHelp(self, args, cwd=FX):
         self.assertEqual(run_cli(args, cwd=cwd), (0, BARRED_HELP, ""))
         self.assertEqual(self.in_process(args), (0, BARRED_HELP, ""))
 
-    def test_help_text_is_the_fixed_summary(self):
-        for flag in ("--help", "-h"):
-            with self.subTest(flag=flag):
-                self.assertHelp([flag])
-
     def test_help_reads_nothing(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             missing = os.path.join(tmp, "missing")
             for args in [["--help"], ["-h"], ["--list", missing, "--help"],
                          ["--help", "--list", missing]]:
@@ -1396,7 +1430,8 @@ class HelpCase(RunCase):
                     self.assertEqual(os.listdir(tmp), [])
 
     def test_help_reads_no_list_from_the_environment(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             missing = os.path.join(tmp, "missing")
             got = run_cli(["--help"], cwd=tmp, env_extra={"BARRED_STRINGS_PATH": missing})
             self.assertEqual(got, (0, BARRED_HELP, ""))
