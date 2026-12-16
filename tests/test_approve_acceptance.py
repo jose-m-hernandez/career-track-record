@@ -6,13 +6,16 @@ import os
 import re
 from datetime import datetime, timezone
 from pathlib import Path
-import subprocess
 import sys
-import tempfile
+import time
 import unittest
+from unittest import mock
 
+from tests.support.cli import run_cli
+from tests.support.workspace import Workspace
 
 SRC = Path(__file__).resolve().parents[1] / "src"
+sys.path.insert(0, str(SRC))
 SENTENCE = b"Led forty engineers."
 SOURCE = b"sources/resume-2019.txt"
 QUOTE = b"Led forty engineers"
@@ -89,9 +92,9 @@ def approval_row(decision, hash_value=SHOWN_A, day=b"2026-12-11"):
 
 class ApprovalAcceptance(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory()
-        self.addCleanup(temp.cleanup)
-        self.root = Path(temp.name).resolve()
+        workspace = Workspace().__enter__()
+        self.addCleanup(workspace.__exit__, None, None, None)
+        self.root = workspace.root.resolve()
         self.record = self.root / "record"
         self.source = self.record / SOURCE.decode("ascii")
         self.source.parent.mkdir(parents=True)
@@ -111,8 +114,6 @@ class ApprovalAcceptance(unittest.TestCase):
         self.env = {
             "HOME": str(self.root),
             "CTR_CONFIG_DIR": str(config),
-            "PYTHONPATH": str(SRC),
-            "PYTHONDONTWRITEBYTECODE": "1",
             "TZ": "UTC0",
         }
 
@@ -130,11 +131,7 @@ class ApprovalAcceptance(unittest.TestCase):
     def command(self, *args, status=0, stdout=b"", stderr=b"", writes=None):
         before = self.snapshot()
         first_day = datetime.now(timezone.utc).date().isoformat().encode("ascii")
-        proc = subprocess.run(
-            [sys.executable, "-m", "career_track_record", *args],
-            cwd=self.root, env=self.env, stdin=subprocess.DEVNULL,
-            capture_output=True, timeout=15,
-        )
+        proc = self.run_in_process(args)
         last_day = datetime.now(timezone.utc).date().isoformat().encode("ascii")
         after = self.snapshot()
         # Accept either date if the command ran across local midnight.
@@ -160,6 +157,20 @@ class ApprovalAcceptance(unittest.TestCase):
         else:
             self.assertTrue(after in expected, "the working tree matches one of the expected snapshots")
         return proc
+
+    def run_in_process(self, args):
+        """Run the command line in this process with self.env as the whole environment, and
+        TZ applied for its length. Output is encoded as cli._write encodes it, so the expected
+        byte values compare as they did against a child process."""
+        try:
+            with mock.patch.dict("os.environ", self.env, clear=True):
+                time.tzset()
+                code, out, err = run_cli([os.fsdecode(arg) for arg in args], cwd=self.root)
+        finally:
+            time.tzset()
+        return mock.Mock(returncode=code,
+                         stdout=out.encode("utf-8", errors="backslashreplace"),
+                         stderr=err.encode("utf-8", errors="backslashreplace"))
 
     def approve(self, *args, **expected):
         return self.command("approve", "--proposals", self.proposals, *args, **expected)
