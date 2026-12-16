@@ -474,11 +474,11 @@ This ledger lists every file in the repository once, with the harness and model 
 | tests/test_record_check_inputs.py | claude-code | claude-sonnet-5-5 | 2026-11-16 |
 | tests/test_record_docs.py | claude-code | claude-sonnet-5-5 | 2026-11-16 |
 | tests/test_record_folder.py | claude-code | claude-sonnet-5-5 | 2026-11-21 |
-| tests/test_resolution.py | claude-code | claude-haiku-5-5, claude-sonnet-5-5 | 2026-12-12 |
+| tests/test_resolution.py | claude-code | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5 | 2026-12-16 |
 | tests/test_review_method.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-14 |
 | tests/test_run_shards.py | claude-code | claude-haiku-5-5, claude-sonnet-5-5 | 2026-12-15 |
 | tests/test_run_shards_pipelines.py | not recorded | not recorded | not recorded |
-| tests/test_setup.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
+| tests/test_setup.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-16 |
 | tests/test_source_hygiene.py | not recorded | not recorded | not recorded |
 | tests/test_spec_readings.py | claude-code | claude-haiku-5-5, claude-sonnet-5-5 | 2026-12-11 |
 | tests/test_spec_revisions.py | claude-code, codex | claude-fable-5-1, claude-fable-5-2, claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
@@ -491,6 +491,6 @@ This ledger lists every file in the repository once, with the harness and model 
 | tests/test_walk_skill.py | codex | gpt-6 | 2026-12-14 |
 | tests/test_wrapped_compounds.py | claude-code | claude-sonnet-5-5 | 2026-11-19 |
 | tests/test_wrapped_compounds_pdf.py | claude-code | claude-sonnet-5-5 | 2026-11-19 |
-| tests/test_write_recheck.py | claude-code | claude-sonnet-5-5 | 2026-11-18 |
+| tests/test_write_recheck.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-12-16 |
 | track-record | not recorded | not recorded | not recorded |
 | track-record.cmd | not recorded | not recorded | not recorded |
