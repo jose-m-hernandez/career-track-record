@@ -4,9 +4,9 @@ here is invented."""
 import hashlib
 import json
 import os
-import subprocess
-import sys
 import unittest
+
+from tests.support.cli import run_cli_subprocess
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -15,12 +15,7 @@ class KeywordsExampleCase(unittest.TestCase):
     """The commands in the keywords guide run green against examples/keywords/."""
 
     def track(self, *args):
-        env = dict(os.environ, PYTHONPATH=os.path.join(ROOT, "src"),
-                   PYTHONDONTWRITEBYTECODE="1")
-        proc = subprocess.run([sys.executable, "-m", "career_track_record"] + list(args),
-                              cwd=ROOT, env=env, stdin=subprocess.DEVNULL,
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        return proc.returncode, proc.stdout.decode("utf-8"), proc.stderr.decode("utf-8")
+        return run_cli_subprocess(args, cwd=ROOT)
 
     def test_the_three_modes_run_green_on_the_example(self):
         base = os.path.join("examples", "keywords")

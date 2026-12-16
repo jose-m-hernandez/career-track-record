@@ -142,7 +142,6 @@ ENV_CLASSES = (
     ("test_barred_strings.py", "Case"),
     ("test_claims.py", "ClaimsCase"),
     ("test_claims_sources.py", "NotRegularFiles"),
-    ("test_example_keywords.py", "KeywordsExampleCase"),
     ("test_quote_check.py", "QuoteCase"),
 )
 

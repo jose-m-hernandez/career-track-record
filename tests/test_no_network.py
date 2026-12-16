@@ -40,7 +40,8 @@ ALLOWED_RUN_KEYWORDS = frozenset(["stdin", "capture_output", "timeout", "check"]
 PDF_RUN_KEYWORDS = ALLOWED_RUN_KEYWORDS | frozenset(["input"])
 # ab_reader_command.py is also given a working folder, so cwd is the one added keyword.
 READER_COMMAND_RUN_KEYWORDS = ALLOWED_RUN_KEYWORDS | frozenset(["cwd"])
-ALLOW_LIST = {"pdf_text.py": frozenset(["imports subprocess"]),
+ALLOW_LIST = {"tests/support/cli.py": frozenset(["imports subprocess"]),
+              "pdf_text.py": frozenset(["imports subprocess"]),
               "ab_reader_command.py": frozenset(["imports subprocess"]),
               "record_folder.py": frozenset(["imports subprocess"]),
               "chrome_print.py": frozenset(["imports subprocess"])}
