@@ -605,7 +605,7 @@ A change during the run stops it and scores the reads already made.
   --live      start the live readers
   --author NAME          send the name to each live reader for a prior knowledge probe
   --author-variant TEXT  also scan for this spelling (repeatable)
-  The name scan matches the same spelling, case ignored, within one line. It does not catch other spellings, accents, or a name split across lines; add them with --author-variant.
+  The name scan folds case, accents, width, soft hyphens, extra spaces and line wraps, and refuses any line holding the name or a variant. It does not catch look-alike letters from another script, letters spaced apart (A d a), a name with markup inside it, or a soft hyphen at the end of a line; add those spellings with --author-variant. A surname alone is not matched: add it with --author-variant.
   A reader that knows the author or gives an unclear answer is labelled not blind.
   -h, --help  show this summary and exit
 
@@ -686,7 +686,7 @@ A change during the run stops it and scores the reads already made.
   --live      start the live readers
   --author NAME          send the name to each live reader for a prior knowledge probe
   --author-variant TEXT  also scan for this spelling (repeatable)
-  The name scan matches the same spelling, case ignored, within one line. It does not catch other spellings, accents, or a name split across lines; add them with --author-variant.
+  The name scan folds case, accents, width, soft hyphens, extra spaces and line wraps, and refuses any line holding the name or a variant. It does not catch look-alike letters from another script, letters spaced apart (A d a), a name with markup inside it, or a soft hyphen at the end of a line; add those spellings with --author-variant. A surname alone is not matched: add it with --author-variant.
   A reader that knows the author or gives an unclear answer is labelled not blind.
   -h, --help  show this summary and exit
 
@@ -754,7 +754,7 @@ An actual run creates manifest.tsv from the parts it reads.
   --live      start the live readers
   --author NAME          send the name to each live reader for a prior knowledge probe
   --author-variant TEXT  also scan for this spelling (repeatable)
-  The name scan matches the same spelling, case ignored, within one line. It does not catch other spellings, accents, or a name split across lines; add them with --author-variant.
+  The name scan folds case, accents, width, soft hyphens, extra spaces and line wraps, and refuses any line holding the name or a variant. It does not catch look-alike letters from another script, letters spaced apart (A d a), a name with markup inside it, or a soft hyphen at the end of a line; add those spellings with --author-variant. A surname alone is not matched: add it with --author-variant.
   A reader that knows the author or gives an unclear answer is labelled not blind.
   -h, --help  show this summary and exit
 

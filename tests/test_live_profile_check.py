@@ -9,6 +9,7 @@ import importlib.util
 import io
 import json
 import os
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -154,7 +155,17 @@ class LiveCheckCase(unittest.TestCase):
     def run_script(self, argv=("--live",), plant=None):
         """Run the script in this process, with the stand-in the only program on PATH."""
         out = io.StringIO()
+        run_shell = self.module.run_shell
+
+        def baseline_command(command, cwd):
+            # Other shards also open armX folders. Count only this run's sleeper.
+            if command == self.module.LSOF_COMMAND:
+                folder = os.path.join(cwd, "run", "reads", "armX", "1")
+                command = "/usr/sbin/lsof -n -w | /usr/bin/grep -Fc " + shlex.quote(folder)
+            return run_shell(command, cwd)
+
         patches = [mock.patch.dict(os.environ, {"PATH": self.bin, "HOME": self.home}),
+                   mock.patch.object(self.module, "run_shell", baseline_command),
                    contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO())]
         if plant is not None:
             patches.append(mock.patch.object(self.module, "plant", plant))

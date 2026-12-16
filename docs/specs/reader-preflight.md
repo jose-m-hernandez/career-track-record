@@ -1,9 +1,10 @@
 # Reader preflight: behaviour spec
 
-Status: accepted. The maintainer signed revision 1 on 2026-12-15: sha256 a340a3c482dd188bdf398f76b927376d5b46b0c9c476b1f45efab647b3d29f33 of this file at commit 476a18c, where this line reads "Status: draft, not signed."
+Status: accepted. The maintainer signed revision 2 on 2026-12-16: sha256 5145dd94eb0fd4fce0a600dae8be4a20c3eac3849af5600be868f1f28fcff4e9 of this file at commit 9eb02d3, where this line reads "Status: draft, not signed."
 Date: 2026-12-15
-Revision: 1.
-Clarification 2026-12-15 (CISO condition C1, CTO): one sentence added to A2 saying what the name scan matches (same spelling, case ignored, within one line). It describes the built behaviour and changes none; the signed hash above is of the file before it.
+Revision: 2.
+
+Revision 1 was signed 2026-12-15: sha256 a340a3c482dd188bdf398f76b927376d5b46b0c9c476b1f45efab647b3d29f33 of this file at commit 476a18c, where this line reads "Status: draft, not signed."
 
 Where it applies: `panel run`, `ab run` and `packet run` run this check once before the first read. It adds a step to [reader-panel.md](reader-panel.md) revision 4 and [reader-ab.md](reader-ab.md) revision 4 without editing either signed text.
 
@@ -49,7 +50,22 @@ Continue the run. The existing `not-blind` label applies to that reader for this
 
 ### A2. Name scan
 
-Before starting any probe, search the prompt and every input the reader would see for the supplied string and every `--author-variant`, ignoring case. Scan only those inputs. A match refuses the run and identifies the file and line, for example `name scan failed: draft.txt line 12`. The name scan matches the same spelling, case ignored, within one line. It does not catch other spellings, accents, or a name split across lines; add them with --author-variant.
+Before starting any probe, search the prompt and every input the reader would see for the supplied string and every `--author-variant`, ignoring case. Scan only those inputs. A match refuses the run and identifies the file and line, for example `name scan failed: draft.txt line 12`.
+
+Apply the same folding to each input, the supplied name and every variant. Remove accent marks after Unicode compatibility decomposition, then use [barred.md](barred.md) section 4 to fold case and width, remove format characters, collapse whitespace and compare the joined, rejoined and hyphen-kept forms. The name scan does not catch look-alike letters from another script, letters spaced apart (A d a), a name with markup inside it, or a soft hyphen at the end of a line; add those spellings with `--author-variant`. Open tickets DEV-20261216-01 and DEV-20261216-02 cover these cases.
+
+Search for substrings. Refuse `Ada Quill` inside `Ada Quillen` because a false refusal is safer than revealing the author. Search only the strings supplied. Neither `Ada Lovelace` nor `Quill` alone matches `Ada Quill`. Add `--author-variant Quill` to catch the surname alone.
+
+For `Ada Quill`, refuse all eight forms below. Here `↵` marks a line break. Report the first line of a match that spans lines.
+
+- A soft hyphen (U+00AD) between `Ada Qu` and `ill`.
+- A zero-width space (U+200B) at the same point.
+- A line wrap in `Ada↵Quill`.
+- Two spaces in `Ada  Quill`.
+- A no-break space (U+00A0) between the words.
+- A hyphenated wrap in `Ad-↵a Quill` or `Ada Qu-↵ill`.
+- Full-width letters in `Ａｄａ Ｑｕｉｌｌ`.
+- Accents in `Àda Quíll`.
 
 ### A3. Availability
 
