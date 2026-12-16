@@ -6,6 +6,12 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.31.3] - 2026-12-15
+
+### Changed
+
+- The CI test runner refuses to run when unittest discover would find a test file its pattern misses (a test*.py file outside test_*.py, or a test file in a tests/ subfolder package), so no test is skipped silently.
+
 ## [0.31.2] - 2026-12-15
 
 ### Changed

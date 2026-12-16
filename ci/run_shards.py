@@ -8,6 +8,8 @@ What it does:
   - finds every `tests/test_*.py` under the root (or only the MODULEs named: `test_cli`,
     `test_cli.py` or `tests.test_cli`), orders them largest first, and starts N worker threads
     that pull the next module from one shared queue, so a lane that finishes early takes more;
+  - refuses to run (exit 2) when `unittest discover -s tests` would find a test file this glob
+    misses: a `test*.py` outside `test_*.py`, or a `test*.py` inside a package folder under tests/;
   - runs one `python3 -B -m unittest tests.<module>` process per module, from the root, with
     `<root>/src` put first on PYTHONPATH (three modules import the package without adding `src`
     to the path themselves; `unittest discover` hides that because an earlier module adds it);
@@ -34,7 +36,7 @@ Limits:
     is per process. If one is found, add it to a tuple run after the lanes.
 
 Exit status: 0 every module passed; 1 any failure or error; 2 bad usage (an unknown module name,
-`--shards` below 1, a root with no tests folder).
+`--shards` below 1, a root with no tests folder) or a refused tree (see above).
 
 Example:
 
@@ -42,6 +44,7 @@ Example:
     python3 ci/run_shards.py --shards 2 test_cli test_tone"""
 
 import argparse
+import fnmatch
 import glob
 import os
 import queue
@@ -76,6 +79,33 @@ UNEXPECTED = re.compile(r"unexpected successes=(\d+)")
 def find_modules(root):
     names = [os.path.basename(p)[:-3] for p in glob.glob(os.path.join(root, "tests", "test_*.py"))]
     return sorted(names)
+
+
+def missed_files(root):
+    """Files `unittest discover -s tests` would load that find_modules does not return:
+    a top-level test*.py not named test_*.py, and any test*.py inside a package (a subfolder
+    of tests/ holding __init__.py). Sorted, relative to root, with / separators."""
+    tests = os.path.join(root, "tests")
+    missed = []
+    for name in os.listdir(tests):
+        path = os.path.join(tests, name)
+        if os.path.isfile(path):
+            if fnmatch.fnmatch(name, "test*.py") and not fnmatch.fnmatch(name, "test_*.py"):
+                missed.append(path)
+        elif os.path.isfile(os.path.join(path, "__init__.py")):
+            _package_files(path, missed)
+    return sorted(os.path.relpath(p, root).replace(os.sep, "/") for p in missed)
+
+
+def _package_files(folder, missed):
+    """Append every test*.py in a package and in the packages below it, as discover walks them."""
+    for name in os.listdir(folder):
+        path = os.path.join(folder, name)
+        if os.path.isdir(path):
+            if os.path.isfile(os.path.join(path, "__init__.py")):
+                _package_files(path, missed)
+        elif fnmatch.fnmatch(name, "test*.py"):
+            missed.append(path)
 
 
 def order(root, names):
@@ -172,9 +202,10 @@ def parse_args(argv):
         prog="run_shards.py",
         description="Run the test suite in parallel lanes, one process per test module, and "
                     "print one merged result.",
-        epilog="Reads tests/test_*.py under the root. Writes progress lines to stderr and the "
+        epilog="Reads tests/test_*.py under the root. Refuses (exit 2) when unittest discover would "
+               "find a test file that glob misses. Writes progress lines to stderr and the "
                "failing modules' output and the merged footer to stdout; writes no file. "
-               "Exit status: 0 all passed, 1 a failure or error, 2 bad usage. "
+               "Exit status: 0 all passed, 1 a failure or error, 2 bad usage or a refused tree. "
                "Example: python3 ci/run_shards.py --shards 4")
     parser.add_argument("--shards", type=int, default=4, metavar="N",
                         help="number of parallel lanes (default 4)")
@@ -194,6 +225,12 @@ def main(argv):
     root = os.path.abspath(args.root)
     if not os.path.isdir(os.path.join(root, "tests")):
         sys.stderr.write("run_shards.py: no tests folder under %s\n" % root)
+        return 2
+    missed = missed_files(root)
+    if missed:
+        sys.stderr.write("run_shards.py: tests that unittest discover finds but this runner would "
+                         "skip: %s\n" % ", ".join(missed))
+        sys.stderr.write("rename each to tests/test_<name>.py, or extend find_modules\n")
         return 2
     known = find_modules(root)
     if args.modules:
