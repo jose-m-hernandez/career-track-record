@@ -102,7 +102,7 @@ class NameScanTests(unittest.TestCase):
             line = next(number for number, part in enumerate(whole.splitlines(), 1)
                         if "Quill" in part)
             with self.subTest(mark=mark):
-                self.assertEqual(line, 4, "splitlines did not break here")
+                self.assertTrue(line == 4, "splitlines did not break here")
                 self.pair(text, line=line)
 
     def test_marker_never_shown(self):
@@ -111,8 +111,9 @@ class NameScanTests(unittest.TestCase):
                      marker + "\x85Ada Qu\u2011\nill"):
             with self.subTest(text=text):
                 result = self.scan(text)
-                self.assertEqual(result.exit_code, 2, "name match did not refuse")
-                self.assertNotIn(marker, result.text + result.error, "refusal showed text")
+                code = result.exit_code
+                self.assertEqual(code, 2, "name match did not refuse")
+                self.assertTrue(marker not in result.text + result.error, "refusal showed text")
 
     def test_crash_and_odd_name_deny(self):
         plan = self.freeze("the team")
@@ -123,9 +124,9 @@ class NameScanTests(unittest.TestCase):
                 panel.run(plan, author="Ada Quill")
         with self.assertRaises(ValueError):
             panel.run(plan, author="\x00\u200b")
-        self.assertEqual(sorted(os.listdir(folder)), before, "a denied scan wrote files")
-        self.assertEqual(panel.run(plan, author="Ada Quill").exit_code, 0,
-                         "the same plan did not pass with a usable name")
+        self.assertTrue(sorted(os.listdir(folder)) == before, "a denied scan wrote files")
+        code = panel.run(plan, author="Ada Quill").exit_code
+        self.assertEqual(code, 0, "the same plan did not pass with a usable name")
 
     def test_known_limits(self):
         # Known limit: a wrap whose next line starts with a space, or a hyphen inside a line.
