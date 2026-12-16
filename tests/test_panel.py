@@ -16,7 +16,6 @@ import os
 import re
 import shutil
 import sys
-import tempfile
 import unittest
 from unittest import mock
 
@@ -29,7 +28,8 @@ sys.path.insert(0, SRC)
 from career_track_record import ab, barred, cli, panel, reader_harness  # noqa: E402
 from tests.test_ab import plan_text, sha256_of  # noqa: E402
 from tests.test_ab_live import read_stub_command as stub_command  # noqa: E402
-from tests.test_cli import track  # noqa: E402
+from tests.support.cli import run_cli  # noqa: E402
+from tests.support.workspace import Workspace  # noqa: E402
 
 PANEL_FIXTURES = ("anchor-strong.txt", "anchor-weak.txt", "recruiter.lens.txt",
                   "hiring-manager.lens.txt")
@@ -50,6 +50,11 @@ SIX_PASS = ("PASS if score at least 7 in 6 of 6; FAIL if score at most 4 in 2 or
 SIX_RULE = "PASS if score at least 7 in 6 of 6; FAIL if score at most 4 in 2 or more"
 VALID_REPLY = ("READ: anything\nPRIOR: nothing\nSCORE: 8\nSTRENGTHS: x\nDOUBTS: none\n"
                "UNDERSOLD: none\nOVEREXPLAINED: none\nOWNED: y\nFLAG-FIXES: none\n")
+
+
+def track(*args):
+    """Run the command line in this process from the repository root."""
+    return run_cli(args, cwd=ROOT)
 
 
 def default_values():
@@ -83,10 +88,10 @@ class Setup(object):
     from the default values with keyword overrides."""
 
     def __init__(self, case, **overrides):
-        self._tmp = tempfile.TemporaryDirectory()
-        case.addCleanup(self._tmp.cleanup)
+        self._tmp = Workspace().__enter__()
+        case.addCleanup(self._tmp.__exit__, None, None, None)
         self.case = case
-        self.folder = self._tmp.name
+        self.folder = str(self._tmp.root)
         for name in PANEL_FIXTURES:
             shutil.copyfile(os.path.join(FX, name), os.path.join(self.folder, name))
         for source, target in AB_FIXTURES:
@@ -705,9 +710,9 @@ class PlanFileCase(unittest.TestCase):
         self.assertEqual(plan.reads_per_lens(), 7)
 
     def test_a_plan_that_names_nothing_lists_every_gap(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        path = os.path.join(tmp.name, "plan.txt")
+        tmp = Workspace().__enter__()
+        self.addCleanup(tmp.__exit__, None, None, None)
+        path = os.path.join(str(tmp.root), "plan.txt")
         with open(path, "w", encoding="utf-8") as handle:
             handle.write("# nothing\n")
         self.assertEqual(panel.freeze(path).error.splitlines(), [
@@ -1097,9 +1102,9 @@ class LiveReaderCase(unittest.TestCase):
         return Setup(self, readers=["r1 | fake", reader], **overrides)
 
     def test_10_11_live_reader_without_live_flag_only_prints(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        marker = os.path.join(tmp.name, "marker.txt")
+        tmp = Workspace().__enter__()
+        self.addCleanup(tmp.__exit__, None, None, None)
+        marker = os.path.join(str(tmp.root), "marker.txt")
         source = "open(%r, 'w').write('ran')\n" % marker + reply_stub()
         s = self.live(source, cost=3)
         self.assertEqual(s.freeze().exit_code, 0)
