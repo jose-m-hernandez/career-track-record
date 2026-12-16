@@ -10,8 +10,12 @@ import os
 import stat
 import subprocess
 import sys
-import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest import mock
+
+from tests.support.cli import run_cli
+from tests.support.workspace import Workspace
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src")
@@ -99,10 +103,12 @@ def stand_in(directory, body):
 
 class ClaimsCase(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.dir = os.path.join(self._tmp.name, "work")
-        self.bin = os.path.join(self._tmp.name, "bin")
+        self.workspace = Workspace().__enter__()
+        self.addCleanup(self.workspace.__exit__, None, None, None)
+        # test_claims_sources and test_claims_require_sources read self._tmp.name.
+        self._tmp = SimpleNamespace(name=str(self.workspace.root))
+        self.dir = str(self.workspace.path("work"))
+        self.bin = str(self.workspace.path("bin"))
         os.mkdir(self.dir)
         os.mkdir(self.bin)
         self.write(LIST_NAME, L1)
@@ -114,16 +120,23 @@ class ClaimsCase(unittest.TestCase):
             handle.write(data)
 
     def claims(self, args, path=SYSTEM_PATH, stdout=None):
+        """Run the gate in this process, with PATH set to path and no barred list named.
+        Only a run that hands its own stdout (a closed pipe) starts a real process."""
+        if stdout is not None:
+            return self.claims_process(args, path, stdout)
+        with mock.patch.dict(os.environ, PATH=path):
+            os.environ.pop("BARRED_STRINGS_PATH", None)
+            return run_cli(["claims"] + list(args), cwd=self.dir)
+
+    def claims_process(self, args, path, stdout):
         env = dict(os.environ, PYTHONPATH=SRC, PYTHONDONTWRITEBYTECODE="1", PATH=path)
         env.pop("BARRED_STRINGS_PATH", None)
         with open(os.devnull, "rb") as devnull:
             proc = subprocess.run(
                 [sys.executable, "-m", "career_track_record", "claims"] + list(args),
                 cwd=self.dir, env=env, stdin=devnull,
-                stdout=subprocess.PIPE if stdout is None else stdout,
-                stderr=subprocess.PIPE)
-        out = proc.stdout.decode("utf-8") if proc.stdout is not None else None
-        return proc.returncode, out, proc.stderr.decode("utf-8")
+                stdout=stdout, stderr=subprocess.PIPE)
+        return proc.returncode, None, proc.stderr.decode("utf-8")
 
     def gate(self, text, control="example", list_name=LIST_NAME, extra=(), name="f.txt"):
         """Write text as a file, run the gate on it with one control; (code, out, err)."""
@@ -903,16 +916,6 @@ class Variations(ClaimsCase):
         code, out, err = self.gate(text)
         self.assertEqual((code, err), (1, ""))
         self.assertTrue(out.startswith("FAIL  f.txt: 3000 of 3000 sentences"), out[:80])
-
-    def test_the_summary_in_the_top_level_help(self):
-        env = dict(os.environ, PYTHONPATH=SRC, PYTHONDONTWRITEBYTECODE="1")
-        proc = subprocess.run([sys.executable, "-m", "career_track_record", "--help"],
-                              cwd=self.dir, env=env, stdin=subprocess.DEVNULL,
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        # The name wrapped-compounds widens argparse's description column
-        # (tests/test_help_lines.py pins the exact spacing): compare by words.
-        self.assertIn(" claims fail on sentences your claims list hasn't approved ",
-                      " ".join(proc.stdout.decode("utf-8").split()))
 
 
 # ---------------------------------------------------------------- the known limits
