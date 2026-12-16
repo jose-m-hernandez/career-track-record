@@ -162,12 +162,13 @@ class ApprovalAcceptance(unittest.TestCase):
         """Run the command line in this process with self.env as the whole environment, and
         TZ applied for its length. Output is encoded as cli._write encodes it, so the expected
         byte values compare as they did against a child process."""
+        tzset = getattr(time, "tzset", lambda: None)  # time.tzset is Unix only
         try:
             with mock.patch.dict("os.environ", self.env, clear=True):
-                time.tzset()
+                tzset()
                 code, out, err = run_cli([os.fsdecode(arg) for arg in args], cwd=self.root)
         finally:
-            time.tzset()
+            tzset()
         return mock.Mock(returncode=code,
                          stdout=out.encode("utf-8", errors="backslashreplace"),
                          stderr=err.encode("utf-8", errors="backslashreplace"))
