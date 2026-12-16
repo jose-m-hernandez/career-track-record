@@ -1,20 +1,18 @@
 """Authorship on local histories made entirely by the tests."""
 
-import contextlib
-import io
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
-import tempfile
 import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from career_track_record import cli, record_folder  # noqa: E402
+from career_track_record import record_folder  # noqa: E402
+from tests.support import cli as support_cli  # noqa: E402
+from tests.support.workspace import Workspace  # noqa: E402
 
 MINE = "dana@example.com"
 OTHER = "other@example.com"
@@ -22,9 +20,9 @@ OTHER = "other@example.com"
 
 class AuthorshipCase(unittest.TestCase):
     def setUp(self):
-        top = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, top)
-        self.repo = Path(top) / "example-app"
+        workspace = Workspace().__enter__()
+        self.addCleanup(workspace.__exit__, None, None, None)
+        self.repo = Path(workspace.root) / "example-app"
         self.repo.mkdir()
         self.git("init", "-q", "-b", "main")
 
@@ -45,11 +43,9 @@ class AuthorshipCase(unittest.TestCase):
         self.git("commit", "-qm", "edit", address=address)
 
     def invoke(self, *args, code=0):
-        out, err = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            actual = cli.main(["authorship", *map(str, args)])
+        actual, out, err = support_cli.run_cli(["authorship", *map(str, args)])
         self.assertTrue(actual == code, "unexpected authorship exit code")
-        return out.getvalue() + err.getvalue()
+        return out + err
 
     def report(self, *args, code=0):
         return self.invoke(self.repo, "--email", MINE.upper(), *args, code=code)
