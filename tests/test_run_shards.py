@@ -76,5 +76,13 @@ class Merge(unittest.TestCase):
                         "the crash is not counted as one error")
 
 
+class Refusal(unittest.TestCase):
+    def test_a_test_file_the_glob_would_skip_is_refused_with_exit_2(self):
+        code, out, err = run_runner({"test_ok": passing(1), "testing_x": passing(1)})
+        self.assertEqual(code, 2, "a test file the glob misses does not exit 2")
+        self.assertTrue("tests/testing_x.py" in err, "the skipped file is not named")
+        self.assertFalse("Ran " in out, "a refused tree still ran the tests")
+
+
 if __name__ == "__main__":
     unittest.main()
