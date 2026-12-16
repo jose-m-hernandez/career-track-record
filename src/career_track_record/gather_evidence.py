@@ -19,7 +19,7 @@ from career_track_record import tables as table_files
 _SCALAR_KEYS = ("label", "sources", "facts", "jobs")
 _LIST_KEYS = ("grades",)
 # The columns each table must name once. record's table check reads the id column of each table
-# and names ragged rows, empty ids and repeated ids.
+# and names ragged rows, empty ids and repeated ids. Older facts tables omit corrects.
 _TABLES = (
     ("jobs", ("id",)),
     ("sources", ("id", "path", "maker", "source-date", "kind")),
@@ -160,6 +160,17 @@ def _run(declaration):
         if cell["source-date"] != "unknown" and not _date_fits(cell["source-date"]):
             findings.append(("sources", number, "source-date is empty or not YYYY, YYYY-MM, "
                              "YYYY-MM-DD or unknown"))
+
+    if "corrects" in facts.header:
+        index, reason = record_check._column(facts, "corrects")
+        if reason is not None:
+            return dead("the facts table: %s" % reason)
+        if any(fields[index] for _number, fields in facts.whole):
+            outcome = record_check.check_corrections(facts, "id", "corrects", "recorded-date")
+            if outcome.dead is not None:
+                return dead("the facts table: %s" % outcome.dead)
+            for number, reason in outcome.findings:
+                findings.append(("facts", number, reason))
 
     confirmed = 0
     for number, fields in facts.whole:

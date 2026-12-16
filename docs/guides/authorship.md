@@ -51,6 +51,8 @@ imported history shows the rewrite or import, not the original work.
 - **0** means a result or identity listing.
 - **2** means bad usage, a failed read or **DEAD**. DEAD identifies each
   address by its position when it matches no commit in that repository.
+  A bare repository is refused (exit 2), because the command reads the repository with
+  `safe.bareRepository=explicit`; clone it with a working tree to count it.
   Check `--list-identities` before interpreting any counts. It prints every author
   address in the history, other people's too, and the output stays in your terminal
   and any transcript. Shallow and

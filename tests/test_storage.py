@@ -209,7 +209,7 @@ class CheckedVersions(StorageCase):
         listing = Path(self.dir, "record", "record", "claims.csv")
         header, rows = tables.read(listing)
         body = ["I admire Example Foods.", "I would count every aisle.", "Thank you for reading."]
-        rows.extend([["approved", line, "", "", ""] for line in body])
+        rows.extend([["approved", line, "", "", "", "", ""] for line in body])
         listing.write_bytes(tables.data(header, rows))
         letter = (PAGE.split("\n## ")[0].rstrip() + "\n\n" + "\n\n".join(
             [body[0], "Counted 900 shelves each week.", body[1], body[2]]) + "\n")
@@ -325,7 +325,7 @@ class LinkedFolders(StorageCase):
                      "Counted 900 shelves each week.", "I admire Example Foods.",
                      "I would count every aisle.", "Thank you for reading."]
         (record / "claims.csv").write_bytes(tables.data(
-            list(claims.LIST_COLUMNS), [["approved", line, "", "", ""] for line in sentences]))
+            list(claims.LIST_COLUMNS), [["approved", line, "", "", "", "", ""] for line in sentences]))
         storage.add_version(os.path.join(app, "resume.md"), PAGE, "page form")
         letter = PAGE.split("\n## ")[0].rstrip() + "\n\n" + "\n\n".join(
             [sentences[2], sentences[1], sentences[3], sentences[4]]) + "\n"
@@ -399,8 +399,8 @@ class HeadingsAndContacts(StorageCase):
         app = self.started()
         listing = Path(self.dir, "record", "record", "claims.csv")
         listing.write_bytes(tables.data(list(claims.LIST_COLUMNS), [
-            ["approved", "Stock Lead, Example Grocers | 2020 – 2024", "", "", ""],
-            ["approved", "Counted 900 shelves each week.", "", "", ""]]))
+            ["approved", "Stock Lead, Example Grocers | 2020 – 2024", "", "", "", "", ""],
+            ["approved", "Counted 900 shelves each week.", "", "", "", "", ""]]))
         text = head + PAGE.split("\n", 2)[2].replace("## Experience", "## " + section)
         code, out, err = self.run_cli("version", app, "resume", "--from",
                                       self.write("new.md", text), "--change", "a test line")
@@ -475,7 +475,7 @@ class CommandPaths(StorageCase):
                 "I would count every aisle.", "Thank you for reading."]
         listing = Path(self.dir, "record", "record", "claims.csv")
         header, rows = tables.read(listing)
-        rows.extend([["approved", line, "", "", ""] for line in body if line != body[1]])
+        rows.extend([["approved", line, "", "", "", "", ""] for line in body if line != body[1]])
         listing.write_bytes(tables.data(header, rows))
         letter = PAGE.split("\n## ")[0].rstrip() + "\n\n" + "\n\n".join(body) + "\n"
         storage.add_version(os.path.join(app, "letter.md"), letter, "first letter")
@@ -580,7 +580,7 @@ class Withdrawn(StorageCase):
         app = self.approved_then_withdrawn()
         listing = Path(self.dir, "record", "record", "claims.csv")
         header, rows = tables.read(listing)
-        rows.append(["approved", "Led the night count.", "", "", ""])
+        rows.append(["approved", "Led the night count.", "", "", "", "", ""])
         listing.write_bytes(tables.data(header, rows))
         page = PAGE.replace(self.BULLET, "Led the night count. " + self.BULLET)
         storage.add_version(os.path.join(app, "resume.md"), page, "page form")
@@ -637,9 +637,9 @@ class Finished(StorageCase):
     def approve_all(self, app):
         record = os.path.join(self.dir, "record")
         rows = [["approved", "Stock Lead, Example Grocers | 2020 – 2024", "sources/cv.txt",
-                 "Stock Lead, Example Grocers (2020 - 2024)", ""],
+                 "Stock Lead, Example Grocers (2020 - 2024)", "", "", ""],
                 ["approved", "Counted 900 shelves each week.", "sources/cv.txt",
-                 "Counted 900 shelves each week.", ""]]
+                 "Counted 900 shelves each week.", "", "", ""]]
         with open(os.path.join(record, "record", "claims.csv"), "wb") as handle:
             handle.write(tables.data(list(claims.LIST_COLUMNS), rows))
 
@@ -685,7 +685,7 @@ class Finished(StorageCase):
         letter = PAGE.split("\n## ")[0].rstrip() + "\n\n" + "\n\n".join(body) + "\n"
         listing = Path(self.dir, "record", "record", "claims.csv")
         header, rows = tables.read(listing)
-        rows.extend([["approved", line, "", "", ""] for line in body if line != body[1]])
+        rows.extend([["approved", line, "", "", "", "", ""] for line in body if line != body[1]])
         listing.write_bytes(tables.data(header, rows))
         storage.add_version(os.path.join(app, "letter.md"), letter, "first letter")
         code, out, err = self.run_cli("finish", app)
@@ -836,6 +836,41 @@ class Upgrade(StorageCase):
         code, _out, _err = self.run_cli("upgrade", "--folder", folder, "--yes")
         self.assertEqual(code, 0, "the retry did not finish")
         self.assertTrue(storage.layout_version(folder) == 1, "the folder has no layout")
+
+
+class SynthesisHeader(StorageCase):
+    def test_start_writes_synthesis_headers(self):
+        with mock.patch.object(storage, "today", return_value="2026-04-03"):
+            app = self.started()
+        for kind in ("research", "requirement-map", "connections"):
+            with self.subTest(kind=kind):
+                text = Path(app, kind + ".md").read_text(encoding="utf-8")
+                self.assertEqual(text.split("\n\n", 1)[0],
+                                 "Kind: %s\nMade from: none\nMade: 2026-04-03\n---" % kind)
+
+    def test_status_reads_tables_and_verdict_with_and_without_headers(self):
+        app = self.started()
+        rows = {"research.md": "| New store | Notice | 2026-04-03 |",
+                "requirement-map.md": "| Count stock | Shelf counts | on record |"}
+        for name, row in rows.items():
+            path = Path(app, name)
+            text = path.read_text(encoding="utf-8")
+            text = text.replace("Verdict: not decided yet", "Verdict: apply")
+            divider = "| --- | --- | --- |\n"
+            path.write_text(text.replace(divider, divider + row + "\n"), encoding="utf-8")
+
+        for headers in (True, False):
+            with self.subTest(headers=headers):
+                if not headers:
+                    for name in rows:
+                        path = Path(app, name)
+                        body = path.read_text(encoding="utf-8").split("\n---\n\n", 1)[1]
+                        path.write_text(body, encoding="utf-8")
+                code, out, err = self.run_cli("status", app)
+                self.assertEqual(code, 0, err)
+                self.assertRegex(out, r"employer research +\| done +\| research\.md")
+                self.assertRegex(out, r"requirement map +\| done +\| requirement-map\.md")
+                self.assertRegex(out, r"apply-or-drop verdict +\| done +\| apply +\|")
 
 
 class PostingHeader(StorageCase):

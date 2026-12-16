@@ -6,6 +6,19 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.31.1] - 2026-12-15
+
+### Added
+
+- `track-record build --renderer chrome --stylesheet FILE` applies local CSS after the built-in styles.
+- `track-record start` adds a header for the kind, sources and creation date to new research, requirement map and connections files.
+- New `facts.csv` tables include `corrects`. `track-record gather evidence` checks that each correction points to an earlier fact and was recorded no earlier than that fact.
+- New `claims.csv` tables include `id` and `facts`. `track-record approve` assigns claim ids and leaves the fact ids for you to fill in.
+
+### Changed
+
+- `track-record gather authors` does not open a file whose name contains a credential-like word (`credential`, `secret`, `token`, `password`, `private`, `.env` and the like) and counts those files instead. `track-record authorship` refuses a bare repository.
+
 ## [0.30.1] - 2026-12-15
 
 ### Added

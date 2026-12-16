@@ -812,6 +812,32 @@ class Writing(Case):
 
 
 class Deciding(Writing):
+    def test_csv_keeps_ids_and_facts_and_assigns_the_next_id(self):
+        self.record_files(proposals=entry() + entry("Ran the team."))
+        before = ("status,sentence,source,quote,note,id,facts,mine\n"
+                  "approved,Counted the boxes.,,,,c8,f1 f2,keep\n"
+                  "refused,Sorted the boxes.,,,,c2,,also keep\n")
+        self.write("record/record/claims.csv", before)
+        result = self.decide("--yes", "1", "--no", "2")
+        code = result[0]
+        self.assertEqual(code, 0, "the decisions failed")
+        expected = (before + "approved,Led forty engineers.,sources/resume-2019.txt,"
+                    "Led forty engineers,,c9,,\r\nrefused,Ran the team.,,,,c10,,\r\n")
+        self.assertTrue(self.read("record/claims.csv") == expected.encode("ascii"),
+                        "the old rows changed or the new ids were wrong")
+
+    def test_old_five_column_csv_still_approves(self):
+        self.record_files()
+        before = "status,sentence,source,quote,note\nrefused,Sorted the boxes.,,,\n"
+        self.write("record/record/claims.csv", before)
+        result = self.decide("--yes", "1")
+        code = result[0]
+        self.assertEqual(code, 0, "the approval failed")
+        expected = (before + "approved,Led forty engineers.,sources/resume-2019.txt,"
+                    "Led forty engineers,\r\n")
+        self.assertTrue(self.read("record/claims.csv") == expected.encode("ascii"),
+                        "the old list did not gain a five-cell row")
+
     def test_12_11_one_yes_writes_the_two_lines_and_one_row(self):
         self.record_files()
         result = self.decide("--yes", "1", shown=H_A)
