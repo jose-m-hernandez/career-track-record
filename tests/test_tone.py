@@ -3,7 +3,8 @@
 All data here is invented. The fixtures come from tests/fixtures/tone/make_fixtures.py.
 Scratch rule files and the files that cannot be committed (a byte-order mark, bytes that
 are not UTF-8) are built in temporary directories. Characters that are hard to see are
-written as escapes.
+written as escapes. Every run calls the command line in this process, except the one that
+checks the bytes of ``--print-defaults`` and the fixture generator, which start a process.
 """
 
 import copy
@@ -12,9 +13,9 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 import unicodedata
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src")
@@ -23,21 +24,17 @@ DEFAULT_RULES = os.path.join(SRC, "career_track_record", "data", "tone-default.j
 sys.path.insert(0, SRC)
 
 from career_track_record import tone  # noqa: E402
+from tests.support.cli import run_cli, run_cli_subprocess  # noqa: E402
+from tests.support.workspace import Workspace  # noqa: E402
 
 R1 = "rules-r1.json"
 R2 = "rules-r2.json"
 WHY = "invented rationale"
 
 
-def run_cli(args, cwd=FX):
-    """Run the command line; return (exit status, stdout text, stderr text)."""
-    env = dict(os.environ, PYTHONPATH=SRC, PYTHONDONTWRITEBYTECODE="1")
-    with open(os.devnull, "rb") as devnull:
-        done = subprocess.run(
-            [sys.executable, "-m", "career_track_record", "tone"] + list(args),
-            cwd=cwd, env=env, stdin=devnull,
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    return done.returncode, done.stdout.decode("utf-8"), done.stderr.decode("utf-8")
+def run_tone(args, cwd=FX):
+    """Run tone in this process; return (exit status, stdout text, stderr text)."""
+    return run_cli(["tone"] + list(args), cwd=cwd)
 
 
 def finding(name, line, level, rule, sentence, category=None, why=WHY):
@@ -75,9 +72,9 @@ def stderr_of(*lines):
 
 class ToneCase(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.tmp = self._tmp.name
+        workspace = Workspace().__enter__()
+        self.addCleanup(workspace.__exit__, None, None, None)
+        self.tmp = str(workspace.root)
         self._count = 0
 
     def scratch(self, data):
@@ -95,10 +92,10 @@ class ToneCase(unittest.TestCase):
         return [r for r in data["rules"] if r["id"] == rule_id][0]
 
     def assertRun(self, args, code, out, cwd=FX):
-        self.assertEqual(run_cli(args, cwd=cwd), (code, out, ""))
+        self.assertEqual(run_tone(args, cwd=cwd), (code, out, ""))
 
     def assertCannot(self, args, *lines, cwd=FX):
-        self.assertEqual(run_cli(args, cwd=cwd), (2, "", stderr_of(*lines)))
+        self.assertEqual(run_tone(args, cwd=cwd), (2, "", stderr_of(*lines)))
 
 
 class SectionElevenCase(ToneCase):
@@ -469,15 +466,11 @@ class OptionsCase(ToneCase):
                 why="A claim every applicant makes; name what you did with the team.")))
 
     def test_11_38_print_defaults_is_the_shipped_file(self):
+        # A real process, so the bytes written to standard output are the ones compared.
         with open(DEFAULT_RULES, "rb") as handle:
             shipped = handle.read()
-        env = dict(os.environ, PYTHONPATH=SRC, PYTHONDONTWRITEBYTECODE="1")
-        with open(os.devnull, "rb") as devnull:
-            done = subprocess.run(
-                [sys.executable, "-m", "career_track_record", "tone", "--print-defaults"],
-                cwd=self.tmp, env=env, stdin=devnull,
-                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        self.assertEqual((done.returncode, done.stdout, done.stderr), (0, shipped, b""))
+        self.assertEqual(run_cli_subprocess(["tone", "--print-defaults"], cwd=self.tmp),
+                         (0, shipped.decode("utf-8"), ""))
 
     def test_11_38_print_defaults_allows_no_other_argument(self):
         for args in (["--print-defaults", "case-11-01.txt"],
@@ -540,13 +533,13 @@ class OptionsCase(ToneCase):
                      ["--rules", R2, "--stale-check", "case-11-26.txt"],
                      ["case-11-37.txt"], ["--print-defaults"],
                      ["--rules", R1, "no-such-file.txt"]):
-            run_cli(args)
+            run_tone(args)
         self.assertEqual(snapshot(), before)
 
 
 class StrictnessCase(ToneCase):
     def run_scratch(self, data):
-        return run_cli(["--rules", self.scratch(data), "case-11-01.txt"])
+        return run_tone(["--rules", self.scratch(data), "case-11-01.txt"])
 
     def assertScratch(self, data, *lines):
         self.assertEqual(self.run_scratch(data), (2, "", stderr_of(*lines)))
@@ -659,7 +652,7 @@ class StrictnessCase(ToneCase):
     def test_a_duplicate_key_in_the_file(self):
         path = os.path.join(self.tmp, "dup.json")
         write_bytes(path, b"{\"rules\": [], \"rules\": []}\n")
-        code, out, err = run_cli(["--rules", path, "case-11-01.txt"])
+        code, out, err = run_tone(["--rules", path, "case-11-01.txt"])
         self.assertEqual((code, out), (2, ""))
         self.assertIn("self-test: duplicate key \"rules\"", err.splitlines())
 
@@ -717,15 +710,15 @@ class PinnedRuleCase(ToneCase):
 
 class Revision5Case(ToneCase):
     def test_11_52_repeated_warn_only(self):
-        once = run_cli(["--rules", R1, "--warn-only", "case-11-01.txt"])
-        twice = run_cli(["--rules", R1, "--warn-only", "--warn-only", "case-11-01.txt"])
+        once = run_tone(["--rules", R1, "--warn-only", "case-11-01.txt"])
+        twice = run_tone(["--rules", R1, "--warn-only", "--warn-only", "case-11-01.txt"])
         self.assertEqual(twice, once)
         self.assertEqual(twice[0], 0)
 
     def test_11_53_a_line_feed_in_a_name_is_escaped(self):
         write_bytes(os.path.join(self.tmp, "bad\nname.txt"),
                     read_bytes(os.path.join(FX, "case-11-01.txt")))
-        code, out, err = run_cli(["--rules", os.path.join(FX, R1), "bad\nname.txt"],
+        code, out, err = run_tone(["--rules", os.path.join(FX, R1), "bad\nname.txt"],
                                  cwd=self.tmp)
         self.assertEqual(code, 1)
         lines = out.split("\n")
@@ -733,18 +726,18 @@ class Revision5Case(ToneCase):
         self.assertFalse(any(line.startswith("name.txt") for line in lines))
 
     def test_11_54_stops_at_the_command_line_stage(self):
-        self.assertEqual(run_cli(["--rules", "missing.json"]),
+        self.assertEqual(run_tone(["--rules", "missing.json"]),
                          (2, "", "cannot run: no input file\n"))
 
     def test_11_54_stops_at_the_rule_file_stage(self):
-        code, out, err = run_cli(["--rules", "missing.json", "case-11-01.txt"])
+        code, out, err = run_tone(["--rules", "missing.json", "case-11-01.txt"])
         self.assertEqual(code, 2)
         self.assertEqual(out, "")
         self.assertEqual(len(err.splitlines()), 1)
         self.assertIn("rule file", err)
 
     def test_an_unreadable_name_is_escaped_on_stderr(self):
-        self.assertEqual(run_cli(["--rules", R1, "no\nsuch.txt"]),
+        self.assertEqual(run_tone(["--rules", R1, "no\nsuch.txt"]),
                          (2, "", "cannot run: cannot read no\\nsuch.txt\n"))
 
     def test_stale_check_over_several_files_uses_any_file(self):
@@ -761,10 +754,10 @@ class Revision5Case(ToneCase):
         path = self.scratch(data)
         write_bytes(os.path.join(self.tmp, "lf.txt"), b"We wrote the plan\n")
         write_bytes(os.path.join(self.tmp, "mid.txt"), b"the plan\nand more text here\n")
-        self.assertEqual(run_cli(["--rules", path, "lf.txt"], cwd=self.tmp),
+        self.assertEqual(run_tone(["--rules", path, "lf.txt"], cwd=self.tmp),
                          (1, finding("lf.txt", 1, "error", "ends-plan", "We wrote the plan")
                           + summary(1, 1, 0), ""))
-        self.assertEqual(run_cli(["--rules", path, "mid.txt"], cwd=self.tmp),
+        self.assertEqual(run_tone(["--rules", path, "mid.txt"], cwd=self.tmp),
                          (0, one_file("mid.txt"), ""))
 
 
@@ -818,7 +811,8 @@ class FixtureCase(unittest.TestCase):
                       if n != "make_fixtures.py" and not n.startswith("__"))
 
     def test_the_committed_fixtures_are_what_the_generator_writes(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             self.generated(tmp)
             self.assertEqual(sorted(os.listdir(tmp)), self.committed())
             for name in self.committed():
@@ -826,7 +820,8 @@ class FixtureCase(unittest.TestCase):
                                  read_bytes(os.path.join(FX, name)), name)
 
     def test_the_generator_is_deterministic(self):
-        with tempfile.TemporaryDirectory() as one, tempfile.TemporaryDirectory() as two:
+        with Workspace() as first, Workspace() as second:
+            one, two = str(first.root), str(second.root)
             self.generated(one)
             self.generated(two)
             for name in os.listdir(one):
@@ -988,27 +983,17 @@ class HelpCase(ToneCase):
     """tone -h and --help: fixed text, read nothing, win over option errors."""
 
     def in_process(self, args):
-        import io
-        from career_track_record import cli as cli_module
-        old = (sys.stdout, sys.stderr)
-        try:
-            sys.stdout, sys.stderr = io.StringIO(), io.StringIO()
-            code = cli_module.main(["tone"] + list(args), environ={})
-            return code, sys.stdout.getvalue(), sys.stderr.getvalue()
-        finally:
-            sys.stdout, sys.stderr = old
+        """Run tone with an empty environment, so no record folder can be found."""
+        with mock.patch.dict(os.environ, {}, clear=True):
+            return run_cli(["tone"] + list(args))
 
     def assertHelp(self, args, cwd=FX):
-        self.assertEqual(run_cli(args, cwd=cwd), (0, TONE_HELP, ""))
+        self.assertEqual(run_tone(args, cwd=cwd), (0, TONE_HELP, ""))
         self.assertEqual(self.in_process(args), (0, TONE_HELP, ""))
 
-    def test_help_text_is_the_fixed_summary(self):
-        for flag in ("--help", "-h"):
-            with self.subTest(flag=flag):
-                self.assertHelp([flag])
-
     def test_help_reads_nothing(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             missing = os.path.join(tmp, "missing")
             for args in [["--help"], ["-h"], ["--rules", missing, "--help"],
                          ["--help", missing], ["--help", "--rules", missing]]:
@@ -1030,7 +1015,7 @@ class HelpCase(ToneCase):
         ]
         for args, expected in rows:
             with self.subTest(args=args):
-                self.assertEqual(run_cli(args), expected)
+                self.assertEqual(run_tone(args), expected)
                 self.assertEqual(self.in_process(args), expected)
 
 
