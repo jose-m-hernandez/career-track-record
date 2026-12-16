@@ -24,7 +24,8 @@ DEFAULT_RULES = os.path.join(SRC, "career_track_record", "data", "tone-default.j
 sys.path.insert(0, SRC)
 
 from career_track_record import tone  # noqa: E402
-from tests.support.cli import run_cli, run_cli_subprocess  # noqa: E402
+from tests.support import cli as support_cli  # noqa: E402
+from tests.support.cli import run_cli_subprocess  # noqa: E402
 from tests.support.workspace import Workspace  # noqa: E402
 
 R1 = "rules-r1.json"
@@ -32,9 +33,13 @@ R2 = "rules-r2.json"
 WHY = "invented rationale"
 
 
-def run_tone(args, cwd=FX):
-    """Run tone in this process; return (exit status, stdout text, stderr text)."""
-    return run_cli(["tone"] + list(args), cwd=cwd)
+def run_cli(args, cwd=FX, environ=None):
+    """Run tone in this process; return (exit status, stdout text, stderr text). When environ
+    is given, the run sees that environment and nothing else."""
+    if environ is None:
+        return support_cli.run_cli(["tone"] + list(args), cwd=cwd)
+    with mock.patch.dict(os.environ, environ, clear=True):
+        return support_cli.run_cli(["tone"] + list(args), cwd=cwd)
 
 
 def finding(name, line, level, rule, sentence, category=None, why=WHY):
@@ -92,10 +97,10 @@ class ToneCase(unittest.TestCase):
         return [r for r in data["rules"] if r["id"] == rule_id][0]
 
     def assertRun(self, args, code, out, cwd=FX):
-        self.assertEqual(run_tone(args, cwd=cwd), (code, out, ""))
+        self.assertEqual(run_cli(args, cwd=cwd), (code, out, ""))
 
     def assertCannot(self, args, *lines, cwd=FX):
-        self.assertEqual(run_tone(args, cwd=cwd), (2, "", stderr_of(*lines)))
+        self.assertEqual(run_cli(args, cwd=cwd), (2, "", stderr_of(*lines)))
 
 
 class SectionElevenCase(ToneCase):
@@ -533,13 +538,13 @@ class OptionsCase(ToneCase):
                      ["--rules", R2, "--stale-check", "case-11-26.txt"],
                      ["case-11-37.txt"], ["--print-defaults"],
                      ["--rules", R1, "no-such-file.txt"]):
-            run_tone(args)
+            run_cli(args)
         self.assertEqual(snapshot(), before)
 
 
 class StrictnessCase(ToneCase):
     def run_scratch(self, data):
-        return run_tone(["--rules", self.scratch(data), "case-11-01.txt"])
+        return run_cli(["--rules", self.scratch(data), "case-11-01.txt"])
 
     def assertScratch(self, data, *lines):
         self.assertEqual(self.run_scratch(data), (2, "", stderr_of(*lines)))
@@ -652,7 +657,7 @@ class StrictnessCase(ToneCase):
     def test_a_duplicate_key_in_the_file(self):
         path = os.path.join(self.tmp, "dup.json")
         write_bytes(path, b"{\"rules\": [], \"rules\": []}\n")
-        code, out, err = run_tone(["--rules", path, "case-11-01.txt"])
+        code, out, err = run_cli(["--rules", path, "case-11-01.txt"])
         self.assertEqual((code, out), (2, ""))
         self.assertIn("self-test: duplicate key \"rules\"", err.splitlines())
 
@@ -710,15 +715,15 @@ class PinnedRuleCase(ToneCase):
 
 class Revision5Case(ToneCase):
     def test_11_52_repeated_warn_only(self):
-        once = run_tone(["--rules", R1, "--warn-only", "case-11-01.txt"])
-        twice = run_tone(["--rules", R1, "--warn-only", "--warn-only", "case-11-01.txt"])
+        once = run_cli(["--rules", R1, "--warn-only", "case-11-01.txt"])
+        twice = run_cli(["--rules", R1, "--warn-only", "--warn-only", "case-11-01.txt"])
         self.assertEqual(twice, once)
         self.assertEqual(twice[0], 0)
 
     def test_11_53_a_line_feed_in_a_name_is_escaped(self):
         write_bytes(os.path.join(self.tmp, "bad\nname.txt"),
                     read_bytes(os.path.join(FX, "case-11-01.txt")))
-        code, out, err = run_tone(["--rules", os.path.join(FX, R1), "bad\nname.txt"],
+        code, out, err = run_cli(["--rules", os.path.join(FX, R1), "bad\nname.txt"],
                                  cwd=self.tmp)
         self.assertEqual(code, 1)
         lines = out.split("\n")
@@ -726,18 +731,18 @@ class Revision5Case(ToneCase):
         self.assertFalse(any(line.startswith("name.txt") for line in lines))
 
     def test_11_54_stops_at_the_command_line_stage(self):
-        self.assertEqual(run_tone(["--rules", "missing.json"]),
+        self.assertEqual(run_cli(["--rules", "missing.json"]),
                          (2, "", "cannot run: no input file\n"))
 
     def test_11_54_stops_at_the_rule_file_stage(self):
-        code, out, err = run_tone(["--rules", "missing.json", "case-11-01.txt"])
+        code, out, err = run_cli(["--rules", "missing.json", "case-11-01.txt"])
         self.assertEqual(code, 2)
         self.assertEqual(out, "")
         self.assertEqual(len(err.splitlines()), 1)
         self.assertIn("rule file", err)
 
     def test_an_unreadable_name_is_escaped_on_stderr(self):
-        self.assertEqual(run_tone(["--rules", R1, "no\nsuch.txt"]),
+        self.assertEqual(run_cli(["--rules", R1, "no\nsuch.txt"]),
                          (2, "", "cannot run: cannot read no\\nsuch.txt\n"))
 
     def test_stale_check_over_several_files_uses_any_file(self):
@@ -754,10 +759,10 @@ class Revision5Case(ToneCase):
         path = self.scratch(data)
         write_bytes(os.path.join(self.tmp, "lf.txt"), b"We wrote the plan\n")
         write_bytes(os.path.join(self.tmp, "mid.txt"), b"the plan\nand more text here\n")
-        self.assertEqual(run_tone(["--rules", path, "lf.txt"], cwd=self.tmp),
+        self.assertEqual(run_cli(["--rules", path, "lf.txt"], cwd=self.tmp),
                          (1, finding("lf.txt", 1, "error", "ends-plan", "We wrote the plan")
                           + summary(1, 1, 0), ""))
-        self.assertEqual(run_tone(["--rules", path, "mid.txt"], cwd=self.tmp),
+        self.assertEqual(run_cli(["--rules", path, "mid.txt"], cwd=self.tmp),
                          (0, one_file("mid.txt"), ""))
 
 
@@ -984,11 +989,10 @@ class HelpCase(ToneCase):
 
     def in_process(self, args):
         """Run tone with an empty environment, so no record folder can be found."""
-        with mock.patch.dict(os.environ, {}, clear=True):
-            return run_cli(["tone"] + list(args))
+        return run_cli(args, cwd=None, environ={})
 
     def assertHelp(self, args, cwd=FX):
-        self.assertEqual(run_tone(args, cwd=cwd), (0, TONE_HELP, ""))
+        self.assertEqual(run_cli(args, cwd=cwd), (0, TONE_HELP, ""))
         self.assertEqual(self.in_process(args), (0, TONE_HELP, ""))
 
     def test_help_reads_nothing(self):
@@ -1015,7 +1019,7 @@ class HelpCase(ToneCase):
         ]
         for args, expected in rows:
             with self.subTest(args=args):
-                self.assertEqual(run_tone(args), expected)
+                self.assertEqual(run_cli(args), expected)
                 self.assertEqual(self.in_process(args), expected)
 
 
