@@ -8,7 +8,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | .github/ISSUE_TEMPLATE/bug_report.md | claude-code | claude-sonnet-5-5 | 2026-11-21 |
 | .github/ISSUE_TEMPLATE/feature_request.md | claude-code | claude-sonnet-5-5 | 2026-11-20 |
 | .github/pull_request_template.md | claude-code | claude-haiku-5-5 | 2026-12-14 |
-| .github/workflows/ci.yml | claude-code | claude-sonnet-5-5 | 2026-12-13 |
+| .github/workflows/ci.yml | claude-code | claude-sonnet-5-5 | 2026-12-15 |
 | .gitignore | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-13 |
 | AGENTS.md | claude-code, codex | claude-fable-5-1, claude-haiku-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | CHANGELOG.md | claude-code, codex | claude-fable-5-1, claude-fable-5-2, claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |

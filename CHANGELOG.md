@@ -6,6 +6,12 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.31.2] - 2026-12-15
+
+### Changed
+
+- CI runs the test suite in four parallel lanes in each job (`python3 ci/run_shards.py --shards 4`), which shortens the wait on a pull request; the same 3,559 tests run.
+
 ## [0.31.1] - 2026-12-15
 
 ### Added
