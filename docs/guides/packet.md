@@ -46,7 +46,7 @@ To use your own reader in a new round folder, give a command that reads the `PAR
 
 Pass `--author "Ada Quill"` to `run` or put `author: Ada Quill` in the plan. The flag wins. Repeat `--author-variant` for other spellings. Remove those names from the prompt and inputs before freezing. A match stops the run. With `--live`, each live reader gets the author’s name in a separate probe that costs one read. The result saves the answer. A reader that knows the author or answers unclearly is labelled `not blind` and its reads are excluded from gates and verdicts. An unavailable reader stops the run before any read.
 
-The name scan matches the same spelling, case ignored, within one line. It does not catch other spellings, accents, or a name split across lines; add them with --author-variant.
+The name scan folds case, accents, width, soft hyphens, extra spaces and line wraps, and refuses any line holding the name or a variant. It does not catch look-alike letters from another script, letters spaced apart (A d a), a name with markup inside it, or a soft hyphen at the end of a line; add those spellings with --author-variant. A surname alone is not matched: add it with --author-variant.
 
 The plan takes no separate research file. Your AI app can judge what context matters and add a short, sourced paragraph to the plain-text lens file named under `lenses:` before freeze. Keep the role, scoring instructions and score scale in the lens. Give the source and date for each employer fact and use it as background for judging relevance. Each reader receives that lens as `LENS.txt`, including on the weak and repeat control reads. [How to keep research notes](tailoring.md#learn-about-the-employer-and-team).
 

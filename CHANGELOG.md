@@ -6,6 +6,12 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-16
+
+### Changed
+
+- The preflight name scan in `panel run`, `ab run` and `packet run` now catches accents, full-width letters, hidden format characters, extra spaces and wrapped names.
+
 ## [0.32.0] - 2026-12-15
 
 ### Added

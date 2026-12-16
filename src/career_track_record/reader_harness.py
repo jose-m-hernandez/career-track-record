@@ -1253,18 +1253,16 @@ class Preflight:
 
 
 def _scan_names(sources, names):
-    needles = [name.casefold() for name in names]
     for label, text in sources:
         if isinstance(text, bytes):
             try:
                 text = text.decode("utf-8")
             except UnicodeDecodeError:
                 raise PlanError(["name scan failed: %s is not valid UTF-8" % show(label)]) from None
-        for number, line in enumerate(text.splitlines(), 1):
-            folded = line.casefold()
-            if any(needle in folded for needle in needles):
-                raise PlanError(["name scan failed: %s line %d: the author name or a variant "
-                                 "appears there" % (show(label), number)])
+        number = barred.first_name_line(text, names)
+        if number is not None:
+            raise PlanError(["name scan failed: %s line %d: the author name or a variant "
+                             "appears there" % (show(label), number)])
 
 
 def _availability(plan, left, comparison):

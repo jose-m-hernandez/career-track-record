@@ -56,7 +56,7 @@ The tool has the same four subcommands as `ab`:
 
 Pass `--author "Ada Quill"` to `run` or put `author: Ada Quill` in the plan. The flag wins. Repeat `--author-variant` for other spellings. Remove those names from the prompt and inputs before freezing. A match stops the run. With `--live`, each live reader gets the author’s name in a separate probe that costs one read. The result saves the answer. A reader that knows the author or answers unclearly is labelled `not blind` and its reads are excluded from gates and verdicts. An unavailable reader stops the run before any read.
 
-The name scan matches the same spelling, case ignored, within one line. It does not catch other spellings, accents, or a name split across lines; add them with --author-variant.
+The name scan folds case, accents, width, soft hyphens, extra spaces and line wraps, and refuses any line holding the name or a variant. It does not catch look-alike letters from another script, letters spaced apart (A d a), a name with markup inside it, or a soft hyphen at the end of a line; add those spellings with --author-variant. A surname alone is not matched: add it with --author-variant.
 
 The `--live` rule, the spend ceiling, the `fake` reader and the exit codes are those of `ab`, and `run` and `score` also exit 2 for a plan frozen under an earlier revision. The spec is signed (revision 4). How far to trust a score: [scoring](scoring.md). Spec: [docs/specs/reader-panel.md](../specs/reader-panel.md).
 

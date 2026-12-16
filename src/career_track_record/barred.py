@@ -167,6 +167,20 @@ def _forms(text):
     return joined, rejoined, kept
 
 
+def _name_forms(text):
+    """Remove accent marks for preflight only, then use the barred line maps."""
+    decomposed = unicodedata.normalize("NFKD", text)
+    return _forms("".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn"))
+
+
+def first_name_line(text, names):
+    """Earliest source line of any supplied substring, including wrapped names."""
+    forms = _name_forms(text)
+    needles = {value.strip() for name in names for value, _ in _name_forms(name)}
+    return min((lines[at] for value, lines in forms for needle in needles
+                if needle and (at := value.find(needle)) >= 0), default=None)
+
+
 def _count(entry, form):
     """(count, line of the earliest match or None) of one entry in one form."""
     text, lines = form
