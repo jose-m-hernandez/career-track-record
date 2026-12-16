@@ -10,6 +10,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The test suite now maps modules to pipelines in `tests/pipelines.json`. Two modules use the shared helpers in `tests/support/`.
 - `ci/run_shards.py` takes `--pipeline NAME`, `--changed` and `--quick` to run only the test modules a pipeline holds or a change against `origin/main` reaches. A quick run is not the gate; the full run is.
+- `run_cli_subprocess` in `tests/support/` starts its child with an environment built from nothing: the search path, a temporary home folder, `PYTHONPATH` at `src`, and one fixed UTF-8 locale. `tests/test_support.py` checks it.
 - Five more test modules use the shared helpers in `tests/support/` and run the command line in the test process, so they finish in a fraction of the time.
 
 ## [0.33.0] - 2026-12-16

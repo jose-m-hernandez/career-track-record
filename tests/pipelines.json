@@ -106,6 +106,7 @@
     "test_spec_revisions": {"pipeline": "cli-docs", "schema": "none"},
     "test_stats": {"pipeline": "readers", "schema": "none"},
     "test_storage": {"pipeline": "start-record", "schema": "record"},
+    "test_support": {"pipeline": "meta", "schema": "none"},
     "test_test_hygiene": {"pipeline": "cli-docs", "schema": "none"},
     "test_tone": {"pipeline": "scans", "schema": "drafts"},
     "test_tone_pdf": {"pipeline": "scans", "schema": "PDF"},
