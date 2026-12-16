@@ -99,6 +99,7 @@
     "test_resolution": {"pipeline": "scans", "schema": "config.json"},
     "test_review_method": {"pipeline": "cli-docs", "schema": "none"},
     "test_run_shards": {"pipeline": "meta", "schema": "none"},
+    "test_run_shards_pipelines": {"pipeline": "meta", "schema": "none"},
     "test_setup": {"pipeline": "start-record", "schema": "config.json"},
     "test_source_hygiene": {"pipeline": "cli-docs", "schema": "none"},
     "test_spec_readings": {"pipeline": "cli-docs", "schema": "none"},
