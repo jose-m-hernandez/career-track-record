@@ -29,6 +29,12 @@ open an issue to report a bug or suggest a change, except for a security problem
 
 CI runs the whole suite in one process (`python3 -m unittest discover -s tests -t . -v`), which takes many minutes. To get the same tests faster on your own machine, run `python3 ci/run_shards.py --shards 4`: it runs each test module in its own process, four at a time, largest first, and prints one merged `Ran <n> tests` count with `OK` or `FAILED (failures=<a>, errors=<b>)`; name modules (`test_cli test_tone`) to run only those. It exits 0 when everything passes, 1 on any failure or error, 2 on bad usage. Run the discover command before you ask for a review if you need the exact CI result.
 
+Three flags run fewer modules while you work. None of them is the gate: a quick run can pass while the full run fails, so run the full suite before you ask for a review.
+
+- `--pipeline NAME` runs only the modules that `tests/pipelines.json` assigns to NAME; an unknown NAME exits 2 and lists the valid names. It does not catch a break in another pipeline's modules.
+- `--changed` asks `git diff --name-only` for the files that differ from `origin/main` (committed, staged or not). A changed `tests/test_*.py` runs that module; a changed `src/career_track_record/<name>.py` runs every module of each pipeline whose test modules import it by their own import statements. When nothing changed maps to a module, it runs the full suite. It does not catch a module that reaches the changed file only through another source module, a helper in `tests/support/` or a CLI started in a child process, an untracked new file, or a change to docs, `ci/`, `tests/support/`, `tests/pipelines.json` or data files when something else changed too. It needs git and an `origin/main` ref, and exits 2 without them.
+- `--quick`, only with `--changed`, also skips the modules listed as slow in the `SLOW` table of `ci/run_shards.py`, so it does not catch what those modules test.
+
 ## For the maintainer
 
 - Before merging a pull request from a fork, fetch its head commit, run the maintainer barred-strings scan (`ci/barred_strings.py`) locally with the private list, and merge only if the scan is clean. CI does not run the scan and never holds the private list, because a branch's own script could print it.
