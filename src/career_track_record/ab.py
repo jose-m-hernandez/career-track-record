@@ -1464,11 +1464,13 @@ def fake_reply(read, rules, text_a, text_b):
 
 # ------------------------------------------------------------------ run
 
-def run(plan_path, live=False, now=None, environ=None):
+def run(plan_path, live=False, now=None, environ=None, author=None, author_variants=()):
     """Check, key, read and score. Writes the key, the reads, the run log and a result.
     ``now`` and ``environ`` are the clock and the environment of ``freeze``."""
     try:
-        return _run(plan_path, live, now, environ)
+        return _run(plan_path, live, now, environ, author, author_variants)
+    except harness.PlanError as exc:
+        return Result(2, False, error="\n".join(exc.problems))
     except RunFolderError as exc:
         return Result(2, False, error=exc.line)
 
@@ -1501,7 +1503,7 @@ def _first_run_problems(plan_path, plan):
     return problems
 
 
-def _run(plan_path, live, now=None, environ=None):
+def _run(plan_path, live, now=None, environ=None, author=None, author_variants=()):
     folder = harness.folder_of(plan_path)
     plan, problems, recorded, freeze_hash, programs = _verify(plan_path, with_prompt=True)
     if plan is not None:
@@ -1537,6 +1539,12 @@ def _run(plan_path, live, now=None, environ=None):
     prompt_text = (harness.frozen_prompt_bytes(folder, plan.prompt, recorded)
                    if plan.prompt is not None else render_prompt(plan.document))
 
+    sources = [(plan.posting, posting_text)]
+    sources.extend((path, texts[name]) for name, path in plan.versions)
+    sources.append((plan.prompt or PROMPT_LABEL, prompt_text))
+    checked = harness.preflight(plan_path, plan, author, author_variants, sources,
+                                (READ_POSTING, READ_A, READ_B), programs, comparison=True)
+
     def prepare(where, read):
         harness.write_new(folder, os.path.join(where, READ_A), texts[read.slot_a])
         harness.write_new(folder, os.path.join(where, READ_B), texts[read.slot_b])
@@ -1547,7 +1555,7 @@ def _run(plan_path, live, now=None, environ=None):
         return fake_reply(read, plan.fake_rules, texts[read.slot_a], texts[read.slot_b])
 
     stopped = harness.run_reads(folder, planned, plan.readers, plan.spend_ceiling,
-                                plan.read_timeout, key_text, prepare, reply_of, programs)
+                                plan.read_timeout, key_text, prepare, reply_of, programs, checked)
     return harness.scored_after_run(stopped, lambda: _score_and_write(
         plan_path, plan, recorded, freeze_hash, programs, now, environ))
 
@@ -1924,9 +1932,10 @@ def family_counts(plan, pairs, version):
     return out
 
 
-def _load_run(folder):
+def _load_run(folder, plan):
     """(planned reads, score records) of an earlier run's folder, read and never written."""
     log = harness.load_log(folder)
+    harness.apply_preflight(plan.readers, log)
     reads = [PlannedRead(*row) for row in harness.load_key(folder, 4)]
     records = harness.records(folder, reads, log.get("cut") == "yes" or
                               log.get("stopped") is not None, harness.log_failures(log),
@@ -1949,7 +1958,7 @@ def _pool_runs(plan_path, plan):
     for item in plan.aa_pool:
         pooled_path = os.path.join(folder, item)[:-len(harness.FREEZE_SUFFIX)]
         pooled_plan = parse(pooled_path)
-        reads, records = _load_run(os.path.dirname(pooled_path))
+        reads, records = _load_run(os.path.dirname(pooled_path), pooled_plan)
         found.append(_blind_of(pooled_plan, reads, records))
     return found
 
@@ -1991,7 +2000,9 @@ class FirstRun(object):
     def __init__(self, plan_path, plan):
         self.plan_path = plan_path
         self.plan = plan
-        self.reads, self.records = _load_run(os.path.dirname(plan_path))
+        self.frozen = copy.copy(plan)
+        plan.readers = [copy.copy(reader) for reader in plan.readers]
+        self.reads, self.records = _load_run(os.path.dirname(plan_path), plan)
         self.blind_reads, self.blind_records = _blind_of(plan, self.reads, self.records)
         self.pairs = pairs_of(self.blind_records)
 
@@ -2058,6 +2069,10 @@ def _score_and_write_unlimited(plan_path, plan, recorded, freeze_hash, programs,
                                environ=None):
     folder = harness.folder_of(plan_path)
     log = harness.load_log(folder)
+    frozen = plan
+    plan = copy.copy(frozen)
+    plan.readers = [copy.copy(r) for r in frozen.readers]
+    harness.apply_preflight(plan.readers, log)
     cut = log.get("cut") == "yes"
     stopped = log.get("stopped")
     reads = [PlannedRead(*row) for row in harness.load_key(folder, 4)]
@@ -2077,10 +2092,11 @@ def _score_and_write_unlimited(plan_path, plan, recorded, freeze_hash, programs,
     scoring = plan
     if ext is not None:
         scoring = copy.copy(plan)
-        scoring.hypotheses, scoring.mechanisms, _problems = _scaled_rules(plan, ext.plan)
-        names = set(r.name for r in plan.readers)
-        scoring.readers = plan.readers + [r for r in ext.plan.readers
-                                          if r.name not in names]
+        # Scale the frozen rules once. Probe exclusions affect the evidence in each run.
+        scoring.hypotheses, scoring.mechanisms, _problems = _scaled_rules(frozen, ext.frozen)
+        names = {r.name for r in blind_readers(plan)}
+        scoring.readers = blind_readers(plan) + [r for r in blind_readers(ext.plan)
+                                                 if r.name not in names]
     pool_valid, pool_planned, pool_runs = _pool_of(plan_path, plan)
     first_blind = None
     if plan.replicate_of is not None:
@@ -2093,7 +2109,8 @@ def _score_and_write_unlimited(plan_path, plan, recorded, freeze_hash, programs,
         first_records = harness.records(first_folder, first_reads,
                                         first_cut or first_stopped is not None,
                                         harness.log_failures(first_log), parse_reply)
-        first_blind = [x for x in first_records if x.read.reader not in not_blind]
+        first_excluded = harness.excluded_readers(frozen.readers, first_log)
+        first_blind = [x for x in first_records if x.read.reader not in first_excluded]
     out = []
 
     out.append("plan sha256: %s" % _show(recorded.get(os.path.basename(plan_path), "unknown")))
@@ -2525,7 +2542,7 @@ def _score_and_write_unlimited(plan_path, plan, recorded, freeze_hash, programs,
                                   if x.status == "valid" and x.read.reader in names])))
     out.append(VALIDITY_LINE)
 
-    result = harness.finish_result(folder, out, records, log, stopped)
+    result = harness.finish_result(folder, out, records, log, stopped, plan.readers)
     if plan.series is None:
         return result
     return _series_after(result, plan, plan_path, recorded, verdict_words, now, environ)

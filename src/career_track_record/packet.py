@@ -52,7 +52,7 @@ _CLAUSE = panel.clause_pattern(r"score-(?P<role>[A-Za-z0-9-]+)")
 _LIST_KEYS = ("parts", "control", "lenses", "readers", "rules", "fake-reader")
 _SCALAR_KEYS = ("posting", "packet", "stage", "control-at-most", "reads-per-reader",
                 "control-reads-per-reader", "spend-ceiling", "read-timeout", "min-valid-reads",
-                "follows", "series", "series-note")
+                "follows", "series", "series-note", "author")
 
 # The built-in prompt, word for word as docs/specs/packet.md section 2 gives it.
 PROMPT = """Read LENS.txt for your role and score scale, then POSTING.txt and all
@@ -132,7 +132,8 @@ class Plan(object):
                  reads_per_reader=3, control_reads_per_reader=2, rules=(), fake_rules=(),
                  spend_ceiling=None, read_timeout=harness.DEFAULT_READ_TIMEOUT,
                  min_valid_reads=None, follows=None, series=None, series_note=None,
-                 series_line=None):
+                 series_line=None, author=None):
+        self.author = author
         self.posting = posting
         self.name = name
         self.stage = stage
@@ -348,7 +349,7 @@ def _parse_text(text):
                 control_reads_per_reader=control_reads, rules=rules, fake_rules=fake_rules,
                 spend_ceiling=spend_ceiling, read_timeout=read_timeout,
                 min_valid_reads=min_valid_reads, follows=follows,
-                series=scalar("series"), series_note=scalar("series-note"),
+                author=scalar("author"), series=scalar("series"), series_note=scalar("series-note"),
                 series_line=scalars["series"][0] if "series" in scalars else None)
 
 
@@ -782,12 +783,14 @@ def _checked(plan_path):
     return refusal, plan, recorded, freeze_hash, programs
 
 
-def run(plan_path, live=False, environ=None):
+def run(plan_path, live=False, environ=None, author=None, author_variants=()):
     """Check, key, read and score. Writes the key, the reads, the run log, the run record and
     a result."""
     try:
         with harness.unlimited_int_digits():
-            return _run(plan_path, live, environ)
+            return _run(plan_path, live, environ, author, author_variants)
+    except harness.PlanError as exc:
+        return Result(2, False, error="\n".join(exc.problems))
     except RunFolderError as exc:
         return Result(2, False, error=exc.line)
 
@@ -807,7 +810,7 @@ def _capture_text(folder, label, recorded):
         raise RunFolderError("read", label, "not valid UTF-8")
 
 
-def _run(plan_path, live, environ):
+def _run(plan_path, live, environ, author=None, author_variants=()):
     folder = harness.folder_of(plan_path)
     refusal, plan, recorded, freeze_hash, programs = _checked(plan_path)
     if refusal is not None:
@@ -841,6 +844,9 @@ def _run(plan_path, live, environ):
     lens_texts = {lens.arm: captured[lens.path] for lens in plan.lenses}
     texts = {control: {role: captured[path] for role, path in plan.paths_of(control)}
              for control in plan.controls + [None]}
+    checked = harness.preflight(
+        plan_path, plan, author, author_variants, [*captured.items(), (PROMPT_LABEL, prompt)],
+        (harness.READ_POSTING, READ_LENS, *(part_file(role) for role in plan.roles())), programs)
     manifest = _manifest_bytes(plan, captured)
     manifest_hash = hashlib.sha256(manifest).hexdigest()
     key_text = _key_text(planned)
@@ -881,7 +887,7 @@ def _run(plan_path, live, environ):
     try:
         stopped = harness.run_reads(folder, planned, plan.readers, plan.spend_ceiling,
                                     plan.read_timeout, key_text, prepare, reply_of, programs,
-                                    after_read=after_read)
+                                    checked, after_read=after_read)
     except KeyboardInterrupt:
         stopped = "interrupted"
         if pending is not None:
@@ -1128,7 +1134,7 @@ def _score_and_write(plan_path, plan, recorded, freeze_hash, programs, manifest_
     records, problem = _bound_records(folder, plan, freeze_hash, manifest_hash, log)
     if problem is not None:
         return Result(2, False, error=problem)
-    not_blind = set(r.name for r in plan.readers if r.not_blind)
+    not_blind = harness.excluded_readers(plan.readers, log)
     out = ["plan sha256: %s" % _show(recorded.get(os.path.basename(plan_path), "unknown")),
            "freeze sha256: %s" % freeze_hash,
            "prompt sha256: %s" % _show(recorded.get(PROMPT_LABEL, "unknown"))]
@@ -1183,7 +1189,7 @@ def _score_and_write(plan_path, plan, recorded, freeze_hash, programs, manifest_
         verdicts.append((rule.name, verdict))
         out.extend(lines)
     out.append(harness.VALIDITY_LINE)
-    result = harness.finish_result(folder, out, records, log, log.get("stopped"))
+    result = harness.finish_result(folder, out, records, log, log.get("stopped"), plan.readers)
     if not valid and result.exit_code == 0:
         result.exit_code = 1
     if facts is not None and result.ran and result.exit_code in (0, 1):

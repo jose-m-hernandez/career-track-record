@@ -228,6 +228,7 @@ class NoConfigMeansNoChange(Sandbox):
     # keywords-report re-recorded 2026-12-11 for the unsigned section 6.3 revision:
     # the patterns block is appended after the summary line; table and summary unchanged.
     # keywords-report-bare is not re-recorded: it is the argparse error path and has no report.
+    # ab-run, ab-score, panel-run, panel-score re-recorded 2026-12-15 for the reader preflight line.
     def test_s2_every_command_with_all_paths_as_flags_and_no_config(self):
         os.makedirs(self.cfg_dir)
         with open(BASE_OUTPUTS, encoding="utf-8") as handle:

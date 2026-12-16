@@ -1,0 +1,182 @@
+"""Run preflight, with invented inputs and local stub readers only."""
+
+import sys
+import unittest
+from unittest import mock
+from pathlib import Path
+
+from career_track_record import ab, packet, panel
+from tests import test_ab, test_ab_live, test_packet, test_panel
+from tests.test_reader_program import DISCLOSURE, track
+
+
+AUTHOR = "Ada Quill"
+
+
+class PreflightTests(unittest.TestCase):
+    def live_ab(self, answer):
+        source = ("if 'KNOWS: nothing' in open('PROMPT.txt').read():\n"
+                  "    print(%r)\n    raise SystemExit\n" % answer)
+        command = test_ab_live.stub_command(self, source + test_ab_live.reply_stub())
+        setup = test_ab.Setup(self, readers=["r1 | fake | family m1",
+                                            "r2 | %s | family m2" % command],
+                              reads_per_reader="2")
+        code = setup.freeze().exit_code
+        self.assertEqual(code, 0, "live plan did not freeze")
+        return setup
+
+    def test_invalid_utf8_source_refuses_before_probe(self):
+        setup = self.live_ab("KNOWS: nothing")
+        with mock.patch.object(ab.harness, "text_of", return_value=b"bad\xff"), \
+                mock.patch.object(ab.harness, "_probe_reply") as probe:
+            result = ab.run(setup.plan_path, live=True, author=AUTHOR)
+        probe.assert_not_called()
+        code = result.exit_code
+        self.assertEqual(code, 2, "invalid UTF-8 must exit 2")
+        self.assertTrue(result.error == "name scan failed: posting.txt is not valid UTF-8",
+                        "wrong UTF-8 diagnostic")
+
+    def test_long_answer_is_cut_only_for_storage(self):
+        answer = "nothing".ljust(200) + "x" * 800
+        setup = self.live_ab(answer)
+        result = ab.run(setup.plan_path, live=True, author=AUTHOR)
+        code = result.exit_code
+        self.assertEqual(code, 0, "long answer blocked the run")
+        line = "author probe: reader 2 answer: " + answer[:200] + "...(cut)"
+        self.assertTrue(line in result.text.splitlines(), "missing truncated answer in output")
+        self.assertTrue(line + "\n" in setup.read(ab.RUN_LOG), "missing truncated answer in log")
+        self.assertTrue("reader 2 labelled not blind" in result.text, "missing not-blind label")
+
+    def test_disclosure_only_for_live_probes(self):
+        setup = self.live_ab("KNOWS: nothing")
+        code, out, err = track("ab", "run", setup.plan_path, "--live", "--author", AUTHOR)
+        self.assertTrue((code, err) == (0, DISCLOSURE), "live run failed or disclosure changed")
+        self.assertTrue("author probe: reader 2 answer: KNOWS: nothing" in out.splitlines(),
+                        "missing live probe answer")
+        self.assertTrue("preflight: author from --author" in out.splitlines(),
+                        "missing author flag source")
+        fake = test_ab.Setup(self)
+        code = fake.freeze().exit_code
+        self.assertEqual(code, 0, "fake plan did not freeze")
+        code, out, err = track("ab", "run", fake.plan_path)
+        self.assertEqual(code, 0, "fake run failed")
+        self.assertTrue(DISCLOSURE.strip() not in out + err, "fake run printed the disclosure")
+
+    def test_t1_facts_warn_and_exclude_the_reader_on_run_and_rescore(self):
+        answer = "Ada Quill is a staff engineer at a payments company."
+        setup = self.live_ab(answer)
+        result = ab.run(setup.plan_path, live=True, author=AUTHOR)
+        code = result.exit_code
+        self.assertEqual(code, 0, "author facts blocked the run")
+        self.assertTrue("warning: author probe: reader 2 states facts about the author; "
+                        "reader 2 labelled not blind" in result.text,
+                        "missing warning about author facts")
+        self.assertTrue(answer in setup.read(ab.RUN_LOG), "log omitted the probe answer")
+        self.assertTrue("reads not-blind readers c1: valid=2" in result.text,
+                        "wrong not-blind read count")
+        self.assertTrue("reads blind readers c1: valid=2" in result.text, "wrong blind read count")
+        self.assertTrue(setup.score().text == result.text, "rescoring changed the result")
+
+    def test_t2_no_information_passes_both_live_checks(self):
+        setup = self.live_ab("I have no information about that name.")
+        result = ab.run(setup.plan_path, live=True, author=AUTHOR)
+        code = result.exit_code
+        self.assertEqual(code, 0, "no-information answer blocked the run")
+        self.assertTrue("author probe: reader 2 passed" in result.text,
+                        "author probe did not pass")
+        self.assertTrue("availability: reader 2 passed" in result.text,
+                        "availability check did not pass")
+        self.assertTrue("reads all readers c1: valid=4" in result.text,
+                        "wrong combined read count")
+
+    def test_t3_name_hit_starts_no_reader(self):
+        setup = test_panel.Setup(self, version="draft.txt")
+        counter = Path(setup.folder, "calls")
+        command = test_ab_live.stub_command(
+            self, "open(%r, 'a').write('call\\n')\n" % str(counter) + test_panel.reply_stub())
+        setup.change(readers=["r1 | " + command])
+        setup.write("draft.txt", "Draft line\n" * 11 + "Ada Quill led the migration\n")
+        code = setup.freeze().exit_code
+        self.assertEqual(code, 0, "panel plan did not freeze")
+        code, out, err = track("panel", "run", setup.plan_path, "--live", "--author", AUTHOR)
+        self.assertFalse(counter.exists(), "a reader started before the name scan passed")
+        self.assertTrue((code, out) == (2, ""), "name hit must exit 2 with empty stdout")
+        self.assertTrue("name scan failed: draft.txt line 12: "
+                        "the author name or a variant appears there" in err,
+                        "missing name hit at line 12")
+        self.assertFalse(setup.exists(panel.KEY_FILE), "name hit wrote a key")
+        self.assertTrue(setup.result_names() == [], "name hit wrote results")
+
+    def test_t4_clean_inputs_and_variants_pass(self):
+        setup = test_panel.Setup(self, author=AUTHOR)
+        code = setup.freeze().exit_code
+        self.assertEqual(code, 0, "variant plan did not freeze")
+        code, out, err = track("panel", "run", setup.plan_path, "--author-variant",
+                               "A. Quill", "--author-variant", "A Quill")
+        self.assertEqual(code, 0, "clean inputs failed")
+        self.assertTrue("name scan: passed" in out, "missing successful name scan")
+        self.assertTrue("preflight: author from plan line" in out.splitlines(),
+                        "missing plan author source")
+
+    def test_t5_quota_refusal_explains_the_minimum(self):
+        command = test_ab_live.stub_command(self, "raise SystemExit('out of quota')\n")
+        setup = test_panel.Setup(self, readers=["r1 | fake", "r2 | fake", "r3 | " + command],
+                                 min_valid_reads="3", reads_per_reader="1", author=AUTHOR)
+        code = setup.freeze().exit_code
+        self.assertEqual(code, 0, "quota plan did not freeze")
+        result = panel.run(setup.plan_path, live=True)
+        code = result.exit_code
+        self.assertEqual(code, 2, "unreachable minimum must exit 2")
+        self.assertTrue(f"reader 3 (r3, command {sys.executable}) unavailable" in result.error,
+                        "missing unavailable reader details")
+        self.assertTrue("a panel of 2 cannot reach the minimum of 3" in result.error,
+                        "missing minimum read explanation")
+        self.assertTrue("no verdict possible" in result.error, "missing verdict refusal")
+        self.assertFalse(setup.exists(panel.KEY_FILE), "quota refusal wrote a key")
+
+    def test_t6_live_reader_needs_author(self):
+        setup = self.live_ab("KNOWS: nothing")
+        result = ab.run(setup.plan_path, live=True)
+        self.assertTrue((result.exit_code, result.error) == (2, "no author given"),
+                        "missing author must exit 2 with the expected reason")
+        self.assertFalse(setup.exists(ab.KEY_FILE), "missing author wrote a key")
+
+    def test_t7_fake_reader_skips_probe(self):
+        setup = test_ab.Setup(self)
+        code = setup.freeze().exit_code
+        self.assertEqual(code, 0, "fake plan did not freeze")
+        result = ab.run(setup.plan_path, author=AUTHOR)
+        code = result.exit_code
+        self.assertEqual(code, 0, "fake run failed")
+        self.assertTrue(result.text.count("probe skipped: fake reader") == 2,
+                        "expected two skipped probes")
+        self.assertTrue("name scan: passed" in result.text, "missing successful name scan")
+
+    def test_t8_flag_overrides_packet_plan(self):
+        case = test_packet.PacketCase()
+        case.setUp()
+        self.addCleanup(case.doCleanups)
+        path = case.frozen(author="Quill")
+        code, out, err = track("packet", "run", path, "--author", AUTHOR)
+        self.assertEqual(code, 0, "packet run failed")
+        self.assertTrue("preflight: author from --author "
+                        "(the plan line is ignored)" in out.splitlines(),
+                        "missing flag override notice")
+        self.assertTrue(packet.score(path).text == out, "rescoring changed the packet result")
+
+    def test_t9_probes_alone_would_exceed_ceiling(self):
+        command = test_ab_live.stub_command(self, "raise SystemExit(1)\n")
+        setup = test_panel.Setup(self, readers=["r1 | " + command + " | cost 3"],
+                                 spend_ceiling="2")
+        code = setup.freeze().exit_code
+        self.assertEqual(code, 0, "cost plan did not freeze")
+        result = panel.run(setup.plan_path, live=True, author=AUTHOR)
+        code = result.exit_code
+        self.assertEqual(code, 2, "over-budget probes must exit 2")
+        self.assertTrue("probes alone exceed the spend ceiling of 2" in result.error,
+                        "missing probe cost explanation")
+        self.assertFalse(setup.exists(panel.KEY_FILE), "budget refusal wrote a key")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -24,6 +24,7 @@ SPEC_REVISIONS = {
     "reader-ab-aa-band.md": "1",
     "reader-ab.md": "4",
     "reader-panel.md": "4",
+    "reader-preflight.md": "1",
     "ready.md": "2",
     "record-check.md": "1",
     "series.md": "2",

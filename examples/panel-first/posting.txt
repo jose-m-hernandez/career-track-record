@@ -1,0 +1,2 @@
+Records clerk
+File service requests by date and reference number. Check for duplicates and record exceptions before closing each batch.

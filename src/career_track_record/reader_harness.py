@@ -1021,8 +1021,7 @@ def check_input_text(folder, label, read=read_text):
         raise RunFolderError("read", label, str(exc))
 
 
-def _probe(args, name, placeholder_files, timeout, temp_parent):
-    """Return the failure reason and whether the reply said exactly 'nothing'."""
+def _probe_reply(args, name, placeholder_files, timeout, temp_parent):
     if temp_parent is None:
         return "could not use the probe folder", None
     try:
@@ -1035,14 +1034,19 @@ def _probe(args, name, placeholder_files, timeout, temp_parent):
                 return reason, None
             if done.returncode != 0:
                 return "exit status %d" % done.returncode, None
-            fields, _, repeated = split_fields(done.stdout.decode("utf-8", errors="replace"),
-                                              ("KNOWS",))
-            if repeated:
-                return None, None
-            knows = fields.get("KNOWS")
-            return None, None if knows is None else knows == "nothing"
+            return None, done.stdout.decode("utf-8", errors="replace")
     except (OSError, RunFolderError):
         return "could not use the probe folder", None
+
+
+def _probe(args, name, placeholder_files, timeout, temp_parent):
+    """Return the failure reason and whether the reply said exactly 'nothing'."""
+    reason, answer = _probe_reply(args, name, placeholder_files, timeout, temp_parent)
+    if reason is not None:
+        return reason, None
+    fields, _, repeated = split_fields(answer, ("KNOWS",))
+    knows = fields.get("KNOWS")
+    return None, None if repeated or knows is None else knows == "nothing"
 
 
 def _probe_state(reader, args, names, control_name, placeholder_files, timeout, temp_parent,
@@ -1233,8 +1237,145 @@ def check(plan_path, names, control_name, live, emit, disclose, parse, scan_inpu
     return Result(int(bool(findings or with_findings)), True)
 
 
+# ------------------------------------------------------------------ preflight for run
+
+class Preflight:
+    """Keep probe results in memory until all readers are available."""
+
+    def __init__(self):
+        self.spent = 0
+        self.lines = []
+        self.not_blind = set()
+
+    def log_lines(self):
+        return (["preflight %d: %s" % (i, line) for i, line in enumerate(self.lines, 1)]
+                + ["not-blind %s: yes" % name for name in sorted(self.not_blind)])
+
+
+def _scan_names(sources, names):
+    needles = [name.casefold() for name in names]
+    for label, text in sources:
+        if isinstance(text, bytes):
+            try:
+                text = text.decode("utf-8")
+            except UnicodeDecodeError:
+                raise PlanError(["name scan failed: %s is not valid UTF-8" % show(label)]) from None
+        for number, line in enumerate(text.splitlines(), 1):
+            folded = line.casefold()
+            if any(needle in folded for needle in needles):
+                raise PlanError(["name scan failed: %s line %d: the author name or a variant "
+                                 "appears there" % (show(label), number)])
+
+
+def _availability(plan, left, comparison):
+    if comparison:
+        if left:
+            return "both arms still have a reader"
+        return "neither arm has a reader; no verdict possible"
+    minimum = plan.min_valid_reads or 1
+    # The floor counts valid reads per lens. Each remaining reader can supply
+    # more than one read of the document or packet.
+    if left * plan.reads_per_reader < minimum:
+        return "a panel of %d cannot reach the minimum of %d; no verdict possible" % (
+            left, minimum)
+    return "a panel of %d can reach the minimum of %d" % (left, minimum)
+
+
+def preflight(plan_path, plan, author, variants, sources, placeholders, programs,
+              comparison=False):
+    """Scan only the text prepared for reads. A single isolated call checks both
+    availability and prior knowledge. Refuse before writing any part of the run."""
+    result = Preflight()
+    live = plan.live_readers()
+    source = "--author" if author is not None else "plan line"
+    if author is None:
+        author = getattr(plan, "author", None)
+    elif getattr(plan, "author", None) is not None:
+        source += " (the plan line is ignored)"
+    if author is None and not live:
+        return result
+    if not author or not author.strip():
+        raise PlanError(["no author given"])
+    if any(not variant.strip() for variant in variants):
+        raise PlanError(["--author-variant needs a name"])
+    result.lines.append("preflight: author from " + source)
+    _scan_names(sources, (author, *variants))
+    result.lines.append("name scan: passed")
+    result.spent = sum(reader.cost for reader in live)
+    if plan.spend_ceiling is not None and result.spent > plan.spend_ceiling:
+        raise PlanError(["author probes alone exceed the spend ceiling of %d"
+                         % plan.spend_ceiling])
+
+    if live:
+        parent = _probe_parent(plan_path)
+        folder = folder_of(plan_path)
+        inputs = {_file_identity(os.path.join(folder, label)) for label, _ in sources}
+        inputs.add(_file_identity(plan_path))
+        inputs.discard(None)
+    disclosed = False
+    unavailable = []
+    left = 0
+    for number, reader in enumerate(plan.readers, 1):
+        if reader.kind == "fake":
+            result.lines.append("probe skipped: fake reader")
+            left += not reader.not_blind
+            continue
+        args = reader_arguments(reader)
+        changes = program_changes(reader, programs, args)
+        if changes:
+            raise PlanError(changes)
+        word = _probe_input_word(reader, args, inputs, parent)
+        if word is not None:
+            raise PlanError(["reader %d: command word %d names a plan input" % (number, word)])
+        if not disclosed:
+            print("preflight: " + _CHECK_DISCLOSURE, end="", file=sys.stderr, flush=True)
+            disclosed = True
+        reason, answer = _probe_reply(args, author, placeholders, plan.read_timeout, parent)
+        if reason is None:
+            # Some commands print a provider error and still exit successfully.
+            answer = answer.strip()
+            message = answer.casefold().rstrip(".")
+            if message in ("out of quota", "quota exceeded", "insufficient quota",
+                           "sign-in required", "sign in required", "not signed in",
+                           "login required", "not logged in"):
+                reason = message
+        if reason is not None:
+            command = shlex.split(reader.command)[0]
+            unavailable.append("reader %d (%s, command %s) unavailable (%s)"
+                               % (number, show(reader.name), show(command), reason))
+            continue
+        result.lines.append("availability: reader %d passed" % number)
+        saved = show(answer)
+        if len(saved) > 200:
+            saved = saved[:200] + "...(cut)"
+        result.lines.append("author probe: reader %d answer: %s" % (number, saved))
+        if message in (
+                "knows: nothing", "nothing", "i know nothing", "i have no information about that name",
+                "i know nothing about that person", "i know nothing about this person"):
+            result.lines.append("author probe: reader %d passed" % number)
+            left += not reader.not_blind
+        else:
+            result.lines.append("warning: author probe: reader %d states facts about the author; "
+                                "reader %d labelled not blind" % (number, number))
+            result.not_blind.add(reader.name)
+    if unavailable:
+        raise PlanError(["; ".join(unavailable + [_availability(plan, left, comparison)])])
+    return result
+
+
+def excluded_readers(readers, log):
+    """A probe can add to the frozen exclusions, never undo one."""
+    return {r.name for r in readers if r.not_blind or log.get("not-blind " + r.name) == "yes"}
+
+
+def apply_preflight(readers, log):
+    excluded = excluded_readers(readers, log)
+    for reader in readers:
+        reader.not_blind = reader.name in excluded
+
+
 def run_reads(folder, planned, readers, spend_ceiling, read_timeout, key_text, prepare,
-              fake_reply, programs, after_read=None):
+              fake_reply, programs, preflight, after_read=None):
     """Write the key, then run every planned read in order, and always write the run log.
 
     Each read has ``arm``, ``number``, ``reader`` and ``id``. ``prepare(where, read)`` writes
@@ -1248,7 +1389,7 @@ def run_reads(folder, planned, readers, spend_ceiling, read_timeout, key_text, p
     by_name = dict((reader.name, reader) for reader in readers)
     write_new(folder, os.path.join(folder, KEY_FILE), key_text)
     key_hash = sha256_text(key_text)
-    spent = 0
+    spent = preflight.spent
     ran = 0
     cut = False
     failures = []
@@ -1298,6 +1439,7 @@ def run_reads(folder, planned, readers, spend_ceiling, read_timeout, key_text, p
                      "spend ceiling: %s" % ("none" if spend_ceiling is None else spend_ceiling),
                      "cut: %s" % ("yes" if cut else "no"),
                      "key sha256: %s" % key_hash]
+        lines += preflight.log_lines()
         lines += ["failure %s: %s" % (read_id, reason) for read_id, reason in failures]
         if stopped is not None:
             lines.append("stopped: %s" % stopped)
@@ -1489,11 +1631,15 @@ def mean(total, count):
         return _exact_two_places(Fraction(total, count))
 
 
-def finish_result(folder, out, found, log, stopped):
+def finish_result(folder, out, found, log, stopped, readers):
     """Append the tail every result ends with (spend, failed reads, the cut, a stop and the
     exit status), write the next numbered result file, and return the Result."""
     problems = []
     cut = log.get("cut") == "yes"
+    lines = [value for key, value in log.items() if key.startswith("preflight ")]
+    if not lines and all(reader.kind == "fake" for reader in readers):
+        lines = ["preflight: skipped (no live reader, no author)"]
+    out.extend(lines)
     out.append("spend tally: %s (a tally of declared costs, not measured spend); ceiling: %s"
                % (show(str(log.get("spend"))), show(str(log.get("spend ceiling")))))
     failed = [x for x in found if x.status == "failed"]

@@ -1,0 +1,22 @@
+posting: panel-first/posting.txt
+version: panel-first/resume.txt
+anchors:
+  strong | panel-first/anchor-strong.txt | written-by user
+  weak | panel-first/anchor-weak.txt | written-by user
+lenses:
+  recruiter | panel-first/lenses/recruiter.lens.txt | author-edited-version no
+  hiring-manager | panel-first/lenses/hiring-manager.lens.txt | author-edited-version no
+readers:
+  reader-1 | fake
+  reader-2 | fake
+anchor-reads-per-reader: 2
+anchor-strong-at-least: 7
+anchor-weak-at-most: 4
+rules:
+  recruiter | PASS if score at least 7 in 5 of 6; FAIL if score at most 4 in 2 or more; otherwise INCONCLUSIVE
+  hiring-manager | FAIL if DOUBTS flagged in 3 or more; PASS if score at least 7 in 5 of 6; otherwise INCONCLUSIVE
+  overall | PASS if score at least 7 in 10 or more; otherwise INCONCLUSIVE
+fake-reader:
+  strong | score 9
+  weak | score 2
+  version | score 7

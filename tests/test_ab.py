@@ -139,7 +139,7 @@ class Setup(object):
         return ab.freeze(self.plan_path)
 
     def run(self, live=False):
-        return ab.run(self.plan_path, live=live)
+        return ab.run(self.plan_path, live=live, author="Ada Quill" if live else None)
 
     def score(self):
         return ab.score(self.plan_path)

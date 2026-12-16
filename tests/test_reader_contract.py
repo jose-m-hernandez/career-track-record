@@ -95,7 +95,7 @@ with open(os.path.join(@LOG@, "codex.calls.jsonl"), "a") as handle:
     handle.write(json.dumps(call) + "\\n")
 if "--output-last-message" in args:
     with open(args[args.index("--output-last-message") + 1], "w") as handle:
-        handle.write(@REPLY@)
+        handle.write("KNOWS: nothing" if "KNOWS: nothing" in stdin else @REPLY@)
 sys.stdout.write("progress noise, not the reply\\n")
 '''
 
@@ -689,7 +689,7 @@ class EndToEndCase(unittest.TestCase):
     def test_r13_a_panel_run_with_the_example_reader_reads_every_folder(self):
         code, out, err = self.track("freeze", "plan.txt")
         self.assertEqual(code, 0, out + err)
-        code, out, err = self.track("run", "plan.txt", "--live")
+        code, out, err = self.track("run", "plan.txt", "--live", "--author", "Ada Quill")
         self.assertEqual(code, 0, out + err)
         lines = out.splitlines()
         for line in ("reads l1 strong: valid=2 of 2 planned",

@@ -176,7 +176,10 @@ class PanelBlindOnlyCase(unittest.TestCase):
                 result = s.frozen_run()
                 with open(os.path.join(GOLDEN, name + ".txt"), encoding="utf-8", newline="") as handle:
                     golden = handle.read()
-                self.assertEqual(result.text, golden)
+                # The only addition to the frozen revision 4 result is the skip notice.
+                expected = golden.replace(
+                    "spend tally:", "preflight: skipped (no live reader, no author)\nspend tally:", 1)
+                self.assertEqual(result.text, expected)
 
     def test_the_prompt_is_unchanged_from_0_7_0(self):
         self.assertEqual(panel.prompt_sha256(), PANEL_PROMPT_SHA256_0_7_0)

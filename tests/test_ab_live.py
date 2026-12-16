@@ -36,6 +36,16 @@ def stub_command(case, source, extra=""):
     return command + (" " + extra if extra else "")
 
 
+# A read-specific failure must happen after a successful preflight.
+PASS_PROBE = ("if 'KNOWS: nothing' in open('PROMPT.txt', encoding='utf-8').read():\n"
+              "    print('KNOWS: nothing')\n"
+              "    raise SystemExit\n")
+
+
+def read_stub_command(case, source, extra=""):
+    return stub_command(case, PASS_PROBE + source, extra)
+
+
 def reply_stub(**fields):
     """Source of a stub that prints a valid reply, with some fields replaced."""
     text = VALID_REPLY
@@ -50,7 +60,7 @@ class LiveReaderCase(unittest.TestCase):
     def live(self, source, extra="", cost=None, **overrides):
         """A setup with a fake reader first and the stub second (one pair each per arm: the
         stub's reads are 3 and 4, and read 4 has skills-top in slot A)."""
-        reader = "r2 | " + stub_command(self, source, extra)
+        reader = "r2 | " + read_stub_command(self, source, extra)
         if cost is not None:
             reader += " | cost %d" % cost
         reader += " | family m2"
@@ -129,39 +139,29 @@ class LiveReaderCase(unittest.TestCase):
         if before is not None:
             self.assertEqual(sys.get_int_max_str_digits(), before)
 
-    def test_a_null_byte_in_a_reader_command_is_a_failed_read(self):
+    def test_a_null_byte_in_a_reader_command_refuses_before_reads(self):
         # shlex keeps the NUL in the argument, and a plan file can hold one.
         s = self.live(reply_stub(), extra="a" + chr(0) + "b")
         result = s.frozen_run(live=True)
-        self.assertEqual(result.exit_code, 1)
-        self.assertEqual(result.error.splitlines(), [
-            "failed read aa/3: reader command could not run",
-            "failed read aa/4: reader command could not run",
-            "failed read c1/3: reader command could not run",
-            "failed read c1/4: reader command could not run"])
-        lines = s.result_lines()
-        self.assertIn("failed reads: 4", lines)
-        self.assertIn("exit status: 1", lines)
-        self.assertTrue(s.exists(ab.RUN_LOG))
+        self.assertEqual(result.exit_code, 2)
+        self.assertIn(f"reader 2 (r2, command {sys.executable}) unavailable (reader command could not run)", result.error)
+        self.assertIn("both arms still have a reader", result.error)
+        self.assertFalse(s.exists(ab.KEY_FILE))
+        self.assertFalse(s.exists(ab.RUN_LOG))
 
     # Known limit: the tool stops the reader's own process on a timeout, not processes the
     # reader started. This test uses a stub that starts none.
     def test_10_36_stub_past_timeout_is_stopped(self):
         source = "import time\ntime.sleep(5)\nprint('too late')\n"
-        s = self.live(source, cost=3, read_timeout="1")
+        s = Setup(self, readers=["r1 | fake | family m1",
+                                 "r2 | " + stub_command(self, source) + " | cost 3 | family m2"],
+                  reads_per_reader="2", read_timeout="1")
         result = s.frozen_run(live=True)
-        self.assertEqual(result.exit_code, 1)
-        self.assertEqual(result.error.splitlines(), [
-            "failed read aa/3: timed out", "failed read aa/4: timed out",
-            "failed read c1/3: timed out", "failed read c1/4: timed out"])
-        lines = s.result_lines()
-        self.assertIn("read c1/4: reader=r2 A=skills-top B=base FAILED (timed out)", lines)
-        # A timed-out read still counts its declared cost: 2 x (1 + 3) in each of 2 arms.
-        self.assertIn("spend tally: 16 (a tally of declared costs, not measured spend); "
-                      "ceiling: none", lines)
-        self.assertEqual(s.read(ab.RUN_LOG).splitlines()[:5], [
-            "planned reads: 8", "reads run: 8", "spend: 16", "spend ceiling: none", "cut: no"])
-        self.assertFalse(s.exists(ab.READS_DIR, "c1", "4", ab.READ_REPLY))
+        self.assertEqual(result.exit_code, 2)
+        self.assertIn(f"reader 2 (r2, command {sys.executable}) unavailable (timed out)", result.error)
+        self.assertIn("both arms still have a reader", result.error)
+        self.assertFalse(s.exists(ab.KEY_FILE))
+        self.assertFalse(s.exists(ab.RUN_LOG))
 
     def test_10_37_stub_sees_exactly_four_files(self):
         source = (
@@ -221,31 +221,29 @@ class LiveReaderCase(unittest.TestCase):
         self.assertIn("read c1/4: reader=r2 A=skills-top B=base scores=6/4 prefer=A, "
                       "slightly flags=none", s.result_lines())
 
-    def test_a_command_that_is_not_found_is_a_failed_read(self):
+    def test_a_command_that_is_not_found_refuses_before_reads(self):
         s = Setup(self, readers=["r1 | fake | family m1", "r2 | /no/such/reader-program | family m2"],
                   reads_per_reader="2")
         result = s.frozen_run(live=True)
-        self.assertEqual(result.exit_code, 1)
-        self.assertEqual(result.error.splitlines(), [
-            "failed read aa/3: reader command not found",
-            "failed read aa/4: reader command not found",
-            "failed read c1/3: reader command not found",
-            "failed read c1/4: reader command not found"])
+        self.assertEqual(result.exit_code, 2)
+        self.assertIn("reader 2 (r2, command /no/such/reader-program) unavailable (reader command not found)", result.error)
+        self.assertIn("both arms still have a reader", result.error)
+        self.assertFalse(s.exists(ab.KEY_FILE))
+        self.assertFalse(s.exists(ab.RUN_LOG))
 
     def test_the_spend_ceiling_is_a_tally_of_declared_costs(self):
-        # Each stub read costs 3: aa/1 and aa/2 make 6, c1/1 makes 9, and the ceiling of 7 is
-        # reached, so c1/2 is not started.
-        s = Setup(self, readers=["r1 | " + stub_command(self, reply_stub()) + " | cost 3 | family m1"],
-                  reads_per_reader="2", spend_ceiling="7")
+        # The probe and three reads cost 12. The last read cannot start.
+        s = Setup(self, readers=["r1 | " + read_stub_command(self, reply_stub()) + " | cost 3 | family m1"],
+                  reads_per_reader="2", spend_ceiling="10")
         result = s.frozen_run(live=True)
         self.assertEqual(result.exit_code, 1)
-        self.assertEqual(s.read(ab.RUN_LOG).splitlines(), [
-            "planned reads: 4", "reads run: 3", "spend: 9", "spend ceiling: 7", "cut: yes",
+        self.assertEqual(s.read(ab.RUN_LOG).splitlines()[:6], [
+            "planned reads: 4", "reads run: 3", "spend: 12", "spend ceiling: 10", "cut: yes",
             "key sha256: " + sha256_of(s.path(ab.KEY_FILE))])
         lines = s.result_lines()
-        self.assertIn("spend tally: 9 (a tally of declared costs, not measured spend); "
-                      "ceiling: 7", lines)
-        self.assertIn("cut: ran 3 of 4 planned reads at spend ceiling 7", lines)
+        self.assertIn("spend tally: 12 (a tally of declared costs, not measured spend); "
+                      "ceiling: 10", lines)
+        self.assertIn("cut: ran 3 of 4 planned reads at spend ceiling 10", lines)
         self.assertFalse(s.exists(ab.READS_DIR, "c1", "2"))
 
     def test_a_live_reply_is_scored_like_any_other(self):

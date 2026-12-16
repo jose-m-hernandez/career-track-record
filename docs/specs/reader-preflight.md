@@ -1,0 +1,80 @@
+# Reader preflight: behaviour spec
+
+Status: accepted. The maintainer signed revision 1 on 2026-12-15: sha256 a340a3c482dd188bdf398f76b927376d5b46b0c9c476b1f45efab647b3d29f33 of this file at commit 476a18c, where this line reads "Status: draft, not signed."
+Date: 2026-12-15
+Revision: 1.
+Clarification 2026-12-15 (CISO condition C1, CTO): one sentence added to A2 saying what the name scan matches (same spelling, case ignored, within one line). It describes the built behaviour and changes none; the signed hash above is of the file before it.
+
+Where it applies: `panel run`, `ab run` and `packet run` run this check once before the first read. It adds a step to [reader-panel.md](reader-panel.md) revision 4 and [reader-ab.md](reader-ab.md) revision 4 without editing either signed text.
+
+All examples are invented. Ada Quill is an invented author.
+
+## Rulings the maintainer made
+
+The maintainer signed the behaviour on 2026-12-15 ("Signature approved.") and made these rulings, quoted:
+
+- A failed author probe: "warn, label, and move on". The run never refuses and never stops; it prints a warning naming the reader, labels that reader `not blind`, and goes on. There is no `--allow-not-blind` flag.
+- Probe calls count against the plan's spend ceiling: "Yes, probes count".
+- The "what did the person do" prompt flag (Behaviour B) is not part of this revision: it stays an opt-in plan field `flag-lines: yes`, to be specified and built on its own ("opt-in, go"). Every built-in reader prompt stays byte for byte as reader-panel revision 4 signs it.
+
+## 1. Purpose
+
+Find out whether readers can run, whether they already know the author and whether the material they would read gives the author's name away. No read starts until the preflight passes. The separate `check` command still lets a person check a plan before freezing it.
+
+## 2. Command shape, inputs and outputs
+
+```text
+track-record panel run PLAN [--live] [--author NAME] [--author-variant TEXT]...
+track-record ab run PLAN [--live] [--author NAME] [--author-variant TEXT]...
+track-record packet run PLAN [--live] [--author NAME] [--author-variant TEXT]...
+```
+
+For example, use `--author "Ada Quill" --author-variant "A. Quill"`. Panel and packet also accept `author: Ada Quill` in the plan. The flag wins. The preflight says which source it used. With no author, a live run refuses with `no author given`. The tool never derives a name from a record or a document.
+
+A preview starts nothing. A run reports each check. A refusal exits 2, names the failed check and reader or file, starts no read and writes no partial result. A failed author-knowledge probe is a warning under the ruling in section 3. Scoring again uses the saved answers and labels without calling a reader.
+
+## 3. Checks
+
+### A1. Author knowledge
+
+Ask each live reader once what it already knows about the named person. Give it no plan inputs. A reader that says it knows nothing passes. A specific fact about a role, employer, project, résumé or work fails the probe. An unclear answer also fails. Save the answer with the run.
+
+The maintainer's ruling was “warn, label, and move on”. For example, if reader 2 says “Ada Quill is a staff engineer at a payments company.”, print
+
+```text
+warning: author probe: reader 2 states facts about the author; reader 2 labelled not blind
+```
+
+Continue the run. The existing `not-blind` label applies to that reader for this run. Report its reads and leave them out of every verdict and gate. A pass never clears a label already in the plan.
+
+### A2. Name scan
+
+Before starting any probe, search the prompt and every input the reader would see for the supplied string and every `--author-variant`, ignoring case. Scan only those inputs. A match refuses the run and identifies the file and line, for example `name scan failed: draft.txt line 12`. The name scan matches the same spelling, case ignored, within one line. It does not catch other spellings, accents, or a name split across lines; add them with --author-variant.
+
+### A3. Availability
+
+Use the same call as A1 to check that each live reader can respond now. An unavailable reader, including a missing or invalid command, timeout, sign-in failure or exhausted quota, refuses the run before any read. Name the reader and report what remains possible. Compare the remaining panel or packet readers with the minimum. For A/B say whether both arms still have a reader. Say when no verdict is possible.
+
+### Fake readers
+
+For a fake reader print `probe skipped: fake reader`, skip A1 and A3, and run A2. The CTO's reading of “No existing example refuses because of this” is that a run with only fake readers and no author prints `preflight: skipped (no live reader, no author)` and skips the whole preflight.
+
+### Spend and existing runs
+
+The maintainer ruled that each probe counts against the spend ceiling at that reader's declared cost. If the probes alone would exceed the ceiling, name the ceiling and refuse before calling any reader. Otherwise the read loop starts with that spend already charged.
+
+Existing live examples now supply the author and allow for one probe per live reader. Tests for unavailable readers now expect refusal before reads. These changes apply the signed requirements. Failures during reads after a successful preflight keep their existing treatment. Reader counts, read prompts, scoring, verdict rules and existing output fields stay the same.
+
+## 4. Tests
+
+| Case | Invented input | Expected result |
+| --- | --- | --- |
+| T1 | Reader 2 states the fact about Ada Quill in A1 | Warn, continue, save the answer and exclude reader 2 on run and rescore. |
+| T2 | “I have no information about that name.” | A1 and A3 pass. |
+| T3 | Line 12 of draft.txt says “Ada Quill led the migration” | Name file and line, refuse, count zero calls and write no result. |
+| T4 | No name or variant in the inputs or prompt | A2 passes. |
+| T5 | Reader 3 of 3 is out of quota with a minimum of 3 | Name reader 3, say a panel of 2 cannot reach 3 and no verdict is possible. |
+| T6 | Live reader without an author | Refuse with `no author given`. |
+| T7 | Fake readers with an author | Scan and print the skip line for each fake reader. |
+| T8 | Both plan and flag supply a name | Use the flag and say so. |
+| T9 | A probe costs 3 against a ceiling of 2 | Refuse before probing and name the ceiling. |
