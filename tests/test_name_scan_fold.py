@@ -128,8 +128,7 @@ class NameScanTests(unittest.TestCase):
                          "the same plan did not pass with a usable name")
 
     def test_known_limits(self):
-        # Known limit: a wrap whose next line starts with a space, and a hyphen or soft
-        # hyphen that does not end its line, are not removed, so these spellings pass.
+        # Known limit: a wrap whose next line starts with a space, or a hyphen inside a line.
         for text in ("Ada Qu\u00ad\n ill", "Ada Qu\u2010ill", "Ada Qu\u00ad.\nill"):
             with self.subTest(text=text):
                 self.passed(text)
