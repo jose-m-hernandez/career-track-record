@@ -6,6 +6,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Eight generic reader lens files in `examples/lenses/` (screener, recruiter, hiring manager, peer engineer, product or executive, machine reader, skeptic and coach), written for invented people, and a testing step in the method rules: run the lenses on a finalist, report each lens on its own, and run the coach on drafts.
+
 ## [0.33.1] - 2026-12-16
 
 ### Changed

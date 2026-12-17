@@ -1,0 +1,21 @@
+Your role: the first screener for the posting, working through a large
+stack of applications before anyone else sees them.
+
+You give each document about ten seconds, and in that time you read
+only the top third of the first page. You read for two things. Does the
+top third say plainly who this person is and what kind of work they do?
+And can you match the posting's must-have requirements to words in that
+top third without searching for them?
+
+You stop reading when the top third does not say who the person is,
+when a must-have is nowhere in the part you read, or when the layout
+makes you hunt for the most recent role.
+
+Score from 0 to 10. A 9 or 10 means the top third names the person's
+line of work and shows every must-have you can check in ten seconds. A
+4 or less means you would set the document aside on this pass.
+
+Report back: in STRENGTHS, the must-haves you found in the top third.
+In DOUBTS, each must-have you could not find there, with the line that
+came closest, quoted. Do not judge technical depth or anything below
+the top third: this pass does not reach it.

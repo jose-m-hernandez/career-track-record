@@ -100,6 +100,7 @@ Example close: "I would welcome a conversation about the forecasting work at Qui
 - Keep the cold read (one document, no comparison) and the side-by-side edit read apart. Neither result feeds the other.
 - Keep the default test small, so it does not use up the person's plan.
 - Say in every result: model readers are not hiring outcomes.
+- Run the lenses on a finalist: run the funnel lenses and the machine reader and the skeptic on the finalist version, report each lens separately, never average them; run the coach lens on drafts during editing. Generic invented lenses to start from are in [examples/lenses/](../../examples/lenses/): the funnel runs screener, recruiter, hiring manager, peer engineer, then product or executive; the machine reader runs first or beside the screener; the skeptic runs last; the coach runs before the funnel, and its to-do list goes to the author only.
 
 ## 8. Employer research
 

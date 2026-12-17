@@ -139,6 +139,14 @@ This ledger lists every file in the repository once, with the harness and model 
 | examples/keywords/postings/support-lead.txt | claude-code | claude-sonnet-5-5 | 2026-11-17 |
 | examples/keywords/resume.txt | claude-code | claude-sonnet-5-5 | 2026-11-17 |
 | examples/keywords/terms.tsv | claude-code | claude-sonnet-5-5 | 2026-11-17 |
+| examples/lenses/coach.lens.txt | not recorded | not recorded | not recorded |
+| examples/lenses/hiring-manager.lens.txt | not recorded | not recorded | not recorded |
+| examples/lenses/machine-reader.lens.txt | not recorded | not recorded | not recorded |
+| examples/lenses/peer-engineer.lens.txt | not recorded | not recorded | not recorded |
+| examples/lenses/product-or-exec.lens.txt | not recorded | not recorded | not recorded |
+| examples/lenses/recruiter.lens.txt | not recorded | not recorded | not recorded |
+| examples/lenses/screener.lens.txt | not recorded | not recorded | not recorded |
+| examples/lenses/skeptic.lens.txt | not recorded | not recorded | not recorded |
 | examples/panel-fake-plan.txt | codex | gpt-6 | 2026-12-15 |
 | examples/panel-first/anchor-strong.txt | codex | gpt-6 | 2026-12-15 |
 | examples/panel-first/anchor-weak.txt | codex | gpt-6 | 2026-12-15 |
