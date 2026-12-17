@@ -13,6 +13,7 @@ import tempfile
 import unittest
 
 from ci import forced_failures
+from tests.support.workspace import Workspace
 
 MARKER = "leak-marker-zz81"
 
@@ -141,7 +142,8 @@ class Parts(unittest.TestCase):
 
 class MiniTree(unittest.TestCase):
     def run_mini(self):
-        with tempfile.TemporaryDirectory() as folder:
+        with Workspace() as workspace:
+            folder = str(workspace.root)
             root = os.path.join(folder, "copy")
             path = write_mini(root)
             before = read_all(path)
@@ -160,7 +162,8 @@ class MiniTree(unittest.TestCase):
         self.assertTrue(before == after, "the file differs after the run")
 
     def test_a_helper_assertion_in_a_class_with_a_child_is_forced(self):
-        with tempfile.TemporaryDirectory() as folder:
+        with Workspace() as workspace:
+            folder = str(workspace.root)
             root = os.path.join(folder, "copy")
             write_mini(root)
             rows = forced_failures.force(root, [("tests/test_mini.py", ("Base",))],
@@ -255,7 +258,8 @@ class Main(unittest.TestCase):
         return code, printed.getvalue(), sorted(os.listdir(folder))
 
     def test_a_clean_repository_exits_0_and_leaves_nothing(self):
-        with tempfile.TemporaryDirectory() as folder:
+        with Workspace() as workspace:
+            folder = str(workspace.root)
             repo = self.make_repo(folder, [("tests/test_mini.py", CLEAN_MODULE)])
             code, text, listing = self.run_main(folder, repo, [])
         self.assertEqual(code, 0, "a clean repository does not exit 0")
@@ -264,7 +268,8 @@ class Main(unittest.TestCase):
         self.assertTrue(listing == ["repo"], "the run left a folder behind")
 
     def test_keep_leaves_the_work_folder(self):
-        with tempfile.TemporaryDirectory() as folder:
+        with Workspace() as workspace:
+            folder = str(workspace.root)
             repo = self.make_repo(folder, [("tests/test_mini.py", CLEAN_MODULE)])
             code, text, listing = self.run_main(folder, repo, ["--keep"])
             kept = [name for name in listing if name != "repo"]
@@ -276,7 +281,8 @@ class Main(unittest.TestCase):
         self.assertTrue(len(kept) == 1, "--keep did not leave exactly one folder")
 
     def test_a_repository_with_no_commit_exits_2_and_leaves_nothing(self):
-        with tempfile.TemporaryDirectory() as folder:
+        with Workspace() as workspace:
+            folder = str(workspace.root)
             repo = self.make_repo(folder, [("tests/test_mini.py", CLEAN_MODULE)], commit=False)
             code, text, listing = self.run_main(folder, repo, [])
         self.assertEqual(code, 2, "a repository with no commit does not exit 2")
@@ -285,27 +291,31 @@ class Main(unittest.TestCase):
         self.assertTrue(listing == ["repo"], "the failed run left a folder behind")
 
     def test_an_unclean_row_exits_1(self):
-        with tempfile.TemporaryDirectory() as folder:
+        with Workspace() as workspace:
+            folder = str(workspace.root)
             repo = self.make_repo(folder, [("tests/test_mini.py", LEAKING_MODULE)])
             code, _, _ = self.run_main(folder, repo, ["--marker", MARKER])
         self.assertEqual(code, 1, "a row that is not clean does not exit 1")
 
     def test_a_scope_with_nothing_to_flip_exits_2(self):
-        with tempfile.TemporaryDirectory() as folder:
+        with Workspace() as workspace:
+            folder = str(workspace.root)
             repo = self.make_repo(folder, [("tests/test_mini.py", FAIL_ONLY_MODULE)])
             code, text, _ = self.run_main(folder, repo, [])
         self.assertEqual(code, 2, "a scope with nothing to flip does not exit 2")
         self.assertTrue("no assertion in scope" in text, "the could-not-run reason is missing")
 
     def test_no_child_process_module_exits_2(self):
-        with tempfile.TemporaryDirectory() as folder:
+        with Workspace() as workspace:
+            folder = str(workspace.root)
             repo = self.make_repo(folder, [("tests/test_mini.py", PLAIN_MODULE)])
             code, text, _ = self.run_main(folder, repo, [])
         self.assertEqual(code, 2, "a scope with no child-process module does not exit 2")
         self.assertTrue("no assertion in scope" in text, "the could-not-run reason is missing")
 
     def test_a_module_with_nothing_flipped_is_named_and_exits_1(self):
-        with tempfile.TemporaryDirectory() as folder:
+        with Workspace() as workspace:
+            folder = str(workspace.root)
             repo = self.make_repo(folder, [("tests/test_a.py", CLEAN_MODULE),
                                            ("tests/test_b.py", FAIL_ONLY_MODULE)])
             code, text, _ = self.run_main(folder, repo, [])
@@ -317,7 +327,8 @@ class Main(unittest.TestCase):
                         "the totals line is not last or does not count rows only")
 
     def test_a_fail_call_is_counted_as_not_flipped(self):
-        with tempfile.TemporaryDirectory() as folder:
+        with Workspace() as workspace:
+            folder = str(workspace.root)
             repo = self.make_repo(folder, [("tests/test_mini.py", CLEAN_MODULE + (
                 "\n"
                 "    def test_b(self):\n"

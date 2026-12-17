@@ -13,6 +13,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Five more test modules use the shared helpers in `tests/support/` and run the command line in the test process, so they finish in a fraction of the time.
 - Six more test modules use the shared helpers in `tests/support/` and run the command line in the test process, so they finish in a fraction of the time.
 - Seven more test modules use the shared helpers in `tests/support/`, among them the barred name scan tests and the tests of the maintainer barred-strings scan, and six of them run the command line in the test process.
+- Eight reader test modules (batch 4) use the shared helpers in `tests/support/`, and the ones that ran the command line in a new process now run it in the test process.
 
 ## [0.33.0] - 2026-12-16
 

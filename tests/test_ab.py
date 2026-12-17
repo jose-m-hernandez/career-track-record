@@ -13,7 +13,6 @@ import shlex
 import shutil
 import stat
 import sys
-import tempfile
 import unittest
 from fractions import Fraction
 from unittest import mock
@@ -24,6 +23,7 @@ FX = os.path.join(ROOT, "tests", "fixtures", "ab")
 sys.path.insert(0, SRC)
 
 from career_track_record import ab  # noqa: E402
+from tests.support.workspace import Workspace  # noqa: E402
 
 FIXTURES = ("base.txt", "skills-top.txt", "skills-top-short.txt", "posting.txt")
 GLANCE = "At a glance"
@@ -92,10 +92,10 @@ class Setup(object):
     written from the default values with keyword overrides."""
 
     def __init__(self, case, **overrides):
-        self._tmp = tempfile.TemporaryDirectory()
-        case.addCleanup(self._tmp.cleanup)
+        self._tmp = Workspace().__enter__()
+        case.addCleanup(self._tmp.__exit__, None, None, None)
         self.case = case
-        self.folder = self._tmp.name
+        self.folder = str(self._tmp.root)
         for name in FIXTURES:
             shutil.copyfile(os.path.join(FX, name), os.path.join(self.folder, name))
         self.plan_path = os.path.join(self.folder, "plan.txt")
@@ -612,17 +612,17 @@ class PlanFileCase(unittest.TestCase):
             "the plan has no comparison", "the plan has no reader"])
 
     def _write_plan(self, text):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        path = os.path.join(tmp.name, "plan.txt")
+        tmp = Workspace().__enter__()
+        self.addCleanup(tmp.__exit__, None, None, None)
+        path = os.path.join(str(tmp.root), "plan.txt")
         with open(path, "w", encoding="utf-8") as handle:
             handle.write(text)
         return path
 
     def test_an_unreadable_plan_is_named(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        missing = os.path.join(tmp.name, "plan.txt")
+        tmp = Workspace().__enter__()
+        self.addCleanup(tmp.__exit__, None, None, None)
+        missing = os.path.join(str(tmp.root), "plan.txt")
         self.assertEqual(ab.freeze(missing).error, "cannot read the plan: plan.txt")
         with open(missing, "wb") as handle:
             handle.write(b"\xff\xfe\n")
@@ -920,7 +920,8 @@ class PdfVersionCase(unittest.TestCase):
 
     def test_10_29_pdf_version_matches_its_text(self):
         # Leg (i): a stand-in pdftotext prints the text file, so the equality is exact.
-        with tempfile.TemporaryDirectory() as bin_dir:
+        with Workspace() as workspace:
+            bin_dir = str(workspace.root)
             stand_in = os.path.join(bin_dir, "pdftotext")
             with open(stand_in, "w", encoding="utf-8") as handle:
                 handle.write("#!/bin/sh\nexec cat %s\n"
@@ -948,7 +949,8 @@ class PdfVersionCase(unittest.TestCase):
         with open(s.path("skills-top.pdf"), "wb") as handle:
             handle.write(b"not a pdf\n")
         self.assertEqual(s.freeze().exit_code, 0)
-        with tempfile.TemporaryDirectory() as bin_dir:
+        with Workspace() as workspace:
+            bin_dir = str(workspace.root)
             stand_in = os.path.join(bin_dir, "pdftotext")
             with open(stand_in, "w", encoding="utf-8") as handle:
                 handle.write("#!/bin/sh\nexit 1\n")
