@@ -3,7 +3,8 @@
 All data here is invented. The fixtures come from tests/fixtures/tone/make_fixtures.py.
 Scratch rule files and the files that cannot be committed (a byte-order mark, bytes that
 are not UTF-8) are built in temporary directories. Characters that are hard to see are
-written as escapes.
+written as escapes. Every run calls the command line in this process, except the one that
+checks the bytes of ``--print-defaults`` and the fixture generator, which start a process.
 """
 
 import copy
@@ -12,9 +13,9 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 import unicodedata
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src")
@@ -23,21 +24,22 @@ DEFAULT_RULES = os.path.join(SRC, "career_track_record", "data", "tone-default.j
 sys.path.insert(0, SRC)
 
 from career_track_record import tone  # noqa: E402
+from tests.support import cli as support_cli  # noqa: E402
+from tests.support.cli import run_cli_subprocess  # noqa: E402
+from tests.support.workspace import Workspace  # noqa: E402
 
 R1 = "rules-r1.json"
 R2 = "rules-r2.json"
 WHY = "invented rationale"
 
 
-def run_cli(args, cwd=FX):
-    """Run the command line; return (exit status, stdout text, stderr text)."""
-    env = dict(os.environ, PYTHONPATH=SRC, PYTHONDONTWRITEBYTECODE="1")
-    with open(os.devnull, "rb") as devnull:
-        done = subprocess.run(
-            [sys.executable, "-m", "career_track_record", "tone"] + list(args),
-            cwd=cwd, env=env, stdin=devnull,
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    return done.returncode, done.stdout.decode("utf-8"), done.stderr.decode("utf-8")
+def run_cli(args, cwd=FX, environ=None):
+    """Run tone in this process; return (exit status, stdout text, stderr text). When environ
+    is given, the run sees that environment and nothing else."""
+    if environ is None:
+        return support_cli.run_cli(["tone"] + list(args), cwd=cwd)
+    with mock.patch.dict(os.environ, environ, clear=True):
+        return support_cli.run_cli(["tone"] + list(args), cwd=cwd)
 
 
 def finding(name, line, level, rule, sentence, category=None, why=WHY):
@@ -75,9 +77,9 @@ def stderr_of(*lines):
 
 class ToneCase(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.tmp = self._tmp.name
+        workspace = Workspace().__enter__()
+        self.addCleanup(workspace.__exit__, None, None, None)
+        self.tmp = str(workspace.root)
         self._count = 0
 
     def scratch(self, data):
@@ -469,15 +471,11 @@ class OptionsCase(ToneCase):
                 why="A claim every applicant makes; name what you did with the team.")))
 
     def test_11_38_print_defaults_is_the_shipped_file(self):
+        # A real process, so the bytes written to standard output are the ones compared.
         with open(DEFAULT_RULES, "rb") as handle:
             shipped = handle.read()
-        env = dict(os.environ, PYTHONPATH=SRC, PYTHONDONTWRITEBYTECODE="1")
-        with open(os.devnull, "rb") as devnull:
-            done = subprocess.run(
-                [sys.executable, "-m", "career_track_record", "tone", "--print-defaults"],
-                cwd=self.tmp, env=env, stdin=devnull,
-                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        self.assertEqual((done.returncode, done.stdout, done.stderr), (0, shipped, b""))
+        self.assertEqual(run_cli_subprocess(["tone", "--print-defaults"], cwd=self.tmp),
+                         (0, shipped.decode("utf-8"), ""))
 
     def test_11_38_print_defaults_allows_no_other_argument(self):
         for args in (["--print-defaults", "case-11-01.txt"],
@@ -818,7 +816,8 @@ class FixtureCase(unittest.TestCase):
                       if n != "make_fixtures.py" and not n.startswith("__"))
 
     def test_the_committed_fixtures_are_what_the_generator_writes(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             self.generated(tmp)
             self.assertEqual(sorted(os.listdir(tmp)), self.committed())
             for name in self.committed():
@@ -826,7 +825,8 @@ class FixtureCase(unittest.TestCase):
                                  read_bytes(os.path.join(FX, name)), name)
 
     def test_the_generator_is_deterministic(self):
-        with tempfile.TemporaryDirectory() as one, tempfile.TemporaryDirectory() as two:
+        with Workspace() as first, Workspace() as second:
+            one, two = str(first.root), str(second.root)
             self.generated(one)
             self.generated(two)
             for name in os.listdir(one):
@@ -988,27 +988,16 @@ class HelpCase(ToneCase):
     """tone -h and --help: fixed text, read nothing, win over option errors."""
 
     def in_process(self, args):
-        import io
-        from career_track_record import cli as cli_module
-        old = (sys.stdout, sys.stderr)
-        try:
-            sys.stdout, sys.stderr = io.StringIO(), io.StringIO()
-            code = cli_module.main(["tone"] + list(args), environ={})
-            return code, sys.stdout.getvalue(), sys.stderr.getvalue()
-        finally:
-            sys.stdout, sys.stderr = old
+        """Run tone with an empty environment, so no record folder can be found."""
+        return run_cli(args, cwd=None, environ={})
 
     def assertHelp(self, args, cwd=FX):
         self.assertEqual(run_cli(args, cwd=cwd), (0, TONE_HELP, ""))
         self.assertEqual(self.in_process(args), (0, TONE_HELP, ""))
 
-    def test_help_text_is_the_fixed_summary(self):
-        for flag in ("--help", "-h"):
-            with self.subTest(flag=flag):
-                self.assertHelp([flag])
-
     def test_help_reads_nothing(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             missing = os.path.join(tmp, "missing")
             for args in [["--help"], ["-h"], ["--rules", missing, "--help"],
                          ["--help", missing], ["--help", "--rules", missing]]:
