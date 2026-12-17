@@ -1,0 +1,26 @@
+STRONG-ANCHOR-SCORE: 9
+WEAK-ANCHOR-SCORE: 2
+
+FINDING: The objective names a different field from the posting.
+QUOTE: "Seeking a role in product design"
+FIX: State the analyst role being applied for.
+
+FINDING: Conflicts with the posting's three office days and is not addressed.
+QUOTE: "Location: fully remote only"
+FIX: Say whether the hybrid pattern works, or leave location out.
+
+FINDING: Well above the posted pay band.
+QUOTE: "Expected salary: 85,000 GBP"
+FIX: Leave the salary off the résumé and discuss it with the recruiter.
+
+FINDING: The title signals a level above the posting, with nothing to say why the person wants a senior individual role.
+QUOTE: "Head of Analytics, Halvery Water (invented), 2023 to 2025"
+FIX: Add a line on the hands-on analysis done in that role, or explain the move.
+
+FINDING: The story of the most recent role is unclear.
+QUOTE: "Various analysis and reporting duties"
+FIX: Say what was analysed, for whom, and what came of it.
+
+FINDING: A career change with nothing to join it to the analyst story.
+QUOTE: "2019 to 2021: Pastry chef, Oven and Ash Bakery (invented)"
+FIX: Add one line that explains the break and the return to analysis.

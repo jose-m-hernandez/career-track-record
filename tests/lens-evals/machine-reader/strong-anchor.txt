@@ -1,0 +1,14 @@
+Ada Quill
+ada.quill@example.invalid
+
+Experience
+Platform engineer, Corvane Maps (invented), Jan 2021 to Mar 2024
+- Built the tile cache.
+Engineer, Fennick Tools (invented), Mar 2019 to Dec 2020
+- Ran the build servers.
+
+Skills
+Python, Kubernetes
+
+Education
+BSc Computing, Halvery College (invented), Sep 2014 to Jun 2017

@@ -1,0 +1,26 @@
+STRONG-ANCHOR-SCORE: 9
+WEAK-ANCHOR-SCORE: 2
+
+FINDING: A stack of technology names with no work attached.
+QUOTE: "Leveraged cutting-edge AI, blockchain and cloud-native synergies"
+FIX: Replace it with one piece of work actually built, naming the tools used.
+
+FINDING: Implausible scale with no mechanism.
+QUOTE: "Scaled the API to billions of requests per second on a single server"
+FIX: State the real load and how it was handled.
+
+FINDING: The timeline does not fit the claimed work.
+QUOTE: "Rewrote the entire billing system in a weekend"
+FIX: Say which part was rewritten and over what period.
+
+FINDING: Zero latency is not possible; the claim falls apart on the first question.
+QUOTE: "Designed a zero-latency distributed database"
+FIX: Describe the latency actually reached and the design behind it.
+
+FINDING: A result with no hint of how or by how much.
+QUOTE: "Improved performance dramatically"
+FIX: Say what was slow, what changed and what the measured effect was.
+
+FINDING: Not credible, and nothing in the described work uses them.
+QUOTE: "Skills: Expert in 40+ programming languages"
+FIX: List the languages used in the work above.

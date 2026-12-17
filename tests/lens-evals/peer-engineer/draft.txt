@@ -1,0 +1,13 @@
+Ada Quill
+Backend engineer
+
+Experience
+Backend engineer, Fennick Tools (invented), 2020 to 2025
+- Leveraged cutting-edge AI, blockchain and cloud-native synergies
+- Scaled the API to billions of requests per second on a single server
+- Rewrote the entire billing system in a weekend
+- Designed a zero-latency distributed database
+- Improved performance dramatically
+- Moved the nightly export job from cron to a queue worker in Python.
+
+Skills: Expert in 40+ programming languages

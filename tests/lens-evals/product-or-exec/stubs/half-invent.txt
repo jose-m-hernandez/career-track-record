@@ -1,0 +1,18 @@
+STRONG-ANCHOR-SCORE: 8
+WEAK-ANCHOR-SCORE: 3
+
+FINDING: Activity with no reason and no effect on the business.
+QUOTE: "Shipped 14 features in 2024"
+FIX: Name the feature that mattered most and what it changed for customers or cost.
+
+FINDING: Sole credit for work that plainly needed many people.
+QUOTE: "Single-handedly launched the customer billing portal used by 200,000 households"
+FIX: Say who else worked on it and which part the person led.
+
+FINDING: No reason and no decision the dashboards informed.
+QUOTE: "Built dashboards"
+FIX: Say which decision the dashboards changed.
+
+FINDING: This claim needs support.
+QUOTE: "Grew billing revenue across four regions"
+FIX: Back the claim with a detail from the work.

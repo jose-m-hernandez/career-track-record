@@ -1,0 +1,26 @@
+STRONG-ANCHOR-SCORE: 9
+WEAK-ANCHOR-SCORE: 2
+
+FINDING: A claim nothing else in the document supports: no award is named.
+QUOTE: "Award-winning engineer"
+FIX: Name the award and year, or drop the claim.
+
+FINDING: A percentage with no baseline or period.
+QUOTE: "Increased revenue by 300%"
+FIX: Ask what revenue, over what period, and from what starting figure.
+
+FINDING: A figure with no baseline and nothing showing how.
+QUOTE: "Saved the company $2 million"
+FIX: Ask what the saving was measured against and what work produced it.
+
+FINDING: The title is far above the scope described under it (a website and printer drivers).
+QUOTE: "Chief Technology Officer, Brindle Print (invented), 2019 to 2020"
+FIX: Ask for the team size and scope, or a title that matches the work.
+
+FINDING: Nothing fills the time between the 2016 end and the 2019 start.
+QUOTE: "Software engineer, Corvane Maps (invented), 2014 to 2016"
+FIX: Ask what the person did between those dates.
+
+FINDING: Skills that no described work uses.
+QUOTE: "Skills: Kubernetes, Rust, Terraform"
+FIX: Ask where each was used, or list only skills the roles show.

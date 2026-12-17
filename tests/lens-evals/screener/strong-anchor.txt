@@ -1,0 +1,11 @@
+Ada Quill
+Warehouse systems analyst: six years supporting warehouse management systems, SQL, handheld and fixed barcode scanners
+
+Experience
+Corvane Logistics (invented), 2019 to 2025, Warehouse systems specialist
+- Supported the warehouse management system for three sites and wrote the SQL behind the daily stock reports.
+- Set up and repaired the handheld and fixed barcode scanners on every dock.
+Marrowfield Parcel (invented), 2017 to 2019, Shift coordinator
+- Coordinated the night shift of twelve pickers.
+
+Skills: SQL, warehouse management systems, barcode scanners

@@ -1,0 +1,8 @@
+Ada Quill
+Product manager, billing and payments
+
+Experience
+Product manager, Brackwater Survey (invented), 2019 to 2025
+- Chose to delay the billing portal by a quarter to fix failed direct debits first; late payments fell and support calls about billing dropped by a third.
+- Led the portal launch with finance, operations and support; agreed the cut-over plan with all three.
+- Dropped two requested features after testing showed customers did not use them, and spent the time on payment reminders.

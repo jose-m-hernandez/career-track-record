@@ -1,0 +1,13 @@
+Ada Quill
+Platform engineer
+
+Experience
+Platform engineer, Corvane Maps (invented), 2021 to 2025
+- Responsible for the deployment pipeline
+- Worked on reliability initiatives across the org
+- Was part of the team that rebuilt the release process
+- Attended weekly incident reviews
+- Helped with various on-call tasks
+- Duties included monitoring, alerting and documentation
+
+Skills: Python, Linux, CI pipelines

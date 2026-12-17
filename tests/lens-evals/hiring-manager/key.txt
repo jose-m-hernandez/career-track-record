@@ -1,0 +1,8 @@
+# Answer key for the hiring-manager lens case. Invented: every person, employer and figure is made up.
+# One planted flaw per line: id | "quoted line from draft.txt" | what is wrong.
+F1 | "Responsible for the deployment pipeline" | a duty with no outcome: nothing says what changed
+F2 | "Worked on reliability initiatives across the org" | no scope and no outcome, and the person's own part is not stated
+F3 | "Was part of the team that rebuilt the release process" | ownership unclear: the team did it, the person's part is not stated
+F4 | "Attended weekly incident reviews" | attendance, not ownership
+F5 | "Helped with various on-call tasks" | a vague duty with no outcome
+F6 | "Duties included monitoring, alerting and documentation" | a list of duties with no outcome tied to the team's problem

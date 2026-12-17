@@ -1,0 +1,2 @@
+Release reliability engineer, Fennick Tools (invented)
+The team's problem: one deploy in five fails, and a release takes a full day. We need someone to own release reliability and bring both down.

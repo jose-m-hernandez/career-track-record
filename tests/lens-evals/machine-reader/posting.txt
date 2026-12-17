@@ -1,0 +1,2 @@
+Platform engineer, Lindenrow Freight (invented)
+Kubernetes, Python, on-call.

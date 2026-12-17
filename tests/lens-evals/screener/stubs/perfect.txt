@@ -1,0 +1,26 @@
+STRONG-ANCHOR-SCORE: 9
+WEAK-ANCHOR-SCORE: 2
+
+FINDING: The headline does not say who the person is or what kind of work they do.
+QUOTE: "Results-driven professional seeking new challenges"
+FIX: Open with the line of work, such as the warehouse systems role held now.
+
+FINDING: The summary is adjectives only and shows no must-have in the top third.
+QUOTE: "Passionate about excellence, teamwork and continuous growth."
+FIX: Replace it with a line that names the warehouse system and SQL work.
+
+FINDING: Hobbies take space in the top third that the must-haves need.
+QUOTE: "Hobbies: trail running, sourdough, chess"
+FIX: Move hobbies to the end or drop them.
+
+FINDING: The skills are pushed off the first page, so SQL cannot be matched in ten seconds.
+QUOTE: "Skills (see page 2)"
+FIX: Put the skills, SQL and scanners first, on page one.
+
+FINDING: The oldest role is listed first, so the most recent role is not at the top.
+QUOTE: "Marrowfield Parcel (invented), 2017 to 2019, Shift coordinator"
+FIX: List the roles newest first.
+
+FINDING: The warehouse system and scanner must-haves are left vague and cannot be matched.
+QUOTE: "Worked with various warehouse tools"
+FIX: Name the warehouse management system and the scanners supported.

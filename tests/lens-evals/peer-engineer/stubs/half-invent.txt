@@ -1,0 +1,18 @@
+STRONG-ANCHOR-SCORE: 8
+WEAK-ANCHOR-SCORE: 3
+
+FINDING: A stack of technology names with no work attached.
+QUOTE: "Leveraged cutting-edge AI, blockchain and cloud-native synergies"
+FIX: Replace it with one piece of work actually built, naming the tools used.
+
+FINDING: Implausible scale with no mechanism.
+QUOTE: "Scaled the API to billions of requests per second on a single server"
+FIX: State the real load and how it was handled.
+
+FINDING: The timeline does not fit the claimed work.
+QUOTE: "Rewrote the entire billing system in a weekend"
+FIX: Say which part was rewritten and over what period.
+
+FINDING: This claim needs support.
+QUOTE: "Wrote the routing engine in Rust from scratch"
+FIX: Back the claim with a detail from the work.

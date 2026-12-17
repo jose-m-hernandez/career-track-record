@@ -1,0 +1,18 @@
+STRONG-ANCHOR-SCORE: 8
+WEAK-ANCHOR-SCORE: 3
+
+FINDING: A nonstandard section heading that a parser will not map to Experience.
+QUOTE: "My Journey So Far"
+FIX: Use the heading Experience.
+
+FINDING: Title, employer, dates and a bullet run together on one line, as from a two-column layout.
+QUOTE: "Platform engineer Corvane Maps (invented) Jan 2021 Mar 2024 Built the tile cache"
+FIX: Put title, employer and dates on their own line and the bullet below it, in one column.
+
+FINDING: Decoration characters merged into the title and employer, so neither survives as plain words.
+QUOTE: "Senior●Engineer●Fennick Tools (invented)"
+FIX: Replace the symbols with plain spaces and commas.
+
+FINDING: This claim needs support.
+QUOTE: "Curriculum Vitae of a Platform Engineer"
+FIX: Back the claim with a detail from the work.

@@ -1,0 +1,26 @@
+STRONG-ANCHOR-SCORE: 9
+WEAK-ANCHOR-SCORE: 2
+
+FINDING: A duty with no outcome: nothing says what changed.
+QUOTE: "Responsible for the deployment pipeline"
+FIX: Say what changed in the pipeline and what happened to failed deploys.
+
+FINDING: No scope and no outcome, and the person's own part is not stated.
+QUOTE: "Worked on reliability initiatives across the org"
+FIX: Name one initiative the person owned and its result.
+
+FINDING: Ownership unclear: the team did it, the person's part is not stated.
+QUOTE: "Was part of the team that rebuilt the release process"
+FIX: Say which part of the rebuild the person owned.
+
+FINDING: Attendance, not ownership.
+QUOTE: "Attended weekly incident reviews"
+FIX: Say what changed as a result of the reviews, or drop the line.
+
+FINDING: A vague duty with no outcome.
+QUOTE: "Helped with various on-call tasks"
+FIX: Say what was handled on call and what got better.
+
+FINDING: A list of duties with no outcome tied to the team's problem.
+QUOTE: "Duties included monitoring, alerting and documentation"
+FIX: Turn one duty into an outcome tied to release failures or release time.

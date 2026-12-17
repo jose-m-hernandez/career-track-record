@@ -24,6 +24,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | ci/barred_strings.py | not recorded | not recorded | not recorded |
 | ci/forced_failures.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-11-23 |
 | ci/hygiene.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-16 |
+| ci/lens_eval.py | not recorded | not recorded | not recorded |
 | ci/requirements-build.txt | claude-code | claude-sonnet-5-5 | 2026-11-16 |
 | ci/run_shards.py | claude-code | claude-haiku-5-5, claude-sonnet-5-5 | 2026-12-16 |
 | docs/decisions/2026-10-19-claude-md-is-a-one-line-bridge-to-agents-md.md | not recorded | not recorded | not recorded |
@@ -391,6 +392,72 @@ This ledger lists every file in the repository once, with the harness and model 
 | tests/fixtures/tone/make_fixtures.py | claude-code | claude-sonnet-5-5 | 2026-10-20 |
 | tests/fixtures/tone/rules-r1.json | not recorded | not recorded | not recorded |
 | tests/fixtures/tone/rules-r2.json | not recorded | not recorded | not recorded |
+| tests/lens-evals/README.md | not recorded | not recorded | not recorded |
+| tests/lens-evals/coach/draft.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/coach/key.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/coach/posting.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/coach/strong-anchor.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/coach/stubs/half-invent.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/coach/stubs/invent-quote-nofix.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/coach/stubs/perfect.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/coach/weak-anchor.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/hiring-manager/draft.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/hiring-manager/key.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/hiring-manager/posting.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/hiring-manager/strong-anchor.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/hiring-manager/stubs/half-invent.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/hiring-manager/stubs/invent-quote-nofix.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/hiring-manager/stubs/perfect.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/hiring-manager/weak-anchor.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/machine-reader/draft.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/machine-reader/key.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/machine-reader/posting.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/machine-reader/strong-anchor.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/machine-reader/stubs/half-invent.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/machine-reader/stubs/invent-quote-nofix.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/machine-reader/stubs/perfect.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/machine-reader/weak-anchor.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/peer-engineer/draft.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/peer-engineer/key.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/peer-engineer/posting.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/peer-engineer/strong-anchor.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/peer-engineer/stubs/half-invent.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/peer-engineer/stubs/invent-quote-nofix.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/peer-engineer/stubs/perfect.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/peer-engineer/weak-anchor.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/product-or-exec/draft.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/product-or-exec/key.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/product-or-exec/posting.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/product-or-exec/strong-anchor.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/product-or-exec/stubs/half-invent.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/product-or-exec/stubs/invent-quote-nofix.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/product-or-exec/stubs/perfect.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/product-or-exec/weak-anchor.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/recruiter/draft.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/recruiter/key.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/recruiter/posting.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/recruiter/strong-anchor.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/recruiter/stubs/half-invent.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/recruiter/stubs/invent-quote-nofix.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/recruiter/stubs/perfect.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/recruiter/weak-anchor.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/scores.tsv | not recorded | not recorded | not recorded |
+| tests/lens-evals/screener/draft.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/screener/key.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/screener/posting.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/screener/strong-anchor.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/screener/stubs/half-invent.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/screener/stubs/invent-quote-nofix.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/screener/stubs/perfect.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/screener/weak-anchor.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/skeptic/draft.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/skeptic/key.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/skeptic/posting.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/skeptic/strong-anchor.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/skeptic/stubs/half-invent.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/skeptic/stubs/invent-quote-nofix.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/skeptic/stubs/perfect.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/skeptic/weak-anchor.txt | not recorded | not recorded | not recorded |
 | tests/live_profile_check.py | claude-code | claude-sonnet-5-5 | 2026-11-19 |
 | tests/pipelines.json | claude-code, codex | claude-opus-5-5, gpt-6 | 2026-12-16 |
 | tests/support/__init__.py | codex | gpt-6 | 2026-12-16 |
@@ -449,6 +516,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | tests/test_gather_mine.py | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | tests/test_help_lines.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-16 |
 | tests/test_keywords.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-16 |
+| tests/test_lens_eval.py | not recorded | not recorded | not recorded |
 | tests/test_live_profile_check.py | claude-code | claude-sonnet-5-5 | 2026-11-19 |
 | tests/test_name_scan_fold.py | claude-code, codex | claude-opus-5-5, gpt-6 | 2026-12-16 |
 | tests/test_no_network.py | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-16 |

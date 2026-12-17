@@ -1,0 +1,10 @@
+Ada Quill
+Platform engineer who owns release reliability
+
+Experience
+Platform engineer, Corvane Maps (invented), 2021 to 2025
+- Led the rebuild of the release process; failed deploys fell from one in four to one in twenty over a year.
+- Cut a full release from a day to under an hour by splitting the pipeline into parallel stages designed for it.
+- Owned the on-call rota for a team of six and wrote the incident review template the team still uses.
+
+Skills: Python, Linux, CI pipelines

@@ -1,0 +1,18 @@
+STRONG-ANCHOR-SCORE: 8
+WEAK-ANCHOR-SCORE: 3
+
+FINDING: A task, not an outcome.
+QUOTE: "Responsible for the onboarding process."
+FIX: Say what changed for new customers because of the onboarding work.
+
+FINDING: A result with no number and no baseline.
+QUOTE: "Improved customer satisfaction a lot."
+FIX: Ask: what was the number, and against what baseline?
+
+FINDING: A result with no number and no baseline.
+QUOTE: "Reduced support tickets significantly."
+FIX: Ask: what was the number, and against what baseline?
+
+FINDING: The newsletter line has no reach.
+QUOTE: "- Wrote the weekly team newsletter."
+FIX: Say it reached 120 readers each week.
