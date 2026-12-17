@@ -11,6 +11,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The test suite now maps modules to pipelines in `tests/pipelines.json`. Two modules use the shared helpers in `tests/support/`.
 - `ci/run_shards.py` takes `--pipeline NAME`, `--changed` and `--quick` to run only the test modules a pipeline holds or a change against `origin/main` reaches. A quick run is not the gate; the full run is.
 - Five more test modules use the shared helpers in `tests/support/` and run the command line in the test process, so they finish in a fraction of the time.
+- Six more test modules use the shared helpers in `tests/support/` and run the command line in the test process, so they finish in a fraction of the time.
 - Seven PDF and parse test modules (batch 5) use the shared helpers in `tests/support/`, and the ones that ran the command line in a new process now run it in the test process. `tests/test_build.py` now runs on its own with `python3 -m unittest`.
 
 ## [0.33.0] - 2026-12-16

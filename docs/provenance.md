@@ -404,7 +404,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | tests/test_ab_run_failures.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | tests/test_ab_vr1.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-11-17 |
 | tests/test_ab_vr2.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
-| tests/test_absence.py | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-04 |
+| tests/test_absence.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-16 |
 | tests/test_absence_pdf.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-12-16 |
 | tests/test_approve.py | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | tests/test_approve_acceptance.py | claude-code, codex | claude-haiku-5-5, gpt-6 | 2026-12-12 |
@@ -418,10 +418,10 @@ This ledger lists every file in the repository once, with the harness and model 
 | tests/test_claims.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-12-16 |
 | tests/test_claims_approval_record.py | claude-code | claude-sonnet-5-5 | 2026-12-12 |
 | tests/test_claims_lines.py | claude-code | claude-sonnet-5-5 | 2026-12-11 |
-| tests/test_claims_require_sources.py | claude-code | claude-sonnet-5-5 | 2026-12-11 |
+| tests/test_claims_require_sources.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-12-16 |
 | tests/test_claims_runs.py | claude-code | claude-sonnet-5-5 | 2026-12-11 |
-| tests/test_claims_sources.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-12-11 |
-| tests/test_cli.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-13 |
+| tests/test_claims_sources.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-12-16 |
+| tests/test_cli.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-16 |
 | tests/test_config.py | claude-code | claude-sonnet-5-5 | 2026-11-18 |
 | tests/test_doc_cites.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-11-23 |
 | tests/test_docs_0_14_2.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-12-15 |
@@ -444,7 +444,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | tests/test_live_profile_check.py | claude-code | claude-sonnet-5-5 | 2026-11-19 |
 | tests/test_name_scan_fold.py | codex | gpt-6 | 2026-12-15 |
 | tests/test_no_network.py | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-16 |
-| tests/test_output_failures.py | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-15 |
+| tests/test_output_failures.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-16 |
 | tests/test_packaging.py | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-13 |
 | tests/test_packet.py | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-13 |
 | tests/test_page_budget.py | claude-code | claude-haiku-5-5, claude-sonnet-5-5 | 2026-12-15 |
@@ -485,7 +485,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | tests/test_stats.py | claude-code | claude-sonnet-5-5 | 2026-11-10 |
 | tests/test_storage.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | tests/test_test_hygiene.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-11-23 |
-| tests/test_tone.py | claude-code | claude-sonnet-5-5 | 2026-11-18 |
+| tests/test_tone.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-12-16 |
 | tests/test_tone_pdf.py | claude-code | claude-opus-5-5 | 2026-12-16 |
 | tests/test_try.py | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | tests/test_walk_skill.py | codex | gpt-6 | 2026-12-14 |

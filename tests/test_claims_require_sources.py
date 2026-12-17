@@ -7,9 +7,9 @@ proposed entry with no source gets a line naming its number and its line in the 
 run ends with two `sources` count lines. A proposed entry never changes the exit status, and a
 refused entry is never reported. Every list, quote, source and sentence below is made up
 (Example Corp., Dana Example, example.com). Lists, inputs and sources are written into a
-temporary folder at run time; no fixture file is used. Every run goes through the real command
-line in a subprocess, and every assertion checks the exit code, standard output and standard
-error whole. Known answers 9.20 to 9.31 are reused from tests.test_claims_sources, where they
+temporary folder at run time; no fixture file is used. Every run calls the command line in this
+process (through SourcesCase.claims), and every assertion checks the exit code, standard output
+and standard error whole. Known answers 9.20 to 9.31 are reused from tests.test_claims_sources, where they
 already hold the revision 3 output.
 """
 
