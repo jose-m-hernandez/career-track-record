@@ -13,15 +13,18 @@ import importlib.util
 import os
 import shutil
 import stat
-import subprocess
 import sys
-import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src")
 FX = os.path.join(ROOT, "tests", "fixtures", "barred")
-CMD = [sys.executable, "-m", "career_track_record"]
+sys.path.insert(0, SRC)
+
+from tests.support.cli import run_cli  # noqa: E402
+from tests.support.workspace import Workspace  # noqa: E402
+
 TERMS = "# an invented list\norbit-lantern\nvelvet compass\nquill\tword\nlanternfish\n"
 FILES = "files: found %d, read %d, excluded %d, unreadable %d, links not followed %d\n"
 STAND_IN = """#!/bin/sh
@@ -71,9 +74,9 @@ class GateCase(unittest.TestCase):
 
 class AbsencePdfCase(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.root = os.path.realpath(self._tmp.name)
+        self._tmp = Workspace().__enter__()
+        self.addCleanup(self._tmp.__exit__, None, None, None)
+        self.root = os.path.realpath(str(self._tmp.root))
         self.write("terms.txt", TERMS.encode("utf-8"))
         self.write("notes/vendors.txt", b"Approved vendors: Example Corp and Sample Ltd.\n")
         self.write("notes/plan.txt", b"The team sharpened its quills before the review.\n")
@@ -96,10 +99,10 @@ class AbsencePdfCase(unittest.TestCase):
         return "declaration sha256 %s\n" % hashlib.sha256(data).hexdigest()
 
     def run_cli(self, path=None):
-        proc = subprocess.run(CMD + ["absence", "absence.txt"], cwd=self.root,
-                              env=env(path), stdin=subprocess.DEVNULL,
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        got = (proc.returncode, proc.stdout.decode("utf-8"), proc.stderr.decode("utf-8"))
+        """Run absence in this process, in the scratch root, with the environment env() builds
+        and nothing else."""
+        with mock.patch.dict(os.environ, env(path), clear=True):
+            got = run_cli(["absence", "absence.txt"], cwd=self.root)
         self.assertNotIn("Traceback", got[2])
         return got
 
