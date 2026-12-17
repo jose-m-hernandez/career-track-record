@@ -6,6 +6,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- README § "Six stages" now says only what is built: stage 1 names what is planned and no longer says `approve` reads PDFs, stage 6 says only `panel` and `packet` use lenses, and stage 5 is shorter. `docs/review-readme-built-stages.md` holds the audit behind it.
+
 ## [0.33.1] - 2026-12-16
 
 ### Changed
