@@ -109,8 +109,9 @@ This ledger lists every file in the repository once, with the harness and model 
 | docs/specs/ready.md | claude-code | claude-haiku-5-5, claude-sonnet-5-5 | 2026-12-15 |
 | docs/specs/record-check.md | claude-code | claude-sonnet-5-5 | 2026-11-14 |
 | docs/specs/series.md | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-13 |
-| docs/specs/storage.md | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
+| docs/specs/storage.md | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-17 |
 | docs/specs/tone-and-tells.md | claude-code | claude-opus-5-5 | 2026-11-05 |
+| docs/specs/version-metadata-gap-report.md | not recorded | not recorded | not recorded |
 | docs/specs/wrapped-compounds.md | claude-code | claude-sonnet-5-5 | 2026-11-19 |
 | docs/you-decide-visual.svg | not recorded | not recorded | not recorded |
 | examples/ab-fake-plan.txt | claude-code | claude-sonnet-5-5 | 2026-11-20 |
@@ -482,7 +483,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | tests/test_setup.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-16 |
 | tests/test_source_hygiene.py | not recorded | not recorded | not recorded |
 | tests/test_spec_readings.py | claude-code | claude-haiku-5-5, claude-sonnet-5-5 | 2026-12-11 |
-| tests/test_spec_revisions.py | claude-code, codex | claude-fable-5-1, claude-fable-5-2, claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-16 |
+| tests/test_spec_revisions.py | claude-code, codex | claude-fable-5-1, claude-fable-5-2, claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-17 |
 | tests/test_stats.py | claude-code | claude-sonnet-5-5 | 2026-11-10 |
 | tests/test_storage.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | tests/test_support.py | claude-code | claude-opus-5-5 | 2026-12-16 |
