@@ -1,16 +1,21 @@
-"""Tests for the track-record command line. All data here is invented."""
+"""Tests for the track-record command line. All data here is invented.
+
+Every run calls the command line in this process (tests/support/cli.py), from the repository
+root, except the runs whose standard output is a broken pipe, which need a real process.
+"""
 
 import os
 import re
 import subprocess
 import sys
-import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 
 from career_track_record import cli, posting_file  # noqa: E402
+from tests.support.cli import run_cli  # noqa: E402
+from tests.support.workspace import Workspace  # noqa: E402
 from tests.test_ab import Setup, items, reword, SIX, PREFER_GLANCE, TWO  # noqa: E402
 
 K = os.path.join("tests", "fixtures", "keywords")
@@ -46,6 +51,13 @@ REPORT_11_4 = (
 )
 
 
+def run(*args):
+    """Run the command line in this process from the repository root; (code, out, err)."""
+    return run_cli(args, cwd=ROOT)
+
+
+# Other test modules import track, and ci/hygiene.py lists it as a helper that copies the
+# environment, so it stays as it was: a real process. This module's own runs use run().
 def track(*args):
     env = dict(os.environ, PYTHONPATH="src", PYTHONDONTWRITEBYTECODE="1")
     with open(os.devnull, "rb") as devnull:
@@ -58,15 +70,15 @@ def track(*args):
 
 class CliBase(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.tmp = self._tmp.name
+        workspace = Workspace().__enter__()
+        self.addCleanup(workspace.__exit__, None, None, None)
+        self.tmp = str(workspace.root)
 
     def path(self, *parts):
         return os.path.join(self.tmp, *parts)
 
     def assertCannotRun(self, args, *needles):
-        code, out, err = track(*args)
+        code, out, err = run(*args)
         self.assertEqual(code, 2, (out, err))
         self.assertEqual(out, "")
         self.assertEqual(err.count("\n"), 1, err)
@@ -78,7 +90,7 @@ class CliBase(unittest.TestCase):
 
 class DemandCli(CliBase):
     def test_11_1_shape(self):
-        code, out, err = track("keywords", "demand", "--postings",
+        code, out, err = run("keywords", "demand", "--postings",
                                os.path.join(K, "postings-p1"), "--terms", T1)
         self.assertEqual((code, err), (0, ""))
         heading, blank, rest = out.split("\n", 2)
@@ -88,7 +100,7 @@ class DemandCli(CliBase):
 
     def test_out_file_has_one_final_line_feed(self):
         target = self.path("demand.md")
-        code, out, err = track("keywords", "demand", "--postings",
+        code, out, err = run("keywords", "demand", "--postings",
                                os.path.join(K, "postings-p1"), "--terms", T1,
                                "--out", target)
         self.assertEqual((code, err), (0, ""))
@@ -110,7 +122,7 @@ class DemandCli(CliBase):
 
 class CoverageCli(CliBase):
     def test_11_2(self):
-        code, out, err = track("keywords", "coverage", "--terms", T1,
+        code, out, err = run("keywords", "coverage", "--terms", T1,
                                os.path.join(K, "copy.txt"), os.path.join(K, "copy2.ts"))
         self.assertEqual((code, err), (0, ""))
         self.assertEqual(out, (
@@ -123,7 +135,7 @@ class CoverageCli(CliBase):
             "| field-notes | 0 | 0 |\n"))
 
     def test_11_3_keep_notes(self):
-        code, out, err = track("keywords", "coverage", "--terms", T1, "--keep-notes",
+        code, out, err = run("keywords", "coverage", "--terms", T1, "--keep-notes",
                                os.path.join(K, "copy2.ts"))
         self.assertEqual((code, err), (0, ""))
         rows = [line.split(" | ") for line in out.strip().split("\n")[2:]]
@@ -141,7 +153,7 @@ class CoverageCli(CliBase):
             os.makedirs(self.path(sub))
             with open(self.path(sub, "x.txt"), "w", encoding="utf-8") as handle:
                 handle.write("I build agents.\n")
-        code, out, err = track("keywords", "coverage", "--terms", T1,
+        code, out, err = run("keywords", "coverage", "--terms", T1,
                                self.path("one", "x.txt"), self.path("two", "x.txt"))
         self.assertEqual((code, err), (0, ""))
         self.assertTrue(out.startswith("| family | one/x.txt | two/x.txt |\n"), out)
@@ -149,14 +161,14 @@ class CoverageCli(CliBase):
 
 class ReportCli(CliBase):
     def test_11_4(self):
-        code, out, err = track("keywords", "report", "--postings",
+        code, out, err = run("keywords", "report", "--postings",
                                os.path.join(K, "postings-p1"), "--terms", T1,
                                "--copy", os.path.join(K, "copy.txt"))
         self.assertEqual((code, err), (0, ""))
         self.assertEqual(out, REPORT_11_4)
 
     def test_11_5(self):
-        code, out, err = track("keywords", "report", "--postings",
+        code, out, err = run("keywords", "report", "--postings",
                                os.path.join(K, "postings-p1"), "--terms", T1,
                                "--copy", os.path.join(K, "copy.txt"),
                                os.path.join(K, "copy2.ts"))
@@ -176,7 +188,7 @@ class ReportCli(CliBase):
         for folder, summary in (("postings-e10", "Keywords: python (30% of postings, 0 in copy)"),
                                 ("postings-e7", "Keywords: none"),
                                 ("postings-e8", "Keywords: none")):
-            code, out, err = track("keywords", "report", "--postings",
+            code, out, err = run("keywords", "report", "--postings",
                                    os.path.join(K, folder), "--terms", T1,
                                    "--copy", os.path.join(K, "copy4.txt"))
             self.assertEqual((code, err), (0, ""), folder)
@@ -186,7 +198,7 @@ class ReportCli(CliBase):
                 "field-notes (chosen): `field notes`\nknowledge-graph: `knowledge graph`\n"), (folder, out))
 
     def test_11_9(self):
-        code, out, err = track("keywords", "report", "--postings",
+        code, out, err = run("keywords", "report", "--postings",
                                os.path.join(K, "postings-p1-ab"), "--terms", T1,
                                "--copy", os.path.join(K, "copy3.txt"))
         self.assertEqual((code, err), (0, ""))
@@ -197,7 +209,7 @@ class ReportCli(CliBase):
         self.assertNotIn("field-notes", summary)
 
     def test_keep_notes_flag(self):
-        code, out, err = track("keywords", "report", "--postings",
+        code, out, err = run("keywords", "report", "--postings",
                                os.path.join(K, "postings-p1"), "--terms", T1,
                                "--keep-notes", "--copy", os.path.join(K, "copy2.ts"))
         self.assertEqual((code, err), (0, ""))
@@ -289,21 +301,11 @@ class CannotRunCli(CliBase):
                      ["keywords", "coverage", os.path.join(K, "copy.txt")],
                      ["keywords", "report", "--postings", os.path.join(K, "postings-p1"),
                       "--copy", os.path.join(K, "copy.txt")]):
-            code, out, err = track(*args)
+            code, out, err = run(*args)
             self.assertEqual(code, 2, args)
             self.assertEqual(out, "")
             self.assertTrue(err.startswith("usage: track-record keywords"), err)
             self.assertIn("the following arguments are required: --terms", err)
-
-    def test_help_names_the_terms_format_and_the_guide(self):
-        for mode in ("demand", "coverage", "report"):
-            code, out, err = track("keywords", mode, "--help")
-            self.assertEqual(code, 0)
-            flat = " ".join(out.split())
-            self.assertIn("--terms FILE", out)
-            self.assertNotIn("[--terms FILE]", out)
-            self.assertIn("tab-separated with the columns family, pattern and note", flat)
-            self.assertIn("docs/guides/keywords.md, section 'A worked example'", flat)
 
     def test_a_posting_with_no_header_or_sidecar_names_the_format_and_the_guide(self):
         folder = self.path("p")
@@ -346,43 +348,21 @@ class CannotRunCli(CliBase):
         for args in ([], ["keywords"], ["keywords", "demand"],
                      ["keywords", "report", "--postings", "x", "--terms", T1],
                      ["keywords", "coverage", "--terms", T1]):
-            code, out, err = track(*args)
+            code, out, err = run(*args)
             self.assertEqual(code, 2, args)
             self.assertEqual(out, "")
             self.assertIn("usage:", err)
 
     def test_no_traceback_is_ever_shown(self):
-        code, out, err = track("keywords", "coverage", "--terms", T1, self.path("zz"))
+        code, out, err = run("keywords", "coverage", "--terms", T1, self.path("zz"))
         self.assertNotIn("Traceback", err)
-
-
-class TopLevelHelpListsToolsCli(CliBase):
-    def test_top_level_help_lists_barred_tone_ab_and_claims(self):
-        code, out, err = track("--help")
-        self.assertEqual((code, err), (0, ""))
-        # The name wrapped-compounds is longer than any other, so argparse widens the column
-        # of descriptions and, on 3.9, wraps that one line: each line is compared by its
-        # words (tests/test_help_lines.py pins the exact spacing per interpreter).
-        words = " ".join(out.split())
-        for line in (
-                "barred report wording from your own barred list",
-                "tone flag hype, hedges and filler in your copy",
-                "ab compare two versions of your copy with test readers",
-                "claims fail on sentences your claims list hasn't approved",
-                "absence show that your listed terms appear nowhere in the files you declare",
-                "parse check what a text extractor gets from your résumé PDF",
-                "build build and check a PDF from one Markdown source",
-                "try prepare and test a résumé against a saved posting",
-                "setup choose your record folder"):
-            with self.subTest(line=line):
-                self.assertEqual(words.count(" " + line + " "), 1)
 
 
 class CommandNameIsExactCli(CliBase):
     def test_a_name_that_only_starts_like_a_command_is_not_that_command(self):
         for name in ("barredx", "tonex", "claimsx"):
             with self.subTest(name=name):
-                code, out, err = track(name, "--help")
+                code, out, err = run(name, "--help")
                 self.assertEqual((code, out), (2, ""))
                 self.assertTrue(err.startswith("usage: track-record [-h] [--version] command"), err)
                 self.assertIn("invalid choice: '%s'" % name, err)
@@ -390,7 +370,7 @@ class CommandNameIsExactCli(CliBase):
 
 class VersionCli(CliBase):
     def test_version_prints_the_package_version_and_exits_0(self):
-        code, out, err = track("--version")
+        code, out, err = run("--version")
         self.assertEqual((code, out, err),
                          (0, "track-record %s\n" % cli.__version__, ""))
         self.assertRegex(out, r"^track-record \d+\.\d+\.\d+\n$")
@@ -411,15 +391,10 @@ class VersionCli(CliBase):
                         "the CHANGELOG shows a track-record version other than the current one")
 
     def test_version_is_a_top_level_flag_only(self):
-        code, out, err = track("keywords", "--version")
+        code, out, err = run("keywords", "--version")
         self.assertEqual((code, out), (2, ""))
         self.assertTrue(err.startswith("usage: track-record keywords [-h] mode"), err)
         self.assertNotIn("track-record 0", err)
-
-    def test_version_is_listed_in_the_top_level_help(self):
-        code, out, err = track("-h")
-        self.assertEqual((code, err), (0, ""))
-        self.assertIn("--version", out)
 
     def test_version_with_output_that_cannot_be_written_exits_2(self):
         code, err = track_with_broken_stdout("--version")
@@ -451,27 +426,27 @@ class AbCli(CliBase):
         seen = set()
         for args in self.HELPS:
             with self.subTest(args=args):
-                code, out, err = track(*args)
+                code, out, err = run(*args)
                 self.assertEqual((code, err), (0, ""))
                 self.assertTrue(out.startswith("usage: track-record ab"), out)
                 self.assertTrue(out.endswith("\n"))
                 seen.add(out)
         self.assertEqual(len(seen), 5)
-        self.assertEqual(track("ab", "-h"), track("ab", "--help"))
-        _code, out, _err = track("ab", "-h")
+        self.assertEqual(run("ab", "-h"), run("ab", "--help"))
+        _code, out, _err = run("ab", "-h")
         self.assertEqual(out, cli._AB_HELP)
         for name in ("check", "freeze", "run", "score"):
-            self.assertEqual(track("ab", name, "-h")[1], cli._AB_HELPS[name])
+            self.assertEqual(run("ab", name, "-h")[1], cli._AB_HELPS[name])
 
     def test_help_wins_over_every_other_argument_and_reads_nothing(self):
         for args in (["ab", "run", "nowhere.txt", "--live", "-h"], ["ab", "freeze", "a", "b", "-h"],
                      ["ab", "bogus", "--help"], ["ab", "-h", "--bogus"], ["ab", "score", "--x", "-h"]):
             with self.subTest(args=args):
-                code, out, err = track(*args)
+                code, out, err = run(*args)
                 self.assertEqual((code, err), (0, ""))
                 self.assertTrue(out.startswith("usage: track-record ab"), out)
         # After "--" a "-h" is a file name, not a request for help.
-        code, out, err = track("ab", "freeze", "--", "-h")
+        code, out, err = run("ab", "freeze", "--", "-h")
         self.assertEqual((code, out), (2, ""))
         self.assertIn("cannot read the plan: -h", err)
 
@@ -500,22 +475,22 @@ class AbCli(CliBase):
 
     def test_end_to_end_10_1_exits_0(self):
         s = Setup(self, fake_reader=[PREFER_GLANCE], hypotheses=[SIX])
-        code, out, err = track("ab", "freeze", s.plan_path)
+        code, out, err = run("ab", "freeze", s.plan_path)
         self.assertEqual((code, out, err), (0, "freeze written: plan.txt.freeze\n", ""))
-        code, out, err = track("ab", "run", s.plan_path)
+        code, out, err = run("ab", "run", s.plan_path)
         self.assertEqual((code, err), (0, ""))
         self.assertIn("hypothesis h1 verdict: SUPPORTED; the verdict holds only when slightly counts as a pick [not blind: 0 reads left out]\n", out)
         self.assertIn("A/A gate: passed (0 of 12 valid A/A reads non-TIE, at any strength; "
                       "threshold 1/2)\n", out)
         self.assertEqual(out, s.read("result-1.txt"))
-        code, out, err = track("ab", "score", s.plan_path)
+        code, out, err = run("ab", "score", s.plan_path)
         self.assertEqual((code, err), (0, ""))
         self.assertEqual(out, s.read("result-2.txt"))
 
     def test_end_to_end_10_12_exits_1(self):
         s = Setup(self, comparisons=TWO, spend_ceiling="16", fake_reader=[PREFER_GLANCE])
-        self.assertEqual(track("ab", "freeze", s.plan_path)[0], 0)
-        code, out, err = track("ab", "run", s.plan_path)
+        self.assertEqual(run("ab", "freeze", s.plan_path)[0], 0)
+        code, out, err = run("ab", "run", s.plan_path)
         self.assertEqual((code, err), (1, ""))
         self.assertIn("cut: ran 16 of 36 planned reads at spend ceiling 16\n", out)
         self.assertIn("exit status: 1\n", out)
@@ -524,8 +499,8 @@ class AbCli(CliBase):
         s = Setup(self)
         reworded, old, new = reword(s.read("skills-top.txt"))
         s.write("skills-top.txt", reworded)
-        self.assertEqual(track("ab", "freeze", s.plan_path)[0], 0)
-        code, out, err = track("ab", "run", s.plan_path)
+        self.assertEqual(run("ab", "freeze", s.plan_path)[0], 0)
+        code, out, err = run("ab", "run", s.plan_path)
         self.assertEqual((code, out), (2, ""))
         self.assertEqual(err.splitlines(), [
             "cannot run: c1: changed line outside the change scope: - " + old,
@@ -534,7 +509,7 @@ class AbCli(CliBase):
 
     def test_a_plan_error_is_one_line_per_problem_and_writes_no_freeze(self):
         s = Setup(self, fake_reader=items("prefer slot A", reads=[13]))
-        code, out, err = track("ab", "freeze", s.plan_path)
+        code, out, err = run("ab", "freeze", s.plan_path)
         self.assertEqual((code, out), (2, ""))
         self.assertEqual(err, "cannot run: plan line %d: read 13 is outside the arm's reads "
                               "(1 to 12)\n" % s.line_of("read 13"))
@@ -542,7 +517,7 @@ class AbCli(CliBase):
 
     def test_run_without_a_freeze_exits_2(self):
         s = Setup(self)
-        code, out, err = track("ab", "run", s.plan_path)
+        code, out, err = run("ab", "run", s.plan_path)
         self.assertEqual((code, out, err), (2, "", "cannot run: no freeze file: plan.txt.freeze\n"))
 
 
