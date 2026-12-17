@@ -15,6 +15,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Seven more test modules use the shared helpers in `tests/support/`, among them the barred name scan tests and the tests of the maintainer barred-strings scan, and six of them run the command line in the test process.
 - Eight reader test modules (batch 4) use the shared helpers in `tests/support/`, and the ones that ran the command line in a new process now run it in the test process.
 - Seven PDF and parse test modules (batch 5) use the shared helpers in `tests/support/`, and the ones that ran the command line in a new process now run it in the test process. `tests/test_build.py` now runs on its own with `python3 -m unittest`.
+- Seven record and input test modules (batch 6) use the shared helpers in `tests/support/`, and `test_keywords` now runs the command line in the test process.
 
 ## [0.33.0] - 2026-12-16
 
