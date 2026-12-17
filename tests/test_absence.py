@@ -9,6 +9,10 @@ The one seam is case 9.16: the spec asks for "a test that makes the tool's own c
 disagree", so that test replaces ``absence._buckets``, the function that counts the four
 buckets from the files' statuses, with one that reports a read file too few, and runs the
 command in this process.
+
+Every run calls the command line in this process, with the barred-list and config variables
+removed from the environment, except the runs whose standard output or standard error is closed
+or a broken pipe, which need a real process.
 """
 
 import hashlib
@@ -17,7 +21,6 @@ import os
 import stat
 import subprocess
 import sys
-import tempfile
 import unittest
 from unittest import mock
 
@@ -26,6 +29,8 @@ SRC = os.path.join(ROOT, "src")
 sys.path.insert(0, SRC)
 
 from career_track_record import absence, cli  # noqa: E402
+from tests.support.cli import run_cli  # noqa: E402
+from tests.support.workspace import Workspace  # noqa: E402
 
 CMD = [sys.executable, "-m", "career_track_record"]
 NO_OUTPUT = "cannot run: cannot write output\n"
@@ -81,9 +86,9 @@ def env(extra=None):
 
 class AbsenceCase(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.root = os.path.realpath(self._tmp.name)
+        workspace = Workspace().__enter__()
+        self.addCleanup(workspace.__exit__, None, None, None)
+        self.root = os.path.realpath(str(workspace.root))
         self.outputs = []
         self.write("terms.txt", TERMS)
         self.write("notes/vendors.txt", "Approved vendors: Example Corp and Sample Ltd.\n")
@@ -105,10 +110,9 @@ class AbsenceCase(unittest.TestCase):
             return hashlib.sha256(handle.read()).hexdigest()
 
     def cli(self, *args, env_extra=None):
-        proc = subprocess.run(CMD + ["absence"] + list(args), cwd=self.root,
-                              env=env(env_extra), stdin=subprocess.DEVNULL,
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        got = (proc.returncode, proc.stdout.decode("utf-8"), proc.stderr.decode("utf-8"))
+        """Run absence in this process; (code, stdout, stderr)."""
+        with mock.patch.dict(os.environ, env(env_extra), clear=True):
+            got = run_cli(["absence"] + list(args), cwd=self.root)
         self.outputs.append(got[1] + got[2])
         self.assertNotIn("Traceback", got[2])
         return got
@@ -735,11 +739,9 @@ class AbsenceCase(unittest.TestCase):
         self.write("sub/absence.txt", decl_text(
             search=("../notes", "../summary.txt"), place="../notes/vendors.txt",
             list_line="list: ../terms.txt"))
-        proc = subprocess.run(CMD + ["absence", "sub/absence.txt"], cwd=self.root, env=env(),
-                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                              stderr=subprocess.PIPE)
-        self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertIn(files_line(3, 3, 0, 0, 0), proc.stdout.decode("utf-8"))
+        code, out, err = self.cli("sub/absence.txt")
+        self.assertEqual(code, 0, err)
+        self.assertIn(files_line(3, 3, 0, 0, 0), out)
 
     def test_a_folder_search_item_prints_the_path_as_written_then_a_slash(self):
         """3.1: a file found in a folder is the folder's path, `/`, then its path inside."""

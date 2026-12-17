@@ -4,10 +4,11 @@ The quote check is a port of an evidence-check method in which a quote must appe
 source it cites. Every list, quote, source and sentence below is made up (Example Corp., Dana
 Example, example.com). Lists, inputs and sources are written into a temporary folder at run time;
 no fixture file is used. PDF cases put a small stand-in ``pdftotext`` alone on PATH. Invisible
-characters are written as escapes, never raw. Every run goes through the real command line in a
-subprocess, and every assertion checks the exit code, standard output and standard error whole;
-the one exception calls the source lookup in-process, with ``os.lstat`` mocked, to pin how each
-lookup error is mapped.
+characters are written as escapes, never raw. Every run calls the command line in this process
+(tests/support/cli.py), and every assertion checks the exit code, standard output and standard
+error whole. A FIFO source starts a real process with a timeout, so a run that blocked on it
+fails instead of hanging the suite. One test calls the source lookup itself, with ``os.lstat``
+mocked, to pin how each lookup error is mapped.
 """
 
 import errno
@@ -17,6 +18,7 @@ import sys
 import unittest
 from unittest import mock
 
+from tests.support.cli import run_cli
 from tests.test_claims import (  # noqa: F401
     CASES, HELP, L1, LIST_NAME, METHOD, SRC, SYSTEM_PATH, ClaimsCase, claims, closest, fail,
     finding, ok, stand_in,
@@ -227,6 +229,15 @@ class SourcesCase(ClaimsCase):
         self.put("evidence/bad.txt", b"Dana Example \xff\xfe will lead a group of six engineers\n")
         self.put("evidence/offer.pdf", b"%PDF-1.4 invented\n")
         os.symlink("gone.txt", os.path.join(self.dir, "evidence", "link.txt"))
+
+    def claims(self, args, path=SYSTEM_PATH, stdout=None):
+        """Run the gate in this process, with PATH set to path and no barred list named. Only a
+        run that hands its own stdout starts a real process (ClaimsCase.claims)."""
+        if stdout is not None:
+            return super().claims(args, path=path, stdout=stdout)
+        with mock.patch.dict(os.environ, PATH=path):
+            os.environ.pop("BARRED_STRINGS_PATH", None)
+            return run_cli(["claims"] + list(args), cwd=self.dir)
 
     def put(self, name, data):
         path = os.path.join(self.dir, name)
@@ -461,11 +472,17 @@ NOT_REGULAR = "source unreadable (not a regular file)"
 class NotRegularFiles(SourcesCase):
     """A source that is not a regular file is unreadable, and nothing opens it.
 
-    Runs here carry a timeout, so a source that the engine opened and blocked on (a FIFO with
-    no writer) fails the test instead of hanging the suite."""
+    A FIFO run starts a real process with a timeout, so a source that the engine opened and
+    blocked on (a FIFO with no writer) fails the test instead of hanging the suite. The other
+    runs cannot block and run in this process."""
+
+    def checked(self, list_text):
+        """Write the list and f.txt and run the gate with --check-sources in this process."""
+        return self.sources(list_text)
 
     def timed(self, list_text):
-        """Write the list and f.txt and run the gate with --check-sources, at most 20 s."""
+        """Write the list and f.txt and run the gate with --check-sources in a real process,
+        at most 20 s."""
         self.put(L2_NAME, list_text)
         self.put("f.txt", SIX)
         env = dict(os.environ, PYTHONPATH=SRC, PYTHONDONTWRITEBYTECODE="1", PATH=SYSTEM_PATH)
@@ -493,24 +510,24 @@ class NotRegularFiles(SourcesCase):
                           + counts((0, 0, 1, 0), (0, 1, 0, 0)), ""))
 
     def test_a_device_source_is_not_a_regular_file(self):
-        self.assertEqual(self.timed(first_source("/dev/null")),
+        self.assertEqual(self.checked(first_source("/dev/null")),
                          (2, ok("f.txt", 1) + line("approved", 1, NOT_REGULAR) + ENTRY_3
                           + counts((0, 0, 1, 0), (0, 1, 0, 0)), ""))
 
     def test_a_directory_source_is_not_a_regular_file(self):
-        self.assertEqual(self.timed(first_source("evidence")),
+        self.assertEqual(self.checked(first_source("evidence")),
                          (2, ok("f.txt", 1) + line("approved", 1, NOT_REGULAR) + ENTRY_3
                           + counts((0, 0, 1, 0), (0, 1, 0, 0)), ""))
 
     def test_a_symbolic_link_to_a_regular_file_reads_its_target(self):
         os.symlink("offer.txt", os.path.join(self.dir, "evidence", "offer-link.txt"))
-        self.assertEqual(self.timed(first_source("evidence/offer-link.txt")),
+        self.assertEqual(self.checked(first_source("evidence/offer-link.txt")),
                          (0, KNOWN[20][4], ""))
 
     def test_a_symbolic_link_to_a_directory_is_not_a_regular_file(self):
         os.mkdir(os.path.join(self.dir, "evidence", "folder"))
         os.symlink("folder", os.path.join(self.dir, "evidence", "folder-link"))
-        self.assertEqual(self.timed(first_source("evidence/folder-link")),
+        self.assertEqual(self.checked(first_source("evidence/folder-link")),
                          (2, ok("f.txt", 1) + line("approved", 1, NOT_REGULAR) + ENTRY_3
                           + counts((0, 0, 1, 0), (0, 1, 0, 0)), ""))
 

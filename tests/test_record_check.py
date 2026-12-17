@@ -8,16 +8,13 @@ characters are written with chr(), never raw.
 
 import csv
 import hashlib
-import io
 import os
 import re
 import shutil
 import stat
 import subprocess
 import sys
-import tempfile
 import unittest
-import unittest.mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src")
@@ -28,6 +25,8 @@ CMD = [sys.executable, "-m", "career_track_record"]
 sys.path.insert(0, SRC)
 
 from career_track_record import cli, record_check  # noqa: E402
+from tests.support import cli as support_cli  # noqa: E402
+from tests.support.workspace import Workspace  # noqa: E402
 
 SENTINEL = "zq-sentinel-7"
 FENCE = "`" * 3
@@ -100,18 +99,15 @@ class RecordCase(unittest.TestCase):
                 self.assertNotIn("Traceback", text, "a traceback in %s of %r" % (name, args))
 
     def folder(self):
-        path = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, path, True)
-        return Folder(path)
+        workspace = Workspace().__enter__()
+        self.addCleanup(workspace.__exit__, None, None, None)
+        return Folder(str(workspace.root))
 
     def cli(self, args):
         """Run the command in this process: (exit status, stdout, stderr)."""
-        out, err = io.StringIO(), io.StringIO()
-        with unittest.mock.patch.object(sys, "stdout", out), \
-                unittest.mock.patch.object(sys, "stderr", err):
-            code = cli.main(list(args))
-        self.captured.append((list(args), out.getvalue(), err.getvalue()))
-        return code, out.getvalue(), err.getvalue()
+        code, out, err = support_cli.run_cli(list(args))
+        self.captured.append((list(args), out, err))
+        return code, out, err
 
     def sub(self, args, timeout=30, shell_tail=""):
         """Run the command in its own process, as a user does."""
@@ -221,7 +217,7 @@ class HelpTest(RecordCase):
         self.assertEqual(err, "cannot run: cannot read the declaration: -h\n")
 
     def test_the_top_level_help_lists_record(self):
-        code, out, err = self.sub(["--help"])
+        code, out, err = self.cli(["--help"])
         self.assertEqual((code, err), (0, ""))
         # The name wrapped-compounds widens argparse's description column
         # (tests/test_help_lines.py pins the exact spacing): compare by words.

@@ -6,6 +6,18 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The test suite now maps modules to pipelines in `tests/pipelines.json`. Two modules use the shared helpers in `tests/support/`.
+- `ci/run_shards.py` takes `--pipeline NAME`, `--changed` and `--quick` to run only the test modules a pipeline holds or a change against `origin/main` reaches. A quick run is not the gate; the full run is.
+- Five more test modules use the shared helpers in `tests/support/` and run the command line in the test process, so they finish in a fraction of the time.
+- Six more test modules use the shared helpers in `tests/support/` and run the command line in the test process, so they finish in a fraction of the time.
+- Seven more test modules use the shared helpers in `tests/support/`, among them the barred name scan tests and the tests of the maintainer barred-strings scan, and six of them run the command line in the test process.
+- Eight reader test modules (batch 4) use the shared helpers in `tests/support/`, and the ones that ran the command line in a new process now run it in the test process.
+- Seven PDF and parse test modules (batch 5) use the shared helpers in `tests/support/`, and the ones that ran the command line in a new process now run it in the test process. `tests/test_build.py` now runs on its own with `python3 -m unittest`.
+- Seven record and input test modules (batch 6) use the shared helpers in `tests/support/`, and `test_keywords` now runs the command line in the test process.
+- `run_cli_subprocess` in `tests/support/` starts its child with an environment built from nothing: the search path, a temporary home folder, `PYTHONPATH` at `src`, and one fixed UTF-8 locale. `tests/test_support.py` checks it.
+
 ### Fixed
 
 - The preflight name scan in `panel run`, `ab run` and `packet run` now refuses a name wrapped at a soft hyphen or hyphen at the end of a line, or split by a control character such as NUL, and counts line numbers as Python's `str.splitlines` does (DEV-20261216-01, DEV-20261216-02). The reader preflight spec is now an unsigned draft of revision 3.

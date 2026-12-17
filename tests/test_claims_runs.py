@@ -10,7 +10,6 @@ import os
 import random
 import subprocess
 import sys
-import tempfile
 import unicodedata
 import unittest
 from unittest import mock
@@ -24,6 +23,7 @@ from career_track_record import tone  # noqa: E402
 from career_track_record.claims import (  # noqa: E402
     _Used, _blocks, _keep_hyphen, _line_starts, _sentences, _shown, _working, prepare,
 )
+from tests.support.workspace import Workspace  # noqa: E402
 
 
 def reference_check_text(text, by_sentence, longest):
@@ -185,7 +185,8 @@ class ParityTests(unittest.TestCase):
 
 class BoundTests(unittest.TestCase):
     def check(self, entry, sentences):
-        with tempfile.TemporaryDirectory() as folder:
+        with Workspace() as workspace:
+            folder = str(workspace.root)
             lst = os.path.join(folder, "list.tsv")
             copy = os.path.join(folder, "copy.txt")
             with open(lst, "w", encoding="utf-8") as handle:
@@ -208,7 +209,8 @@ class BoundTests(unittest.TestCase):
         self.assertEqual(result.exit_code, 0)
 
     def test_bound_counts_stops_in_every_status(self):
-        with tempfile.TemporaryDirectory() as folder:
+        with Workspace() as workspace:
+            folder = str(workspace.root)
             lst = os.path.join(folder, "list.tsv")
             copy = os.path.join(folder, "copy.txt")
             with open(lst, "w", encoding="utf-8") as handle:
@@ -226,7 +228,8 @@ class BoundTests(unittest.TestCase):
         ])
 
     def test_bound_counts_stops_when_a_proposed_entry_holds_the_most(self):
-        with tempfile.TemporaryDirectory() as folder:
+        with Workspace() as workspace:
+            folder = str(workspace.root)
             lst = os.path.join(folder, "list.tsv")
             copy = os.path.join(folder, "copy.txt")
             with open(lst, "w", encoding="utf-8") as handle:
@@ -259,7 +262,8 @@ print(r.exit_code)
 class TimingTests(unittest.TestCase):
     def test_long_file_with_one_long_entry_finishes(self):
         env = dict(os.environ, PYTHONPATH=SRC)
-        with tempfile.TemporaryDirectory() as folder:
+        with Workspace() as workspace:
+            folder = str(workspace.root)
             try:
                 done = subprocess.run([sys.executable, "-c", CODE, folder], timeout=10,
                                       env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -274,7 +278,8 @@ class KnownLimitTests(unittest.TestCase):
     # sentences, ("b. " * 800).strip(), against "Example. " + "a. " * n: 1.01 s at n=200 here;
     # measured 1.04 s at n=200 and 116 s at n=1000, a file of about 3 KB.
     def test_many_stop_entry_gives_correct_output(self):
-        with tempfile.TemporaryDirectory() as folder:
+        with Workspace() as workspace:
+            folder = str(workspace.root)
             lst = os.path.join(folder, "list.tsv")
             copy = os.path.join(folder, "copy.txt")
             with open(lst, "w", encoding="utf-8") as handle:

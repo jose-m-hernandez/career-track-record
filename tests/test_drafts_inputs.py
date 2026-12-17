@@ -381,7 +381,7 @@ class HelpTest(d.DraftsCase):
         self.assertFalse(cli._DRAFTS_HELP.endswith("\n\n"))
 
     def test_the_top_level_help_lists_the_command(self):
-        code, out, err = self.sub(["--help"])
+        code, out, err = self.cli(["--help"])
         self.assertIn("drafts", out)
         self.assertIn("check a file of a document's versions, or extract one", out)
 

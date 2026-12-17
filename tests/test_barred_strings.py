@@ -7,11 +7,11 @@ import json
 import os
 import shutil
 import subprocess
-import tempfile
 import unittest
 from unittest import mock
 
 from ci import barred_strings
+from tests.support.workspace import Workspace
 from tests.test_record_folder import git_init
 
 CANARY = "barred-strings-canary-ab12cd34ef"
@@ -111,9 +111,9 @@ class Case(unittest.TestCase):
         )
         patcher.start()
         self.addCleanup(patcher.stop)
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.tmp = os.path.realpath(tmp.name)
+        workspace = Workspace().__enter__()
+        self.addCleanup(workspace.__exit__, None, None, None)
+        self.tmp = os.path.realpath(str(workspace.root))
         self.counter = 0
         self.outputs = []
 

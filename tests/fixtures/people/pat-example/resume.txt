@@ -1,0 +1,2 @@
+Pat Example-000
+Indexed sample maps and corrected duplicate labels.

@@ -9,12 +9,17 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 READER = os.path.join(ROOT, "examples", "readers", "model_reader.py")
 EXAMPLES = os.path.join(ROOT, "examples")
+sys.path.insert(0, os.path.join(ROOT, "src"))
+
+from tests.support.cli import run_cli  # noqa: E402
+from tests.support.workspace import Workspace  # noqa: E402
+
 REPLY = ("READ: 1\nPRIOR: nothing\nSCORE-A: 6\nSCORE-B: 7\nPREFER: B, slightly\n"
          "DROVE-IT: none\nDOUBTS: none\nUNDERSOLD: none\nOVEREXPLAINED: none\n"
          "OWNED: none\nFLAG-FIXES: none\n")
@@ -78,10 +83,10 @@ else:
 @unittest.skipIf(os.name == "nt", "the fake CLIs are POSIX scripts")
 class ModelReaderCase(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.fake_dir = os.path.join(self._tmp.name, "bin")
-        self.folder = os.path.join(self._tmp.name, "read")
+        self._tmp = Workspace().__enter__()
+        self.addCleanup(self._tmp.__exit__, None, None, None)
+        self.fake_dir = os.path.join(str(self._tmp.root), "bin")
+        self.folder = os.path.join(str(self._tmp.root), "read")
         os.mkdir(self.fake_dir)
         os.mkdir(self.folder)
         for name, text in FILES.items():
@@ -271,7 +276,7 @@ class ModelReaderCase(unittest.TestCase):
     def test_a_preflight_that_hangs_ends_at_the_deadline_and_leaves_no_descendant(self):
         import time
         self.fake("claude")
-        shim = os.path.join(self._tmp.name, "shim.py")
+        shim = os.path.join(str(self._tmp.root), "shim.py")
         with open(shim, "w") as handle:
             handle.write("import runpy, sys\n"
                          "sys.argv = [sys.argv[1]]\n"
@@ -355,7 +360,8 @@ class ModelReaderCase(unittest.TestCase):
         import time
         from unittest import mock
         module, started = self.stopped_preflight_setup()
-        with tempfile.TemporaryDirectory() as folder:
+        with Workspace() as workspace:
+            folder = str(workspace.root)
             with mock.patch.object(module.threading.Thread, "start",
                                    side_effect=RuntimeError("invented failure")):
                 with self.assertRaises(RuntimeError):
@@ -380,7 +386,8 @@ class ModelReaderCase(unittest.TestCase):
     def test_a_thread_that_cannot_start_raises_its_own_error_and_closes_the_pipe(self):
         from unittest import mock
         module, started = self.stopped_preflight_setup()
-        with tempfile.TemporaryDirectory() as folder:
+        with Workspace() as workspace:
+            folder = str(workspace.root)
             with mock.patch.object(module.threading.Thread, "start",
                                    side_effect=RuntimeError("boom")):
                 with self.assertRaises(RuntimeError) as caught:
@@ -394,7 +401,8 @@ class ModelReaderCase(unittest.TestCase):
         from unittest import mock
         module, started = self.stopped_preflight_setup()
         module.PREFLIGHT_WAIT = 1.0
-        with tempfile.TemporaryDirectory() as folder:
+        with Workspace() as workspace:
+            folder = str(workspace.root)
             with mock.patch.object(module.os, "killpg", side_effect=PermissionError):
                 with self.assertRaises(module.ReaderError) as caught:
                     module.claude_preflight(folder)
@@ -537,23 +545,23 @@ class FirstPlanCase(unittest.TestCase):
     """The plan in examples/ freezes and, without --live, prints its commands."""
 
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.work = os.path.join(self._tmp.name, "work")
-        self.home = os.path.join(self._tmp.name, "home")
-        self.cfg_dir = os.path.join(self._tmp.name, "cfg")
+        self._tmp = Workspace().__enter__()
+        self.addCleanup(self._tmp.__exit__, None, None, None)
+        self.work = os.path.join(str(self._tmp.root), "work")
+        self.home = os.path.join(str(self._tmp.root), "home")
+        self.cfg_dir = os.path.join(str(self._tmp.root), "cfg")
         os.mkdir(self.home)
         os.mkdir(self.cfg_dir)
         shutil.copytree(EXAMPLES, self.work)
 
     def track(self, *args):
+        """Run the command line in this process, in the work folder, with an environment of
+        exactly these five names, built from nothing."""
         env = {"PATH": "/usr/bin:/bin", "HOME": self.home,
                "PYTHONPATH": os.path.join(ROOT, "src"), "PYTHONDONTWRITEBYTECODE": "1",
                "CTR_CONFIG_DIR": self.cfg_dir}
-        proc = subprocess.run([sys.executable, "-m", "career_track_record"] + list(args),
-                              cwd=self.work, env=env, stdin=subprocess.DEVNULL,
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        return proc.returncode, proc.stdout.decode("utf-8"), proc.stderr.decode("utf-8")
+        with mock.patch.dict("os.environ", env, clear=True):
+            return run_cli(args, cwd=self.work)
 
     def test_the_plan_freezes_and_run_prints_the_reader_command(self):
         code, out, err = self.track("ab", "freeze", "ab-first-plan.txt")
@@ -599,24 +607,24 @@ class FakePlanCase(unittest.TestCase):
     """The plan that uses only the fake reader runs and scores with no model."""
 
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.work = os.path.join(self._tmp.name, "work")
-        self.home = os.path.join(self._tmp.name, "home")
-        self.cfg_dir = os.path.join(self._tmp.name, "cfg")
+        self._tmp = Workspace().__enter__()
+        self.addCleanup(self._tmp.__exit__, None, None, None)
+        self.work = os.path.join(str(self._tmp.root), "work")
+        self.home = os.path.join(str(self._tmp.root), "home")
+        self.cfg_dir = os.path.join(str(self._tmp.root), "cfg")
         os.mkdir(self.work)
         os.mkdir(self.home)
         os.mkdir(self.cfg_dir)
         shutil.copytree(os.path.join(EXAMPLES, "ab-first"), os.path.join(self.work, "ab-first"))
 
     def track(self, *args):
+        """Run the command line in this process, in the work folder, with an environment of
+        exactly these five names, built from nothing."""
         env = {"PATH": "/usr/bin:/bin", "HOME": self.home,
                "PYTHONPATH": os.path.join(ROOT, "src"), "PYTHONDONTWRITEBYTECODE": "1",
                "CTR_CONFIG_DIR": self.cfg_dir}
-        proc = subprocess.run([sys.executable, "-m", "career_track_record"] + list(args),
-                              cwd=self.work, env=env, stdin=subprocess.DEVNULL,
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        return proc.returncode, proc.stdout.decode("utf-8"), proc.stderr.decode("utf-8")
+        with mock.patch.dict("os.environ", env, clear=True):
+            return run_cli(args, cwd=self.work)
 
     def put_plan(self, text):
         with open(os.path.join(self.work, "plan.txt"), "w", encoding="utf-8") as handle:

@@ -4,9 +4,7 @@ import datetime
 import json
 import os
 import shutil
-import subprocess
 import sys
-import tempfile
 import unittest
 from unittest import mock
 
@@ -16,6 +14,8 @@ sys.path.insert(0, os.path.join(ROOT, "src"))
 from career_track_record import keywords, pdf_text, posting_file  # noqa: E402
 from tests.test_parse_pdf import load_make_fixtures, pdftotext_gate  # noqa: E402
 from tests.test_pdf_text import stand_in  # noqa: E402
+from tests.support import cli as support_cli  # noqa: E402
+from tests.support.workspace import Workspace  # noqa: E402
 
 FX = os.path.join(ROOT, "tests", "fixtures", "keywords")
 TODAY = datetime.date(2026, 10, 20)
@@ -55,9 +55,9 @@ def put(path, data):
 
 class Base(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.tmp = os.path.realpath(self._tmp.name)
+        self._tmp = Workspace().__enter__()
+        self.addCleanup(self._tmp.__exit__, None, None, None)
+        self.tmp = os.path.realpath(str(self._tmp.root))
 
     def path(self, *parts):
         return os.path.join(self.tmp, *parts)
@@ -862,10 +862,8 @@ class PdfCliCase(Base):
                    PYTHONDONTWRITEBYTECODE="1", CTR_CONFIG_DIR=self.path("cfg"))
         if path is not None:
             env["PATH"] = path
-        run = subprocess.run([sys.executable, "-m", "career_track_record", "keywords", *args],
-                             cwd=self.tmp, env=env, stdin=subprocess.DEVNULL,
-                             capture_output=True, encoding="utf-8", check=False)
-        return run.returncode, run.stdout, run.stderr
+        with mock.patch.dict(os.environ, env, clear=True):
+            return support_cli.run_cli(["keywords", *args], cwd=self.tmp)
 
     def coverage(self, *copies, **kwargs):
         return self.cli("coverage", "--terms", fx("terms-t1.tsv"), *copies, **kwargs)

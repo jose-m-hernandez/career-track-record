@@ -9,11 +9,10 @@ import os
 import inspect
 import shutil
 import stat
-import subprocess
 import sys
-import tempfile
 import time
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src")
@@ -21,6 +20,8 @@ FX = os.path.join(ROOT, "tests", "fixtures", "barred")
 sys.path.insert(0, SRC)
 
 from career_track_record import pdf_text  # noqa: E402
+from tests.support import cli as support_cli  # noqa: E402
+from tests.support.workspace import Workspace  # noqa: E402
 
 PAD = "Example Corp shipped a reporting tool for teams."
 CTRL = ["--control", "Example Corp"]
@@ -32,17 +33,16 @@ def page(block):
 
 
 def run_cli(args, cwd, path):
+    """Run barred in this process, with this process's environment less the two list
+    variables, and PATH set to path."""
     env = dict(os.environ)
     env.pop("BARRED_STRINGS_PATH", None)
     env.pop("BARRED_STRINGS", None)
     env["PYTHONPATH"] = SRC
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     env["PATH"] = path
-    proc = subprocess.run(
-        [sys.executable, "-m", "career_track_record", "barred"] + list(args),
-        cwd=cwd, env=env, stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    return proc.returncode, proc.stdout.decode("utf-8"), proc.stderr.decode("utf-8")
+    with mock.patch.dict(os.environ, env, clear=True):
+        return support_cli.run_cli(["barred"] + list(args), cwd=cwd)
 
 
 def stand_in(directory, body):
@@ -59,11 +59,11 @@ def prints(text):
 
 class PdfSeamCase(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.work = os.path.join(self._tmp.name, "work")
-        self.bin = os.path.join(self._tmp.name, "bin")
-        self.empty = os.path.join(self._tmp.name, "empty")
+        self._tmp = Workspace().__enter__()
+        self.addCleanup(self._tmp.__exit__, None, None, None)
+        self.work = os.path.join(str(self._tmp.root), "work")
+        self.bin = os.path.join(str(self._tmp.root), "bin")
+        self.empty = os.path.join(str(self._tmp.root), "empty")
         for folder in (self.work, self.bin, self.empty):
             os.mkdir(folder)
         for name in ("x.pdf", "X.PDF"):

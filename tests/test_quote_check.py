@@ -13,7 +13,6 @@ import random
 import stat
 import subprocess
 import sys
-import tempfile
 import unicodedata
 import unittest
 from unittest import mock
@@ -24,6 +23,7 @@ sys.path.insert(0, SRC)
 
 from career_track_record import barred, quote_check  # noqa: E402
 from career_track_record.quote_check import DEAD, FOUND, NOT_FOUND, check_quote  # noqa: E402
+from tests.support.workspace import Workspace  # noqa: E402
 
 FOUND_T = (FOUND, "")
 NOT_FOUND_T = (NOT_FOUND, "")
@@ -38,10 +38,10 @@ def stand_in(directory, body):
 
 class QuoteCase(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.dir = os.path.join(self._tmp.name, "work")
-        self.bin = os.path.join(self._tmp.name, "bin")
+        self._tmp = Workspace().__enter__()
+        self.addCleanup(self._tmp.__exit__, None, None, None)
+        self.dir = os.path.join(str(self._tmp.root), "work")
+        self.bin = os.path.join(str(self._tmp.root), "bin")
         os.mkdir(self.dir)
         os.mkdir(self.bin)
 
@@ -237,7 +237,8 @@ class QuoteCase(unittest.TestCase):
             "r = check_quote(q, p)\n"
             "print(r[0])\n"
         )
-        with tempfile.TemporaryDirectory() as folder:
+        with Workspace() as workspace:
+            folder = str(workspace.root)
             try:
                 done = subprocess.run(
                     [sys.executable, "-c", code, folder], timeout=10,
