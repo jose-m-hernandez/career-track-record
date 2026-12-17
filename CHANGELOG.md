@@ -8,7 +8,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- `docs/specs/version-metadata-gap-report.md` says, by file and line, which fields `start`, `version`, `take-back` and `finish` record for a version, and the storage spec gains a proposed, unsigned `versions.csv` for the missing ones. No behaviour changes.
+- `docs/specs/version-metadata-gap-report.md` says, by file and line, which fields `start`, `version`, `take-back` and `finish` record for a version, and the storage spec gains a proposed, unsigned `versions.csv` for the missing ones. `tests/test_spec_revisions.py` lists the report as having no `Revision:` line. No behaviour changes.
 
 ## [0.33.1] - 2026-12-16
 
