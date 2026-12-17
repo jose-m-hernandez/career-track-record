@@ -10,6 +10,11 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Eight generic reader lens files in `examples/lenses/` (screener, recruiter, hiring manager, peer engineer, product or executive, machine reader, skeptic and coach), written for invented people, and a testing step in the method rules: run the lenses on a finalist, report each lens on its own, and run the coach on drafts.
 - A lens eval case per lens in `tests/lens-evals/` (an invented posting, a draft with planted flaws, an answer key, a strong and a weak anchor, and three stub reader outputs), an append-only `tests/lens-evals/scores.tsv`, and `ci/lens_eval.py`, which scores a reader's output for Found, Invented, Complete and anchor separation, with an extra "asks, never supplies" score for the coach. The walking skill names the finalist step and the eval check.
+- `docs/specs/version-metadata-gap-report.md` says, by file and line, which fields `start`, `version`, `take-back` and `finish` record for a version, and the storage spec gains a proposed, unsigned `versions.csv` for the missing ones. `tests/test_spec_revisions.py` lists the report as having no `Revision:` line. No behaviour changes.
+
+### Changed
+
+- README § "Six stages" now says only what is built: stage 1 names what is planned and no longer says `approve` reads PDFs, stage 6 says only `panel` and `packet` use lenses, and stage 5 is shorter. `docs/review-readme-built-stages.md` holds the audit behind it.
 
 ## [0.33.1] - 2026-12-16
 
