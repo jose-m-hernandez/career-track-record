@@ -9,7 +9,9 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests import test_ab, test_ab_live, test_panel, test_reader_program
+from tests import TEST_HOME, test_ab, test_ab_live, test_panel, test_reader_program
+from tests.support.cli import run_cli
+from tests.support.workspace import Workspace
 
 from career_track_record import cli, reader_harness
 
@@ -29,6 +31,15 @@ PROBE_INTRO = (
 PLACEHOLDER = "(not used in this check)\n"
 
 
+def track(*args, path=os.defpath):
+    """test_reader_program.track in this process: the same working folder, and the same PATH
+    and HOME as the whole environment, which the reader commands then inherit."""
+    environ = {"PATH": path, "HOME": TEST_HOME, "PYTHONPATH": str(test_reader_program.ROOT / "src"),
+               "PYTHONDONTWRITEBYTECODE": "1"}
+    with mock.patch.dict("os.environ", environ, clear=True):
+        return run_cli(args, cwd=test_reader_program.ROOT)
+
+
 def summary(readers, nothing, findings):
     return ('check: readers %d, said nothing %d, with findings %d. '
             '"said nothing" does not show that a reader is blind.' % (readers, nothing, findings))
@@ -43,7 +54,7 @@ class ReaderCheckCase(unittest.TestCase):
             self, readers=[line + " | family m1" for line in readers], **overrides)
 
     def run_check(self, tool, setup, *args):
-        return test_reader_program.track(tool, "check", setup.plan_path, *args)
+        return track(tool, "check", setup.plan_path, *args)
 
     def stub(self, source):
         return test_ab_live.stub_command(self, source)
@@ -155,7 +166,8 @@ class ReaderCheckCase(unittest.TestCase):
                         "panel included the wrong scan findings")
 
     def test_probes_receive_only_four_files_and_remove_each_fresh_folder(self):
-        with tempfile.TemporaryDirectory() as outer:
+        with Workspace() as workspace:
+            outer = str(workspace.root)
             trace = Path(outer) / "trace.txt"
             command = self.stub(
                 "from pathlib import Path\n"
@@ -326,7 +338,8 @@ class ReaderCheckCase(unittest.TestCase):
         command = self.stub("from pathlib import Path\n"
                             "Path('REPLY.txt').write_text('invented private reply')\n"
                             "print('KNOWS: nothing')\n")
-        with tempfile.TemporaryDirectory() as outer:
+        with Workspace() as workspace:
+            outer = str(workspace.root)
             missing = shlex.quote(str(Path(outer) / "absent-reader"))
             s = self.setup("panel", ["missing | " + missing, "self-write | " + command])
             code, out, err = self.run_check("panel", s, "--name", NAME, "--live")
@@ -341,7 +354,8 @@ class ReaderCheckCase(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "posix", "uses POSIX executable scripts")
     def test_check_resolves_relative_path_from_the_cli_folder(self):
-        with tempfile.TemporaryDirectory() as outer:
+        with Workspace() as workspace:
+            outer = str(workspace.root)
             program = Path(outer, "invented-reader")
             program.write_text("#!/bin/sh\nprintf 'KNOWS: nothing\\n'\n", encoding="utf-8")
             program.chmod(0o700)
@@ -349,7 +363,7 @@ class ReaderCheckCase(unittest.TestCase):
             for tool in ("ab", "panel"):
                 with self.subTest(tool=tool):
                     setup = self.setup(tool, ["live | invented-reader"])
-                    code, out, err = test_reader_program.track(
+                    code, out, err = track(
                         tool, "check", setup.plan_path, "--name", NAME, "--live", path=relative)
                     self.assertTrue((code, err) == (0, DISCLOSURE + "\n"),
                                     "relative PATH did not give a successful probe")
@@ -430,7 +444,8 @@ class ReaderCheckCase(unittest.TestCase):
     def test_temporary_folder_inside_plan_is_refused_before_any_write(self):
         command = self.stub("print('KNOWS: nothing')\n")
         setup = self.setup("panel", ["live | " + command])
-        with tempfile.TemporaryDirectory() as outer:
+        with Workspace() as workspace:
+            outer = str(workspace.root)
             target = Path(setup.folder, "scratch")
             target.mkdir()
             alias = Path(outer, "alias")

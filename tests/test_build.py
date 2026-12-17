@@ -4,11 +4,14 @@ from contextlib import redirect_stderr
 import io
 import os
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from career_track_record import build, chrome_print, claims, cli
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
+
+from career_track_record import build, chrome_print, claims, cli  # noqa: E402
 
 
 SOURCE = """\

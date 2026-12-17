@@ -4,13 +4,13 @@ import hashlib
 import os
 from pathlib import Path
 import shlex
-import subprocess
 import sys
-import tempfile
 import unittest
 from unittest import mock
 
 from tests import TEST_HOME, test_ab, test_ab_live, test_panel
+from tests.support.cli import run_cli
+from tests.support.workspace import Workspace
 from career_track_record import reader_harness
 
 
@@ -18,11 +18,13 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def track(*args, path=os.defpath):
+    """Run the command line in this process from the repository root. The environment is
+    exactly PATH, HOME and the two Python variables, built from nothing, as the child process
+    this replaced was given; the reader commands it starts inherit it."""
     env = {"PATH": path, "HOME": TEST_HOME, "PYTHONPATH": str(ROOT / "src"),
            "PYTHONDONTWRITEBYTECODE": "1"}
-    done = subprocess.run([sys.executable, "-m", "career_track_record", *args],
-                          cwd=ROOT, env=env, stdin=subprocess.DEVNULL, capture_output=True)
-    return done.returncode, done.stdout.decode("utf-8"), done.stderr.decode("utf-8")
+    with mock.patch.dict("os.environ", env, clear=True):
+        return run_cli(args, cwd=ROOT)
 
 
 def digest(path):
@@ -34,9 +36,9 @@ DISCLOSURE = "preflight: Live probes send the supplied names to each reader's pr
 
 class ReaderProgramCase(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.folder = Path(tmp.name).resolve()
+        tmp = Workspace().__enter__()
+        self.addCleanup(tmp.__exit__, None, None, None)
+        self.folder = tmp.root.resolve()
 
     def plan(self, tool, command, **overrides):
         if tool == "ab":

@@ -12,10 +12,12 @@ BARRED_STRINGS are removed from every environment passed.
 
 import os
 import re
-import subprocess
 import sys
-import tempfile
 import unittest
+from unittest import mock
+
+from tests.support.cli import run_cli as run_in_process
+from tests.support.workspace import Workspace
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src")
@@ -45,11 +47,9 @@ def clean_env(extra=None):
 
 
 def run_cli(args, cwd=FX, env_extra=None):
-    proc = subprocess.run(
-        [sys.executable, "-B", "-m", "career_track_record", "barred"] + list(args),
-        cwd=cwd, env=clean_env(env_extra), stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    return proc.returncode, proc.stdout.decode("utf-8"), proc.stderr.decode("utf-8")
+    """Run barred in this process, with clean_env as the whole environment."""
+    with mock.patch.dict(os.environ, clean_env(env_extra), clear=True):
+        return run_in_process(["barred"] + list(args), cwd=cwd)
 
 
 def padded(block, eol="\n"):
@@ -79,7 +79,8 @@ def temp_run(files, extra=(), list_text=None):
 
     With list_text, the list is list.txt in that directory; otherwise it is L1 by
     absolute path."""
-    with tempfile.TemporaryDirectory() as tmp:
+    with Workspace() as workspace:
+        tmp = str(workspace.root)
         for name, content in files:
             write(os.path.join(tmp, name), content)
         if list_text is None:

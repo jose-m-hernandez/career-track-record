@@ -29,6 +29,8 @@ from tests import TEST_HOME
 from tests import test_example_reader as base
 from tests import test_packaging
 from tests import test_panel as tp
+from tests.support.cli import run_cli
+from tests.support.workspace import Workspace
 
 ROOT = base.ROOT
 READER = base.READER
@@ -149,9 +151,9 @@ class ReaderCase(unittest.TestCase):
     """A scratch root with a stand-in folder, a log folder and a read folder."""
 
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.root = os.path.realpath(self._tmp.name)
+        self._tmp = Workspace().__enter__()
+        self.addCleanup(self._tmp.__exit__, None, None, None)
+        self.root = os.path.realpath(str(self._tmp.root))
         self.bin = os.path.join(self.root, "bin")
         self.log = os.path.join(self.root, "log")
         self.folder = os.path.join(self.root, "read")
@@ -268,7 +270,8 @@ class KindCase(ReaderCase):
         for names, kind in ((("A.txt",), "ab"), (("B.txt",), "ab"), (("LENS.txt",), "panel"),
                             (("DOCUMENT.txt",), "panel"), ((), "neither"),
                             (("A.txt", "LENS.txt"), "neither")):
-            with tempfile.TemporaryDirectory() as folder:
+            with Workspace() as workspace:
+                folder = str(workspace.root)
                 for name in names:
                     with open(os.path.join(folder, name), "w"):
                         pass
@@ -667,9 +670,9 @@ class EndToEndCase(unittest.TestCase):
     """Step 4: a panel run through the tool with the example reader (R13, R16)."""
 
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        root = os.path.realpath(self._tmp.name)
+        self._tmp = Workspace().__enter__()
+        self.addCleanup(self._tmp.__exit__, None, None, None)
+        root = os.path.realpath(str(self._tmp.root))
         self.bin, self.log = os.path.join(root, "bin"), os.path.join(root, "log")
         os.makedirs(self.log)
         write_executable(os.path.join(self.bin, "codex"), standin_source(self.log))
@@ -679,12 +682,12 @@ class EndToEndCase(unittest.TestCase):
                               readers=["reader-1 | %s | cost 1" % self.command])
 
     def track(self, *args):
+        """Run panel in this process, in the run folder, with an environment of exactly these
+        four names; the reader the run starts inherits it."""
         env = {"PATH": self.bin, "HOME": TEST_HOME, "PYTHONPATH": SRC,
                "PYTHONDONTWRITEBYTECODE": "1"}
-        proc = subprocess.run([sys.executable, "-m", "career_track_record", "panel"] + list(args),
-                              cwd=self.setup.folder, env=env, stdin=subprocess.DEVNULL,
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
-        return proc.returncode, proc.stdout.decode(), proc.stderr.decode()
+        with mock.patch.dict(os.environ, env, clear=True):
+            return run_cli(["panel"] + list(args), cwd=self.setup.folder)
 
     def test_r13_a_panel_run_with_the_example_reader_reads_every_folder(self):
         code, out, err = self.track("freeze", "plan.txt")
@@ -772,7 +775,9 @@ class DocsCase(unittest.TestCase):
 
     def run_skeleton(self, criteria):
         script = skeleton_of(read_text(GUIDE))
-        with tempfile.TemporaryDirectory() as scratch, tempfile.TemporaryDirectory() as folder:
+        with Workspace() as scratch_space, Workspace() as folder_space:
+            scratch = str(scratch_space.root)
+            folder = str(folder_space.root)
             path = os.path.join(scratch, "my_panel_reader.py")
             with open(path, "w", encoding="utf-8") as handle:
                 handle.write(script)
