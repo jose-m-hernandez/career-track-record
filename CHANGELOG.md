@@ -6,6 +6,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.33.1] - 2026-12-16
+
 ### Changed
 
 - The test suite now maps modules to pipelines in `tests/pipelines.json`. Two modules use the shared helpers in `tests/support/`.
