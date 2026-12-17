@@ -1,6 +1,6 @@
 # Reader preflight: behaviour spec
 
-Status: draft revision 3, not signed.
+Status: accepted. The maintainer signed revision 3 on 2026-12-16: sha256 99500528fd429acec3b2d5e6930a066885d17ceceb9ff167704c0894ab89a093 of this file at commit 7026b22, where this line reads "Status: draft revision 3, not signed."
 Date: 2026-12-16
 Revision: 3.
 
