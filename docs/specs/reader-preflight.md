@@ -1,8 +1,10 @@
 # Reader preflight: behaviour spec
 
-Status: accepted. The maintainer signed revision 2 on 2026-12-16: sha256 5145dd94eb0fd4fce0a600dae8be4a20c3eac3849af5600be868f1f28fcff4e9 of this file at commit 9eb02d3, where this line reads "Status: draft, not signed."
-Date: 2026-12-15
-Revision: 2.
+Status: draft revision 3, not signed.
+Date: 2026-12-16
+Revision: 3.
+
+Revision 2 was signed on 2026-12-16: sha256 5145dd94eb0fd4fce0a600dae8be4a20c3eac3849af5600be868f1f28fcff4e9 of this file at commit 9eb02d3, where this line reads "Status: draft, not signed." Revision 3 changes only the second paragraph of section A2 (tickets DEV-20261216-01 and DEV-20261216-02).
 
 Revision 1 was signed 2026-12-15: sha256 a340a3c482dd188bdf398f76b927376d5b46b0c9c476b1f45efab647b3d29f33 of this file at commit 476a18c, where this line reads "Status: draft, not signed."
 
@@ -52,7 +54,7 @@ Continue the run. The existing `not-blind` label applies to that reader for this
 
 Before starting any probe, search the prompt and every input the reader would see for the supplied string and every `--author-variant`, ignoring case. Scan only those inputs. A match refuses the run and identifies the file and line, for example `name scan failed: draft.txt line 12`.
 
-Apply the same folding to each input, the supplied name and every variant. Remove accent marks after Unicode compatibility decomposition, then use [barred.md](barred.md) section 4 to fold case and width, remove format characters, collapse whitespace and compare the joined, rejoined and hyphen-kept forms. The name scan does not catch look-alike letters from another script, letters spaced apart (A d a), a name with markup inside it, or a soft hyphen at the end of a line; add those spellings with `--author-variant`. Open tickets DEV-20261216-01 and DEV-20261216-02 cover these cases.
+Apply the same folding to each input, the supplied name and every variant. Remove accent marks after Unicode compatibility decomposition and remove every control character (category Cc) that is not whitespace, such as NUL or backspace. Count lines as Python's `str.splitlines` does, so a vertical tab, form feed or NEL also starts a line. Where a line ends in a soft hyphen (U+00AD), hyphen (U+2010) or non-breaking hyphen (U+2011), followed only by spaces or tabs, remove that hyphen, those spaces and the line break. Then use [barred.md](barred.md) section 4 to fold case and width, remove format characters, collapse whitespace and compare the joined, rejoined and hyphen-kept forms. The name scan refuses a name split only by those characters. It does not catch a name split by anything else, such as look-alike letters from another script, letters spaced apart (A d a), markup inside the name or a wrap whose next line starts with a space, or a spelling from another language; add those spellings with `--author-variant`. A supplied name that folds to nothing stops the run.
 
 Search for substrings. Refuse `Ada Quill` inside `Ada Quillen` because a false refusal is safer than revealing the author. Search only the strings supplied. Neither `Ada Lovelace` nor `Quill` alone matches `Ada Quill`. Add `--author-variant Quill` to catch the surname alone.
 

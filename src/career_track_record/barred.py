@@ -167,16 +167,58 @@ def _forms(text):
     return joined, rejoined, kept
 
 
+# The preflight name scan only: line breaks as str.splitlines counts them, and the
+# hyphens whose wrap at a line end is removed (soft hyphen, hyphen, non-breaking hyphen).
+_NAME_LINE_BREAK = re.compile("\r\n|[\n\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029]")
+_NAME_WRAP_HYPHENS = "\u00ad\u2010\u2011"
+
+
+def _is_removed_control(ch):
+    """A control character (Cc) that is not whitespace: removed before the name scan."""
+    return unicodedata.category(ch) == "Cc" and not ch.isspace()
+
+
 def _name_forms(text):
-    """Remove accent marks for preflight only, then use the barred line maps."""
+    """The three forms for preflight only: accents and non-space controls removed, lines
+    counted as str.splitlines counts them, and a soft hyphen, hyphen or non-breaking hyphen
+    that ends a line (spaces or tabs may follow it) removed together with the line break."""
     decomposed = unicodedata.normalize("NFKD", text)
-    return _forms("".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn"))
+    text = "".join(ch for ch in decomposed
+                   if unicodedata.category(ch) != "Mn" and not _is_removed_control(ch))
+    parts = _NAME_LINE_BREAK.split(text)
+    last = len(parts) - 1
+    chars = []
+    lines = []
+    for index, part in enumerate(parts):
+        number = index + 1
+        wrapped = False
+        if index != last:
+            body = part.rstrip(" \t")
+            if body and body[-1] in _NAME_WRAP_HYPHENS:
+                part = body[:-1]
+                wrapped = True
+        folded = fold(part)
+        chars.append(folded)
+        lines.extend([number] * len(folded))
+        if index != last and not wrapped:
+            chars.append("\n")
+            lines.append(number)
+    folded = "".join(chars)
+    return (_collapse(folded, lines), _collapse(*_rejoin(folded, lines)),
+            _collapse(*_keep_hyphen(folded, lines)))
 
 
 def first_name_line(text, names):
-    """Earliest source line of any supplied substring, including wrapped names."""
+    """Earliest source line of any supplied substring, including wrapped names.
+
+    A supplied name that folds to nothing raises ValueError, so the run stops."""
     forms = _name_forms(text)
-    needles = {value.strip() for name in names for value, _ in _name_forms(name)}
+    needles = set()
+    for name in names:
+        values = {value.strip() for value, _ in _name_forms(name)}
+        if not any(values):
+            raise ValueError("a supplied name is empty after folding")
+        needles |= values
     return min((lines[at] for value, lines in forms for needle in needles
                 if needle and (at := value.find(needle)) >= 0), default=None)
 
