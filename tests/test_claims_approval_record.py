@@ -8,11 +8,12 @@ part of the entry out, and a key that drifts from the one ``approve`` writes.
 import builtins
 import hashlib
 import os
-import subprocess
 import sys
-import tempfile
 import unittest
 from unittest import mock
+
+from tests.support.cli import run_cli
+from tests.support.workspace import Workspace
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src")
@@ -48,26 +49,25 @@ def rows(*decisions):
 
 class RecordCase(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.dir = os.path.realpath(self._tmp.name)
+        self.workspace = Workspace().__enter__()
+        self.addCleanup(self.workspace.__exit__, None, None, None)
+        self.dir = os.path.realpath(str(self.workspace.root))
         os.mkdir(os.path.join(self.dir, "sources"))
         self.write(SOURCE, HELD)
         self.write("L5", L5)
         self.write("f.txt", SENTENCE + "\n")
 
     def write(self, name, text):
+        """Write bytes as given and text as UTF-8, with no line-end translation."""
         data = text if isinstance(text, bytes) else text.encode("utf-8")
-        with open(os.path.join(self.dir, name), "wb") as handle:
-            handle.write(data)
+        self.workspace.path(name).write_bytes(data)
 
     def claims(self, extra=(FLAG,), list_name="L5", control="engineers", files=("f.txt",)):
-        env = {"PATH": "/usr/bin:/bin", "PYTHONPATH": SRC, "PYTHONDONTWRITEBYTECODE": "1"}
-        args = [sys.executable, "-m", "career_track_record", "claims", "--list", list_name,
-                "--control", control] + list(extra) + list(files)
-        proc = subprocess.run(args, cwd=self.dir, env=env, stdin=subprocess.DEVNULL,
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
-        return proc.returncode, proc.stdout.decode("utf-8"), proc.stderr.decode("utf-8")
+        """Run the gate in this process. The environment holds only PATH, as the child
+        process's did, so no config, home folder or barred list of the machine is read."""
+        args = ["claims", "--list", list_name, "--control", control] + list(extra) + list(files)
+        with mock.patch.dict("os.environ", {"PATH": "/usr/bin:/bin"}, clear=True):
+            return run_cli(args, cwd=self.dir)
 
     def gives(self, got, code, out, err=""):
         """A whole result, to the byte. A failure prints nothing the run wrote."""

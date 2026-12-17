@@ -16,11 +16,13 @@ import os
 import re
 import shutil
 import stat
-import subprocess
 import sys
-import tempfile
 import unicodedata
 import unittest
+from unittest import mock
+
+from tests.support.cli import run_cli as run_in_process
+from tests.support.workspace import Workspace
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src")
@@ -65,11 +67,10 @@ def clean_env(extra=None):
 
 
 def run_cli(args, cwd=FX, env_extra=None):
-    proc = subprocess.run(
-        [sys.executable, "-m", "career_track_record", "barred"] + list(args),
-        cwd=cwd, env=clean_env(env_extra), stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    return proc.returncode, proc.stdout.decode("utf-8"), proc.stderr.decode("utf-8")
+    """Run barred in this process, with clean_env as the whole environment, so pdftotext
+    (real or a stand-in) is found on the PATH it gives."""
+    with mock.patch.dict(os.environ, clean_env(env_extra), clear=True):
+        return run_in_process(["barred"] + list(args), cwd=cwd)
 
 
 def contains_entry(text, entry, word):
@@ -180,7 +181,8 @@ class RealPdftotextCase(GatedCase):
     # Known limit: in a page set in columns, an entry can match across the gap between two columns (spec section 3.2).
     def test_a5_an_entry_can_match_across_two_columns(self):
         self.need_pdftotext()
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             listing = self.across_columns_list(tmp)
             self.assertEqual(run_cli(["--list", listing] + CTRL + ["twocol.pdf"]),
                              (1, fail_one("twocol.pdf", 13), ""))
@@ -209,7 +211,8 @@ class RealPdftotextCase(GatedCase):
 
     def test_a9_no_run_prints_an_entry_or_a_list_path(self):
         self.need_pdftotext()
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             across = self.across_columns_list(tmp)
             runs = [(L4, "hyphmid.pdf"), (L1, "twocol.pdf"), (L3, "twocol.pdf"),
                     (across, "twocol.pdf"), (L1, "softhyph.pdf"), (L3, "pagewrap.pdf"),
@@ -263,7 +266,8 @@ class LayoutKnownAnswersCase(GatedCase):
         self.assertEqual(len(LAYOUT_ROWS), 23)
         used = set()
         for stem, listing in LAYOUT_ROWS:
-            with tempfile.TemporaryDirectory() as tmp:
+            with Workspace() as workspace:
+                tmp = str(workspace.root)
                 pdf = os.path.join(tmp, stem + ".pdf")
                 with open(pdf, "wb") as handle:
                     handle.write(make_fixtures.one_page_pdf(fixture_lines(stem)))
@@ -310,10 +314,10 @@ class StandInCase(unittest.TestCase):
     """C: a stand-in pdftotext that answers the default read and the layout read apart."""
 
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.work = os.path.join(self._tmp.name, "work")
-        self.bin = os.path.join(self._tmp.name, "bin")
+        self.workspace = Workspace().__enter__()
+        self.addCleanup(self.workspace.__exit__, None, None, None)
+        self.work = str(self.workspace.path("work"))
+        self.bin = str(self.workspace.path("bin"))
         for folder in (self.work, self.bin):
             os.mkdir(folder)
         with open(os.path.join(self.work, "x.pdf"), "wb") as handle:
@@ -409,7 +413,7 @@ class StandInCase(unittest.TestCase):
                                     NOTHING))
 
     def test_c12_the_two_calls(self):
-        log = os.path.join(self._tmp.name, "calls.txt")
+        log = str(self.workspace.path("calls.txt"))
         self.assertNotIn("'", log)
         self.stand_in("for arg in \"$@\"; do printf '%%s\\n' \"$arg\" >> '%s'; done\n%s\n"
                       % (log, printf(NOTHING)))
