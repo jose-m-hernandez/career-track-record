@@ -6,6 +6,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- The preflight name scan in `panel run`, `ab run` and `packet run` now refuses a name wrapped at a soft hyphen or hyphen at the end of a line, or split by a control character such as NUL, and counts line numbers as Python's `str.splitlines` does (DEV-20261216-01, DEV-20261216-02). The reader preflight spec is now an unsigned draft of revision 3.
+
 ## [0.33.0] - 2026-12-16
 
 ### Changed

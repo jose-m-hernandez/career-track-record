@@ -605,7 +605,7 @@ A change during the run stops it and scores the reads already made.
   --live      start the live readers
   --author NAME          send the name to each live reader for a prior knowledge probe
   --author-variant TEXT  also scan for this spelling (repeatable)
-  The name scan folds case, accents, width, soft hyphens, extra spaces and line wraps, and refuses any line holding the name or a variant. It does not catch look-alike letters from another script, letters spaced apart (A d a), a name with markup inside it, or a soft hyphen at the end of a line; add those spellings with --author-variant. A surname alone is not matched: add it with --author-variant.
+  The name scan folds case, accents, width, soft hyphens, control characters, extra spaces and line wraps, including a soft hyphen or hyphen at the end of a line, and refuses any line holding the name or a variant. It does not catch a name split by anything else, such as look-alike letters from another script, letters spaced apart (A d a), markup inside the name or a wrap whose next line starts with a space, or a spelling from another language; add those spellings with --author-variant. A surname alone is not matched: add it with --author-variant.
   A reader that knows the author or gives an unclear answer is labelled not blind.
   -h, --help  show this summary and exit
 
@@ -686,7 +686,7 @@ A change during the run stops it and scores the reads already made.
   --live      start the live readers
   --author NAME          send the name to each live reader for a prior knowledge probe
   --author-variant TEXT  also scan for this spelling (repeatable)
-  The name scan folds case, accents, width, soft hyphens, extra spaces and line wraps, and refuses any line holding the name or a variant. It does not catch look-alike letters from another script, letters spaced apart (A d a), a name with markup inside it, or a soft hyphen at the end of a line; add those spellings with --author-variant. A surname alone is not matched: add it with --author-variant.
+  The name scan folds case, accents, width, soft hyphens, control characters, extra spaces and line wraps, including a soft hyphen or hyphen at the end of a line, and refuses any line holding the name or a variant. It does not catch a name split by anything else, such as look-alike letters from another script, letters spaced apart (A d a), markup inside the name or a wrap whose next line starts with a space, or a spelling from another language; add those spellings with --author-variant. A surname alone is not matched: add it with --author-variant.
   A reader that knows the author or gives an unclear answer is labelled not blind.
   -h, --help  show this summary and exit
 
@@ -754,7 +754,7 @@ An actual run creates manifest.tsv from the parts it reads.
   --live      start the live readers
   --author NAME          send the name to each live reader for a prior knowledge probe
   --author-variant TEXT  also scan for this spelling (repeatable)
-  The name scan folds case, accents, width, soft hyphens, extra spaces and line wraps, and refuses any line holding the name or a variant. It does not catch look-alike letters from another script, letters spaced apart (A d a), a name with markup inside it, or a soft hyphen at the end of a line; add those spellings with --author-variant. A surname alone is not matched: add it with --author-variant.
+  The name scan folds case, accents, width, soft hyphens, control characters, extra spaces and line wraps, including a soft hyphen or hyphen at the end of a line, and refuses any line holding the name or a variant. It does not catch a name split by anything else, such as look-alike letters from another script, letters spaced apart (A d a), markup inside the name or a wrap whose next line starts with a space, or a spelling from another language; add those spellings with --author-variant. A surname alone is not matched: add it with --author-variant.
   A reader that knows the author or gives an unclear answer is labelled not blind.
   -h, --help  show this summary and exit
 
