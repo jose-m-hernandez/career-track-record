@@ -12,6 +12,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `ci/run_shards.py` takes `--pipeline NAME`, `--changed` and `--quick` to run only the test modules a pipeline holds or a change against `origin/main` reaches. A quick run is not the gate; the full run is.
 - Five more test modules use the shared helpers in `tests/support/` and run the command line in the test process, so they finish in a fraction of the time.
 - Six more test modules use the shared helpers in `tests/support/` and run the command line in the test process, so they finish in a fraction of the time.
+- Seven more test modules use the shared helpers in `tests/support/`, among them the barred name scan tests and the tests of the maintainer barred-strings scan, and six of them run the command line in the test process.
+- Eight reader test modules (batch 4) use the shared helpers in `tests/support/`, and the ones that ran the command line in a new process now run it in the test process.
 - Seven PDF and parse test modules (batch 5) use the shared helpers in `tests/support/`, and the ones that ran the command line in a new process now run it in the test process. `tests/test_build.py` now runs on its own with `python3 -m unittest`.
 
 ## [0.33.0] - 2026-12-16

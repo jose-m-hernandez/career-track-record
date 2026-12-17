@@ -4,18 +4,20 @@ here is invented."""
 import hashlib
 import json
 import os
+import sys
 import unittest
 
-from tests.support.cli import run_cli_subprocess
-
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "src"))
+
+from tests.support.cli import run_cli  # noqa: E402
 
 
 class KeywordsExampleCase(unittest.TestCase):
     """The commands in the keywords guide run green against examples/keywords/."""
 
     def track(self, *args):
-        return run_cli_subprocess(args, cwd=ROOT)
+        return run_cli(args, cwd=ROOT)
 
     def test_the_three_modes_run_green_on_the_example(self):
         base = os.path.join("examples", "keywords")
