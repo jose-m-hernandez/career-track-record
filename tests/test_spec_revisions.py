@@ -30,6 +30,7 @@ SPEC_REVISIONS = {
     "series.md": "2",
     "storage.md": "1",
     "tone-and-tells.md": "6",
+    "version-metadata-gap-report.md": EXEMPT,
     "wrapped-compounds.md": "6",
 }
 
