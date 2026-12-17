@@ -6,7 +6,6 @@ user's own ignore file cannot change an answer."""
 import os
 import subprocess
 import sys
-import tempfile
 import unittest
 import unittest.mock
 
@@ -14,6 +13,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 
 from career_track_record import record_folder  # noqa: E402
+from tests.support.workspace import Workspace  # noqa: E402
 
 
 def git_env(extra=None):
@@ -72,9 +72,9 @@ def write(path, text="invented\n"):
 
 class Repo(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.tmp = os.path.realpath(self._tmp.name)
+        self._tmp = Workspace().__enter__()
+        self.addCleanup(self._tmp.__exit__, None, None, None)
+        self.tmp = os.path.realpath(str(self._tmp.root))
         env = git_env()
         patch = unittest.mock.patch.dict(os.environ, env, clear=True)
         patch.start()

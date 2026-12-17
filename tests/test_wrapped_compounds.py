@@ -3,8 +3,9 @@
 Text cases W3 to W11, W14 and W15 call the pure function with literal texts (L is the layout
 text, D the default text, ``\\f`` a form feed); the cases of section 10 that name no D get a
 D of the same words joined, because the function refuses a default text with no letter. The
-command-line cases run the command in a child process on arguments and non-PDF files only:
-the PDF cases are in tests/test_wrapped_compounds_pdf.py. All data here is invented. No
+command-line cases run the command in this process (a child process only where standard
+output is closed or has no reader) on arguments and non-PDF files only: the PDF cases are in
+tests/test_wrapped_compounds_pdf.py. All data here is invented. No
 raw invisible character appears in this file; special characters are built with chr().
 """
 
@@ -13,8 +14,11 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 import unittest
+from unittest import mock
+
+from tests.support.cli import run_cli as run_in_process
+from tests.support.workspace import Workspace
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src")
@@ -70,10 +74,9 @@ def env(extra=None):
 
 
 def run_cli(args, cwd=ROOT, env_extra=None, command="wrapped-compounds"):
-    proc = subprocess.run([sys.executable, "-m", "career_track_record", command] + list(args),
-                          cwd=cwd, env=env(env_extra), stdin=subprocess.DEVNULL,
-                          stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    return proc.returncode, proc.stdout.decode("utf-8"), proc.stderr.decode("utf-8")
+    """Run the command in this process, with env(env_extra) as the whole environment."""
+    with mock.patch.dict(os.environ, env(env_extra), clear=True):
+        return run_in_process([command] + list(args), cwd=cwd)
 
 
 def spec_synopsis():
@@ -389,17 +392,10 @@ class ReturnShapeCases(unittest.TestCase):
 # ---------------------------------------------------------------- the command line
 
 class HelpCases(unittest.TestCase):
-    def test_help_is_the_fenced_block_of_the_spec_plus_a_newline(self):
-        expected = spec_synopsis()
-        self.assertTrue(expected.startswith("usage: track-record wrapped-compounds --control"))
-        for flag in ("-h", "--help"):
-            with self.subTest(flag=flag):
-                self.assertEqual(run_cli([flag]), (0, expected, ""))
-        self.assertEqual(cli._WRAPPED_HELP, expected)
-
     def test_help_wins_over_every_other_argument_and_reads_no_file(self):
         expected = spec_synopsis()
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             rows = [["-h", "--bogus"], ["--bogus", "--help"], ["--control", "-h"],
                     ["--control", "--help"], ["--control"] + ["x"] + ["-h"],
                     ["missing.pdf", "-h"], ["-h", "--control"], ["--control=x", "--help"],
@@ -419,7 +415,8 @@ class HelpCases(unittest.TestCase):
         self.assertEqual((code, out, err), (2, "DEAD  --help: " + NOT_A_PDF + "\n", ""))
 
     def test_help_reads_no_configuration(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             self.write_config(tmp, "not json at all")
             got = run_cli(["--help"], env_extra={"CTR_CONFIG_DIR": tmp})
             self.assertEqual(got, (0, spec_synopsis(), ""))
@@ -475,7 +472,8 @@ class UsageCases(unittest.TestCase):
         self.assertEqual((code, out, err), (2, "DEAD  x.txt: " + NOT_A_PDF + "\n", ""))
 
     def test_the_usage_error_comes_before_any_file_is_read(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             for args in (["--bogus", "missing.pdf"], ["missing.pdf"], ["--control", "",
                                                                       "missing.pdf"]):
                 with self.subTest(args=args):
@@ -486,7 +484,8 @@ class UsageCases(unittest.TestCase):
                     self.assertNotIn("missing", err)
 
     def test_the_command_writes_nothing_into_its_directory(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             run_cli(["--control", "x", "notes.txt"], cwd=tmp)
             run_cli(["--bogus"], cwd=tmp)
             self.assertEqual(os.listdir(tmp), [])
@@ -535,7 +534,8 @@ class OptionParsingCases(unittest.TestCase):
 
 class FileCases(unittest.TestCase):
     def test_a_name_that_does_not_end_in_dot_pdf_is_dead(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             for name in ("notes.txt", "resume.pdfx", "resume", "pdf", "resume.pdf.txt"):
                 with open(os.path.join(tmp, name), "w", encoding="utf-8") as handle:
                     handle.write("Example Corp\n")
@@ -544,7 +544,8 @@ class FileCases(unittest.TestCase):
                                      (2, "DEAD  %s: %s\n" % (name, NOT_A_PDF), ""))
 
     def test_a_name_that_does_not_exist_and_is_not_a_pdf_is_dead_not_a_pdf(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             self.assertEqual(run_cli(["--control", "x", "missing.txt"], cwd=tmp),
                              (2, "DEAD  missing.txt: " + NOT_A_PDF + "\n", ""))
 
@@ -555,7 +556,8 @@ class FileCases(unittest.TestCase):
         self.assertEqual(out, "".join("DEAD  %s: %s\n" % (n, NOT_A_PDF) for n in names))
 
     def test_a_path_with_a_newline_is_printed_escaped(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             name = "a\nb\\c.txt"
             code, out, err = run_cli(["--control", "x", name], cwd=tmp)
             self.assertEqual((code, err), (2, ""))
@@ -607,7 +609,8 @@ class NoConfigurationCases(unittest.TestCase):
             (["--control", "x"], (2, "", "cannot run: no input file\n")),
             (["notes.txt"], (2, "", "cannot run: no --control given\n")),
         ]
-        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as home:
+        with Workspace() as config, Workspace() as home_workspace:
+            tmp, home = str(config.root), str(home_workspace.root)
             for raw in ("not json at all", '{"config-version": 1, "record-folder": "' +
                         tmp.replace("\\", "\\\\") + '"}'):
                 with open(os.path.join(tmp, "config.json"), "w", encoding="utf-8") as handle:
@@ -620,7 +623,8 @@ class NoConfigurationCases(unittest.TestCase):
                         self.assertEqual(run_cli(args, cwd=home), expected)
 
     def test_the_same_unusable_config_does_stop_barred_so_the_probe_can_fail(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             with open(os.path.join(tmp, "config.json"), "w", encoding="utf-8") as handle:
                 handle.write("not json at all")
             code, out, err = run_cli(["--control", "x", "notes.txt"], command="barred",

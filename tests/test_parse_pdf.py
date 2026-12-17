@@ -11,9 +11,7 @@ import importlib.util
 import os
 import shutil
 import stat
-import subprocess
 import sys
-import tempfile
 import unittest
 from unittest import mock
 
@@ -23,6 +21,8 @@ FX = os.path.join(ROOT, "tests", "fixtures", "barred")
 sys.path.insert(0, SRC)
 
 from career_track_record import parse, pdf_text  # noqa: E402
+from tests.support import cli as support_cli  # noqa: E402
+from tests.support.workspace import Workspace  # noqa: E402
 
 TAIL = ("; fix them in the document the PDF was made from, make the PDF again, and run "
         "this again")
@@ -60,10 +60,9 @@ def env(extra=None):
 
 
 def run_cli(args, cwd=ROOT, env_extra=None):
-    proc = subprocess.run([sys.executable, "-m", "career_track_record", "parse"] + list(args),
-                          cwd=cwd, env=env(env_extra), stdin=subprocess.DEVNULL,
-                          stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    return proc.returncode, proc.stdout.decode("utf-8"), proc.stderr.decode("utf-8")
+    """Run parse in this process, with the environment env() builds and nothing else."""
+    with mock.patch.dict(os.environ, env(env_extra), clear=True):
+        return support_cli.run_cli(["parse"] + list(args), cwd=cwd)
 
 
 def heading_lines(path, headings, page=1):
@@ -100,8 +99,9 @@ class PdfCase(unittest.TestCase):
             self.fail("pdftotext is not installed in CI; install poppler-utils so the parse "
                       "PDF tests run")
         self.m = load_make_fixtures()
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        workspace = Workspace().__enter__()
+        self.addCleanup(workspace.__exit__, None, None, None)
+        self.tmp = str(workspace.root)
 
     def write(self, name, data):
         path = os.path.join(self.tmp, name)
@@ -211,8 +211,9 @@ class StandInCases(unittest.TestCase):
     """P6 and P7 do not need the real pdftotext."""
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        workspace = Workspace().__enter__()
+        self.addCleanup(workspace.__exit__, None, None, None)
+        self.tmp = str(workspace.root)
         self.pdf = os.path.join(self.tmp, "a.pdf")
         with open(self.pdf, "wb") as handle:
             handle.write(b"%PDF stand-in")

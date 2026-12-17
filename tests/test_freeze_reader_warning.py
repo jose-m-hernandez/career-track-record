@@ -4,15 +4,15 @@ be started. All data here is invented; no reader is ever started."""
 import os
 import shlex
 import stat
-import subprocess
 import sys
-import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 
 from tests import test_ab, test_panel  # noqa: E402
+from tests.support.cli import run_cli  # noqa: E402
+from tests.support.workspace import Workspace  # noqa: E402
 
 
 def ab_setup(case, command):
@@ -26,9 +26,9 @@ def panel_setup(case, command):
 
 class FreezeWarnsCase(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.dir = os.path.realpath(tmp.name)
+        workspace = Workspace().__enter__()
+        self.addCleanup(workspace.__exit__, None, None, None)
+        self.dir = os.path.realpath(workspace.root)
 
     def make(self, name, mode):
         path = os.path.join(self.dir, name)
@@ -113,14 +113,9 @@ class FreezeWarnsCase(unittest.TestCase):
     def test_the_command_line_prints_the_warning_on_stderr_and_exits_0(self):
         missing = os.path.join(self.dir, "no-such-reader")
         s = ab_setup(self, shlex.quote(missing))
-        env = dict(os.environ, PYTHONPATH=os.path.join(ROOT, "src"),
-                   PYTHONDONTWRITEBYTECODE="1")
-        proc = subprocess.run([sys.executable, "-m", "career_track_record", "ab", "freeze",
-                               s.plan_path], cwd=ROOT, env=env, stdin=subprocess.DEVNULL,
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        self.assertEqual(proc.returncode, 0)
-        self.assertIn(b"freeze written", proc.stdout)
-        err = proc.stderr.decode("utf-8")
+        code, out, err = run_cli(["ab", "freeze", s.plan_path], cwd=ROOT)
+        self.assertEqual(code, 0)
+        self.assertIn("freeze written", out)
         self.assertEqual(err.count("\n"), 1, err)
         self.assertIn("warning: reader r2: the program does not exist", err)
 

@@ -1,4 +1,8 @@
-"""Output that cannot be written, a closed standard error, and term patterns that cannot compile."""
+"""Output that cannot be written, a closed standard error, and term patterns that cannot compile.
+
+A run whose standard output or standard error is closed or a broken pipe starts a real process,
+because only a process has file descriptors to close. Every other run calls the command line in
+this process."""
 
 import errno
 import io
@@ -7,9 +11,11 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 import unittest
 import unittest.mock
+
+from tests.support.cli import run_cli
+from tests.support.workspace import Workspace
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src")
@@ -66,9 +72,9 @@ def broken_err(args, cwd):
 
 
 def normal(args, cwd):
-    p = subprocess.run(CMD + list(args), cwd=cwd, env=env(), stdin=subprocess.DEVNULL,
-                       stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    return p.returncode, p.stdout.decode("utf-8"), p.stderr.decode("utf-8")
+    """Run in this process with no barred list named. Returns (code, stdout, stderr)."""
+    with unittest.mock.patch.dict(os.environ, env(), clear=True):
+        return run_cli(args, cwd=cwd)
 
 
 KW_OK = ["keywords", "coverage", "--terms", "terms-t1.tsv", "copy.txt"]
@@ -148,13 +154,15 @@ def _joined(args, cwd):
 
 
 class OutputFailureCase(unittest.TestCase):
+    def _workspace(self):
+        workspace = Workspace().__enter__()
+        self.addCleanup(workspace.__exit__, None, None, None)
+        return workspace
+
     def _table(self, pattern):
-        tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, tmp)
-        path = os.path.join(tmp, "terms.tsv")
-        with open(path, "w", encoding="utf-8", newline="\n") as handle:
-            handle.write("family\tpattern\tnote\nx\t%s\tn\n" % pattern)
-        return path
+        workspace = self._workspace()
+        workspace.write("terms.tsv", "family\tpattern\tnote\nx\t%s\tn\n" % pattern)
+        return str(workspace.path("terms.tsv"))
 
     def _case_9(self, pattern, error):
         with self.assertRaises(error):
@@ -278,13 +286,10 @@ class OutputFailureCase(unittest.TestCase):
                 self.assertEqual(written, NO_OUTPUT.encode("utf-8"))
 
     def test_a_sidecar_nested_too_deeply_to_read_exits_2_with_one_line(self):
-        tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, tmp)
-        body = "Raw posting text\nsecond line"
-        with open(os.path.join(tmp, "raw.txt"), "w", encoding="utf-8", newline="\n") as handle:
-            handle.write(body)
-        with open(os.path.join(tmp, "raw.txt.meta.json"), "w", encoding="utf-8") as handle:
-            handle.write("[" * 100000 + "]" * 100000)
+        workspace = self._workspace()
+        tmp = str(workspace.root)
+        workspace.write("raw.txt", "Raw posting text\nsecond line")
+        workspace.write("raw.txt.meta.json", "[" * 100000 + "]" * 100000)
         code, out, err = normal(["keywords", "demand", "--postings", tmp, "--terms", T1], KW)
         self.assertEqual(code, 2)
         self.assertEqual(out, "")
@@ -293,12 +298,10 @@ class OutputFailureCase(unittest.TestCase):
         self.assertNotIn("Traceback", err)
 
     def test_a_sidecar_that_raises_recursion_error_exits_2_with_the_reason(self):
-        tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, tmp)
-        with open(os.path.join(tmp, "raw.txt"), "w", encoding="utf-8", newline="\n") as handle:
-            handle.write("Raw posting text\nsecond line")
-        with open(os.path.join(tmp, "raw.txt.meta.json"), "w", encoding="utf-8") as handle:
-            handle.write("{}")
+        workspace = self._workspace()
+        tmp = str(workspace.root)
+        workspace.write("raw.txt", "Raw posting text\nsecond line")
+        workspace.write("raw.txt.meta.json", "{}")
         out, err = io.StringIO(), io.StringIO()
         with unittest.mock.patch("json.loads", side_effect=RecursionError), \
                 unittest.mock.patch.object(sys, "stdout", out), \
@@ -328,10 +331,8 @@ class OutputFailureCase(unittest.TestCase):
                 closed(B_OK, BX, 2),
                 (0, "OK    clean.txt: 0 of 5 entries (control found; 1209 chars)\n", ""))
         with self.subTest(spec="keyword scan 11.7"):
-            a = tempfile.mkdtemp()
-            e = tempfile.mkdtemp()
-            self.addCleanup(shutil.rmtree, a)
-            self.addCleanup(shutil.rmtree, e)
+            a = str(self._workspace().root)
+            e = str(self._workspace().root)
             shutil.copy(os.path.join(KW, "postings-p1", "2026-01-15-example-a.txt"), a)
             demand = ["keywords", "demand", "--postings", a, "--terms", T1]
             self.assertEqual(closed(demand, KW, 1), (2, "", NO_OUTPUT))

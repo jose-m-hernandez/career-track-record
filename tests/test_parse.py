@@ -8,14 +8,11 @@ by the code under test. All data here is invented. No raw invisible character ap
 file; special characters are built with chr().
 """
 
-import io
 import os
 import re
-import shutil
 import stat
 import subprocess
 import sys
-import tempfile
 import unittest
 from unittest import mock
 
@@ -24,7 +21,9 @@ SRC = os.path.join(ROOT, "src")
 MODULE = os.path.join(SRC, "career_track_record", "parse.py")
 sys.path.insert(0, SRC)
 
-from career_track_record import cli, parse  # noqa: E402
+from career_track_record import parse  # noqa: E402
+from tests.support import cli as support_cli  # noqa: E402
+from tests.support.workspace import Workspace  # noqa: E402
 
 LIGATURE_FI = chr(0xFB01)
 EM_DASH = chr(0x2014)
@@ -415,15 +414,7 @@ class UsageCases(unittest.TestCase):
     """U1: the usage errors of section 2, in their order, with no file read."""
 
     def usage(self, args, message):
-        out, err = io.StringIO(), io.StringIO()
-        old = (sys.stdout, sys.stderr)
-        try:
-            sys.stdout, sys.stderr = out, err
-            code = cli.main(["parse"] + args, environ={})
-        finally:
-            sys.stdout, sys.stderr = old
-        self.assertEqual((code, out.getvalue(), err.getvalue()),
-                         (2, "", "cannot run: " + message + "\n"), args)
+        self.assertEqual(in_process(args), (2, "", "cannot run: " + message + "\n"), args)
 
     def test_U1_each_usage_error_has_its_line(self):
         families = "families: experience, education, skills, summary, projects, certifications"
@@ -480,29 +471,16 @@ class UsageCases(unittest.TestCase):
                    "--sections: unknown family nope; " + families)
 
     def test_a_double_dash_ends_options(self):
-        out, err = io.StringIO(), io.StringIO()
-        old = (sys.stdout, sys.stderr)
-        try:
-            sys.stdout, sys.stderr = out, err
-            code = cli.main(["parse", "--name", "a", "--", "--missing.pdf"], environ={})
-        finally:
-            sys.stdout, sys.stderr = old
-        self.assertEqual((code, err.getvalue()), (2, ""))
-        self.assertEqual(out.getvalue(), "DEAD  --missing.pdf: cannot read\n")
+        code, out, err = in_process(["--name", "a", "--", "--missing.pdf"])
+        self.assertEqual((code, err), (2, ""))
+        self.assertEqual(out, "DEAD  --missing.pdf: cannot read\n")
 
     def test_help_wins_over_every_other_argument(self):
         for args in (["-h"], ["--help"], ["--bogus", "-h"], ["--name"] + ["-h"],
                      ["--name", "-h"], ["--sections", "nope", "x", "--help"],
                      ["--name", "a", "--name", "b", "-h"]):
             with self.subTest(args=args):
-                out, err = io.StringIO(), io.StringIO()
-                old = (sys.stdout, sys.stderr)
-                try:
-                    sys.stdout, sys.stderr = out, err
-                    code = cli.main(["parse"] + args, environ={})
-                finally:
-                    sys.stdout, sys.stderr = old
-                self.assertEqual((code, out.getvalue(), err.getvalue()), (0, HELP, ""))
+                self.assertEqual(in_process(args), (0, HELP, ""))
 
 
 def env(extra=None):
@@ -516,10 +494,24 @@ def env(extra=None):
 
 
 def run_cli(args, cwd=ROOT, env_extra=None):
+    """Run parse in this process, with the environment env() builds and nothing else."""
+    with mock.patch.dict(os.environ, env(env_extra), clear=True):
+        return support_cli.run_cli(["parse"] + list(args), cwd=cwd)
+
+
+def run_cli_child(args, env_extra=None):
+    """Run parse in a new process from the repository root. Only for a case that checks how
+    that process encodes its output."""
     proc = subprocess.run([sys.executable, "-m", "career_track_record", "parse"] + list(args),
-                          cwd=cwd, env=env(env_extra), stdin=subprocess.DEVNULL,
+                          cwd=ROOT, env=env(env_extra), stdin=subprocess.DEVNULL,
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     return proc.returncode, proc.stdout.decode("utf-8"), proc.stderr.decode("utf-8")
+
+
+def in_process(args):
+    """Run parse in this process with an empty environment, as cli.main(environ={}) did."""
+    with mock.patch.dict(os.environ, {}, clear=True):
+        return support_cli.run_cli(["parse"] + list(args))
 
 
 STAND_IN = """#!/bin/sh
@@ -545,8 +537,9 @@ def stand_in(directory, text):
 
 class FileNameCases(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        workspace = Workspace().__enter__()
+        self.addCleanup(workspace.__exit__, None, None, None)
+        self.tmp = str(workspace.root)
         self.bin = stand_in(os.path.join(self.tmp, "bin"), BASE)
         self.work = os.path.join(self.tmp, "work")
         os.mkdir(self.work)
@@ -615,23 +608,17 @@ class SectionListCases(unittest.TestCase):
     """U4: a damaged list, swapped in through the module's one seam."""
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, True)
+        workspace = Workspace().__enter__()
+        self.addCleanup(workspace.__exit__, None, None, None)
+        self.tmp = str(workspace.root)
 
     def run_with_list(self, data):
         path = os.path.join(self.tmp, "section-names.txt")
         if data is not None:
             with open(path, "wb") as handle:
                 handle.write(data)
-        out, err = io.StringIO(), io.StringIO()
-        old = (sys.stdout, sys.stderr)
-        try:
-            sys.stdout, sys.stderr = out, err
-            with mock.patch.object(parse, "_SECTION_LIST", path):
-                code = cli.main(["parse", "--name", "Ada", "missing.pdf"], environ={})
-        finally:
-            sys.stdout, sys.stderr = old
-        return code, out.getvalue(), err.getvalue()
+        with mock.patch.object(parse, "_SECTION_LIST", path):
+            return in_process(["--name", "Ada", "missing.pdf"])
 
     def test_U4_a_damaged_list_is_usage_error_9_before_any_file_is_read(self):
         damaged = "cannot run: the shipped section list is missing or damaged; reinstall\n"
@@ -685,7 +672,9 @@ class OutputCases(unittest.TestCase):
         self.assertEqual((proc.returncode, proc.stderr.decode("utf-8")), (2, NO_OUTPUT))
 
     def test_help_in_a_non_utf8_locale_still_prints_the_accent(self):
-        code, out, err = run_cli(["-h"], env_extra={"LC_ALL": "C", "PYTHONIOENCODING": "ascii"})
+        # A real process, so the locale and the output encoding are those of the process.
+        code, out, err = run_cli_child(["-h"],
+                                       env_extra={"LC_ALL": "C", "PYTHONIOENCODING": "ascii"})
         self.assertEqual((code, out, err), (0, HELP, ""))
 
 

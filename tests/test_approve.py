@@ -15,7 +15,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
@@ -24,6 +23,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 
 from career_track_record import approve, claims, cli, quote_check  # noqa: E402
+from tests.support.workspace import Workspace  # noqa: E402
 
 SENTENCE = "Led forty engineers."
 QUOTE = "Led forty engineers"
@@ -53,9 +53,9 @@ LISTING_A = block(1, LINE_1) + "shown: %s\n" % H_A
 
 class Case(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory()
-        self.addCleanup(temp.cleanup)
-        self.dir = os.path.realpath(temp.name)
+        temp = Workspace().__enter__()
+        self.addCleanup(temp.__exit__, None, None, None)
+        self.dir = os.path.realpath(str(temp.root))
         self.record = self.path("record")
         self.env = {"CTR_CONFIG_DIR": self.path("cfg")}
         os.mkdir(self.record)

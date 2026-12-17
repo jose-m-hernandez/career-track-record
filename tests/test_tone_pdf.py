@@ -11,9 +11,7 @@ import json
 import os
 import shutil
 import stat
-import subprocess
 import sys
-import tempfile
 import time
 import unittest
 from unittest import mock
@@ -25,6 +23,8 @@ BARRED_FX = os.path.join(ROOT, "tests", "fixtures", "barred")
 sys.path.insert(0, SRC)
 
 from career_track_record import barred, pdf_text, tone  # noqa: E402
+from tests.support import cli as support_cli  # noqa: E402
+from tests.support.workspace import Workspace  # noqa: E402
 
 WHY = "invented rationale"
 SYSTEM_PATH = "/usr/bin:/bin"
@@ -47,18 +47,16 @@ def badutf8(p):
 
 
 def run_cli(args, cwd, path):
+    """Run tone in this process, with this process's environment less the two list
+    variables, and PATH set to path."""
     env = dict(os.environ)
     env.pop("BARRED_STRINGS_PATH", None)
     env.pop("BARRED_STRINGS", None)
     env["PYTHONPATH"] = SRC
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     env["PATH"] = path
-    with open(os.devnull, "rb") as devnull:
-        proc = subprocess.run(
-            [sys.executable, "-m", "career_track_record", "tone"] + list(args),
-            cwd=cwd, env=env, stdin=devnull,
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    return proc.returncode, proc.stdout.decode("utf-8"), proc.stderr.decode("utf-8")
+    with mock.patch.dict(os.environ, env, clear=True):
+        return support_cli.run_cli(["tone"] + list(args), cwd=cwd)
 
 
 def stand_in(directory, body):
@@ -93,11 +91,11 @@ def r3_rules():
 
 class PdfCase(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.work = os.path.join(self._tmp.name, "work")
-        self.bin = os.path.join(self._tmp.name, "bin")
-        self.empty = os.path.join(self._tmp.name, "empty")
+        self._tmp = Workspace().__enter__()
+        self.addCleanup(self._tmp.__exit__, None, None, None)
+        self.work = os.path.join(str(self._tmp.root), "work")
+        self.bin = os.path.join(str(self._tmp.root), "bin")
+        self.empty = os.path.join(str(self._tmp.root), "empty")
         for folder in (self.work, self.bin, self.empty):
             os.mkdir(folder)
         for name in ("x.pdf", "X.PDF", "-x.pdf", "fake.pdf"):
@@ -298,7 +296,8 @@ class RealPdftotextCase(unittest.TestCase):
     def test_real_pdftotext_reads_the_sample(self):
         if shutil.which("pdftotext") is None:
             self.skipTest("pdftotext is not installed")
-        with tempfile.TemporaryDirectory() as tmp:
+        with Workspace() as workspace:
+            tmp = str(workspace.root)
             rules = os.path.join(tmp, "rules.json")
             with open(rules, "w", encoding="utf-8", newline="\n") as handle:
                 handle.write(json.dumps({"rules": [{
