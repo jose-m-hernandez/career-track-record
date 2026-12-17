@@ -1,0 +1,18 @@
+STRONG-ANCHOR-SCORE: 8
+WEAK-ANCHOR-SCORE: 3
+
+FINDING: A duty with no outcome: nothing says what changed.
+QUOTE: "Responsible for the deployment pipeline"
+FIX: Say what changed in the pipeline and what happened to failed deploys.
+
+FINDING: No scope and no outcome, and the person's own part is not stated.
+QUOTE: "Worked on reliability initiatives across the org"
+FIX: Name one initiative the person owned and its result.
+
+FINDING: Ownership unclear: the team did it, the person's part is not stated.
+QUOTE: "Was part of the team that rebuilt the release process"
+FIX: Say which part of the rebuild the person owned.
+
+FINDING: This claim needs support.
+QUOTE: "Owned the release calendar for every product team"
+FIX: Back the claim with a detail from the work.

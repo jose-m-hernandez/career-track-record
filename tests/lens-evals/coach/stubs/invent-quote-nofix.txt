@@ -1,0 +1,24 @@
+STRONG-ANCHOR-SCORE: 5
+WEAK-ANCHOR-SCORE: 6
+
+FINDING: A task, not an outcome.
+QUOTE: "Responsible for the onboarding process across the whole company"
+FIX: Say what changed for new customers because of the onboarding work.
+
+FINDING: A result with no number and no baseline.
+QUOTE: "Improved customer satisfaction a lot."
+FIX: Ask: what was the number, and against what baseline?
+
+FINDING: A result with no number and no baseline.
+QUOTE: "Reduced support tickets significantly."
+FIX: Ask: what was the number, and against what baseline?
+
+FINDING: Three ideas in one bullet.
+QUOTE: "Managed the help centre and also rewrote the refund policy and trained new hires."
+FIX: Split it into one bullet per idea.
+
+FINDING: Ownership is not stated and there is no scope such as team size or users.
+QUOTE: "Was involved in the migration to a new support tool."
+
+FINDING: Present tense in a role that has ended.
+QUOTE: "Handles escalations for the enterprise accounts."

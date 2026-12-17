@@ -63,6 +63,7 @@
     "test_gather_mine": {"pipeline": "gather", "schema": "none"},
     "test_help_lines": {"pipeline": "cli-docs", "schema": "none"},
     "test_keywords": {"pipeline": "scans", "schema": "posting"},
+    "test_lens_eval": {"pipeline": "readers", "schema": "none"},
     "test_live_profile_check": {"pipeline": "readers", "schema": "none"},
     "test_name_scan_fold": {"pipeline": "scans", "schema": "barred-list"},
     "test_no_network": {"pipeline": "meta", "schema": "none"},

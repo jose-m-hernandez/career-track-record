@@ -1,0 +1,10 @@
+Ada Quill
+Backend engineer
+
+Experience
+Backend engineer, Fennick Tools (invented), 2020 to 2025
+- Moved the nightly export job from cron to a queue worker in Python, so a failed export retries instead of waiting a day.
+- Added a PostgreSQL read replica for the reporting queries and moved them off the primary.
+- Ran the routing service on call; wrote the runbook for its two most common failures.
+
+Skills: Python, PostgreSQL, RabbitMQ, Linux

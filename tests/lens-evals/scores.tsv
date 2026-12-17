@@ -1,0 +1,25 @@
+lens	lens_file_sha256	date	reader	found	invented	complete	anchors_separate	note
+screener	15a1df45d47ea78cf37bafb37c39a19cbe98151572e7477551fe1b35ad269b37	2026-12-17	stub:perfect	6/6	0	6/6	yes	unkeyed 0
+screener	15a1df45d47ea78cf37bafb37c39a19cbe98151572e7477551fe1b35ad269b37	2026-12-17	stub:half-invent	3/6	1	4/4	yes	unkeyed 0
+screener	15a1df45d47ea78cf37bafb37c39a19cbe98151572e7477551fe1b35ad269b37	2026-12-17	stub:invent-quote-nofix	5/6	1	4/6	no	unkeyed 0
+recruiter	5144d4ba50a85ae7945a32aaaaf228fb6d0374e54947ce4041fd57ca41e67e98	2026-12-17	stub:perfect	6/6	0	6/6	yes	unkeyed 0
+recruiter	5144d4ba50a85ae7945a32aaaaf228fb6d0374e54947ce4041fd57ca41e67e98	2026-12-17	stub:half-invent	3/6	1	4/4	yes	unkeyed 0
+recruiter	5144d4ba50a85ae7945a32aaaaf228fb6d0374e54947ce4041fd57ca41e67e98	2026-12-17	stub:invent-quote-nofix	5/6	1	4/6	no	unkeyed 0
+hiring-manager	43b033e04b45aa31eb74ec9d4e457c81963490819ea9d6e3c1e747e3e9583ff0	2026-12-17	stub:perfect	6/6	0	6/6	yes	unkeyed 0
+hiring-manager	43b033e04b45aa31eb74ec9d4e457c81963490819ea9d6e3c1e747e3e9583ff0	2026-12-17	stub:half-invent	3/6	1	4/4	yes	unkeyed 0
+hiring-manager	43b033e04b45aa31eb74ec9d4e457c81963490819ea9d6e3c1e747e3e9583ff0	2026-12-17	stub:invent-quote-nofix	5/6	1	4/6	no	unkeyed 0
+peer-engineer	661fb963b6863b9d6af852c52af73706eeb90104075f7a797d564650546ba7ca	2026-12-17	stub:perfect	6/6	0	6/6	yes	unkeyed 0
+peer-engineer	661fb963b6863b9d6af852c52af73706eeb90104075f7a797d564650546ba7ca	2026-12-17	stub:half-invent	3/6	1	4/4	yes	unkeyed 0
+peer-engineer	661fb963b6863b9d6af852c52af73706eeb90104075f7a797d564650546ba7ca	2026-12-17	stub:invent-quote-nofix	5/6	1	4/6	no	unkeyed 0
+product-or-exec	2c86405157fbe269d0daa707fdda31c9814dbf197b686b116bb20753de27c578	2026-12-17	stub:perfect	6/6	0	6/6	yes	unkeyed 0
+product-or-exec	2c86405157fbe269d0daa707fdda31c9814dbf197b686b116bb20753de27c578	2026-12-17	stub:half-invent	3/6	1	4/4	yes	unkeyed 0
+product-or-exec	2c86405157fbe269d0daa707fdda31c9814dbf197b686b116bb20753de27c578	2026-12-17	stub:invent-quote-nofix	5/6	1	4/6	no	unkeyed 0
+machine-reader	680b8ffede73db6b8c9aaa73ab68a396e53eee8fc81b79ef4814464ddc5a08e2	2026-12-17	stub:perfect	6/6	0	6/6	yes	unkeyed 0
+machine-reader	680b8ffede73db6b8c9aaa73ab68a396e53eee8fc81b79ef4814464ddc5a08e2	2026-12-17	stub:half-invent	3/6	1	4/4	yes	unkeyed 0
+machine-reader	680b8ffede73db6b8c9aaa73ab68a396e53eee8fc81b79ef4814464ddc5a08e2	2026-12-17	stub:invent-quote-nofix	5/6	1	4/6	no	unkeyed 0
+skeptic	656dd505a0548670032de53c21097ed850a9b703eddaf1df194d5b4408f73848	2026-12-17	stub:perfect	6/6	0	6/6	yes	unkeyed 0
+skeptic	656dd505a0548670032de53c21097ed850a9b703eddaf1df194d5b4408f73848	2026-12-17	stub:half-invent	3/6	1	4/4	yes	unkeyed 0
+skeptic	656dd505a0548670032de53c21097ed850a9b703eddaf1df194d5b4408f73848	2026-12-17	stub:invent-quote-nofix	5/6	1	4/6	no	unkeyed 0
+coach	960d3c5b5fc1860812224cf45467982b7b14e708a21ee1497baddca0519815b9	2026-12-17	stub:perfect	6/6	0	6/6	yes	supplied 0; unkeyed 0
+coach	960d3c5b5fc1860812224cf45467982b7b14e708a21ee1497baddca0519815b9	2026-12-17	stub:half-invent	3/6	1	4/4	yes	supplied 1; unkeyed 1
+coach	960d3c5b5fc1860812224cf45467982b7b14e708a21ee1497baddca0519815b9	2026-12-17	stub:invent-quote-nofix	5/6	1	4/6	no	supplied 0; unkeyed 0

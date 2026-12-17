@@ -1,0 +1,26 @@
+STRONG-ANCHOR-SCORE: 9
+WEAK-ANCHOR-SCORE: 2
+
+FINDING: A nonstandard section heading that a parser will not map to Experience.
+QUOTE: "My Journey So Far"
+FIX: Use the heading Experience.
+
+FINDING: Title, employer, dates and a bullet run together on one line, as from a two-column layout.
+QUOTE: "Platform engineer Corvane Maps (invented) Jan 2021 Mar 2024 Built the tile cache"
+FIX: Put title, employer and dates on their own line and the bullet below it, in one column.
+
+FINDING: Decoration characters merged into the title and employer, so neither survives as plain words.
+QUOTE: "Senior●Engineer●Fennick Tools (invented)"
+FIX: Replace the symbols with plain spaces and commas.
+
+FINDING: The date format differs from the rest and the end date is not a parseable date.
+QUOTE: "03/2019 - Summer '20"
+FIX: Use the same month and year format as the other dates.
+
+FINDING: A nonstandard heading for the skills section.
+QUOTE: "Things I Know"
+FIX: Use the heading Skills.
+
+FINDING: Skills spaced letter by letter, so they do not survive as tokens.
+QUOTE: "P y t h o n, K u b e r n e t e s"
+FIX: Write each skill as one plain word.

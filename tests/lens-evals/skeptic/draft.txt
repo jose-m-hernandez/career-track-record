@@ -1,0 +1,14 @@
+Ada Quill
+Award-winning engineer
+
+Experience
+Engineering manager, Fennick Tools (invented), 2021 to 2025
+- Increased revenue by 300%
+- Saved the company $2 million
+- Led a team of five engineers on the order service.
+Chief Technology Officer, Brindle Print (invented), 2019 to 2020
+- Updated the shop's website and printer drivers.
+Software engineer, Corvane Maps (invented), 2014 to 2016
+- Wrote the tile export job.
+
+Skills: Kubernetes, Rust, Terraform

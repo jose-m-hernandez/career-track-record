@@ -1,0 +1,10 @@
+Ada Quill
+Senior data analyst, seven years, open to hybrid work three days a week
+
+Experience
+Senior data analyst, Halvery Water (invented), 2021 to 2025
+- Built the leak-report model that the field teams use to plan repairs each week.
+Data analyst, Corvane Maps (invented), 2018 to 2021
+- Built the monthly coverage report for the sales team.
+
+Skills: SQL, Python, dashboards

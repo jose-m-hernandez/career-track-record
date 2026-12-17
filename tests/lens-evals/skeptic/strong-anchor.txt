@@ -1,0 +1,12 @@
+Ada Quill
+Engineering manager
+
+Experience
+Engineering manager, Fennick Tools (invented), 2021 to 2025
+- Led a team of five engineers on the order service; failed orders fell from 3% to 0.5% of the monthly total after moving the service onto a queue.
+Software engineer, Fennick Tools (invented), 2017 to 2021
+- Wrote the order export job in Python.
+Software engineer, Corvane Maps (invented), 2014 to 2017
+- Wrote the tile export job.
+
+Skills: Python, PostgreSQL

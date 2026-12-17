@@ -1,0 +1,8 @@
+# Answer key for the machine-reader lens case. Invented: every person, employer and figure is made up.
+# One planted flaw per line: id | "quoted line from draft.txt" | what is wrong.
+F1 | "My Journey So Far" | a nonstandard section heading that a parser will not map to Experience
+F2 | "Platform engineer Corvane Maps (invented) Jan 2021 Mar 2024 Built the tile cache" | title, employer, dates and a bullet run together on one line, as from a two-column layout
+F3 | "Senior●Engineer●Fennick Tools (invented)" | decoration characters merged into the title and employer, so neither survives as plain words
+F4 | "03/2019 - Summer '20" | the date format differs from the rest and the end date is not a parseable date
+F5 | "Things I Know" | a nonstandard heading for the skills section
+F6 | "P y t h o n, K u b e r n e t e s" | skills spaced letter by letter, so they do not survive as tokens

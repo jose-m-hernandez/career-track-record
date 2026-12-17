@@ -1,0 +1,8 @@
+# Answer key for the coach lens case. Invented: every person, employer and figure is made up.
+# One planted flaw per line: id | "quoted line from draft.txt" | what is wrong.
+F1 | "Responsible for the onboarding process." | a task, not an outcome
+F2 | "Improved customer satisfaction a lot." | a result with no number and no baseline
+F3 | "Reduced support tickets significantly." | a result with no number and no baseline
+F4 | "Managed the help centre and also rewrote the refund policy and trained new hires." | three ideas in one bullet
+F5 | "Was involved in the migration to a new support tool." | ownership is not stated and there is no scope such as team size or users
+F6 | "Handles escalations for the enterprise accounts." | present tense in a role that has ended

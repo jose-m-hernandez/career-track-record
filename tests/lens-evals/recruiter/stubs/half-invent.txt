@@ -1,0 +1,18 @@
+STRONG-ANCHOR-SCORE: 8
+WEAK-ANCHOR-SCORE: 3
+
+FINDING: The objective names a different field from the posting.
+QUOTE: "Seeking a role in product design"
+FIX: State the analyst role being applied for.
+
+FINDING: Conflicts with the posting's three office days and is not addressed.
+QUOTE: "Location: fully remote only"
+FIX: Say whether the hybrid pattern works, or leave location out.
+
+FINDING: Well above the posted pay band.
+QUOTE: "Expected salary: 85,000 GBP"
+FIX: Leave the salary off the résumé and discuss it with the recruiter.
+
+FINDING: This claim needs support.
+QUOTE: "Relocating to Leeds in the spring"
+FIX: Back the claim with a detail from the work.

@@ -1,0 +1,8 @@
+# Answer key for the product-or-exec lens case. Invented: every person, employer and figure is made up.
+# One planted flaw per line: id | "quoted line from draft.txt" | what is wrong.
+F1 | "Shipped 14 features in 2024" | activity with no reason and no effect on the business
+F2 | "Single-handedly launched the customer billing portal used by 200,000 households" | sole credit for work that plainly needed many people
+F3 | "Built dashboards" | no reason and no decision the dashboards informed
+F4 | "Ran the roadmap" | no judgement shown: nothing on what was chosen, left out, or why
+F5 | "Managed stakeholders" | how the person works with others is not shown
+F6 | "Introduced a new ticketing tool" | no effect on customers, cost, risk or time

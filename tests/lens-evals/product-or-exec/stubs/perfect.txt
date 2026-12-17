@@ -1,0 +1,26 @@
+STRONG-ANCHOR-SCORE: 9
+WEAK-ANCHOR-SCORE: 2
+
+FINDING: Activity with no reason and no effect on the business.
+QUOTE: "Shipped 14 features in 2024"
+FIX: Name the feature that mattered most and what it changed for customers or cost.
+
+FINDING: Sole credit for work that plainly needed many people.
+QUOTE: "Single-handedly launched the customer billing portal used by 200,000 households"
+FIX: Say who else worked on it and which part the person led.
+
+FINDING: No reason and no decision the dashboards informed.
+QUOTE: "Built dashboards"
+FIX: Say which decision the dashboards changed.
+
+FINDING: No judgement shown: nothing on what was chosen, left out, or why.
+QUOTE: "Ran the roadmap"
+FIX: Give one trade-off made on the roadmap and why.
+
+FINDING: How the person works with others is not shown.
+QUOTE: "Managed stakeholders"
+FIX: Name the teams, what they had to be persuaded of, and what came of it.
+
+FINDING: No effect on customers, cost, risk or time.
+QUOTE: "Introduced a new ticketing tool"
+FIX: Say what the tool changed for support or customers.

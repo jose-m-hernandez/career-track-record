@@ -1,0 +1,8 @@
+# Answer key for the screener lens case. Invented: every person, employer and figure is made up.
+# One planted flaw per line: id | "quoted line from draft.txt" | what is wrong.
+F1 | "Results-driven professional seeking new challenges" | the headline does not say who the person is or what kind of work they do
+F2 | "Passionate about excellence, teamwork and continuous growth." | the summary is adjectives only and shows no must-have in the top third
+F3 | "Hobbies: trail running, sourdough, chess" | hobbies take space in the top third that the must-haves need
+F4 | "Skills (see page 2)" | the skills are pushed off the first page, so SQL cannot be matched in ten seconds
+F5 | "Marrowfield Parcel (invented), 2017 to 2019, Shift coordinator" | the oldest role is listed first, so the most recent role is not at the top
+F6 | "Worked with various warehouse tools" | the warehouse system and scanner must-haves are left vague and cannot be matched
