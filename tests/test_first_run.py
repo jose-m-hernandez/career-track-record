@@ -488,6 +488,26 @@ class VersionsFile(FirstRun):
                       out)
 
 
+class SecondStart(FirstRun):
+    """A second start for the same company and role says it made a second folder."""
+
+    def test_a_second_start_names_both_folders(self):
+        first = self.started()
+        code, out, err = self.run_cli("start", "--resume", self.write("cv.txt", RESUME),
+                                      "--posting", self.write("posting.txt", POSTING),
+                                      "--folder", os.path.join(self.dir, "record"))
+        self.assertEqual(code, 0, out + err)
+        base = os.path.basename(first)
+        self.assertIn("note: a folder for this application already exists, %s, so this start "
+                      "made a second one, %s; \"track-record status\" with no application "
+                      "lists both as their own applications.\n"
+                      % (os.path.join("applications", base),
+                         os.path.join("applications", base + "-2")), out)
+        listing = self.run_cli("status")[1]
+        self.assertIn(base + " ", listing)
+        self.assertIn(base + "-2 ", listing)
+
+
 class BuildOnAVersionsFile(FirstRun):
     """build on a versions file names the drafts extract route instead of "start with # Name"."""
 

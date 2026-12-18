@@ -611,6 +611,13 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
     except build.BuildError as error:
         shape = "it needs work before it can become a PDF (%s)" % error
     out.append("saved the posting in %s" % os.path.relpath(app, chosen))
+    if number > 1:
+        out.append("note: a folder for this application already exists, %s, so this start "
+                   "made %s one, %s; \"track-record status\" with no application lists "
+                   "both as their own applications." % (
+                       os.path.join("applications", base),
+                       "a second" if number == 2 else "another",
+                       os.path.join("applications", folder_name)))
     out.append("made résumé version v1 from your résumé; %s" % shape)
     offer = approval_offer(chosen, app, "resume", first, draft)
     if offer:
