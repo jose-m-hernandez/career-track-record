@@ -777,6 +777,13 @@ def _claim_lines(lines, document):
         yield line
 
 
+def unapproved_line_count(unapproved):
+    """How many page lines hold a sentence not approved yet: the number start, status,
+    version and finish all print as "lines not approved". A line with two such sentences
+    counts once."""
+    return len(set(number for number, _reason, _shown in unapproved))
+
+
 def claim_check(record, lines, document):
     """[(line number, reason, text)] of lines your claims list has not approved."""
     list_path = storage.claims_paths(record)[0]
@@ -894,11 +901,12 @@ def status(app_path, environ):
             rows.append((TITLE[document].lower(), "left", "%s: %s" % (ident, error)))
             continue
         unapproved = claim_check(record, lines, document)
+        count = unapproved_line_count(unapproved)
         rows.append(("%s lines approved" % TITLE[document].lower(),
                      "done" if not unapproved else "left",
                      "%s: %s" % (ident, "every line approved" if not unapproved else
-                                 "%d line%s not approved" % (len(unapproved), "" if len(
-                                     unapproved) == 1 else "s"))))
+                                 "%d line%s not approved" % (count, "" if count == 1
+                                                             else "s"))))
         if document == "letter":
             missing = [part for part, ok, _where in letter_parts(lines, info.get("company", ""))
                        if not ok]
@@ -1111,8 +1119,9 @@ def _check_report(record, app, document, text):
         return ["page format: %s" % error]
     unapproved = claim_check(record, lines, document)
     if unapproved:
+        count = unapproved_line_count(unapproved)
         out.append("claim check: %d line%s not approved yet:" % (
-            len(unapproved), "" if len(unapproved) == 1 else "s"))
+            count, "" if count == 1 else "s"))
         for number, reason, shown in unapproved:
             out.append("  line %d (%s): %s" % (number, reason, shown))
     else:
@@ -1204,12 +1213,13 @@ def approval_offer(record, app, document, ident, text):
     sources = _source_files(record)
     texts = {}  # each source is read and folded once, not once per line
     entries, short, elsewhere = [], 0, 0
-    offered = set()
+    offered, offered_lines = set(), 0
     for line in _claim_lines(lines, document):
         if line.number not in numbers:
             continue
         prepared = claims.prepare(line.text)
         if prepared in offered:
+            offered_lines += 1
             continue
         if prepared in listed or "\t" in line.text:
             elsewhere += 1
@@ -1223,6 +1233,7 @@ def approval_offer(record, app, document, ident, text):
             if quote_check.found_in(line.text, texts[full]):
                 entries.append("proposed\t%s\t%s\nquote\t%s\n" % (line.text, shown, line.text))
                 offered.add(prepared)
+                offered_lines += 1
                 break
         else:
             elsewhere += 1
@@ -1241,16 +1252,23 @@ def approval_offer(record, app, document, ident, text):
                                 os.path.basename(path)))
         command = "track-record approve --proposals %s" % shlex.quote(
             os.path.join(_command_path(app), os.path.basename(path)))
-        out.append("approve in one step: %d line%s not approved yet %s word for word in your "
-                   "own files under sources/, so %s proposed as it stands, quoting itself, in "
-                   "%s. List %s with: %s" % (
-                       len(entries), "" if len(entries) == 1 else "s",
-                       "is" if len(entries) == 1 else "are",
+        # The total is the count status prints; the part offered here is named as a part of
+        # it, so the two never read as different counts of the same thing.
+        total = len(numbers)
+        out.append("approve in one step: %s %d line%s not approved yet %s word for word in "
+                   "your own files under sources/, so %s proposed as it stands, quoting "
+                   "itself, in %s. List %s with: %s" % (
+                       "the" if offered_lines == total else "%d of the" % offered_lines,
+                       total, "" if total == 1 else "s",
+                       "is" if offered_lines == 1 else "are",
                        "it is" if len(entries) == 1 else "each is", os.path.basename(path),
                        "it" if len(entries) == 1 else "them", command))
         out.append("  It shows each line and where it is found. Read each one, then run the "
                    "same command with --shown and the value it prints, and --yes with the "
                    "numbers you approve (--yes 1,2,3), --no for any you do not.")
+    else:
+        out.append("%d line%s not approved yet; none can be proposed in one step:" % (
+            len(numbers), "" if len(numbers) == 1 else "s"))
     if short:
         out.append("  %d line%s under three words cannot be proposed, because approve takes "
                    "three words or more: reword such a line or join it to another, then add "

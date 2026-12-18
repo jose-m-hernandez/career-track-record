@@ -504,7 +504,9 @@ class JobLines(FirstRun):
                            "--posting", self.write("posting.txt", POSTING),
                            "--folder", os.path.join(self.dir, "record"))[1]
         self.assertIn("job lines (title, employer, dates) and skills lines included", out)
-        self.assertIn("approve in one step: 3 lines", out)
+        self.assertIn("approve in one step: 3 of the 4 lines not approved yet are word for "
+                      "word", out)
+        self.assertIn("  It shows each line and where it is found.", out)
         self.assertIn("1 line under three words cannot be proposed", out)
         apps = os.path.join(self.dir, "record", "applications")
         text = self.proposals(os.path.join(apps, os.listdir(apps)[0])).read_text("utf-8")
@@ -531,13 +533,33 @@ class JobLines(FirstRun):
         self.approve("Excel, SQL")
         self.assertIn("v1: every line approved", self.run_cli("status", app)[1])
 
+    def test_start_and_status_count_the_same_lines_not_approved(self):
+        # The rule: start, status, version and finish print one count of lines not approved,
+        # a line counted once however many of its sentences are not approved.
+        app = self.started(self.RESUME + "Ran stock rooms. Trained new staff.\n")
+        record = os.path.join(self.dir, "record")
+        text = application.latest(app, "resume")[1]
+        out = "\n".join(application.approval_offer(record, app, "resume", "v1", text))
+        self.assertIn("approve in one step: 4 of the 5 lines not approved yet", out)
+        self.assertIn("v1: 5 lines not approved", self.run_cli("status", app)[1])
+
+    def test_a_count_with_nothing_to_propose_still_names_the_total(self):
+        app = self.started(self.RESUME)
+        record = os.path.join(self.dir, "record")
+        self.approve("Stock Lead, Example Grocers, 2020 - 2024", "Counted 900 shelves each week.",
+                     "Shelf counts, cycle counts, reorder reports")
+        text = application.latest(app, "resume")[1]
+        out = application.approval_offer(record, app, "resume", "v1", text)
+        self.assertEqual(out[0], "1 line not approved yet; none can be proposed in one step:")
+        self.assertIn("v1: 1 line not approved", self.run_cli("status", app)[1])
+
     def test_the_proposals_file_is_written_again_when_the_offer_changes(self):
         app = self.started(self.RESUME)
         record = os.path.join(self.dir, "record")
         self.approve("Stock Lead, Example Grocers, 2020 - 2024")
         text = application.latest(app, "resume")[1]
         out = "\n".join(application.approval_offer(record, app, "resume", "v1", text))
-        self.assertIn("approve in one step: 2 lines", out)
+        self.assertIn("approve in one step: 2 of the 3 lines", out)
         written = self.proposals(app).read_text("utf-8")
         self.assertEqual(written.count("proposed\t"), 2)
         self.assertNotIn("Stock Lead", written)

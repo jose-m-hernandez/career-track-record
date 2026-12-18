@@ -6,6 +6,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- First-use messages (DEV-20261218-26): `start`'s one-step approval line now names its part of the same count of lines not approved that `status`, `version` and `finish` print, and every count counts a line once however many of its sentences are not approved.
+
 ## [0.34.0] - 2026-12-18
 
 ### Added
