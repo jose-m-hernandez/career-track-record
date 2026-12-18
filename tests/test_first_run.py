@@ -488,6 +488,22 @@ class VersionsFile(FirstRun):
                       out)
 
 
+class BuildOnAVersionsFile(FirstRun):
+    """build on a versions file names the drafts extract route instead of "start with # Name"."""
+
+    def test_build_on_the_versions_file_names_the_extract_command(self):
+        app = self.started()
+        versions = os.path.join(app, "resume.md")
+        code, out, err = self.run_cli("build", versions, "--out",
+                                      os.path.join(self.dir, "resume.pdf"))
+        self.assertEqual(code, 2, out + err)
+        self.assertEqual(err, "cannot run: %s is a versions file, not a page; write one version "
+                              "out as a page first, then build that file: track-record drafts "
+                              "extract %s v1 --out %s\n"
+                         % (versions, versions, os.path.join(app, "resume-v1.md")))
+        self.assertFalse(os.path.exists(os.path.join(self.dir, "resume.pdf")))
+
+
 class JobLines(FirstRun):
     """Job lines and skills lines need a yes like any other line, and start offers every line
     kept word for word from the résumé for approval in one step that lists each line."""
