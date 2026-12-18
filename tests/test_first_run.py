@@ -589,6 +589,18 @@ class JobLines(FirstRun):
         self.assertEqual(out[0], "1 line not approved yet; none can be proposed in one step:")
         self.assertIn("v1: 1 line not approved", self.run_cli("status", app)[1])
 
+    def test_finish_names_the_next_step_for_a_line_not_approved(self):
+        app = self.started(self.RESUME)
+        code, out, err = self.run_cli("finish", app)
+        self.assertEqual(code, 1, out + err)
+        self.assertIn("is not approved (unlisted): Excel, SQL\n", out)
+        self.assertIn("Next: approve a line with track-record approve --proposals FILE, which "
+                      "lists it, then the same command with --shown and --yes "
+                      "(docs/guides/approve.md); a line under three words cannot be proposed, "
+                      "so reword it into a longer line or drop it, then add the edited file "
+                      "with: track-record version %s resume --from FILE --change \"what "
+                      "changed\"\n" % app, out)
+
     def test_the_proposals_file_is_written_again_when_the_offer_changes(self):
         app = self.started(self.RESUME)
         record = os.path.join(self.dir, "record")

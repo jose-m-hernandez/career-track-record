@@ -1365,6 +1365,7 @@ def finish(app_path, *, versions, max_pages, environ):
     problems = []
     ready = []
     offers = []
+    held = []  # the documents with a line not approved, for the next step below
     for document in DOCUMENTS:
         ident, text = latest(app, document, versions.get(document))
         if ident is None:
@@ -1379,6 +1380,8 @@ def finish(app_path, *, versions, max_pages, environ):
         for number, reason, shown in unapproved:
             problems.append("%s %s line %d is not approved (%s): %s"
                             % (document, ident, number, reason, shown))
+        if unapproved:
+            held.append(document)
         offers.extend(approval_offer(record, app, document, ident, text))
         if document == "letter":
             for part, ok, where in letter_parts(lines, company):
@@ -1386,9 +1389,21 @@ def finish(app_path, *, versions, max_pages, environ):
                     problems.append("letter %s: %s missing: %s" % (ident, part, where))
         ready.append((document, ident, text, lines))
     if problems:
+        next_step = []
+        if held:
+            # The one next step for a line not approved: approve takes a proposals file, and
+            # a line under three words can never be proposed (approve.md), so it is changed.
+            next_step.append(
+                "Next: approve a line with track-record approve --proposals FILE, which lists "
+                "it, then the same command with --shown and --yes (docs/guides/approve.md); "
+                "a line under three words cannot be proposed, so reword it into a longer line "
+                "or drop it, then add the edited file with: track-record version %s %s --from "
+                "FILE --change \"what changed\"%s" % (
+                    shlex.quote(_command_path(app)), held[0],
+                    "" if len(held) == 1 else " (letter in place of resume for the letter)"))
         return 1, ("Not finished: fix these first, then run finish again.\n"
                    + "".join("- %s\n" % line for line in problems)
-                   + "".join("%s\n" % line for line in offers))
+                   + "".join("%s\n" % line for line in next_step + offers))
     _check_inside(os.path.join(app, "final"), record)
     rows = []
     code = 0
