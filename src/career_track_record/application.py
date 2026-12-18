@@ -604,7 +604,7 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
     draft = to_build_markdown(resume_text)
     first = storage.add_version(os.path.join(app, "resume.md"), draft,
                                 "your résumé as it was, turned into Markdown by track-record "
-                                "start")
+                                "start", event="start", record=chosen)
     try:
         build.parse_source(draft)
         shape = "it already follows the page format"
@@ -1008,7 +1008,8 @@ def add_version(app_path, document, source, change, environ):
             out.append(read_as % os.path.basename(str(source)))
     _page_format(document, text, source)
     before, _text = latest(app, document)
-    ident = storage.add_version(os.path.join(app, document + ".md"), text, change)
+    ident = storage.add_version(os.path.join(app, document + ".md"), text, change,
+                                event="version", record=record)
     if ident == before:
         out.append("%s %s is the same text; nothing was added" % (document, ident))
     else:
@@ -1316,6 +1317,21 @@ def _make_final(markdown, pdf, text, lines, identity, title, max_pages):
         return checks
 
 
+def _add_pdf_row(record, app, document, ident, text, pdf):
+    """One versions.csv row for a PDF finish has just saved (storage spec section 3)."""
+    with open(pdf, "rb") as handle:
+        pdf_digest = hashlib.sha256(handle.read()).hexdigest()
+    with storage.locked(app):
+        storage.add_version_row(app, {
+            "event": "finish", "document": document,
+            "version": storage.version_id(app, document, ident, text),
+            "parent": storage.version_parent(os.path.join(app, document + ".md"), ident),
+            "day": storage.utc_day(),
+            "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
+            "posting": storage.posting_path(app, record), "tool": storage.tool_name(),
+            "pdf": os.path.relpath(pdf, app).replace(os.sep, "/"), "pdf-sha256": pdf_digest})
+
+
 def finish(app_path, *, versions, max_pages, environ):
     record, app = application(app_path, environ)
     info = meta(app)
@@ -1361,6 +1377,8 @@ def finish(app_path, *, versions, max_pages, environ):
         else:
             title = "%s %s %s" % (person, TITLE[document], company)
             checks = _make_final(markdown, pdf, text, lines, identity, title, page_limit)
+            if all(ok for _name, ok, _detail in checks):
+                _add_pdf_row(record, app, document, ident, text, pdf)
         code = max(code, 0 if all(ok for _name, ok, _detail in checks) else 1)
         for name, ok, detail in checks:
             rows.append((os.path.basename(pdf), name, "OK" if ok else "FAIL", detail))
@@ -1436,7 +1454,8 @@ def take_back(app_path, edited, document, change, environ):
     _page_format(document, text, edited)
     before, _text = latest(app, document)
     ident = storage.add_version(os.path.join(app, document + ".md"), text,
-                                change or "your own edit, taken back from %s" % name)
+                                change or "your own edit, taken back from %s" % name,
+                                event="take-back", record=record)
     if ident == before:
         out.append("%s is the same as %s %s; nothing was added" % (name, document, ident))
     else:
