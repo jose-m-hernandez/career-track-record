@@ -1108,7 +1108,11 @@ def _main_page_budget(args):
 
 def _main_build(args, environ):
     parser = _Parser(prog="track-record build", allow_abbrev=False,
-                     description="Build and check a PDF from one Markdown source.")
+                     description=("Build and check a PDF from one Markdown source. build makes a "
+                                  "PDF from the Markdown you already have and leaves that file "
+                                  "as it is. For an application, finish makes the two files to "
+                                  "send, the Markdown and the PDF, and checks one against the "
+                                  "other."))
     parser.add_argument("source", metavar="SOURCE.md")
     parser.add_argument("--out", required=True, metavar="FILE.pdf",
                         help="write the PDF to this path")

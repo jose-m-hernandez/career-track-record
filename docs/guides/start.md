@@ -49,7 +49,7 @@ When you have approved both documents as a whole:
 
     ./track-record finish 2026-12-14-quillmark-foods-inventory-analyst
 
-`finish` refuses while any line is not approved or the letter lacks a part. Otherwise it writes, in the application's `final/` folder, `<First-Last>-Resume-<Company>.md` and `.pdf`, and the same for the letter, and checks each PDF: the version id is in its metadata, its text matches the Markdown word for word, the name and contact lines read back, and it is within the page limit (`--resume-pages`, default 2; `--letter-pages`, default 1). The PDF is made only here; every earlier step works on the Markdown.
+`finish` refuses while any line is not approved or the letter lacks a part. Otherwise it writes, in the application's `final/` folder, `<First-Last>-Resume-<Company>.md` and `.pdf`, and the same for the letter, and checks each PDF: the version id is in its metadata, its text matches the Markdown word for word, the name and contact lines read back, and it is within the page limit (`--resume-pages`, default 2; `--letter-pages`, default 1). Within an application the PDF is made only here; every earlier step works on the Markdown. `track-record build` is not this step: it makes a PDF from a Markdown file you already have, while `finish` makes the two files to send, the Markdown and the PDF, and checks one against the other.
 
 Before you send, open the posting's page again: check that it is still open and unchanged, and read its application form. Each answer on a form is a claim too, and a required answer you cannot certify stays open.
 

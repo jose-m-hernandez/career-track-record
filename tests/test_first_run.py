@@ -523,6 +523,14 @@ class BuildOnAVersionsFile(FirstRun):
                          % (versions, versions, os.path.join(app, "resume-v1.md")))
         self.assertFalse(os.path.exists(os.path.join(self.dir, "resume.pdf")))
 
+    def test_build_help_says_what_build_and_finish_each_make(self):
+        code, out, err = self.run_cli("build", "--help")
+        self.assertEqual((code, err), (0, ""))
+        said = " ".join(out.split())
+        self.assertIn("build makes a PDF from the Markdown you already have and leaves that "
+                      "file as it is. For an application, finish makes the two files to send, "
+                      "the Markdown and the PDF, and checks one against the other.", said)
+
 
 class JobLines(FirstRun):
     """Job lines and skills lines need a yes like any other line, and start offers every line
