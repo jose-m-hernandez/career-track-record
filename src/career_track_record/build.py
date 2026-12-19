@@ -10,7 +10,7 @@ import stat
 import tempfile
 
 from career_track_record import (barred, chrome_print, claims, config, page_budget, parse,
-                                 pdf_write, write_guard)
+                                 pdf_write, storage, write_guard)
 from career_track_record.gather_authors import _CREDENTIAL_WORDS
 
 
@@ -201,12 +201,36 @@ def _read_source(source):
         if not source.is_file():
             raise BuildError("source is not a regular file")
         data = source.read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
-        return parse_source(data.decode("utf-8-sig"))
+        text = data.decode("utf-8-sig")
+        try:
+            return parse_source(text)
+        except BuildError:
+            route = _versions_route(source, text)
+            if route:
+                raise BuildError(route) from None
+            raise
     except UnicodeDecodeError as exc:
         number = data[:exc.start + (3 if data.startswith(b"\xef\xbb\xbf") else 0)].count(b"\n") + 1
         raise BuildError("line %d: source is not UTF-8" % number) from None
     except OSError as exc:
         raise BuildError("cannot read source (%s)" % exc.strerror) from None
+
+
+_VERSION_HEADING = re.compile(r"## (v(?:0|[1-9][0-9]*))")
+
+
+def _versions_route(source, text):
+    """The one-line route for a versions file (its first line is a ``## v1`` heading), which
+    holds versions rather than one page, so a first-time user is not left with "start with #
+    Name": the drafts extract command that writes the latest version out as a page. None when
+    the text is not a versions file."""
+    lines = text.split("\n")
+    if not _VERSION_HEADING.fullmatch(lines[0]):
+        return None
+    ids = [match.group(1) for match in map(_VERSION_HEADING.fullmatch, lines) if match]
+    return ("%s is a versions file, not a page; write one version out as a page first, then "
+            "build that file: %s" % (barred.printed_path(str(source)),
+                                      storage.extract_command(str(source), ids[-1])))
 
 
 def _check_target(target, source, force):
