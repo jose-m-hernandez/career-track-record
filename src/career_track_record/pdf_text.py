@@ -1,6 +1,6 @@
 """Read a PDF's text with the pdftotext program.
 
-This is the only module that starts another program, and it starts exactly one:
+This is the only module that starts pdftotext, and it starts it in one call:
 ``pdftotext FILE -`` in its default (non-layout) mode, or ``pdftotext FILE - -layout``
 in its layout mode when ``layout=True`` is given, or ``pdftotext FILE - -bbox-layout``
 when ``bbox=True`` is given, which writes each word with its position on the page. With
@@ -25,6 +25,9 @@ class PdfTextError(Exception):
 
 
 def pdf_text(path, timeout=60, *, errors="replace", layout=False, bbox=False, data=None):
+    if path != "-" and path.startswith("-"):
+        # A relative name that starts with a dash would reach pdftotext as an option.
+        path = "./" + path
     try:
         done = subprocess.run(["pdftotext", path, "-", *(["-layout"] if layout else []),
                                *(["-bbox-layout"] if bbox else [])],

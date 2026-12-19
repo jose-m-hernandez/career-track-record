@@ -58,6 +58,15 @@ class TryCase(unittest.TestCase):
                     check.assert_not_called()
                 self.assertEqual((code, err), (0, ""))
                 self.assertIn("Estimated model requests:", out)
+                # DEV-20261218-26: the preview says what each part of the total is for.
+                self.assertIn("panel: 18 planned reads, %d live probes.\n"
+                              % (0 if reader == "fake" else 3), out)
+                self.assertIn("  6 reads score your version (3 for each of 2 lenses).\n", out)
+                self.assertIn("  12 read the strong and the weak anchor, to check that the "
+                              "reader can tell them apart", out)
+                self.assertEqual("  3 probes: before any read, the check asks the reader "
+                                 "whether it knows your name and a public control name" in out,
+                                 reader == "model")
                 self.assertNotIn("Mira Tern", out)
                 self.assertTrue((folder / "panel" / "plan.txt.freeze").is_file())
                 plan = (folder / "panel" / "plan.txt").read_text(encoding="utf-8")

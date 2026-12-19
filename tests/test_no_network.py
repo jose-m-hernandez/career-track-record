@@ -1,7 +1,8 @@
 """Structural test: no tool module imports a network or mail capability, loads code
-from a string or file, looks up names by string, or starts a program. The one
-exception is pdf_text.py, which may run pdftotext; the second is ab_reader_command.py,
-which may run the reader command a user names, in one call with an argument list.
+from a string or file, looks up names by string, or starts a program. Four modules are
+excused, each the only one that starts its program, in one call with an argument list:
+pdf_text.py runs pdftotext, ab_reader_command.py runs the reader command a user names,
+record_folder.py runs git and chrome_print.py runs Chrome or Chromium.
 
 This is a tripwire on literal forms: it checks names as written. It does not track
 aliases, chains of getattr or other lookups, or names built from strings. getattr

@@ -1531,8 +1531,9 @@ def _run(plan_path, live, now=None, environ=None, author=None, author_variants=(
     if plan.live_readers() and not live:
         return Result(0, True, text=harness.live_preview(plan.readers, plan.spend_ceiling,
                                                          planned))
-    texts = dict((name, harness.text_of(folder, path)) for name, path in plan.versions)
-    posting_text = harness.text_of(folder, plan.posting)
+    texts = dict((name, harness.verified_text_of(folder, path, recorded))
+                 for name, path in plan.versions)
+    posting_text = harness.verified_text_of(folder, plan.posting, recorded)
     key_text = "".join("%s\t%s\t%s\t%s\n" % (r.id, r.reader, r.slot_a, r.slot_b)
                        for r in planned)
 

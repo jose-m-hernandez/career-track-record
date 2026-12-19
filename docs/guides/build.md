@@ -4,6 +4,9 @@ Edit one UTF-8 Markdown file to make a résumé or cover letter. The command wri
 PDF itself, with nothing else installed: no browser and no Poppler. If `pdftotext` (from
 Poppler) is installed, the checks use it; if not, they read back the PDF this command
 wrote. `--renderer chrome` prints the same page with a local Chrome or Chromium instead.
+`build` makes a PDF from the Markdown you already have and leaves that file as it is.
+For an application made with `track-record start`, `finish` makes the two files to send,
+the Markdown and the PDF, and checks one against the other ([start](start.md)).
 
 ```sh
 track-record build examples/build/resume.md --out resume.pdf --max-pages 1

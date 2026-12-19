@@ -27,7 +27,7 @@ class PreflightTests(unittest.TestCase):
 
     def test_invalid_utf8_source_refuses_before_probe(self):
         setup = self.live_ab("KNOWS: nothing")
-        with mock.patch.object(ab.harness, "text_of", return_value=b"bad\xff"), \
+        with mock.patch.object(ab.harness, "verified_text_of", return_value=b"bad\xff"), \
                 mock.patch.object(ab.harness, "_probe_reply") as probe:
             result = ab.run(setup.plan_path, live=True, author=AUTHOR)
         probe.assert_not_called()
@@ -176,6 +176,34 @@ class PreflightTests(unittest.TestCase):
         self.assertTrue("probes alone exceed the spend ceiling of 2" in result.error,
                         "missing probe cost explanation")
         self.assertFalse(setup.exists(panel.KEY_FILE), "budget refusal wrote a key")
+
+
+class VerifiedBytesTests(unittest.TestCase):
+    """ab and panel give readers the bytes whose hash they checked, as packet does."""
+
+    def changed_after_the_check(self, module, setup):
+        code = setup.freeze().exit_code
+        self.assertEqual(code, 0, "plan did not freeze")
+        checked = module._verify
+        posting = Path(setup.folder, "posting.txt")
+
+        def verify_then_edit(*args, **kwargs):
+            found = checked(*args, **kwargs)
+            posting.write_bytes(posting.read_bytes() + b"An edit after the check.\n")
+            return found
+
+        with mock.patch.object(module, "_verify", verify_then_edit):
+            result = module.run(setup.plan_path)
+        code = result.exit_code
+        self.assertEqual(code, 2, "an edit after the check did not refuse")
+        self.assertTrue(result.error == "cannot read posting.txt: changed since the freeze: "
+                                        "posting.txt", "not the changed-since-the-freeze line")
+
+    def test_ab_refuses_an_input_changed_after_the_check(self):
+        self.changed_after_the_check(ab, test_ab.Setup(self))
+
+    def test_panel_refuses_an_input_changed_after_the_check(self):
+        self.changed_after_the_check(panel, test_panel.Setup(self))
 
 
 if __name__ == "__main__":

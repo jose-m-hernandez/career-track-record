@@ -6,9 +6,26 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `tests/test_barred_strings.py` checks that the fold and the word-edge rule in the maintainer barred-strings scan match those of `track-record barred` for every assigned code point, since the scan keeps its own copies so that it runs alone.
+
+### Changed
+
+- `try` preview (DEV-20261218-26): under each plan's count of planned reads and live probes, the preview says what they are for: how many reads score the version (for the default panel, 6, 3 for each of 2 lenses), how many read the strong and weak anchors to check that the reader can tell them apart (12), and what the probes ask (one for each name and one for the public control before any read, and one more for the name when the run starts). The counts, the default plan and the estimate are unchanged.
+- `build` and `finish` (DEV-20261218-26): `track-record build --help`, the build guide and the start guide say that `build` makes a PDF from the Markdown you already have, and that for an application `finish` makes the two files to send, the Markdown and the PDF, and checks one against the other. Neither command changes.
+- `start` (DEV-20261218-26): when no line after the name is a contact line, so v1 holds the placeholder `Contact: your email and phone`, `start` now says that no contact line was found and names the versions file and line that hold the placeholder to replace. When the placeholder is written is unchanged.
+- The one-module-per-outside-program decision, the no-network test and two module notes now name all four modules that start a program (`pdf_text`, `ab_reader_command`, `record_folder` and `chrome_print`) instead of saying that `pdf_text` is the only one.
+- `docs/review.md` cites the current code lines for the barred length and control check, the `pdftotext` call, the keyword report's exit 0 and the no-network test's opening; the old numbers pointed at other code.
+
 ### Fixed
 
 - First-use messages (DEV-20261218-26): `start`'s one-step approval line now names its part of the same count of lines not approved that `status`, `version` and `finish` print, and every count counts a line once however many of its sentences are not approved; `build` on a versions file (first line `## v1`) names the `drafts extract` command that writes a version out as a page, instead of "start with # Name"; a second `start` for the same company and role says a folder for that application already exists, names it, and says it made a second one, which `status` lists as its own application; and `finish`, when it refuses a line not approved, names the next step: `track-record approve --proposals`, and for a line under three words, reword it or drop it and add the edited file with `track-record version`.
+- Every PDF read guards a relative file name that starts with a dash in one place, `pdf_text`, so the reader harness and the application commands no longer pass such a name to `pdftotext` as an option.
+- `track-record gather evidence` reads a fact's `cites` as source ids separated by commas or spaces. The README that `start` writes into the record folder says spaces, and a fact filled in that way was reported as citing no known source.
+- `track-record approve` starts a new `claims.csv` or `approvals.csv` with the byte order mark that every other table the tool writes has, so a spreadsheet shows accented names in it correctly.
+- `ab run` and `panel run` give readers the text of the very bytes whose hash they checked against the freeze, as `packet run` already did, so a version, document or posting edited after the check is refused as changed since the freeze instead of reaching the readers. The shared read is `reader_harness.verified_text_of`.
+- The example reader in `examples/readers/model_reader.py` refuses a packet read folder by name. It took a folder holding `LENS.txt` and `PART-<role>.txt` files for a panel folder and failed on a missing `DOCUMENT.txt`.
 
 ## [0.34.0] - 2026-12-18
 

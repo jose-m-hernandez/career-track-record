@@ -180,6 +180,27 @@ def _clean(line):
     return re.sub(r"\s+", " ", line).strip()
 
 
+# The contact line v1 holds when no line after the name is a contact line under the contact
+# rule (docs/decisions/2026-12-15-a-plain-letter-needs-a-contact-line.md).
+CONTACT_PLACEHOLDER = "Contact: your email and phone"
+
+
+def _placeholder_line(path, ident):
+    """The line number, from 1, of version ``ident``'s contact placeholder in the versions
+    file at ``path``: the line after its name line. None when that line is not the
+    placeholder."""
+    with open(path, "r", encoding="utf-8-sig", newline="") as handle:
+        lines = handle.read().replace("\r\n", "\n").split("\n")
+    inside = False
+    for number, line in enumerate(lines, 1):
+        if line.startswith("## "):
+            inside = line == "## " + ident
+        elif inside and line.startswith("# "):
+            following = lines[number] if number < len(lines) else ""
+            return number + 1 if following == CONTACT_PLACEHOLDER else None
+    return None
+
+
 def to_build_markdown(text):
     """Best-effort Markdown in build's form from a résumé's plain text: the first line is the
     name, contact lines follow, known section names become headings and marked lines bullets.
@@ -200,7 +221,7 @@ def to_build_markdown(text):
         contacts.append(_clean(_PIPE.sub(" · ", contact).strip(" ·")))
     out.extend("Contact: " + contact for contact in contacts if contact)
     if not contacts:
-        out.append("Contact: your email and phone")
+        out.append(CONTACT_PLACEHOLDER)
     for raw in rest:
         heading = raw.lstrip("#").strip()
         plain = _clean(heading).rstrip(":")
@@ -619,6 +640,14 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
                        "a second" if number == 2 else "another",
                        os.path.join("applications", folder_name)))
     out.append("made résumé version v1 from your résumé; %s" % shape)
+    if draft.split("\n")[1:2] == [CONTACT_PLACEHOLDER]:
+        versions = os.path.join(app, "resume.md")
+        line = _placeholder_line(versions, first)
+        if line is not None:
+            out.append("note: no contact line was found in your résumé, so v1 holds a "
+                       "placeholder to replace with your own contact details: \"%s\" at "
+                       "%s line %d." % (CONTACT_PLACEHOLDER, os.path.relpath(versions, chosen),
+                                        line))
     offer = approval_offer(chosen, app, "resume", first, draft)
     if offer:
         out.append("Every line of the résumé needs your yes before finish, job lines (title, "

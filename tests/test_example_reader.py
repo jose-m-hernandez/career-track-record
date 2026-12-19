@@ -540,6 +540,20 @@ class ModelReaderCase(unittest.TestCase):
         self.assertIn("B.txt", err)
         self.assertFalse(os.path.exists(os.path.join(self.fake_dir, "codex.call.json")))
 
+    def test_a_packet_read_folder_is_refused_by_name(self):
+        self.fake("codex")
+        for name in ("A.txt", "B.txt"):
+            os.remove(os.path.join(self.folder, name))
+        for name in ("LENS.txt", "PART-resume.txt"):
+            with open(os.path.join(self.folder, name), "w", encoding="utf-8") as handle:
+                handle.write("Invented text.\n")
+        code, out, err = self.run_reader()
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("cannot tell which kind of read folder this is", err)
+        self.assertIn("a packet folder (PART-*.txt files) is not read by this example reader",
+                      err)
+        self.assertFalse(os.path.exists(os.path.join(self.fake_dir, "codex.call.json")))
+
 
 class FirstPlanCase(unittest.TestCase):
     """The plan in examples/ freezes and, without --live, prints its commands."""

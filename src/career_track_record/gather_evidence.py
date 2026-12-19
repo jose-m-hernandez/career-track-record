@@ -178,7 +178,8 @@ def _run(declaration):
                     ("job", "cites", "grade", "confirmed", "fact-date", "recorded-date"))
         if cell["job"] not in job_ids:
             findings.append(("facts", number, "job is not a jobs id"))
-        cites = record_check.refs_list(cell["cites"], ",")
+        # Commas or spaces: the README that start writes says spaces, the gather guide commas.
+        cites = record_check.refs_list(cell["cites"], ", ")
         if not cites:
             findings.append(("facts", number, "cites holds no source id"))
         for position, cite in enumerate(cites, 1):

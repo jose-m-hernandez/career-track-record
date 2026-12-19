@@ -131,6 +131,23 @@ class PdfSeamCase(unittest.TestCase):
         self.assertEqual((code, out, err), (1, "FAIL  -x.pdf: 1 entries\n"
                                                 "-x.pdf:13: entry #1 (1 x)\n", ""))
 
+    def test_a_leading_dash_path_is_guarded_inside_pdf_text(self):
+        # Callers such as the reader harness pass the name as written; the guard is here.
+        with open(os.path.join(self.work, "-x.pdf"), "wb") as handle:
+            handle.write(b"not really a pdf\n")
+        stand_in(self.bin, 'case "$1" in -*) exit 1;; esac\nprintf \'%s\' "$1"\n')
+        old_path, old_cwd = os.environ.get("PATH"), os.getcwd()
+        try:
+            os.environ["PATH"] = self.bin
+            os.chdir(self.work)
+            self.assertEqual(pdf_text.pdf_text("-x.pdf", timeout=5), "./-x.pdf")
+        finally:
+            os.chdir(old_cwd)
+            if old_path is None:
+                del os.environ["PATH"]
+            else:
+                os.environ["PATH"] = old_path
+
     def test_module_reasons(self):
         stand_in(self.bin, "exit 1\n")
         old = os.environ.get("PATH")

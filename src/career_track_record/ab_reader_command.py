@@ -1,6 +1,7 @@
 """Run a reader command: the one place that starts a reader program.
 
-A reader command is the one outside program a user names for ``track-record ab``. This
+A reader command is the one outside program a user names for ``track-record ab``, ``panel``
+and ``packet``. This
 module starts it with an argument list and never with a shell, in exactly one call.
 """
 
