@@ -1486,5 +1486,27 @@ class Case(unittest.TestCase):
         self.assertEqual((status, self.lines(out), err), (0, [CLEAN_3], ""))
 
 
+class FoldAgreementCase(unittest.TestCase):
+    """The maintainer barred-strings scan keeps its own copy of the fold and of the word-edge
+    rule, so that it runs alone; this pins that the copies match track-record barred."""
+
+    def test_every_code_point_folds_and_bounds_as_the_package_does(self):
+        import sys
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(
+            os.path.abspath(__file__))), "src"))
+        from career_track_record import barred
+        folds, edges = [], []
+        # Planes 0 to 3 and plane 14 hold every assigned character; surrogates are skipped.
+        for point in list(range(0xD800)) + list(range(0xE000, 0x40000)) + list(
+                range(0xE0000, 0xE1000)):
+            ch = chr(point)
+            text = "a" + ch + " b" + ch
+            if barred_strings.fold(text).strip(" ") != barred.prepare(text):
+                folds.append(point)
+            if barred_strings.is_boundary_char(ch) != barred._is_boundary(ch):
+                edges.append(point)
+        self.assertEqual((folds[:5], edges[:5]), ([], []))
+
+
 if __name__ == "__main__":
     unittest.main()
