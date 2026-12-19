@@ -23,7 +23,7 @@ import shlex
 import tempfile
 import unicodedata
 
-from career_track_record import drafts, series
+from career_track_record import __version__, drafts, series, tables
 
 LAYOUT_FILE = "layout.txt"
 LAYOUT_VERSION = 1
@@ -382,16 +382,69 @@ def extract_command(path, ident):
         shlex.quote(path), ident, shlex.quote("%s-%s.md" % (stem, ident)))
 
 
-def add_version(path, text, change, day=None):
+def add_version(path, text, change, day=None, event=None, record=None):
     """Append a new version holding ``text`` to the versions file at ``path`` and return its
     id. Nothing already in the file is changed. A text equal to the latest version adds
     nothing and returns that version's id. The folder is locked from reading the file to
-    writing it, so two commands at once each add their own version."""
+    writing it, so two commands at once each add their own version.
+
+    With ``event`` (the command's name) and ``record`` (the record folder), one row is also
+    added to the application folder's versions.csv under the same lock, when a version is
+    added (storage spec section 3)."""
     with locked(os.path.dirname(os.path.abspath(path))):
-        return _add_version(path, text, change, day)
+        return _add_version(path, text, change, day, event, record)
 
 
-def _add_version(path, text, change, day):
+# The columns of an application folder's versions.csv, in order (storage spec section 3).
+VERSIONS_CSV = "versions.csv"
+VERSIONS_COLUMNS = ("event", "document", "version", "parent", "day", "sha256", "posting",
+                    "tool", "pdf", "pdf-sha256")
+
+
+def _now():
+    return datetime.datetime.now(datetime.timezone.utc)
+
+
+def utc_day():
+    """The UTC day, as yyyy-mm-dd, whatever the computer's own time zone is."""
+    return _now().astimezone(datetime.timezone.utc).date().isoformat()
+
+
+def tool_name():
+    """The tool and its release, as ``--version`` prints them."""
+    return "track-record %s" % __version__
+
+
+def version_parent(path, ident):
+    """The ``parent:`` of version ``ident`` in the versions file at ``path``."""
+    inside = False
+    with open(path, "r", encoding="utf-8-sig", newline="") as handle:
+        for line in handle.read().replace("\r\n", "\n").split("\n"):
+            if line.startswith("## "):
+                inside = line == "## " + ident
+            elif inside and line.startswith("parent:"):
+                return line[len("parent:"):].strip()
+    return "none"
+
+
+def add_version_row(app, row):
+    """Add one row (a dict of VERSIONS_COLUMNS) at the end of the application folder's
+    versions.csv, with the header first when the file is new. Rows are only added. The caller
+    holds the folder's lock."""
+    path = os.path.join(app, VERSIONS_CSV)
+    cells = [row.get(column, "") for column in VERSIONS_COLUMNS]
+    if os.path.exists(path):
+        append_text(path, tables.row_text(cells))
+    else:
+        write_new_or_replace(path, tables.data(list(VERSIONS_COLUMNS), [cells]), new_only=True)
+
+
+def posting_path(app, record):
+    """The path of posting.md from the record folder, with / between its parts."""
+    return os.path.relpath(os.path.join(app, "posting.md"), record).replace(os.sep, "/")
+
+
+def _add_version(path, text, change, day, event=None, record=None):
     found = versions(path)
     body = "\n".join(line.rstrip() for line in text.replace("\r\n", "\n").replace("\r", "\n")
                      .split("\n")).strip("\n") + "\n"
@@ -413,6 +466,15 @@ def _add_version(path, text, change, day):
                                        "text:\n%s" % (ident, parent, day or today(), change,
                                                       digest, body))
     append_text(path, entry)
+    if event:
+        app = os.path.dirname(os.path.abspath(path))
+        document = os.path.splitext(os.path.basename(path))[0]
+        add_version_row(app, {
+            "event": event, "document": document,
+            "version": version_id(app, document, ident, body), "parent": parent,
+            "day": utc_day(), "sha256": digest,
+            "posting": posting_path(app, record) if record else "posting.md",
+            "tool": tool_name()})
     return ident
 
 
