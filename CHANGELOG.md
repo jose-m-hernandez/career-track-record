@@ -19,6 +19,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - Every PDF read guards a relative file name that starts with a dash in one place, `pdf_text`, so the reader harness and the application commands no longer pass such a name to `pdftotext` as an option.
+- `track-record gather evidence` reads a fact's `cites` as source ids separated by commas or spaces. The README that `start` writes into the record folder says spaces, and a fact filled in that way was reported as citing no known source.
 
 ## [0.33.1] - 2026-12-16
 

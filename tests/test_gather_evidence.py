@@ -133,6 +133,15 @@ class Findings(EvidenceCase):
         with self.subTest("second cite, not a source"):
             self.assertOnlyFinding("FAIL  facts.tsv:2: cite 2 is not a sources id",
                                    facts=edit(FACTS, 2, "cites", "src-offer, src-gone"))
+        with self.subTest("second cite after a space, not a source"):
+            self.assertOnlyFinding("FAIL  facts.tsv:2: cite 2 is not a sources id",
+                                   facts=edit(FACTS, 2, "cites", "src-offer src-gone"))
+
+    def test_3_cites_may_be_separated_by_spaces(self):
+        # The README that start writes into the record folder says "separated by spaces".
+        self.tables(facts=edit(FACTS, 2, "cites", "src-offer src-page"))
+        result = self.check()
+        self.assertEqual(result.exit_code, 0, result.text)
 
     def test_4_grade_not_in_grades(self):
         self.assertOnlyFinding("FAIL  facts.tsv:2: grade is not in grades",
