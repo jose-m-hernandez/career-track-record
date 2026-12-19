@@ -6,6 +6,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.34.1] - 2026-12-18
+
 ### Added
 
 - `tests/test_barred_strings.py` checks that the fold and the word-edge rule in the maintainer barred-strings scan match those of `track-record barred` for every assigned code point, since the scan keeps its own copies so that it runs alone.
