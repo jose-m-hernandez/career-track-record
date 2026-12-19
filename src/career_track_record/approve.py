@@ -67,7 +67,8 @@ def _csv_rows_text(path, columns, rows):
     except OSError:
         empty = True
     if empty:
-        return tables.text(columns, rows)
+        # A new table starts with the byte order mark that tables.data writes.
+        return tables.BOM.decode("utf-8") + tables.text(columns, rows)
     if not os.path.isfile(path):
         # _write refuses a target that is not a regular file, before anything opens it.
         return "".join(tables.row_text(row) for row in rows)

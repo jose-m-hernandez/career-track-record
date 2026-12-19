@@ -826,6 +826,18 @@ class Deciding(Writing):
         self.assertTrue(self.read("record/claims.csv") == expected.encode("ascii"),
                         "the old rows changed or the new ids were wrong")
 
+    def test_a_new_csv_approvals_record_starts_with_the_byte_order_mark(self):
+        self.record_files()
+        before = "status,sentence,source,quote,note,id,facts\n"
+        self.write("record/record/claims.csv", before)
+        code = self.decide("--yes", "1")[0]
+        self.assertEqual(code, 0, "the approval failed")
+        made = self.read("record/approvals.csv")
+        self.assertTrue(made.startswith(b"\xef\xbb\xbf" + b"date,"),
+                        "a new approvals.csv has no byte order mark")
+        self.assertFalse(self.read("record/claims.csv").startswith(b"\xef\xbb\xbf"),
+                         "an existing table gained a byte order mark")
+
     def test_old_five_column_csv_still_approves(self):
         self.record_files()
         before = "status,sentence,source,quote,note\nrefused,Sorted the boxes.,,,\n"
