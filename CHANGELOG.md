@@ -6,6 +6,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- `try` preview (DEV-20261218-26): under each plan's count of planned reads and live probes, the preview says what they are for: how many reads score the version (for the default panel, 6, 3 for each of 2 lenses), how many read the strong and weak anchors to check that the reader can tell them apart (12), and what the probes ask (one for each name and one for the public control before any read, and one more for the name when the run starts). The counts, the default plan and the estimate are unchanged.
+
 ### Fixed
 
 - First-use messages (DEV-20261218-26): `start`'s one-step approval line now names its part of the same count of lines not approved that `status`, `version` and `finish` print, and every count counts a line once however many of its sentences are not approved; `build` on a versions file (first line `## v1`) names the `drafts extract` command that writes a version out as a page, instead of "start with # Name"; a second `start` for the same company and role says a folder for that application already exists, names it, and says it made a second one, which `status` lists as its own application; and `finish`, when it refuses a line not approved, names the next step: `track-record approve --proposals`, and for a line under three words, reword it or drop it and add the edited file with `track-record version`.
