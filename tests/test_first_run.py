@@ -523,6 +523,44 @@ class BuildOnAVersionsFile(FirstRun):
                          % (versions, versions, os.path.join(app, "resume-v1.md")))
         self.assertFalse(os.path.exists(os.path.join(self.dir, "resume.pdf")))
 
+    def test_build_help_says_what_build_and_finish_each_make(self):
+        code, out, err = self.run_cli("build", "--help")
+        self.assertEqual((code, err), (0, ""))
+        said = " ".join(out.split())
+        self.assertIn("build makes a PDF from the Markdown you already have and leaves that "
+                      "file as it is. For an application, finish makes the two files to send, "
+                      "the Markdown and the PDF, and checks one against the other.", said)
+
+
+class ContactPlaceholder(FirstRun):
+    """start says when v1 holds the contact placeholder, and where; when it is written is
+    unchanged (docs/decisions/2026-12-15-a-plain-letter-needs-a-contact-line.md)."""
+
+    NO_CONTACT = RESUME.replace("Contact: avery.quintal@example.com | +1 555 0142\n",
+                                "Springfield\n")
+
+    def start_output(self, resume):
+        code, out, err = self.run_cli("start", "--resume", self.write("cv.txt", resume),
+                                      "--posting", self.write("posting.txt", POSTING),
+                                      "--folder", os.path.join(self.dir, "record"))
+        self.assertEqual(code, 0, out + err)
+        apps = os.path.join(self.dir, "record", "applications")
+        return out, os.path.join("applications", os.listdir(apps)[0], "resume.md")
+
+    def test_start_names_the_placeholder_and_its_line(self):
+        out, versions = self.start_output(self.NO_CONTACT)
+        self.assertIn("note: no contact line was found in your résumé, so v1 holds a "
+                      "placeholder to replace with your own contact details: \"Contact: your "
+                      "email and phone\" at %s line 8.\n" % versions, out)
+        lines = Path(self.dir, "record", versions).read_text(encoding="utf-8").split("\n")
+        self.assertEqual(lines[6:8], ["# Avery Quintal", "Contact: your email and phone"])
+
+    def test_a_resume_with_a_contact_line_gets_no_note(self):
+        out, versions = self.start_output(RESUME)
+        self.assertNotIn("no contact line was found", out)
+        self.assertNotIn("your email and phone",
+                         Path(self.dir, "record", versions).read_text(encoding="utf-8"))
+
 
 class JobLines(FirstRun):
     """Job lines and skills lines need a yes like any other line, and start offers every line
