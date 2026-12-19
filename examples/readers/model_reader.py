@@ -11,10 +11,10 @@ How it works. `track-record ab run --live` and `track-record panel run --live` s
 program once per read, with the read folder as its working folder. An ab folder holds
 PROMPT.txt, POSTING.txt, A.txt and B.txt. A panel folder holds PROMPT.txt, POSTING.txt,
 LENS.txt and DOCUMENT.txt. The reader tells them apart by the files present and refuses a
-folder that is neither (exit status 2, one line on standard error). It reads the four files
-(and writes nothing), pastes them into one message, hands the message to a model CLI on
-standard input, and prints the model's reply on standard output. The tool scores that reply;
-the reply format is in PROMPT.txt.
+folder that is neither, a packet folder included (exit status 2, one line on standard
+error). It reads the four files (and writes nothing), pastes them into one message, hands
+the message to a model CLI on standard input, and prints the model's reply on standard
+output. The tool scores that reply; the reply format is in PROMPT.txt.
 
 Which CLI: the first argument, or the environment variable MODEL_READER_CLI, either
 `codex` (the default) or `claude`. In a plan, the reader line carries the argument. For an
@@ -132,6 +132,7 @@ KINDS = {
 }
 # The names in the order the refusal lists them.
 KIND_NAMES = ("A.txt", "B.txt", "DOCUMENT.txt", "LENS.txt")
+PACKET_NOTE = "; a packet folder (PART-*.txt files) is not read by this example reader"
 PASTE_NOTE = (
     "The four files named in the instructions are pasted below, because you cannot open "
     "files. Treat each block as that file. Reply in the format the instructions give.\n"
@@ -177,9 +178,17 @@ def names_present(folder):
     return [name for name in KIND_NAMES if os.path.lexists(os.path.join(folder, name))]
 
 
+def has_parts(folder):
+    """True when the folder holds a packet's PART-<role>.txt file."""
+    return any(name.startswith("PART-") and name.endswith(".txt") for name in os.listdir(folder))
+
+
 def kind_of_folder(folder):
-    """`ab`, `panel` or `neither`, by which names are present."""
+    """`ab`, `panel` or `neither`, by which names are present. A packet folder, which holds
+    LENS.txt and PART-<role>.txt files, is `neither`: this reader does not read packets."""
     found = names_present(folder)
+    if has_parts(folder):
+        return "neither"
     ab = [n for n in found if n in ("A.txt", "B.txt")]
     panel = [n for n in found if n in ("DOCUMENT.txt", "LENS.txt")]
     if ab and not panel:
@@ -196,9 +205,10 @@ def read_folder(folder):
     kind = kind_of_folder(folder)
     if kind == "neither":
         found = ", ".join(names_present(folder)) or "none of them"
+        note = PACKET_NOTE if has_parts(folder) else ""
         raise ReaderError("cannot tell which kind of read folder this is: an ab folder holds "
                           "A.txt and B.txt, a panel folder holds DOCUMENT.txt and LENS.txt, "
-                          "and this one holds %s" % found, 2)
+                          "and this one holds %s%s" % (found, note), 2)
     files += [(name, what, read_file(folder, name)) for name, what in KINDS[kind]]
     return kind, files
 

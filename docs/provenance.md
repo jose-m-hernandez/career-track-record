@@ -158,7 +158,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | examples/panel-first/posting.txt | codex | gpt-6 | 2026-12-15 |
 | examples/panel-first/resume.txt | codex | gpt-6 | 2026-12-15 |
 | examples/readers/__init__.py | codex | gpt-6 | 2026-12-13 |
-| examples/readers/model_reader.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-13 |
+| examples/readers/model_reader.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-19 |
 | pyproject.toml | not recorded | not recorded | not recorded |
 | setup.cfg | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-13 |
 | skills/walk-the-method/SKILL.md | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, gpt-6 | 2026-12-15 |
@@ -506,7 +506,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | tests/test_drafts_docs.py | claude-code | claude-haiku-5-5, claude-sonnet-5-5 | 2026-12-14 |
 | tests/test_drafts_inputs.py | claude-code | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5 | 2026-12-16 |
 | tests/test_example_keywords.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-16 |
-| tests/test_example_reader.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-16 |
+| tests/test_example_reader.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-19 |
 | tests/test_file_limits.py | not recorded | not recorded | not recorded |
 | tests/test_first_run.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | tests/test_forced_failures.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-12-16 |

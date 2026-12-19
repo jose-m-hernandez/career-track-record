@@ -23,6 +23,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `track-record gather evidence` reads a fact's `cites` as source ids separated by commas or spaces. The README that `start` writes into the record folder says spaces, and a fact filled in that way was reported as citing no known source.
 - `track-record approve` starts a new `claims.csv` or `approvals.csv` with the byte order mark that every other table the tool writes has, so a spreadsheet shows accented names in it correctly.
 - `ab run` and `panel run` give readers the text of the very bytes whose hash they checked against the freeze, as `packet run` already did, so a version, document or posting edited after the check is refused as changed since the freeze instead of reaching the readers. The shared read is `reader_harness.verified_text_of`.
+- The example reader in `examples/readers/model_reader.py` refuses a packet read folder by name. It took a folder holding `LENS.txt` and `PART-<role>.txt` files for a panel folder and failed on a missing `DOCUMENT.txt`.
 
 ## [0.33.1] - 2026-12-16
 
