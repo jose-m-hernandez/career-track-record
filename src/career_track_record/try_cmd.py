@@ -257,6 +257,28 @@ def _require(result):
     return result
 
 
+def _what_it_buys(module, path, names, fake):
+    """The preview's lines on what the planned reads and probes of one plan are for. Wording
+    only: the counts are the same planned reads and probes the preview totals."""
+    lines = []
+    if module is panel:
+        plan = panel.parse(str(path))
+        reads = panel._planned_reads(plan)
+        scored = sum(1 for read in reads if read.document == panel.VERSION)
+        lenses = len(plan.lenses)
+        lens_word = "lens" if lenses == 1 else "lenses"
+        lines.append(f"{scored} reads score your version ({scored // lenses} for each of "
+                     f"{lenses} {lens_word}).")
+        lines.append(f"{len(reads) - scored} read the strong and the weak anchor, to check that "
+                     "the reader can tell them apart; a lens whose reader cannot does not count.")
+    if not fake:
+        who = "your name" if len(names) == 1 else f"each of your {len(names)} names"
+        lines.append(f"{len(names) + 2} probes: before any read, the check asks the reader "
+                     f"whether it knows {who} and a public control name, and the run asks "
+                     "once more about your name before its first read.")
+    return lines
+
+
 def _preview(plans, names, command, fake, emit):
     total = 0
     for module, path in plans:
@@ -270,6 +292,8 @@ def _preview(plans, names, command, fake, emit):
         emit(f"  track-record {label} run {quoted}{' --live --author NAME' if not fake else ''}\n")
         emit(f"  track-record {label} score {quoted}\n")
         emit(f"{label}: {count} planned reads, {probes} live probes.\n")
+        for line in _what_it_buys(module, path, names, fake):
+            emit(f"  {line}\n")
     emit(f"Reader command: {command}\n")
     emit(f"Estimated model requests: {total} (one per live read or probe). "
          + ("They count against your agent app's plan.\n" if command.endswith((" claude", " codex"))
