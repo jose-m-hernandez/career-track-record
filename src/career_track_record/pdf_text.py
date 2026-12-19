@@ -25,6 +25,9 @@ class PdfTextError(Exception):
 
 
 def pdf_text(path, timeout=60, *, errors="replace", layout=False, bbox=False, data=None):
+    if path != "-" and path.startswith("-"):
+        # A relative name that starts with a dash would reach pdftotext as an option.
+        path = "./" + path
     try:
         done = subprocess.run(["pdftotext", path, "-", *(["-layout"] if layout else []),
                                *(["-bbox-layout"] if bbox else [])],

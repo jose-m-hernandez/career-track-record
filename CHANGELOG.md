@@ -16,6 +16,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - README § "Six stages" now says only what is built: stage 1 names what is planned and no longer says `approve` reads PDFs, stage 6 says only `panel` and `packet` use lenses, and stage 5 is shorter. `docs/review-readme-built-stages.md` holds the audit behind it.
 
+### Fixed
+
+- Every PDF read guards a relative file name that starts with a dash in one place, `pdf_text`, so the reader harness and the application commands no longer pass such a name to `pdftotext` as an option.
+
 ## [0.33.1] - 2026-12-16
 
 ### Changed
