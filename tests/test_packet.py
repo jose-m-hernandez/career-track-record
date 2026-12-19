@@ -632,7 +632,7 @@ class PacketSeriesTests(PacketCase):
         pdf = os.path.join(folder, "parts", "resume.PDF")
         write(pdf, "invented PDF bytes")
         extracted = "Extracted text with a final page break\n\f"
-        with mock.patch.object(packet.pdf_text, "pdf_text", return_value=extracted):
+        with mock.patch.object(reader_harness.pdf_text, "pdf_text", return_value=extracted):
             self.assertEqual(packet.freeze(path).exit_code, 0)
             self.assertEqual(packet.run(path).exit_code, 0)
             self.assertEqual(packet.score(path).exit_code, 0)

@@ -15,7 +15,7 @@ import hashlib
 import os
 import stat
 
-from career_track_record import panel, pdf_text, series
+from career_track_record import panel, series
 from career_track_record import reader_harness as harness
 
 Result = harness.Result
@@ -797,17 +797,7 @@ def run(plan_path, live=False, environ=None, author=None, author_variants=()):
 
 def _capture_text(folder, label, recorded):
     """Read the bytes once and give the reader text from those verified bytes."""
-    data = harness.read_bytes(folder, os.path.join(folder, label))
-    if hashlib.sha256(data).hexdigest() != recorded.get(label):
-        raise RunFolderError("read", label, "changed since the freeze: %s" % _show(label))
-    try:
-        if label.lower().endswith(".pdf"):
-            return pdf_text.pdf_text("-", data=data)
-        return data.decode("utf-8")
-    except pdf_text.PdfTextError as exc:
-        raise RunFolderError("read", label, "pdftotext " + exc.reason)
-    except UnicodeDecodeError:
-        raise RunFolderError("read", label, "not valid UTF-8")
+    return harness.verified_text_of(folder, label, recorded)
 
 
 def _run(plan_path, live, environ, author=None, author_variants=()):

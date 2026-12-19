@@ -1452,7 +1452,8 @@ def _run(plan_path, live, author=None, author_variants=()):
     if plan.live_readers() and not live:
         return Result(0, True, text=harness.live_preview(plan.readers, plan.spend_ceiling,
                                                          planned))
-    texts = dict((document, harness.text_of(folder, plan.document_path(document)))
+    texts = dict((document, harness.verified_text_of(folder, plan.document_path(document),
+                                                      recorded))
                  for document in DOCUMENTS)
     lens_texts = {}
     for lens in plan.lenses:
@@ -1460,7 +1461,7 @@ def _run(plan_path, live, author=None, author_variants=()):
             lens_texts[lens.arm] = lens_text(os.path.join(folder, lens.path))
         except Unreadable as exc:
             raise RunFolderError("read", lens.path, str(exc))
-    posting_text = harness.text_of(folder, plan.posting)
+    posting_text = harness.verified_text_of(folder, plan.posting, recorded)
     key_text = "".join("%s\t%s\t%s\n" % (r.id, r.reader, r.document) for r in planned)
 
     file_prompt = (harness.frozen_prompt_bytes(folder, plan.prompt, recorded)

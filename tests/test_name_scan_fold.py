@@ -69,7 +69,7 @@ class NameScanTests(unittest.TestCase):
 
     def test_invalid_utf8(self):
         for data in (b"bad\xff", "Àda Quíll".encode() + b"\xff"):
-            with mock.patch.object(panel.harness, "text_of", return_value=data):
+            with mock.patch.object(panel.harness, "verified_text_of", return_value=data):
                 result = self.scan("the team")
             code = result.exit_code
             self.assertEqual(code, 2, "invalid bytes did not refuse")

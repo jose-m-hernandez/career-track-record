@@ -874,13 +874,21 @@ def read_text(path):
         raise Unreadable("not valid UTF-8")
 
 
-def text_of(folder, label):
-    """The text of an input named relative to the run folder; an unreadable one is a
-    RunFolderError."""
+def verified_text_of(folder, label, recorded):
+    """The text of an input named relative to the run folder, decoded from the very bytes
+    whose hash is checked against ``recorded``, so a file changed after the freeze check
+    never reaches a reader. A mismatch or an unreadable file is a RunFolderError."""
+    data = read_bytes(folder, os.path.join(folder, label))
+    if hashlib.sha256(data).hexdigest() != recorded.get(label):
+        raise RunFolderError("read", label, "changed since the freeze: %s" % show(label))
     try:
-        return read_text(os.path.join(folder, label))
-    except Unreadable as exc:
-        raise RunFolderError("read", label, str(exc))
+        if label.lower().endswith(".pdf"):
+            return pdf_text.pdf_text("-", data=data)
+        return data.decode("utf-8")
+    except pdf_text.PdfTextError as exc:
+        raise RunFolderError("read", label, "pdftotext " + exc.reason)
+    except UnicodeDecodeError:
+        raise RunFolderError("read", label, "not valid UTF-8")
 
 
 # ------------------------------------------------------------------ the reply format
