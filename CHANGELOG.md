@@ -17,6 +17,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - README § "Six stages" now says only what is built: stage 1 names what is planned and no longer says `approve` reads PDFs, stage 6 says only `panel` and `packet` use lenses, and stage 5 is shorter. `docs/review-readme-built-stages.md` holds the audit behind it.
 - The one-module-per-outside-program decision, the no-network test and two module notes now name all four modules that start a program (`pdf_text`, `ab_reader_command`, `record_folder` and `chrome_print`) instead of saying that `pdf_text` is the only one.
+- `docs/review.md` cites the current code lines for the barred length and control check, the `pdftotext` call, the keyword report's exit 0 and the no-network test's opening; the old numbers pointed at other code.
 
 ### Fixed
 

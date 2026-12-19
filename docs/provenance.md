@@ -93,7 +93,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | docs/readme-visual.svg | claude-code, codex | claude-haiku-5-5, gpt-6 | 2026-12-12 |
 | docs/record-model.md | claude-code | claude-sonnet-5-5 | 2026-11-16 |
 | docs/review-readme-built-stages.md | not recorded | not recorded | not recorded |
-| docs/review.md | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
+| docs/review.md | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-19 |
 | docs/specs/absence.md | claude-code | claude-sonnet-5-5 | 2026-11-20 |
 | docs/specs/approve.md | claude-code | claude-haiku-5-5, claude-sonnet-5-5 | 2026-12-12 |
 | docs/specs/barred.md | claude-code | claude-fable-5-2, claude-opus-5-5, claude-sonnet-5-5 | 2026-11-14 |
