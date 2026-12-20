@@ -741,6 +741,115 @@ class CapitalLines(FirstRun):
                     "Avery Quintal\navery.quintal@example.com\n%s\n" % heading)
                 self.assertIn("\n## ", page)
 
+PLAIN_POSTING = """Inventory Clerk at Acme Widgets
+Company: Acme Widgets
+Location: Remote
+
+Responsibilities:
+Count stock each week
+Reconcile the counts with the ledger
+Report shortages to the buyer
+Label incoming pallets
+
+Requirements:
+Two years in a warehouse
+"""
+
+
+class FirstLookPlainLines(FirstRun):
+    """A posting with no bulleted line: the plain duty lines are the first look."""
+
+    def look(self, posting):
+        code, out, err = self.run_cli("start", "--resume", self.write("cv.txt", RESUME),
+                                      "--posting", self.write("posting.txt", posting),
+                                      "--folder", os.path.join(self.dir, "record"))
+        self.assertEqual(code, 0, out + err)
+        return out
+
+    def test_four_plain_duty_lines_are_four_duties(self):
+        out = self.look(PLAIN_POSTING)
+        self.assertNotIn("no bulleted lines", out)
+        for duty in ("Count stock each week", "Reconcile the counts with the ledger",
+                     "Report shortages to the buyer", "Label incoming pallets"):
+            self.assertIn("| " + duty, out)
+        self.assertNotIn("| Two years in a warehouse", out)
+        self.assertEqual(len(application.first_look(PLAIN_POSTING, RESUME)), 4)
+
+    def test_with_no_section_the_plain_lines_after_the_title_are_read(self):
+        rows = application.first_look("Inventory Clerk at Acme Widgets\nCount stock each "
+                                      "week\nLabel incoming pallets\n", RESUME)
+        self.assertEqual([row[0] for row in rows],
+                         ["Count stock each week", "Label incoming pallets"])
+
+    def test_twenty_five_plain_lines_give_twenty(self):
+        text = "Clerk at Acme Widgets\n" + "".join(
+            "Count aisle number %d\n" % number for number in range(1, 26))
+        rows = application.first_look(text, RESUME)
+        self.assertEqual(len(rows), 20)
+        self.assertEqual(rows[0][0], "Count aisle number 1")
+        self.assertEqual(rows[19][0], "Count aisle number 20")
+
+    def test_a_bulleted_line_keeps_todays_result(self):
+        text = ("Inventory Clerk at Acme Widgets\nResponsibilities:\nA plain line here\n"
+                "- Count stock each week\n* Label 900 pallets\n")
+        rows = application.first_look(text, RESUME)
+        self.assertEqual(rows, [("Count stock each week", ["count", "each", "stock", "week"], "4 of 4"),
+                                ("Label 900 pallets", [], "0 of 2")])
+        self.assertEqual(application.first_look(POSTING, RESUME),
+                         [("Count stock each week", ["count", "each", "stock", "week"], "4 of 4")])
+
+
+WRAPPED = """Alex Example
+alex@example.com
+
+EXPERIENCE
+Billing Lead, Acme Widgets, 2020 - 2024
+- Led the migration of the billing service to a new
+queue and cut retries by half.
+- Counted 900 shelves each week.
+Warehouse Clerk, Acme Widgets, 2018 - 2020
+"""
+
+
+class WrappedBullet(FirstRun):
+    """A wrapped bullet in new text becomes one line in v1; nothing stored changes."""
+
+    def test_a_wrapped_bullet_is_one_line(self):
+        page = application.to_build_markdown(WRAPPED)
+        self.assertIn("\n- Led the migration of the billing service to a new queue and cut "
+                      "retries by half.\n", page)
+        self.assertNotIn("\nqueue and cut", page)
+        _ident, text = application.latest(self.started(WRAPPED), "resume")
+        self.assertIn("- Led the migration of the billing service to a new queue and cut "
+                      "retries by half.\n", text)
+
+    def test_a_job_line_or_heading_after_a_bullet_is_not_joined(self):
+        page = application.to_build_markdown(WRAPPED)
+        self.assertIn("\n\nWarehouse Clerk, Acme Widgets, 2018 - 2020\n", page)
+        page = application.to_build_markdown("Alex Example\n- Counted stock\nskills\nSQL\n")
+        self.assertIn("- Counted stock\n\n## Skills\n", page)
+
+    def test_a_lowercase_line_after_a_blank_line_is_not_joined(self):
+        page = application.to_build_markdown("Alex Example\n- Counted stock\n\nremote\n")
+        self.assertIn("- Counted stock\n\nremote\n", page)
+
+    def test_a_text_with_no_wrapped_bullet_is_byte_identical(self):
+        self.assertEqual(application.to_build_markdown(RESUME),
+                         "# Avery Quintal\nContact: avery.quintal@example.com | +1 555 0142"
+                         "\n\n## Experience\n\nStock Lead, Example Grocers, 2020 - 2024\n"
+                         "- Counted 900 shelves each week.\n".replace(" | ", " · "))
+
+    def test_an_approved_line_in_an_earlier_v1_is_not_rewritten(self):
+        app = self.started(WRAPPED.replace("new\nqueue", "new queue"))
+        versions = Path(app, "resume.md")
+        before = versions.read_bytes()
+        self.run_cli("start", "--resume", self.write("cv.txt", WRAPPED),
+                     "--posting", self.write("posting.txt", POSTING),
+                     "--folder", os.path.join(self.dir, "record"))
+        self.assertEqual(versions.read_bytes(), before)
+        self.assertIn(b"- Led the migration of the billing service to a new queue and cut "
+                      b"retries by half.", before)
+
 
 if __name__ == "__main__":
     unittest.main()

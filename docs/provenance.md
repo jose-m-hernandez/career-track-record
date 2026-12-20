@@ -52,6 +52,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | docs/decisions/2026-12-15-job-lines-need-a-yes-offered-in-one-step.md | claude-code | claude-opus-5-5 | 2026-12-15 |
 | docs/decisions/2026-12-15-only-known-section-names-become-headings.md | claude-code | claude-haiku-5-5 | 2026-12-15 |
 | docs/decisions/2026-12-15-setup-makes-the-start-layout.md | claude-code | claude-opus-5-5 | 2026-12-15 |
+| docs/decisions/2026-12-19-panel-is-packets-base-for-now.md | claude-code | claude-haiku-5-5 | 2026-12-19 |
 | docs/guides/ab.md | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-16 |
 | docs/guides/absence.md | claude-code | claude-sonnet-5-5 | 2026-12-04 |
 | docs/guides/approve.md | claude-code, codex | claude-haiku-5-5, gpt-6 | 2026-12-15 |

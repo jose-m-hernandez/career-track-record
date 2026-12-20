@@ -6,6 +6,14 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.34.2] - 2026-12-19
+
+### Changed
+
+- `start` (DEV-20261219-01): when a posting has no bulleted line, the first look reads its plain duty lines instead: the lines under a heading such as `Responsibilities:` up to the next heading, or, with no such heading, the lines after the first line, leaving out `Label: value` header lines, at most 20 in file order. A posting with any bulleted line reads only those, as before. `docs/guides/start.md` says so.
+- `start` (DEV-20261219-02): a bullet in the new v1 whose next line, with no blank line between, starts in lower case is joined to it as one line. A line that is a section name is never joined, and a stored version is never changed.
+- The new decision `docs/decisions/2026-12-19-panel-is-packets-base-for-now.md` records that `packet` may call `panel`'s private helpers for now (DEV-20261219-05).
+
 ## [0.34.1] - 2026-12-18
 
 ### Added
