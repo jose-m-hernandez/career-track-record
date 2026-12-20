@@ -81,6 +81,17 @@ class Example(TableCase):
                          "it reads as CONFIRM again and is asked, not filled")
         self.assertEqual(self.counts(out), "filled 7, asked 5, left open 1, expired 1, refused 0")
 
+    def test_the_guide_shows_the_lines_the_check_prints(self):
+        with open(os.path.join(os.path.dirname(HERE), "docs", "guides", "answers.md"),
+                  encoding="utf-8") as handle:
+            guide = handle.read()
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(os.path.dirname(HERE))
+        _code, out, _err = cli(["answers", "check", "tests/fixtures/standing-answers-example.csv"])
+        self.assertIn("    " + out, guide)
+        _code, out, _err = cli(["answers", "check", EXAMPLE], today=datetime.date(2027, 1, 11))
+        self.assertIn("      " + out.splitlines()[0] + "\n", guide)
+
     def test_the_example_is_invented(self):
         with open(EXAMPLE, encoding="utf-8") as handle:
             text = handle.read()

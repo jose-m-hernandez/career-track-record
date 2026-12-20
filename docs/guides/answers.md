@@ -1,0 +1,51 @@
+# `track-record answers check`
+
+Application forms ask the same questions again and again. Keep the answers you have settled in one table, `record/standing-answers.csv` in your record folder, and `answers check` tells you how many of them could be offered again as they stand and how many you would still be asked. It fills nothing, writes nothing and sends nothing.
+
+    track-record answers check
+    track-record answers check path/to/standing-answers.csv
+
+Without a file, it reads `record/standing-answers.csv` in the record folder that `track-record setup` chose.
+
+The full rules are in [the spec](../specs/standing-answers.md) (revision 1, a draft not yet signed).
+
+## The table
+
+One row per question, with these columns:
+
+    key,question_pattern,answer_type,answer,scope,status,approved_by,approved_on,expires_on,source,note
+
+An invented example, for Alex Rivera of Springfield, is `tests/fixtures/standing-answers-example.csv`. Three of its rows:
+
+    legal_name,first and last name,text,Alex Rivera,all,APPROVED,person,2026-12-01,,sources/identity.md,Copy exactly as on the passport
+    salary_expectation,salary expectation,choice,,per_application,PERSON,,,,,"Never filled from the table; the person answers each time, and answers are not reused"
+    go_experience,experience with Go,text,One small merged change to an open-source tool.,per_claim,CONFIRM,,,,record/claims.csv#c-0042,"States a fact: needs an approved claim id; wording is a claim, so it travels with the claim, not on its own"
+
+- `answer_type` is `text`, `yes_no`, `number`, `date` or `choice`.
+- `scope` is `all`, `per_company`, `per_application` or `per_claim`. A `per_claim` answer states a fact, so it names its claim in `source` as `record/claims.csv#<id>`.
+- `status` is `APPROVED` (you approved it: `approved_by` is `person` and `approved_on` is the day), `CONFIRM` (a draft for you to confirm), `OPEN` (nobody knows yet, so there is no answer) or `PERSON` (left blank: you answer it each time).
+- `expires_on` is the day after which you are asked again. Leave it empty for an answer that never goes stale.
+
+Your AI app may add a row only as `CONFIRM`. A row stays a draft until you change it to `APPROVED` with `person` in `approved_by`.
+
+## What it prints
+
+For the invented example, run on 20 December 2026, it prints one line and exits `0`:
+
+    answers tests/fixtures/standing-answers-example.csv: filled 8, asked 4, left open 1, expired 0, refused 0
+
+- **filled:** approved by you, in date, and of a kind that may be offered again.
+- **asked:** everything else: drafts, blanks, open questions, expired answers, anything for one application, and any key with the word `pay` or `referrer` in it.
+- **left open:** the asked rows marked `OPEN`.
+- **expired:** the asked rows past their `expires_on` day. Each one also gets its own line, so an expiry is never silent:
+
+      EXPIRED prior_employee_of_company: expires_on 2027-01-10 has passed; it reads as CONFIRM again and is asked, not filled
+
+  Look at the answer again, and if it still holds, approve it with a new `approved_on` and `expires_on`.
+- **refused:** rows that break a rule. Each gets a `REFUSED line <n> <key>: <reason>` line, and the run exits `1`. Fix the row and run it again.
+
+It exits `2`, with one `cannot run:` line, when it cannot read the table.
+
+## What it does not do
+
+It does not fill a form, match `question_pattern` against a form's question, or check an answer against its type. It checks a claim id's form, not whether that claim is in your claims list.

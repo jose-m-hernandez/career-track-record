@@ -1,0 +1,70 @@
+# Standing answers table and `<cli> answers check`: spec
+
+Status: draft, not signed. Written on 2026-12-20 from the owner's build order of the same day. It describes what `answers check` does on branch standing-answers-table; the owner has not signed it.
+Revision: 1. First draft; not signed.
+Date: 2026-12-20
+
+## 1. What it is for
+
+An application form asks the same questions again and again: a legal name, whether the person may work in a country, an earliest start date. A standing answer is one the person has approved once, so it can be offered again without asking. Some answers must never be offered again: pay, a referrer, anything about one application, anything nobody knows yet. The table says which is which, and `answers check` counts what the table would fill and what it would still ask.
+
+`answers check` fills nothing and writes nothing. No command in this revision fills a form; the person sends what they send.
+
+## 2. The table
+
+`record/standing-answers.csv`, beside `record/claims.csv`, in the format of every record table ([storage spec](storage.md), section 4): CSV with a header row in UTF-8, read with or without a byte order mark, with the formula guard taken off each cell. The owner ruled that it lives in the same folder as the other record tables.
+
+Columns, each named once; extra columns are allowed:
+
+| column | holds |
+| --- | --- |
+| `key` | a short name for the question, such as `legal_name` |
+| `question_pattern` | words a form's question holds, for the person and their AI app to match |
+| `answer_type` | `text`, `yes_no`, `number`, `date` or `choice` |
+| `answer` | the answer, or empty |
+| `scope` | `all`, `per_company`, `per_application` or `per_claim` |
+| `status` | `APPROVED`, `CONFIRM`, `OPEN` or `PERSON` |
+| `approved_by` | `person` on an approved row |
+| `approved_on` | the day it was approved, `YYYY-MM-DD` |
+| `expires_on` | the day after which it is asked again, `YYYY-MM-DD`, or empty for never |
+| `source` | where the answer comes from; for `per_claim`, `record/claims.csv#<id>` |
+| `note` | anything the person wants to keep with it |
+
+The owner ruled that `approved_on` is enough: track-record does not store the exact words of an approval.
+
+## 3. Rules
+
+A row that breaks rule 1, 2, 3 or 6 is refused. A refusal names the row's line and key.
+
+1. `answer_type` is one of `text`, `yes_no`, `number`, `date`, `choice`. Anything else is refused.
+2. `scope` is one of `all`, `per_company`, `per_application`, `per_claim`. A `per_claim` row travels with a claim id in `source`, written `record/claims.csv#<id>`, and never alone: a `per_claim` row without one is refused.
+3. `status` is one of these, and anything else is refused:
+   - `APPROVED`: needs `approved_by` and `approved_on`;
+   - `CONFIRM`: a draft for the person to confirm;
+   - `OPEN`: no answer, never guessed; an `OPEN` row that holds an answer is refused;
+   - `PERSON`: left blank for the person each time; a `PERSON` row that holds an answer is refused.
+   An `approved_on` or `expires_on` that is not a real day written `YYYY-MM-DD` is refused, since the expiry in rule 4 cannot be judged without one.
+4. A row whose `expires_on` is before today reads as `CONFIRM` again and counts as expired. Its answer is never counted as filled. The check names it on its own `EXPIRED` line. The owner ruled that expiry is a visible change of status: not an error, and not silent. A row is still in date on its `expires_on` day. Today is the UTC day.
+5. Never filled from the table, and counted as asked: anything `per_application`, anything `OPEN`, and any row whose key holds the word `pay` or `referrer` (the key is split into words at every character that is not a letter or digit, so `expected_pay` holds `pay` and `payroll_system` does not).
+6. An agent may only draft a row as `CONFIRM`. Only a row whose `approved_by` is exactly `person` counts as `APPROVED`; an `APPROVED` row with any other approver is refused.
+
+## 4. `<cli> answers check [FILE]`
+
+Reads `FILE`, or, without it, `record/standing-answers.csv` in the record folder the config names, announced by one `using ... (from config ...)` line on standard error. It reads no other file: a claim id is checked for its form only, and `record/claims.csv` is not opened.
+
+Each accepted row is either filled or asked:
+
+- filled: `APPROVED`, in date, and not a row rule 5 names;
+- asked: every other accepted row. `left open` counts the asked rows whose status is `OPEN`; `expired` counts the asked rows past their expiry. Both are among the asked rows, not beside them.
+
+Standard output holds one `REFUSED line <n> <key>: <reason>` line for each refused row, then one `EXPIRED <key>: ...` line for each expired row, then the count line:
+
+    answers <file>: filled <n>, asked <n>, left open <n>, expired <n>, refused <n>
+
+Exit status: `0` when no row is refused, `1` when any row is, `2` when it cannot run (no file and no config, a file that cannot be read, a ragged row, a column missing or named twice, an unknown option or subcommand, more than one `FILE`). A run that cannot go on writes one `cannot run: ...` line to standard error and nothing to standard output. `-h` and `--help` print the command's help and exit `0`.
+
+## 5. Known limits
+
+- A claim id is checked for its form only. `record/claims.csv` has no id column today, so the check cannot tell whether the claim exists or is approved.
+- `question_pattern` is not matched against any form, and `answer` is not checked against its `answer_type`.
+- `answers` is not in the list that `<cli> --help` prints, nor in `cli.md`, which is signed with twenty-seven commands. Adding it there is the owner's change to make.
