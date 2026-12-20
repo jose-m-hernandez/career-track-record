@@ -58,9 +58,9 @@ def _never_filled(cells):
             or any(word in words for word in NEVER_FILLED_WORDS))
 
 
-def _refusal(cells):
-    """The reason a row is refused, or None when it is accepted. Rules 1, 2, 3 and 6, and
-    the dates rule 3 and rule 4 need."""
+def _refusal(cells, today):
+    """The reason a row is refused, or None when it is accepted, judged on the day
+    ``today``. Rules 1, 2, 3 and 6, and the dates rule 3 and rule 4 need."""
     if cells["key"] == "":
         return "key is empty"
     if cells["answer_type"] not in ANSWER_TYPES:
@@ -91,6 +91,16 @@ def _refusal(cells):
         return "approved_on %s is not a day as YYYY-MM-DD" % _shown(cells["approved_on"])
     if cells["expires_on"] != "" and day(cells["expires_on"]) is None:
         return "expires_on %s is not a day as YYYY-MM-DD" % _shown(cells["expires_on"])
+    if status == "APPROVED" and cells["answer"] == "":
+        return "APPROVED needs an answer"
+    approved = day(cells["approved_on"]) if cells["approved_on"] else None
+    expires = day(cells["expires_on"]) if cells["expires_on"] else None
+    if approved is not None and expires is not None and approved > expires:
+        return "approved_on %s is after expires_on %s" % (cells["approved_on"],
+                                                          cells["expires_on"])
+    if approved is not None and approved > today:
+        return "approved_on %s is later than today, %s" % (cells["approved_on"],
+                                                           today.isoformat())
     return None
 
 
@@ -107,7 +117,7 @@ def judge(cells, today):
     asked or open (an accepted OPEN row); the four never overlap. The expired day is set for
     an APPROVED row whose expires_on is ``today`` or earlier: expires_on is the first day the
     row is asked again, so such a row is asked, and counted as expired beside the four."""
-    reason = _refusal(cells)
+    reason = _refusal(cells, today)
     if reason is not None:
         return "refused", reason, None
     if cells["status"] == "OPEN":

@@ -193,6 +193,31 @@ class Rule3Status(TableCase):
         self.assertRefused(FILLED.replace("city,", "state,", 1).replace("2026-12-01", "2026-02-30"),
                            'state: approved_on "2026-02-30" is not a day as YYYY-MM-DD')
 
+    def test_approved_with_an_empty_answer_is_refused(self):
+        self.assertRefused(FILLED.replace("city,", "state,", 1).replace(",Springfield,", ",,"),
+                           "state: APPROVED needs an answer")
+
+    def test_control_a_draft_with_an_empty_answer_is_accepted(self):
+        self.assertAccepted("draft,a draft,text,,all,CONFIRM,,,,,")
+
+    def test_approved_on_after_expires_on_is_refused(self):
+        self.assertRefused(FILLED.replace("city,", "state,", 1)
+                           .replace("2027-06-01", "2026-11-15"),
+                           "state: approved_on 2026-12-01 is after expires_on 2026-11-15")
+
+    def test_control_approved_on_the_day_before_it_expires_is_accepted(self):
+        self.assertAccepted(FILLED.replace("city,", "state,", 1)
+                            .replace("2027-06-01", "2026-12-02"))
+
+    def test_approved_on_later_than_today_is_refused(self):
+        self.assertRefused(FILLED.replace("city,", "state,", 1)
+                           .replace("2026-12-01", "2026-12-21"),
+                           "state: approved_on 2026-12-21 is later than today, 2026-12-20")
+
+    def test_control_approved_today_is_accepted(self):
+        self.assertAccepted(FILLED.replace("city,", "state,", 1)
+                            .replace("2026-12-01", "2026-12-20"))
+
     def test_control_each_status_in_its_own_form_is_accepted(self):
         for row in ("vendor,uses <vendor>,yes_no,,per_application,OPEN,,,,,",
                     "salary,salary expectation,choice,,per_application,PERSON,,,,,",
@@ -202,7 +227,7 @@ class Rule3Status(TableCase):
 
 
 class Rule4Expiry(TableCase):
-    PAST = FILLED.replace("2027-06-01", "2026-11-30")
+    PAST = FILLED.replace("2027-06-01", "2026-11-30").replace("2026-12-01", "2026-06-01")
 
     def test_an_answer_past_its_expiry_is_not_filled_and_is_named(self):
         code, out, err = self.check(self.PAST)
@@ -239,7 +264,7 @@ class Counts(TableCase):
 
     def test_only_an_approved_row_counts_as_expired(self):
         draft = "draft,a draft,text,Some words,all,CONFIRM,,,2026-11-30,,"
-        code, out, _err = self.check(draft, FILLED.replace("2027-06-01", "2026-11-30"))
+        code, out, _err = self.check(draft, Rule4Expiry.PAST)
         self.assertEqual(code, 0)
         self.assertNotIn("EXPIRED draft", out)
         self.assertEqual(self.counts(out), "filled 0, asked 2, left open 0, expired 1, refused 0")

@@ -44,6 +44,7 @@ A row that breaks rule 1, 2, 3 or 6 is refused. A refusal names the row's line a
    - `OPEN`: no answer, never guessed; an `OPEN` row that holds an answer is refused;
    - `PERSON`: left blank for the person each time; a `PERSON` row that holds an answer is refused.
    An `approved_on` or `expires_on` that is not a real day written `YYYY-MM-DD` is refused, since the expiry in rule 4 cannot be judged without one.
+   Also refused: an `APPROVED` row with an empty `answer`; an `approved_on` after the row's `expires_on`; an `approved_on` later than today.
 4. `expires_on` is the first day a row is asked again: a row whose `expires_on` is today or earlier reads as `CONFIRM` again and counts as expired. Its answer is never counted as filled. The check names it on its own `EXPIRED` line. The owner ruled that expiry is a visible change of status: not an error, and not silent. Today is the UTC day.
 5. Never filled from the table, and counted as asked (or left open, for an `OPEN` row): anything `per_application`, anything `OPEN`, and any row whose `key` or `question_pattern` holds one of the words `pay`, `salary`, `compensation`, `referrer`, `referral` or `referred`. Words are whole words, split at every character that is not a letter and compared without case: `expected_pay` and `who referred you` hold one, `payroll_system` does not.
 6. An agent may only draft a row as `CONFIRM`. Only a row whose `approved_by` is exactly `person` counts as `APPROVED`; an `APPROVED` row with any other approver is refused.
@@ -52,7 +53,7 @@ A row that breaks rule 1, 2, 3 or 6 is refused. A refusal names the row's line a
 
 Reads `FILE`, or, without it, `record/standing-answers.csv` in the record folder the config names, announced by one `using ... (from config ...)` line on standard error. It reads no other file: a claim id is checked for its form only, and `record/claims.csv` is not opened.
 
-`--today YYYY-MM-DD` (or `--today=YYYY-MM-DD`) judges rules 4 and 6's dates on that day instead of the UTC day. A value that is not a real day, or a missing value, cannot run. With it or without it, the check fills nothing and writes nothing. The owner ruled that the command keeps the name `answers` and that there is no `fill` command in this revision.
+`--today YYYY-MM-DD` (or `--today=YYYY-MM-DD`) judges every rule that compares a day with today on that day instead of the UTC day. A value that is not a real day, or a missing value, cannot run. With it or without it, the check fills nothing and writes nothing. The owner ruled that the command keeps the name `answers` and that there is no `fill` command in this revision.
 
 Each row is counted once, as one of four:
 
