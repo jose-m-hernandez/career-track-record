@@ -77,7 +77,7 @@ class Example(TableCase):
         code, out, _err = cli(["answers", "check", EXAMPLE], today=datetime.date(2027, 1, 11))
         self.assertEqual(code, 0)
         self.assertEqual(out.splitlines()[0],
-                         "EXPIRED prior_employee_of_company: expires_on 2027-01-10 has passed; "
+                         "EXPIRED prior_employee_of_company: expires_on 2027-01-10 has come; "
                          "it reads as CONFIRM again and is asked, not filled")
         self.assertEqual(self.counts(out), "filled 7, asked 5, left open 1, expired 1, refused 0")
 
@@ -183,12 +183,18 @@ class Rule4Expiry(TableCase):
         code, out, err = self.check(self.PAST)
         self.assertEqual((code, err), (0, ""))
         self.assertEqual(out.splitlines()[0],
-                         "EXPIRED city: expires_on 2026-11-30 has passed; it reads as CONFIRM "
+                         "EXPIRED city: expires_on 2026-11-30 has come; it reads as CONFIRM "
                          "again and is asked, not filled")
         self.assertEqual(self.counts(out), "filled 0, asked 1, left open 0, expired 1, refused 0")
 
-    def test_control_on_its_expiry_day_the_answer_is_still_filled(self):
+    def test_on_its_expiry_day_the_answer_is_asked_again(self):
         code, out, _err = self.check(self.PAST, today=datetime.date(2026, 11, 30))
+        self.assertEqual(code, 0)
+        self.assertIn("EXPIRED city: expires_on 2026-11-30 has come", out)
+        self.assertEqual(self.counts(out), "filled 0, asked 1, left open 0, expired 1, refused 0")
+
+    def test_control_the_day_before_its_expiry_the_answer_is_still_filled(self):
+        code, out, _err = self.check(self.PAST, today=datetime.date(2026, 11, 29))
         self.assertEqual(code, 0)
         self.assertNotIn("EXPIRED", out)
         self.assertEqual(self.counts(out), "filled 1, asked 0, left open 0, expired 0, refused 0")

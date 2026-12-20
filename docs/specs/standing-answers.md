@@ -26,7 +26,7 @@ Columns, each named once; extra columns are allowed:
 | `status` | `APPROVED`, `CONFIRM`, `OPEN` or `PERSON` |
 | `approved_by` | `person` on an approved row |
 | `approved_on` | the day it was approved, `YYYY-MM-DD` |
-| `expires_on` | the day after which it is asked again, `YYYY-MM-DD`, or empty for never |
+| `expires_on` | the first day it is asked again, `YYYY-MM-DD`, or empty for never |
 | `source` | where the answer comes from; for `per_claim`, `record/claims.csv#<id>` |
 | `note` | anything the person wants to keep with it |
 
@@ -44,7 +44,7 @@ A row that breaks rule 1, 2, 3 or 6 is refused. A refusal names the row's line a
    - `OPEN`: no answer, never guessed; an `OPEN` row that holds an answer is refused;
    - `PERSON`: left blank for the person each time; a `PERSON` row that holds an answer is refused.
    An `approved_on` or `expires_on` that is not a real day written `YYYY-MM-DD` is refused, since the expiry in rule 4 cannot be judged without one.
-4. A row whose `expires_on` is before today reads as `CONFIRM` again and counts as expired. Its answer is never counted as filled. The check names it on its own `EXPIRED` line. The owner ruled that expiry is a visible change of status: not an error, and not silent. A row is still in date on its `expires_on` day. Today is the UTC day.
+4. `expires_on` is the first day a row is asked again: a row whose `expires_on` is today or earlier reads as `CONFIRM` again and counts as expired. Its answer is never counted as filled. The check names it on its own `EXPIRED` line. The owner ruled that expiry is a visible change of status: not an error, and not silent. Today is the UTC day.
 5. Never filled from the table, and counted as asked: anything `per_application`, anything `OPEN`, and any row whose key holds the word `pay` or `referrer` (the key is split into words at every character that is not a letter or digit, so `expected_pay` holds `pay` and `payroll_system` does not).
 6. An agent may only draft a row as `CONFIRM`. Only a row whose `approved_by` is exactly `person` counts as `APPROVED`; an `APPROVED` row with any other approver is refused.
 

@@ -5,7 +5,7 @@ signed). In short: every row is checked against six rules. A row that breaks one
 naming its line and key. Every other row is either filled (approved by the person, not past
 its expiry, and not a kind that is never filled) or asked (the person answers or confirms it).
 Of the asked rows, ``left open`` counts the OPEN rows, which hold no answer, and ``expired``
-counts the rows whose expires_on day has passed, which read as CONFIRM again. Each expired row
+counts the rows whose expires_on day has come, which read as CONFIRM again. Each expired row
 is named on its own line, so an expiry is never silent.
 
 It reads one file, writes nothing and reads no other part of the record: a per_claim row's
@@ -99,12 +99,13 @@ def _shown(value):
 
 def judge(cells, today):
     """(verdict, reason, expired day) of one row's cells: verdict is refused, filled or asked.
-    The expired day is set for an accepted row whose expires_on is before ``today``."""
+    The expired day is set for an accepted row whose expires_on is ``today`` or earlier:
+    expires_on is the first day the row is asked again."""
     reason = _refusal(cells)
     if reason is not None:
         return "refused", reason, None
     expires = _day(cells["expires_on"]) if cells["expires_on"] else None
-    expired = cells["expires_on"] if expires is not None and expires < today else None
+    expired = cells["expires_on"] if expires is not None and expires <= today else None
     if cells["status"] == "APPROVED" and expired is None and not _never_filled(cells):
         return "filled", None, None
     return "asked", None, expired
@@ -157,7 +158,7 @@ def run(path, today=None):
             lines.append("REFUSED line %d %s: %s" % (row.line, row.key or "(no key)", row.reason))
     for row in rows:
         if row.expired_on is not None:
-            lines.append("EXPIRED %s: expires_on %s has passed; it reads as CONFIRM again and "
+            lines.append("EXPIRED %s: expires_on %s has come; it reads as CONFIRM again and "
                          "is asked, not filled" % (row.key, row.expired_on))
     left_open = len([r for r, (_n, c) in zip(rows, found)
                      if r.verdict == "asked" and c["status"] == "OPEN"])
