@@ -1,0 +1,263 @@
+"""The decision trail: one append-only CSV per application, ``trail.csv`` in its folder.
+
+Each row says who did or decided what, when, why and on what evidence. Rows are only ever
+added at the end: a row once written is never changed or removed. A correction is a new row
+of kind ``correction`` whose ``corrects`` names an earlier row. A row holding a person's own
+words is written ``pending-confirm`` until the person confirms the exact text; confirming adds
+a new correction row with ``confirmed`` set to ``yes``, and the quoted row stays as written.
+The state of a row is the ``confirmed`` cell of the latest row that corrects it, or its own
+when none does.
+
+The file is a table of the record (docs/specs/storage.md section 4): UTF-8 with a byte order
+mark, CRLF line ends, and the formula guard of tables.py on every cell. Nothing here sends or
+exports anything; the trail stays in the application folder. Behaviour:
+docs/specs/decision-trail.md, revision 1 (not signed).
+"""
+
+import datetime
+import hashlib
+import os
+import re
+
+from career_track_record import __version__, storage, tables
+
+FILE = "trail.csv"
+COLUMNS = ("id", "when", "actor", "kind", "what", "why", "evidence", "sha256", "from", "to",
+           "refs", "corrects", "confirmed")
+KINDS = ("decision", "fact-given", "change", "check", "approval", "source", "correction",
+         "parser-iteration")
+CONFIRMED = ("yes", "pending-confirm")
+PERSON = "person"
+AGENT = "agent"
+
+# The line breaks str.splitlines splits on; a CRLF pair is one break.
+_BREAK = re.compile("\r\n|[\n\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029]")
+_ACTOR = re.compile(r"(?:person|agent|tool track-record [^\s]+)")
+_ID = re.compile(r"T([0-9]{4,})")
+_WHEN = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
+
+
+class TrailError(Exception):
+    """The trail refused a row, or cannot be read; the message is plain words for the person."""
+
+
+def tool_actor():
+    """The actor of a row a track-record command writes by itself."""
+    return "tool track-record %s" % __version__
+
+
+def _now():
+    return datetime.datetime.now(datetime.timezone.utc)
+
+
+def when_text(moment):
+    """An ISO 8601 UTC time to the second, such as 2026-12-20T15:04:05Z."""
+    return moment.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def flatten(cell):
+    """The cell on one line: each line break becomes one space."""
+    return _BREAK.sub(" ", str(cell))
+
+
+def ident(number):
+    """The id of the row at ``number`` (1 for the first row): T0001, T0002 and so on."""
+    return "T%04d" % number
+
+
+def path_of(folder):
+    return os.path.join(folder, FILE)
+
+
+def _evidence_sha256(folder, evidence):
+    """The sha256 of the evidence file when ``evidence`` names a file that exists, else empty.
+    A relative path is read from the application folder."""
+    if not evidence:
+        return ""
+    path = evidence if os.path.isabs(evidence) else os.path.join(folder, evidence)
+    if not os.path.isfile(path):
+        return ""
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for block in iter(lambda: handle.read(1 << 16), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def read(folder):
+    """The rows of the folder's trail, oldest first, each a dict of COLUMNS. A missing trail
+    is an empty list. A trail that is damaged (not a table, a wrong header, a row with too
+    few or too many cells, an id out of order, an unknown kind or confirmed value, a
+    correction of a row that is not before it) raises TrailError naming the line."""
+    path = path_of(folder)
+    if not os.path.lexists(path):
+        return []
+    table = tables.load(path)
+    if table.reason is not None:
+        raise TrailError("%s cannot be read: %s" % (FILE, table.reason))
+    if list(table.header) != list(COLUMNS):
+        raise TrailError("%s line 1: the header is not the %d trail columns in order (%s)"
+                         % (FILE, len(COLUMNS), ", ".join(COLUMNS)))
+    if table.ragged:
+        number, fields = table.ragged[0]
+        raise TrailError("%s line %d has %d cells where the header has %d; the file was "
+                         "changed by hand, so put the line back as it was"
+                         % (FILE, number, len(fields), len(COLUMNS)))
+    rows = []
+    seen = set()
+    for position, (number, fields) in enumerate(table.rows, 1):
+        row = dict(zip(COLUMNS, fields))
+        problem = _row_problem(row, position, seen)
+        if problem:
+            raise TrailError("%s line %d: %s; the file was changed by hand, so put the line "
+                             "back as it was" % (FILE, number, problem))
+        seen.add(row["id"])
+        rows.append(row)
+    return rows
+
+
+def _row_problem(row, position, seen):
+    if row["id"] != ident(position):
+        return "the id is %s where %s comes next" % (row["id"] or "empty", ident(position))
+    if not _WHEN.fullmatch(row["when"]):
+        return "the time is not an ISO 8601 UTC time"
+    if not _ACTOR.fullmatch(row["actor"]):
+        return "the actor is not person, agent or a track-record tool"
+    if row["kind"] not in KINDS:
+        return "the kind %s is not one of %s" % (row["kind"] or "(empty)", ", ".join(KINDS))
+    if not row["what"].strip():
+        return "the what cell is empty"
+    if row["confirmed"] not in CONFIRMED:
+        return "confirmed is %s, not yes or pending-confirm" % (row["confirmed"] or "empty")
+    if row["corrects"] and row["corrects"] not in seen:
+        return "it corrects %s, which is not an earlier row" % row["corrects"]
+    if row["corrects"] and row["kind"] != "correction":
+        return "it names a row in corrects but its kind is not correction"
+    if any(_BREAK.search(cell) for cell in row.values()):
+        return "a cell holds a line break"
+    return None
+
+
+def states(rows):
+    """{id: the row's state}: the confirmed cell of the latest row that corrects it, or its
+    own when no row does."""
+    found = dict((row["id"], row["confirmed"]) for row in rows)
+    for row in rows:
+        if row["corrects"]:
+            found[row["corrects"]] = row["confirmed"]
+    return found
+
+
+def confirmed_by(rows):
+    """{id: the id of the latest confirmation row}, for rows written pending-confirm that a
+    later correction row confirmed."""
+    found = {}
+    for row in rows:
+        if row["corrects"] and row["confirmed"] == "yes":
+            found[row["corrects"]] = row["id"]
+    return found
+
+
+def append(folder, kind, what, why="", evidence="", from_="", to="", refs="", corrects="",
+           confirmed="yes", actor=PERSON, clock=None):
+    """Add one row at the end of the folder's trail and return its id. Raises TrailError, in
+    plain words, for an unknown kind, an empty what, a corrects that names no row, an unknown
+    actor or confirmed value, or a damaged trail. A line break in any cell is written as one
+    space. Nothing already in the file is changed."""
+    kind, what, why = flatten(kind), flatten(what).strip(), flatten(why)
+    evidence, from_, to = flatten(evidence), flatten(from_), flatten(to)
+    refs, corrects, confirmed, actor = (flatten(refs), flatten(corrects).strip(),
+                                        flatten(confirmed), flatten(actor))
+    if kind not in KINDS:
+        raise TrailError("the kind %s is not one of %s" % (kind or "(empty)", ", ".join(KINDS)))
+    if not what:
+        raise TrailError("what is empty; say in one line what was done or decided")
+    if confirmed not in CONFIRMED:
+        raise TrailError("confirmed is %s; it is yes or pending-confirm" % (confirmed or "empty"))
+    if not _ACTOR.fullmatch(actor):
+        raise TrailError("the actor %s is not person, agent or a track-record tool"
+                         % (actor or "(empty)"))
+    if corrects and kind != "correction":
+        raise TrailError("--corrects goes with the kind correction, not %s" % kind)
+    moment = (clock or _now)()
+    path = path_of(folder)
+    with storage.locked(folder):
+        rows = read(folder)
+        if corrects and corrects not in set(row["id"] for row in rows):
+            raise TrailError("%s is not a row of this trail, so it cannot be corrected"
+                             % corrects)
+        new = ident(len(rows) + 1)
+        cells = [new, when_text(moment), actor, kind, what, why, evidence,
+                 _evidence_sha256(folder, evidence), from_, to, refs, corrects, confirmed]
+        if os.path.lexists(path):
+            storage.append_text(path, tables.row_text(cells))
+        else:
+            storage.write_new_or_replace(path, tables.data(list(COLUMNS), [cells]),
+                                         new_only=True)
+    return new
+
+
+def confirm(folder, row_id, text, actor=PERSON, clock=None):
+    """Confirm the exact words of a row written pending-confirm: add a correction row whose
+    what is ``text`` and whose confirmed is yes. The quoted row stays as written. Raises
+    TrailError when ``row_id`` is not a row or is not waiting for confirmation."""
+    rows = read(folder)
+    found = [row for row in rows if row["id"] == row_id]
+    if not found:
+        raise TrailError("%s is not a row of this trail" % (row_id or "(empty)"))
+    if states(rows)[row_id] != "pending-confirm":
+        raise TrailError("%s is not waiting for confirmation, so there is nothing to confirm"
+                         % row_id)
+    return append(folder, "correction", text, why="the person confirmed the exact words",
+                  corrects=row_id, confirmed="yes", actor=actor, clock=clock)
+
+
+def refuse_pending(folder, corrects):
+    """Raise TrailError when ``corrects`` names a row still waiting for confirmation: only
+    ``trail confirm`` settles such a row, so that no other row marks a person's words as
+    theirs before they have confirmed the exact text."""
+    if not corrects:
+        return
+    rows = read(folder)
+    if states(rows).get(corrects) == "pending-confirm":
+        raise TrailError("%s waits for the person to confirm its words; run track-record "
+                         "trail confirm with the exact words instead" % corrects)
+
+
+def show(folder):
+    """The trail as text: one line per row, oldest first (newest last), with a row still
+    waiting for confirmation marked (unconfirmed)."""
+    rows = read(folder)
+    if not rows:
+        return "No trail yet in %s.\n" % os.path.basename(os.path.normpath(folder))
+    state = states(rows)
+    out = []
+    for row in rows:
+        parts = ["%s %s %s %s:" % (row["id"], row["when"], row["actor"], row["kind"]),
+                 row["what"]]
+        if row["from"] or row["to"]:
+            parts.append("(%s -> %s)" % (row["from"] or "?", row["to"] or "?"))
+        if row["corrects"]:
+            parts.append("[corrects %s]" % row["corrects"])
+        if row["why"]:
+            parts.append("because: %s" % row["why"])
+        if row["evidence"]:
+            parts.append("evidence: %s%s" % (row["evidence"], (" sha256 " + row["sha256"])
+                                             if row["sha256"] else " (not found)"))
+        if row["refs"]:
+            parts.append("refs: %s" % row["refs"])
+        if state[row["id"]] == "pending-confirm":
+            parts.append("(unconfirmed)")
+        out.append(" ".join(parts))
+    return "\n".join(out) + "\n"
+
+
+def record_after(folder, warn, **row):
+    """Add one row for a command that has already succeeded. A failure to write it never
+    fails the command: ``warn`` gets one plain line and None is returned."""
+    try:
+        return append(folder, actor=tool_actor(), **row)
+    except (TrailError, storage.StorageError, tables.TableError, OSError, UnicodeError) as exc:
+        warn("warning: the step was done, but its row could not be added to %s: %s\n"
+             % (FILE, exc))
+        return None

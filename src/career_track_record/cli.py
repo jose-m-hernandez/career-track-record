@@ -4,6 +4,7 @@ import argparse
 import os
 from pathlib import Path
 import re
+import shlex
 import sys
 
 from career_track_record import (ab, absence, application, approve, authorship, barred, build,
@@ -11,8 +12,8 @@ from career_track_record import (ab, absence, application, approve, authorship, 
                                  gather_authors, gather_evidence, gather_fleet, gather_inventory,
                                  gather_mine, keywords, page_budget, packet,
                                  panel, parse, reader_harness, ready, posting_file, record_check,
-                                 setup_cmd, storage, tables, tone, try_cmd, write_guard,
-                                 wrapped_compounds)
+                                 setup_cmd, storage, tables, tone, trail, try_cmd,
+                                 write_guard, wrapped_compounds)
 from career_track_record import __version__
 
 
@@ -2207,6 +2208,201 @@ def _main_plan_command(command, args, environ):
     return result.exit_code
 
 
+# ------------------------------------------------------------------ the decision trail
+
+_NOTE_HELP = """\
+usage: track-record note APP --kind KIND --what TEXT [--why TEXT] [--evidence PATH]
+    [--refs TEXT] [--corrects ID] [--quote] [--actor person|agent]
+
+Add one row to the application's decision trail (trail.csv in its folder). Rows
+are only added; a correction is a new row of kind correction that names the
+row it corrects. Nothing is sent anywhere.
+
+  APP              the application folder or name, as status lists it
+  --kind KIND      decision, fact-given, change, check, approval, source,
+                   correction or parser-iteration
+  --what TEXT      what was done or decided, in one line
+  --why TEXT       why, in your own words (optional)
+  --evidence PATH  a file that backs the row; its sha256 is kept when it exists
+  --refs TEXT      ids of your own to keep with the row, such as fact ids
+  --corrects ID    the row this correction corrects (with --kind correction)
+  --quote          the what holds someone's own words: the row waits for them
+                   to confirm the exact text with track-record trail confirm
+  --actor WHO      person (the default) or agent
+  -h, --help       show this summary and exit
+
+exit: 0 added, 1 refused, 2 it cannot run
+"""
+
+_TRAIL_HELP = """\
+usage: track-record trail show APP
+       track-record trail confirm APP ID --text TEXT
+
+Show an application's decision trail, one row a line, newest last, or confirm
+the exact words of a row written with --quote. Confirming adds a new row; the
+quoted row stays as written.
+
+  APP          the application folder or name, as status lists it
+  ID           the row to confirm, such as T0003
+  --text TEXT  the exact words the person confirms
+  -h, --help   show this summary and exit
+
+exit: 0 done, 1 refused, 2 it cannot run
+"""
+
+_NOTE_VALUE_OPTIONS = ("--kind", "--what", "--why", "--evidence", "--refs", "--corrects",
+                       "--actor")
+_NOTE_FLAGS = ("--quote",)
+
+
+def _parse_small(args, value_options, flags):
+    """(positional arguments, {option without dashes: value}) of a small command line: each
+    option at most once, a value after the option or after ``=``, and a token that is one of
+    the options never taken as a value. Raises _OptionError on any problem."""
+    known = value_options + flags
+    found = {}
+    plain = []
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        i += 1
+        if arg == "--":
+            plain.extend(args[i:])
+            break
+        if not arg.startswith("--"):
+            plain.append(arg)
+            continue
+        name, equals, value = arg.partition("=")
+        if name not in known:
+            raise _OptionError("unknown option %s" % barred.printed_path(name))
+        key = name[2:]
+        if key in found:
+            raise _OptionError("%s given twice" % name)
+        if name in flags:
+            if equals:
+                raise _OptionError("%s takes no value" % name)
+            found[key] = True
+            continue
+        if not equals:
+            if i >= len(args) or args[i].partition("=")[0] in known:
+                raise _OptionError("%s needs a value" % name)
+            value = args[i]
+            i += 1
+        found[key] = value
+    return plain, found
+
+
+def _trail_application(name, environ):
+    """(record folder, application folder) for APP, or None after the cannot-run line."""
+    try:
+        return application.application(name, environ)
+    except (application.ApplicationError, storage.StorageError, config.ConfigError) as exc:
+        _err("cannot run: %s\n" % (exc.line() if isinstance(exc, config.ConfigError)
+                                    else exc))
+        return None
+
+
+def _evidence_path(app, given):
+    """The evidence path as the trail keeps it: from the application folder when the file is
+    inside it, else the whole path."""
+    if not given:
+        return ""
+    full = os.path.abspath(given)
+    inside = os.path.relpath(full, app)
+    if inside != os.pardir and not inside.startswith(os.pardir + os.sep):
+        return inside.replace(os.sep, "/")
+    return full
+
+
+def _main_note(args, environ):
+    if _asks_for_help(args, _NOTE_VALUE_OPTIONS, _NOTE_VALUE_OPTIONS + _NOTE_FLAGS):
+        _out(_NOTE_HELP)
+        return 0
+    try:
+        plain, found = _parse_small(args, _NOTE_VALUE_OPTIONS, _NOTE_FLAGS)
+        if len(plain) != 1:
+            raise _OptionError("note needs one APP" if not plain else
+                               "note takes one APP, not several")
+        for name in ("kind", "what"):
+            if name not in found:
+                raise _OptionError("note needs --%s" % name)
+        if found.get("actor", trail.PERSON) not in (trail.PERSON, trail.AGENT):
+            raise _OptionError("--actor is person or agent")
+    except _OptionError as exc:
+        _err("cannot run: %s\n" % exc)
+        return 2
+    places = _trail_application(plain[0], environ)
+    if places is None:
+        return 2
+    _record, app = places
+    quote = found.get("quote", False)
+    try:
+        trail.refuse_pending(app, found.get("corrects", ""))
+        new = trail.append(app, found["kind"], found["what"], why=found.get("why", ""),
+                           evidence=_evidence_path(app, found.get("evidence", "")),
+                           refs=found.get("refs", ""), corrects=found.get("corrects", ""),
+                           confirmed="pending-confirm" if quote else "yes",
+                           actor=found.get("actor", trail.PERSON))
+    except trail.TrailError as exc:
+        _err("refused: %s\n" % exc)
+        return 1
+    except (storage.StorageError, tables.TableError, OSError, UnicodeError) as exc:
+        _err("cannot run: %s\n" % exc)
+        return 2
+    text = "added %s to %s\n" % (new, os.path.join(os.path.basename(app), trail.FILE))
+    if quote:
+        text += ("%s holds someone's own words and stays unconfirmed until they confirm the "
+                 "exact text with:\n  track-record trail confirm %s %s --text \"the exact "
+                 "words\"\n" % (new, _command_path(app), new))
+    _out(text)
+    return 0
+
+
+def _command_path(app):
+    return shlex.quote(application._command_path(app))
+
+
+def _main_trail(args, environ):
+    if _asks_for_help(args, ("--text",), ("--text",)):
+        _out(_TRAIL_HELP)
+        return 0
+    try:
+        plain, found = _parse_small(args, ("--text",), ())
+        if not plain or plain[0] not in ("show", "confirm"):
+            raise _OptionError("trail needs show or confirm")
+        if plain[0] == "show":
+            if found:
+                raise _OptionError("trail show takes no option")
+            if len(plain) != 2:
+                raise _OptionError("trail show needs one APP")
+        else:
+            if len(plain) != 3:
+                raise _OptionError("trail confirm needs APP and ID")
+            if "text" not in found:
+                raise _OptionError("trail confirm needs --text")
+    except _OptionError as exc:
+        _err("cannot run: %s\n" % exc)
+        return 2
+    places = _trail_application(plain[1], environ)
+    if places is None:
+        return 2
+    _record, app = places
+    try:
+        if plain[0] == "show":
+            text = trail.show(app)
+        else:
+            new = trail.confirm(app, plain[2], found["text"])
+            text = "confirmed %s in %s\n" % (plain[2], new)
+    except trail.TrailError as exc:
+        _err("refused: %s\n" % exc)
+        return 1
+    except (storage.StorageError, tables.TableError, OSError, UnicodeError) as exc:
+        _err("cannot run: %s\n" % exc)
+        return 2
+    _out(text)
+    return 0
+
+
 def main(argv=None, environ=None):
     try:
         return _main(argv, environ)
@@ -2255,6 +2451,10 @@ def _main(argv, environ):
         return _main_build(argv[1:], os.environ if environ is None else environ)
     if argv and argv[0] == "setup":
         return _main_setup(argv[1:], os.environ if environ is None else environ)
+    if argv and argv[0] == "note":
+        return _main_note(argv[1:], os.environ if environ is None else environ)
+    if argv and argv[0] == "trail":
+        return _main_trail(argv[1:], os.environ if environ is None else environ)
     if argv and argv[0] in _APPLICATION_COMMANDS:
         return _main_application(argv[0], argv[1:], os.environ if environ is None else environ)
     return _main_keywords(argv, os.environ if environ is None else environ)

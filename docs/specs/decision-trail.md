@@ -1,0 +1,59 @@
+# The decision trail: behaviour spec
+
+Status: draft, not signed. Written on 2026-12-20 from the owner's build order of the same day, whose rulings this spec states and does not reopen.
+Date: 2026-12-20.
+Revision: 1. First draft; not signed.
+
+## 1. Scope
+
+Each application keeps one decision trail: `trail.csv` in the application's own folder (storage spec section 2). A row says what was done or decided, when, by whom, why and on what evidence. The trail is private to the person: no command exports it or sends it anywhere, and nothing outside the application folder is written.
+
+Facts, claim links, the barred list and payroll stay out of the trail. They appear in it only as ids the person typed into `refs`, which are never looked up.
+
+## 2. The file
+
+`trail.csv` is a table of the record (storage spec section 4): UTF-8 with a byte order mark, CRLF line ends, a header row, and the formula guard on every cell, so a cell a spreadsheet would run as a formula is written with one apostrophe in front and read back without it. The columns, in this order:
+
+| Column | Holds |
+| --- | --- |
+| `id` | `T0001`, `T0002` and so on: the next id is the number of rows plus one. An id is never reused. |
+| `when` | ISO 8601 UTC time to the second, such as `2026-12-20T15:04:05Z`, from the clock. |
+| `actor` | `person`, `agent`, or `tool track-record <version>` for a row a command writes by itself. |
+| `kind` | One of `decision`, `fact-given`, `change`, `check`, `approval`, `source`, `correction`, `parser-iteration`. |
+| `what` | One line saying what was done or decided. Never empty. |
+| `why` | Free text; may be empty. |
+| `evidence` | A path, or empty. A relative path is read from the application folder. |
+| `sha256` | The sha256 of the evidence file when one is named and exists when the row is written; otherwise empty. |
+| `from`, `to` | For a change of state or version (such as `v1` and `v2`); otherwise empty. |
+| `refs` | Ids the person chose to put there, as free text. Never looked up. |
+| `corrects` | The id of an earlier row this row corrects, or empty. |
+| `confirmed` | `yes` or `pending-confirm`. |
+
+## 3. Rules
+
+1. **Append-only.** The writer only adds a row at the end. A row once written is never changed or removed, and the bytes of the file before a row is added are a prefix of the bytes after. The add is made under the application folder's lock (storage spec section 3) and through the safe write of storage spec section 5.
+2. **Kinds.** A kind not in the list is refused, and nothing is written.
+3. **What.** An empty `what`, or one of spaces only, is refused.
+4. **One line per cell.** A line break in any cell is written as one space; a CRLF pair counts as one break.
+5. **Corrections.** A correction is a new row of kind `correction` whose `corrects` names an existing id. A `corrects` that names no row of the trail is refused, and so is a `corrects` on a row of another kind.
+6. **A person's own words.** A row holding someone's own words is written with `confirmed` set to `pending-confirm`. Only `trail confirm` settles it: it adds a new row of kind `correction`, `corrects` the quoted row, `confirmed` `yes`, and `what` the exact text the person confirmed. The quoted row stays as written. A plain correction of a row still waiting for confirmation is refused, so that no other row marks words as confirmed.
+7. **State.** A row's state is the `confirmed` cell of the latest row that corrects it, or its own when no row corrects it. Confirming a row that is not waiting for confirmation is refused.
+8. **Reading.** A missing trail is an empty trail. A trail that cannot be read as a table, whose header is not the columns above in order, or with a row that has too few or too many cells, an id out of order, a time, actor, kind or confirmed value outside this spec, an empty what, a cell holding a line break, or a `corrects` that names no earlier row, is refused with a message naming the line. A damaged line is never skipped.
+9. **Private.** Nothing is exported or sent anywhere.
+
+## 4. Commands
+
+These commands are not in the signed `cli.md` and are not in the top-level help list. Each has its own `--help`.
+
+- `track-record note APP --kind KIND --what TEXT [--why TEXT] [--evidence PATH] [--refs TEXT] [--corrects ID] [--quote] [--actor person|agent]` adds one row. APP is an application folder or a name under `applications/`, as `status` and `finish` take it. With `--quote` the row is written `pending-confirm` and the output prints the `trail confirm` command that confirms it. `--actor` defaults to `person`. An evidence file inside the application folder is kept as a path from that folder; any other is kept as a whole path.
+- `track-record trail confirm APP ID --text TEXT` adds the confirmation row of rule 6.
+- `track-record trail show APP` prints the rows, one line each, oldest first and newest last, marking each row still waiting for confirmation `(unconfirmed)`.
+
+Exit codes: 0 done, 1 refused (a rule above, or a damaged trail), 2 it cannot run (a usage error, an application that cannot be found, a file that cannot be read or written).
+
+## 5. Known limits
+
+- A person can still edit `trail.csv` by hand. An edit that breaks a rule of section 3 is refused when the trail is next read; an edit that keeps every rule, such as changing the words of a `what` cell, is not caught.
+- `sha256` is the hash when the row was written. A later change to the evidence file is not noticed.
+- `refs` is never checked: an id typed there may name nothing.
+- On a file system that keeps no locks (storage spec section 3), two commands adding a row at the same moment can each write the file with only their own new row, so one of the two rows is lost.
