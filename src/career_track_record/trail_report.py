@@ -3,8 +3,9 @@
 The page holds a step board (the steps ``status`` lists), the open steps that wait on the
 person, a timeline of every trail row that can be filtered by kind and by actor, the check
 rows with their sha256, and the changes between any two versions of the résumé and of the
-letter. Its styles and its short script are inside the file: it names no outside address,
-loads nothing and works opened from the disk. Every piece of text is HTML-escaped. A row
+letter. Its styles and its short script are inside the file: it has no link, src or event
+attribute, loads nothing and works opened from the disk. Every piece of text is HTML-escaped,
+and an address written in a row is plain text. A row
 still waiting for the person to confirm its words shows an "unconfirmed" badge, and its words
 are withheld. Behaviour: docs/specs/decision-trail.md, revision 1 (not signed).
 """
@@ -75,7 +76,8 @@ _SCRIPT = """
 
 def escape(text):
     """HTML-escaped text. The two slashes after a colon are written as character references,
-    so text that names an address puts no address string into the file."""
+    so no ``://`` string reaches the file; other address forms, such as javascript: or
+    mailto:, stay as plain escaped text."""
     return html.escape(str(text), quote=True).replace("://", ":&#47;&#47;")
 
 
