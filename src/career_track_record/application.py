@@ -1124,10 +1124,10 @@ def add_version(app_path, document, source, change, environ):
     out.extend(_check_report(record, app, document, text))
     out.extend(approval_offer(record, app, document, ident, text))
     out.append(_extract_hint(app, document, ident))
-    trail.record_after(app, kind="change", from_=before or "none", to=ident,
-                       evidence=document + ".md", why=" ".join(change.split()),
-                       what=("added %s version %s" % (document, ident)) if ident != before
-                       else ("%s %s is the same text; nothing was added" % (document, ident)))
+    if ident != before:
+        trail.record_after(app, kind="change", from_=before or "none", to=ident,
+                           evidence=document + ".md", why=" ".join(change.split()),
+                           what="added %s version %s" % (document, ident))
     return "\n".join(out) + "\n"
 
 

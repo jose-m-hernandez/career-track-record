@@ -53,10 +53,10 @@ Exit codes: 0 done, 1 refused (a rule above, or a damaged trail), 2 it cannot ru
 
 ## 5. Rows the application commands add
 
-Three application commands add one row each, written by the tool (`actor` is `tool track-record <version>`), and only after the command has succeeded. A run that stops adds no row. What the commands print and their exit codes do not change; the only visible change is that `trail.csv` exists afterwards. If the row cannot be added, the command still succeeds and prints one plain warning line on standard error.
+Three application commands add one row each (`version` only when it adds a version), written by the tool (`actor` is `tool track-record <version>`), and only after the command has succeeded. A run that stops adds no row. What the commands print and their exit codes do not change; the only visible change is that `trail.csv` exists afterwards. If the row cannot be added, the command still succeeds and prints one plain warning line on standard error.
 
 - `start` adds a `source` row once the application is made: `what` names the role, the employer and the posting's file name, and `evidence` is `posting.md` with its sha256.
-- `version` adds a `change` row: `from` is the latest version before the command (`none` when there was none), `to` the version the command ends on, `why` the `--change` text, and `evidence` the versions file (`resume.md` or `letter.md`). A text equal to the latest version adds nothing to the versions file and still adds one row, whose `from` and `to` are the same version and whose `what` says nothing was added.
+- `version` adds a `change` row when it adds a version: `from` is the latest version before the command (`none` when there was none), `to` the version the command ends on, `why` the `--change` text, and `evidence` the versions file (`resume.md` or `letter.md`). A text equal to the latest version adds nothing to the versions file and adds no row; the command's exit code does not change.
 - `finish` adds a `change` row only when it exits 0: `from` and `to` are the application's state as `status` lists it (`in progress` or `finished files made`), and `what` names the versions the files were made from.
 
 Not wired, and why:

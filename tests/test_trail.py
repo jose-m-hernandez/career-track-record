@@ -412,6 +412,15 @@ class Hooks(TrailCase):
                         and rows[1]["to"] == "v2", "the change row is wrong")
         self.assertTrue(rows[1]["why"] == "tightened the summary", "the why is not the change")
 
+    def test_a_version_with_the_same_text_adds_no_row(self):
+        app = self.started()
+        self.version(app, "resume", PAGE)
+        count = len(self.rows(app))
+        code, out, _err = self.version(app, "resume", PAGE, "same.md")
+        self.assertEqual(code, 0, "the same text did not exit 0")
+        self.assertTrue("nothing was added" in out, "the command's output changed")
+        self.assertTrue(len(self.rows(app)) == count, "the same text added a row")
+
     def test_a_refused_version_adds_no_row(self):
         app = self.started()
         code, _out, _err = self.version(app, "resume", "no heading here\n")
