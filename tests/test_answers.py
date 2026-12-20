@@ -70,7 +70,7 @@ class Example(TableCase):
         code, out, err = cli(["answers", "check", EXAMPLE])
         self.assertEqual((code, err), (0, ""))
         self.assertEqual(out.splitlines()[-1].split(": ", 1)[1],
-                         "filled 8, asked 4, left open 1, expired 0, refused 0")
+                         "filled 8, asked 3, left open 1, expired 0, refused 0")
         self.assertEqual(len(out.splitlines()), 1)
 
     def test_the_example_a_month_later_names_its_expired_row(self):
@@ -79,7 +79,7 @@ class Example(TableCase):
         self.assertEqual(out.splitlines()[0],
                          "EXPIRED prior_employee_of_company: expires_on 2027-01-10 has come; "
                          "it reads as CONFIRM again and is asked, not filled")
-        self.assertEqual(self.counts(out), "filled 7, asked 5, left open 1, expired 1, refused 0")
+        self.assertEqual(self.counts(out), "filled 7, asked 4, left open 1, expired 1, refused 0")
 
     def test_the_guide_shows_the_lines_the_check_prints(self):
         with open(os.path.join(os.path.dirname(HERE), "docs", "guides", "answers.md"),
@@ -91,6 +91,17 @@ class Example(TableCase):
         self.assertIn("    " + out, guide)
         _code, out, _err = cli(["answers", "check", EXAMPLE], today=datetime.date(2027, 1, 11))
         self.assertIn("      " + out.splitlines()[0] + "\n", guide)
+
+    def test_the_four_counts_add_up_to_the_rows(self):
+        for today in (TODAY, datetime.date(2027, 1, 11), datetime.date(2028, 1, 1)):
+            with self.subTest(today=today):
+                _code, out, _err = cli(["answers", "check", EXAMPLE], today=today)
+                words = self.counts(out).replace(",", "").split()
+                count = dict((words[i - 1] if words[i - 2] != "left" else "open", int(words[i]))
+                             for i in range(1, len(words)) if words[i].isdigit())
+                self.assertEqual(count["filled"] + count["asked"] + count["open"]
+                                 + count["refused"], 12)
+                self.assertLessEqual(count["expired"], count["asked"])
 
     def test_the_example_is_invented(self):
         with open(EXAMPLE, encoding="utf-8") as handle:
@@ -206,6 +217,20 @@ class Rule4Expiry(TableCase):
         self.assertEqual(self.counts(out), "filled 1, asked 0, left open 0, expired 0, refused 0")
 
 
+class Counts(TableCase):
+    def test_an_open_row_is_left_open_not_asked(self):
+        code, out, _err = self.check(FILLED, "vendor,uses <vendor>,yes_no,,all,OPEN,,,,,")
+        self.assertEqual(code, 0)
+        self.assertEqual(self.counts(out), "filled 1, asked 0, left open 1, expired 0, refused 0")
+
+    def test_only_an_approved_row_counts_as_expired(self):
+        draft = "draft,a draft,text,Some words,all,CONFIRM,,,2026-11-30,,"
+        code, out, _err = self.check(draft, FILLED.replace("2027-06-01", "2026-11-30"))
+        self.assertEqual(code, 0)
+        self.assertNotIn("EXPIRED draft", out)
+        self.assertEqual(self.counts(out), "filled 0, asked 2, left open 0, expired 1, refused 0")
+
+
 class Rule5NeverFilled(TableCase):
     def test_never_filled_rows_are_asked_even_when_approved(self):
         for row, left_open in (
@@ -217,8 +242,8 @@ class Rule5NeverFilled(TableCase):
             with self.subTest(row=row):
                 code, out, _err = self.check(row)
                 self.assertEqual(code, 0)
-                self.assertEqual(self.counts(out), "filled 0, asked 1, left open %d, expired 0, "
-                                 "refused 0" % left_open)
+                self.assertEqual(self.counts(out), "filled 0, asked %d, left open %d, expired 0, "
+                                 "refused 0" % (1 - left_open, left_open))
 
     def test_control_a_key_that_only_holds_the_letters_of_pay_is_filled(self):
         for key in ("payroll_system", "city"):
@@ -292,7 +317,7 @@ class CommandLine(TableCase):
         code, out, err = cli(["answers", "check"], environ=environ)
         self.assertEqual(code, 0)
         self.assertIn("standing-answers.csv (from config ", err)
-        self.assertEqual(self.counts(out), "filled 8, asked 4, left open 1, expired 0, refused 0")
+        self.assertEqual(self.counts(out), "filled 8, asked 3, left open 1, expired 0, refused 0")
 
     def test_it_writes_nothing(self):
         path = self.table(FILLED)

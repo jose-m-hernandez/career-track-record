@@ -52,10 +52,14 @@ A row that breaks rule 1, 2, 3 or 6 is refused. A refusal names the row's line a
 
 Reads `FILE`, or, without it, `record/standing-answers.csv` in the record folder the config names, announced by one `using ... (from config ...)` line on standard error. It reads no other file: a claim id is checked for its form only, and `record/claims.csv` is not opened.
 
-Each accepted row is either filled or asked:
+Each row is counted once, as one of four:
 
 - filled: `APPROVED`, in date, and not a row rule 5 names;
-- asked: every other accepted row. `left open` counts the asked rows whose status is `OPEN`; `expired` counts the asked rows past their expiry. Both are among the asked rows, not beside them.
+- asked: every other accepted row that is not `OPEN`: the person answers or confirms it;
+- left open: an accepted `OPEN` row;
+- refused: a row that breaks a rule.
+
+Filled, asked, left open and refused add up to the rows. `expired` is counted beside them: the `APPROVED` rows whose `expires_on` day has come (rule 4), all of them among the asked. A `CONFIRM` row past its `expires_on` is already a draft and is not counted as expired.
 
 Standard output holds one `REFUSED line <n> <key>: <reason>` line for each refused row, then one `EXPIRED <key>: ...` line for each expired row, then the count line:
 

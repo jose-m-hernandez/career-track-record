@@ -1,12 +1,13 @@
 """Standing answers check: read record/standing-answers.csv and count what it would fill.
 
 The behaviour is stated in docs/specs/standing-answers.md (revision 1, a first draft, not
-signed). In short: every row is checked against six rules. A row that breaks one is refused,
-naming its line and key. Every other row is either filled (approved by the person, not past
-its expiry, and not a kind that is never filled) or asked (the person answers or confirms it).
-Of the asked rows, ``left open`` counts the OPEN rows, which hold no answer, and ``expired``
-counts the rows whose expires_on day has come, which read as CONFIRM again. Each expired row
-is named on its own line, so an expiry is never silent.
+signed). In short: every row is checked against the rules. A row that breaks one is refused,
+naming its line and key. Every other row is filled (approved by the person, in date, and not
+a kind that is never filled), left open (an OPEN row, which holds no answer) or asked (the
+person answers or confirms it); filled, asked, left open and refused add up to the rows.
+``expired`` counts, beside them, the APPROVED rows whose expires_on day has come, which read
+as CONFIRM again and are among the asked. Each is named on its own line, so an expiry is never
+silent.
 
 It reads one file, writes nothing and reads no other part of the record: a per_claim row's
 claim id is checked for its form only. Exit 0 when no row is refused, 1 when any row is, 2 when
@@ -98,14 +99,18 @@ def _shown(value):
 
 
 def judge(cells, today):
-    """(verdict, reason, expired day) of one row's cells: verdict is refused, filled or asked.
-    The expired day is set for an accepted row whose expires_on is ``today`` or earlier:
-    expires_on is the first day the row is asked again."""
+    """(verdict, reason, expired day) of one row's cells. The verdict is refused, filled,
+    asked or open (an accepted OPEN row); the four never overlap. The expired day is set for
+    an APPROVED row whose expires_on is ``today`` or earlier: expires_on is the first day the
+    row is asked again, so such a row is asked, and counted as expired beside the four."""
     reason = _refusal(cells)
     if reason is not None:
         return "refused", reason, None
+    if cells["status"] == "OPEN":
+        return "open", None, None
     expires = _day(cells["expires_on"]) if cells["expires_on"] else None
-    expired = cells["expires_on"] if expires is not None and expires <= today else None
+    expired = (cells["expires_on"] if cells["status"] == "APPROVED" and expires is not None
+               and expires <= today else None)
     if cells["status"] == "APPROVED" and expired is None and not _never_filled(cells):
         return "filled", None, None
     return "asked", None, expired
@@ -160,11 +165,9 @@ def run(path, today=None):
         if row.expired_on is not None:
             lines.append("EXPIRED %s: expires_on %s has come; it reads as CONFIRM again and "
                          "is asked, not filled" % (row.key, row.expired_on))
-    left_open = len([r for r, (_n, c) in zip(rows, found)
-                     if r.verdict == "asked" and c["status"] == "OPEN"])
     counts = (len([r for r in rows if r.verdict == "filled"]),
               len([r for r in rows if r.verdict == "asked"]),
-              left_open,
+              len([r for r in rows if r.verdict == "open"]),
               len([r for r in rows if r.expired_on is not None]),
               len([r for r in rows if r.verdict == "refused"]))
     lines.append("answers %s: filled %d, asked %d, left open %d, expired %d, refused %d"

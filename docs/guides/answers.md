@@ -32,17 +32,21 @@ Your AI app may add a row only as `CONFIRM`. A row stays a draft until you chang
 
 For the invented example, run on 20 December 2026, it prints one line and exits `0`:
 
-    answers tests/fixtures/standing-answers-example.csv: filled 8, asked 4, left open 1, expired 0, refused 0
+    answers tests/fixtures/standing-answers-example.csv: filled 8, asked 3, left open 1, expired 0, refused 0
 
 - **filled:** approved by you, in date, and of a kind that may be offered again.
-- **asked:** everything else: drafts, blanks, open questions, expired answers, anything for one application, and any key with the word `pay` or `referrer` in it.
-- **left open:** the asked rows marked `OPEN`.
-- **expired:** the asked rows whose `expires_on` day has come. Each one also gets its own line, so an expiry is never silent:
+- **asked:** everything else that you answer or confirm: drafts, blanks, expired answers, anything for one application, and any row whose key or question holds a word about pay or a referral.
+- **left open:** rows marked `OPEN`, which hold no answer until a source settles it.
+- **refused:** rows that break a rule (below).
+
+Filled, asked, left open and refused add up to the rows in the table.
+
+- **expired:** shown beside the four: the approved rows whose `expires_on` day has come, now among the asked. Each one also gets its own line, so an expiry is never silent:
 
       EXPIRED prior_employee_of_company: expires_on 2027-01-10 has come; it reads as CONFIRM again and is asked, not filled
 
   Look at the answer again, and if it still holds, approve it with a new `approved_on` and `expires_on`.
-- **refused:** rows that break a rule. Each gets a `REFUSED line <n> <key>: <reason>` line, and the run exits `1`. Fix the row and run it again.
+- A refused row gets a `REFUSED line <n> <key>: <reason>` line, and the run exits `1`. Fix the row and run it again.
 
 It exits `2`, with one `cannot run:` line, when it cannot read the table.
 
