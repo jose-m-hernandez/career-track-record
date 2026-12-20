@@ -13,6 +13,7 @@ import os
 import shutil
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -223,10 +224,52 @@ class Words(TrailCase):
     def test_a_plain_correction_cannot_settle_a_pending_quote(self):
         self.add(kind="fact-given", what="I led the move", confirmed="pending-confirm")
         with self.assertRaises(trail.TrailError):
-            trail.refuse_pending(self.folder, "T0001")
+            self.add(kind="correction", what="I led the move", corrects="T0001")
+        self.assertTrue(len(trail.read(self.folder)) == 1, "the refused correction was added")
         trail.confirm(self.folder, "T0001", "I led the move", clock=fixed_clock)
-        self.assertTrue(trail.refuse_pending(self.folder, "T0001") is None,
+        self.assertTrue(self.add(kind="correction", what="I led the office move",
+                                 corrects="T0001") == "T0003",
                         "a confirmed row cannot be corrected")
+
+    # Known limit: on a file system that keeps no locks (spec section 7) both could pass.
+    def test_two_confirmations_at_once_add_one_row(self):
+        # The first confirm reads the trail and then waits for the second, which runs in full
+        # in that time unless the read is under the lock it then writes under.
+        self.add(kind="fact-given", what="I led the move", confirmed="pending-confirm")
+        real_read = trail.read
+        first_read, second_done = threading.Event(), threading.Event()
+        results = {}
+
+        def read(folder):
+            rows = real_read(folder)
+            if threading.current_thread().name == "first" and not first_read.is_set():
+                first_read.set()
+                second_done.wait(0.5)
+            return rows
+
+        def run(name):
+            try:
+                if name == "second":
+                    first_read.wait(5)
+                results[name] = trail.confirm(self.folder, "T0001", "I led the move",
+                                              clock=fixed_clock)
+            except trail.TrailError:
+                results[name] = None
+            finally:
+                if name == "second":
+                    second_done.set()
+
+        with mock.patch.object(trail, "read", read):
+            workers = [threading.Thread(target=run, args=(name,), name=name)
+                       for name in ("first", "second")]
+            for worker in workers:
+                worker.start()
+            for worker in workers:
+                worker.join(10)
+        rows = trail.read(self.folder)
+        self.assertTrue(sorted(results.values(), key=str) == [None, "T0002"],
+                        "two confirmations at once did not leave exactly one")
+        self.assertTrue(len(rows) == 2, "two confirmations at once added two rows")
 
 
 class Confirmation(TrailCase):

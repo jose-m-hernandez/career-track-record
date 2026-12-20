@@ -2338,7 +2338,6 @@ def _main_note(args, environ):
     _record, app = places
     quote = found.get("quote", False)
     try:
-        trail.refuse_pending(app, found.get("corrects", ""))
         new = trail.append(app, found["kind"], found["what"], why=found.get("why", ""),
                            evidence=_evidence_path(app, found.get("evidence", "")),
                            refs=found.get("refs", ""), corrects=found.get("corrects", ""),

@@ -201,9 +201,29 @@ def states(rows):
 def append(folder, kind, what, why="", evidence="", from_="", to="", refs="", corrects="",
            confirmed="yes", actor=PERSON, clock=None):
     """Add one row at the end of the folder's trail and return its id. Raises TrailError, in
-    plain words, for an unknown kind, an empty what, a corrects that names no row, an unknown
-    actor or confirmed value, a quoted correction, or a damaged trail. A line break in any cell is written as one
-    space. Nothing already in the file is changed."""
+    plain words, for an unknown kind, an empty what, a corrects that names no row or a row
+    still waiting for confirmation, an unknown actor or confirmed value, a quoted correction,
+    or a damaged trail. A line break in any cell is written as one space. Nothing already in
+    the file is changed."""
+    return _add(folder, kind, what, why, evidence, from_, to, refs, corrects, confirmed, actor,
+                clock, confirming=False)
+
+
+def confirm(folder, row_id, text, clock=None):
+    """Confirm the exact words of a row written pending-confirm: add a correction row whose
+    what is ``text``, confirmed yes, actor person and why CONFIRM_WHY: confirming is the
+    person's act, whoever types the command. The quoted row stays as written. Raises
+    TrailError when ``row_id`` is not a row or is not waiting for confirmation."""
+    return _add(folder, "correction", text, CONFIRM_WHY, "", "", "", "", row_id, "yes",
+                PERSON, clock, confirming=True)
+
+
+def _add(folder, kind, what, why, evidence, from_, to, refs, corrects, confirmed, actor, clock,
+         confirming):
+    """The one writer of a row. Every check that depends on the rows already in the trail
+    (the corrected row exists; it waits for confirmation exactly when this row confirms it)
+    is made after reading the trail under the folder's lock, so two commands at once cannot
+    both pass it."""
     kind, what, why = flatten(kind), flatten(what).strip(), flatten(why)
     evidence, from_, to = flatten(evidence), flatten(from_), flatten(to)
     refs, corrects, confirmed, actor = (flatten(refs), flatten(corrects).strip(),
@@ -226,9 +246,18 @@ def append(folder, kind, what, why="", evidence="", from_="", to="", refs="", co
     path = path_of(folder)
     with storage.locked(folder):
         rows = read(folder)
-        if corrects and corrects not in set(row["id"] for row in rows):
+        state = states(rows)
+        if confirming and corrects not in state:
+            raise TrailError("%s is not a row of this trail" % (corrects or "(empty)"))
+        if confirming and state[corrects] != "pending-confirm":
+            raise TrailError("%s is not waiting for confirmation, so there is nothing to "
+                             "confirm" % corrects)
+        if corrects and corrects not in state:
             raise TrailError("%s is not a row of this trail, so it cannot be corrected"
                              % corrects)
+        if not confirming and corrects and state[corrects] == "pending-confirm":
+            raise TrailError("%s waits for the person to confirm its words; run track-record "
+                             "trail confirm with the exact words instead" % corrects)
         new = ident(len(rows) + 1)
         cells = [new, when_text(moment), actor, kind, what, why, evidence,
                  _evidence_sha256(folder, evidence), from_, to, refs, corrects, confirmed]
@@ -238,34 +267,6 @@ def append(folder, kind, what, why="", evidence="", from_="", to="", refs="", co
             storage.write_new_or_replace(path, tables.data(list(COLUMNS), [cells]),
                                          new_only=True)
     return new
-
-
-def confirm(folder, row_id, text, clock=None):
-    """Confirm the exact words of a row written pending-confirm: add a correction row whose
-    what is ``text``, confirmed yes, actor person and why CONFIRM_WHY: confirming is the
-    person's act, whoever types the command. The quoted row stays as written. Raises
-    TrailError when ``row_id`` is not a row or is not waiting for confirmation."""
-    rows = read(folder)
-    found = [row for row in rows if row["id"] == row_id]
-    if not found:
-        raise TrailError("%s is not a row of this trail" % (row_id or "(empty)"))
-    if states(rows)[row_id] != "pending-confirm":
-        raise TrailError("%s is not waiting for confirmation, so there is nothing to confirm"
-                         % row_id)
-    return append(folder, "correction", text, why=CONFIRM_WHY, corrects=row_id,
-                  confirmed="yes", actor=PERSON, clock=clock)
-
-
-def refuse_pending(folder, corrects):
-    """Raise TrailError when ``corrects`` names a row still waiting for confirmation: only
-    ``trail confirm`` settles such a row, so that no other row marks a person's words as
-    theirs before they have confirmed the exact text."""
-    if not corrects:
-        return
-    rows = read(folder)
-    if states(rows).get(corrects) == "pending-confirm":
-        raise TrailError("%s waits for the person to confirm its words; run track-record "
-                         "trail confirm with the exact words instead" % corrects)
 
 
 def show(folder):
