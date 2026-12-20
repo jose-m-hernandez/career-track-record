@@ -110,6 +110,20 @@ class Example(TableCase):
         self.assertIn("Springfield, USA", text)
 
 
+class DuplicateKey(TableCase):
+    def test_a_second_row_with_the_same_key_is_refused_naming_both_lines(self):
+        code, out, _err = self.check(FILLED, FILLED.replace("Springfield", "Shelbyville"))
+        self.assertEqual(code, 1)
+        self.assertIn('REFUSED line 3 city: key "city" is already on line 2; a key is used once',
+                      out)
+        self.assertEqual(self.counts(out), "filled 1, asked 0, left open 0, expired 0, refused 1")
+
+    def test_control_two_rows_with_different_keys_are_both_accepted(self):
+        code, out, _err = self.check(FILLED, FILLED.replace("city,", "town,", 1))
+        self.assertEqual(code, 0)
+        self.assertEqual(self.counts(out), "filled 2, asked 0, left open 0, expired 0, refused 0")
+
+
 class Rule1AnswerType(TableCase):
     def test_an_unknown_answer_type_is_refused_naming_the_row(self):
         self.assertRefused(FILLED.replace("city,", "state,", 1).replace(",text,", ",maybe,"),

@@ -34,7 +34,7 @@ The owner ruled that `approved_on` is enough: track-record does not store the ex
 
 ## 3. Rules
 
-A row that breaks rule 1, 2, 3 or 6 is refused. A refusal names the row's line and key.
+A row that breaks rule 1, 2, 3 or 6 is refused. A refusal names the row's line and key. A key is used once: a row whose key an earlier row already uses is refused, and the refusal names both lines.
 
 1. `answer_type` is one of `text`, `yes_no`, `number`, `date`, `choice`. Anything else is refused.
 2. `scope` is one of `all`, `per_company`, `per_application`, `per_claim`. A `per_claim` row travels with a claim id in `source`, written `record/claims.csv#<id>`, and never alone: a `per_claim` row without one is refused.

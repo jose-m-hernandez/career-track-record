@@ -2,7 +2,8 @@
 
 The behaviour is stated in docs/specs/standing-answers.md (revision 1, a first draft, not
 signed). In short: every row is checked against the rules. A row that breaks one is refused,
-naming its line and key. Every other row is filled (approved by the person, in date, and not
+naming its line and key; so is a row whose key an earlier row already
+uses. Every other row is filled (approved by the person, in date, and not
 a kind that is never filled), left open (an OPEN row, which holds no answer) or asked (the
 person answers or confirms it); filled, asked, left open and refused add up to the rows.
 ``expired`` counts, beside them, the APPROVED rows whose expires_on day has come, which read
@@ -154,9 +155,17 @@ def run(path, today=None):
     except tables.TableError as exc:
         return Result(2, False, "", "cannot run: %s" % " ".join(str(exc).split()))
     rows = []
+    first_line = {}
     for number, cells in found:
+        key = cells["key"]
+        if key != "" and key in first_line:
+            rows.append(Row(number, key, "refused", "key %s is already on line %d; a key is "
+                            "used once" % (_shown(key), first_line[key]), None))
+            continue
+        if key != "":
+            first_line[key] = number
         verdict, reason, expired = judge(cells, today)
-        rows.append(Row(number, cells["key"], verdict, reason, expired))
+        rows.append(Row(number, key, verdict, reason, expired))
     lines = []
     for row in rows:
         if row.verdict == "refused":
