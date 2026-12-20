@@ -6,6 +6,8 @@ The behaviour is in [the decision trail spec](../specs/decision-trail.md), revis
 
 ## What adds a row
 
+**`approve` and `build` are not recorded yet: they add no row, so the trail is not complete.** The report page says so in a line of its own.
+
 - `start`, `version` and `finish` add one row each, once they have succeeded, written by the tool itself. A run that stops adds none, and what they print does not change.
 - `track-record note` adds a row you or your AI app write.
 - `track-record trail confirm` adds the row that confirms someone's own words.

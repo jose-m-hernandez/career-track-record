@@ -16,6 +16,10 @@ import os
 from career_track_record import application, drafts_journey, storage, trail
 
 FILE = "report.html"
+# The one line that says the trail is not complete (owner's ruling: approve and build are
+# not wired yet).
+NOT_RECORDED = ("approve and build are not recorded yet: they add no row, so this trail is "
+                "not complete.")
 TITLE = {"resume": "Résumé", "letter": "Letter"}
 
 _STYLE = """
@@ -264,6 +268,7 @@ def page(record, app, clock=None):
         "<h1>%s, %s</h1>" % (escape(info.get("role", "?")), escape(info.get("company", "?"))),
         '<p class="quiet">%s. Made %s from trail.csv. This page is your own copy: it loads '
         "nothing and is not sent anywhere.</p>" % (escape(name), escape(made)),
+        '<p class="card">%s</p>' % escape(NOT_RECORDED),
         "<h2>Steps</h2>", _board(board),
         "<h2>Open steps for you</h2>", _open_steps(board),
         "<h2>Timeline</h2>", _timeline(rows, view),

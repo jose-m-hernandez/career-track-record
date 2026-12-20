@@ -943,6 +943,13 @@ class ReportParts(TrailCase):
         self.assertTrue('<option value="tool track-record 1&quot;onmouseover=x&amp;y">' in text
                         and "&amp;amp;" not in text, "the actor filter is not escaped once")
 
+    def test_the_page_says_approve_and_build_are_not_recorded(self):
+        self.assertTrue(('<p class="card">%s</p>' % trail_report.NOT_RECORDED) in self.page()
+                        and "approve and build are not recorded yet" in
+                        trail_report.NOT_RECORDED and "not complete" in
+                        trail_report.NOT_RECORDED,
+                        "the page does not say approve and build are not recorded")
+
     def test_the_kind_filter_lists_every_kind(self):
         text = self.page()
         self.assertTrue(all(('<option value="%s">' % kind) in text for kind in trail.KINDS),

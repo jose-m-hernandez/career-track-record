@@ -59,6 +59,8 @@ Three application commands add one row each (`version` only when it adds a versi
 - `version` adds a `change` row when it adds a version: `from` is the latest version before the command (`none` when there was none), `to` the version the command ends on, `why` the `--change` text, and `evidence` the versions file (`resume.md` or `letter.md`). A text equal to the latest version adds nothing to the versions file and adds no row; the command's exit code does not change.
 - `finish` adds a `change` row only when it exits 0: `from` and `to` are the application's state as `status` lists it (`in progress` or `finished files made`), and `what` names the versions the files were made from.
 
+Because `approve` and `build` add no row, the trail is not complete: it holds the rows of `start`, `version` and `finish` only, with what people add by hand. The guide and the report page each say so in one visible line.
+
 Not wired, and why:
 
 - `approve` adds no row. Its signed spec (approve.md section 1) and the signed cli.md say it writes only the claims list and the approvals table, so a row from it needs the owner to change a signed spec. Wiring it is left as a decision for the owner. Until then a person records an approval with `note --kind approval`.
@@ -74,6 +76,7 @@ Not wired, and why:
 - shows a step board, the steps `status` lists for the application with their state, and under it the steps still open for the person (those `status` does not list as done);
 - shows a timeline of every row, oldest first, with a filter by kind and a filter by actor;
 - shows a row still waiting for confirmation with an "unconfirmed" badge and withholds its words: its `what`, `why` and `refs`, in every section and attribute of the page, since a person's words can be typed into any of the three. One function shows every cell of every row, so no section shows a row's words by itself. Once confirmed, the quoted row shows its words only when they equal the text of its earliest confirmation row; otherwise it points to that row. A later correction is named beside the row in a "corrected in" badge;
+- says in one line of its own, near the top, that `approve` and `build` are not recorded yet, so the trail is not complete;
 - lists the check rows with their sha256, or "no file";
 - compares any two versions of the résumé and of the letter, using the comparison `drafts journey` uses (removals and additions, by sentence for prose and by line for bullets and headings); a document with fewer than two versions says so;
 - HTML-escapes every piece of text it shows;
