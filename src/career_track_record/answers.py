@@ -105,7 +105,8 @@ def _refusal(cells, today):
 
 
 def _shown(value):
-    """A cell as printed in a refusal: quoted, cut at 40 characters, on one line."""
+    """A cell as printed in a line of output: quoted, cut at 40 characters, on one line, so a
+    key or cell holding a line break or a long text never breaks the line it is printed in."""
     one_line = " ".join(value.split())
     if len(one_line) > 40:
         one_line = one_line[:40] + "..."
@@ -182,11 +183,11 @@ def run(path, today=None):
     lines = []
     for row in rows:
         if row.verdict == "refused":
-            lines.append("REFUSED line %d %s: %s" % (row.line, row.key or "(no key)", row.reason))
+            lines.append("REFUSED line %d %s: %s" % (row.line, _shown(row.key), row.reason))
     for row in rows:
         if row.expired_on is not None:
             lines.append("EXPIRED %s: expires_on %s has come; it reads as CONFIRM again and "
-                         "is asked, not filled" % (row.key, row.expired_on))
+                         "is asked, not filled" % (_shown(row.key), row.expired_on))
     counts = (len([r for r in rows if r.verdict == "filled"]),
               len([r for r in rows if r.verdict == "asked"]),
               len([r for r in rows if r.verdict == "open"]),

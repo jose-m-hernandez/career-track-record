@@ -64,7 +64,7 @@ Each row is counted once, as one of four:
 
 Filled, asked, left open and refused add up to the rows. `expired` is counted beside them: the `APPROVED` rows whose `expires_on` day has come (rule 4), all of them among the asked. A `CONFIRM` row past its `expires_on` is already a draft and is not counted as expired.
 
-Standard output holds one `REFUSED line <n> <key>: <reason>` line for each refused row, then one `EXPIRED <key>: ...` line for each expired row, then the count line:
+Standard output holds one `REFUSED line <n> "<key>": <reason>` line for each refused row, then one `EXPIRED "<key>": ...` line for each expired row, then the count line. A key is printed in double quotes, on one line (a line break or run of spaces in it is printed as one space) and cut at 40 characters with `...`, so no key can break or forge a line of output:
 
     answers <file>: filled <n>, asked <n>, left open <n>, expired <n>, refused <n>
 

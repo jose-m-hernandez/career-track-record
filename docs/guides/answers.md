@@ -44,10 +44,10 @@ Filled, asked, left open and refused add up to the rows in the table.
 
 - **expired:** shown beside the four: the approved rows whose `expires_on` day has come, now among the asked. Each one also gets its own line, so an expiry is never silent:
 
-      EXPIRED prior_employee_of_company: expires_on 2027-01-10 has come; it reads as CONFIRM again and is asked, not filled
+      EXPIRED "prior_employee_of_company": expires_on 2027-01-10 has come; it reads as CONFIRM again and is asked, not filled
 
   Look at the answer again, and if it still holds, approve it with a new `approved_on` and `expires_on`.
-- A refused row gets a `REFUSED line <n> <key>: <reason>` line, and the run exits `1`. Fix the row and run it again.
+- A refused row gets a `REFUSED line <n> "<key>": <reason>` line, and the run exits `1`. Fix the row and run it again.
 
 It exits `2`, with one `cannot run:` line, when it cannot read the table.
 

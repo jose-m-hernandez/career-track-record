@@ -77,7 +77,8 @@ class Example(TableCase):
         code, out, _err = cli(["answers", "check", EXAMPLE], today=datetime.date(2027, 1, 11))
         self.assertEqual(code, 0)
         self.assertEqual(out.splitlines()[0],
-                         "EXPIRED prior_employee_of_company: expires_on 2027-01-10 has come; "
+                         'EXPIRED "prior_employee_of_company": '
+                         "expires_on 2027-01-10 has come; "
                          "it reads as CONFIRM again and is asked, not filled")
         self.assertEqual(self.counts(out), "filled 7, asked 4, left open 1, expired 1, refused 0")
 
@@ -118,11 +119,25 @@ class EmptyKey(TableCase):
         self.assertAccepted(FILLED.replace("city,", "c,", 1))
 
 
+class KeyShown(TableCase):
+    def test_a_key_holding_a_line_break_is_printed_quoted_on_one_line(self):
+        code, out, _err = self.check(FILLED, '"two\nlines",q,maybe,x,all,CONFIRM,,,,,')
+        self.assertEqual(code, 1)
+        refused = [line for line in out.splitlines() if line.startswith("REFUSED")]
+        self.assertEqual(refused, ['REFUSED line 3 "two lines": answer_type "maybe" is not one '
+                                   'of text, yes_no, number, date, choice'])
+
+    def test_control_a_plain_key_is_printed_quoted(self):
+        code, out, _err = self.check(FILLED.replace(",text,", ",maybe,"))
+        self.assertEqual(code, 1)
+        self.assertTrue(out.startswith('REFUSED line 2 "city": answer_type "maybe"'))
+
+
 class DuplicateKey(TableCase):
     def test_a_second_row_with_the_same_key_is_refused_naming_both_lines(self):
         code, out, _err = self.check(FILLED, FILLED.replace("Springfield", "Shelbyville"))
         self.assertEqual(code, 1)
-        self.assertIn('REFUSED line 3 city: key "city" is already on line 2; a key is used once',
+        self.assertIn('REFUSED line 3 "city": key "city" is already on line 2; a key is used once',
                       out)
         self.assertEqual(self.counts(out), "filled 1, asked 0, left open 0, expired 0, refused 1")
 
@@ -135,7 +150,7 @@ class DuplicateKey(TableCase):
 class Rule1AnswerType(TableCase):
     def test_an_unknown_answer_type_is_refused_naming_the_row(self):
         self.assertRefused(FILLED.replace("city,", "state,", 1).replace(",text,", ",maybe,"),
-                           'state: answer_type "maybe" is not one of text, yes_no, number, '
+                           '"state": answer_type "maybe" is not one of text, yes_no, number, '
                            'date, choice')
 
     def test_control_each_known_answer_type_is_accepted(self):
@@ -150,7 +165,7 @@ class Rule2Scope(TableCase):
 
     def test_an_unknown_scope_is_refused_naming_the_row(self):
         self.assertRefused(FILLED.replace("city,", "state,", 1).replace(",all,", ",everyone,"),
-                           'state: scope "everyone" is not one of all, per_company, '
+                           '"state": scope "everyone" is not one of all, per_company, '
                            'per_application, per_claim')
 
     def test_a_per_claim_row_with_no_claim_id_is_refused(self):
@@ -159,7 +174,7 @@ class Rule2Scope(TableCase):
                        "record/claims.csv #c-0042", "claims.csv#c-0042"):
             with self.subTest(source=source):
                 self.assertRefused(self.CLAIM % source,
-                                   "go: scope per_claim needs a claim id in source")
+                                   '"go": scope per_claim needs a claim id in source')
 
     def test_control_a_per_claim_row_with_a_claim_id_is_accepted_and_asked(self):
         code, out, _err = self.check(FILLED, self.CLAIM % "record/claims.csv#c-0042")
@@ -179,33 +194,33 @@ class Rule3Status(TableCase):
             with self.subTest(status=status):
                 self.assertRefused(FILLED.replace("city,", "state,", 1)
                                    .replace(",APPROVED,", ",%s," % status),
-                                   "state: status")
+                                   '"state": status')
 
     def test_approved_without_approved_by_is_refused(self):
         self.assertRefused(FILLED.replace("city,", "state,", 1).replace(",person,", ",,"),
-                           "state: APPROVED needs approved_by")
+                           '"state": APPROVED needs approved_by')
 
     def test_approved_without_approved_on_is_refused(self):
         self.assertRefused(FILLED.replace("city,", "state,", 1).replace(",2026-12-01,", ",,"),
-                           "state: APPROVED needs approved_on")
+                           '"state": APPROVED needs approved_on')
 
     def test_an_open_row_that_holds_an_answer_is_refused(self):
         self.assertRefused("vendor,uses <vendor>,yes_no,No,per_application,OPEN,,,,,",
-                           "vendor: OPEN holds no answer")
+                           '"vendor": OPEN holds no answer')
 
     def test_a_person_row_that_holds_an_answer_is_refused(self):
         self.assertRefused("salary,salary expectation,choice,90000,per_application,PERSON,,,,,",
-                           "salary: PERSON is left blank for the person each time")
+                           '"salary": PERSON is left blank for the person each time')
 
     def test_a_date_that_is_not_a_day_is_refused(self):
         self.assertRefused(FILLED.replace("city,", "state,", 1).replace("2027-06-01", "June"),
-                           'state: expires_on "June" is not a day as YYYY-MM-DD')
+                           '"state": expires_on "June" is not a day as YYYY-MM-DD')
         self.assertRefused(FILLED.replace("city,", "state,", 1).replace("2026-12-01", "2026-02-30"),
-                           'state: approved_on "2026-02-30" is not a day as YYYY-MM-DD')
+                           '"state": approved_on "2026-02-30" is not a day as YYYY-MM-DD')
 
     def test_approved_with_an_empty_answer_is_refused(self):
         self.assertRefused(FILLED.replace("city,", "state,", 1).replace(",Springfield,", ",,"),
-                           "state: APPROVED needs an answer")
+                           '"state": APPROVED needs an answer')
 
     def test_control_a_draft_with_an_empty_answer_is_accepted(self):
         self.assertAccepted("draft,a draft,text,,all,CONFIRM,,,,,")
@@ -213,7 +228,7 @@ class Rule3Status(TableCase):
     def test_approved_on_after_expires_on_is_refused(self):
         self.assertRefused(FILLED.replace("city,", "state,", 1)
                            .replace("2027-06-01", "2026-11-15"),
-                           "state: approved_on 2026-12-01 is after expires_on 2026-11-15")
+                           '"state": approved_on 2026-12-01 is after expires_on 2026-11-15')
 
     def test_control_approved_on_the_day_before_it_expires_is_accepted(self):
         self.assertAccepted(FILLED.replace("city,", "state,", 1)
@@ -222,7 +237,7 @@ class Rule3Status(TableCase):
     def test_approved_on_later_than_today_is_refused(self):
         self.assertRefused(FILLED.replace("city,", "state,", 1)
                            .replace("2026-12-01", "2026-12-21"),
-                           "state: approved_on 2026-12-21 is later than today, 2026-12-20")
+                           '"state": approved_on 2026-12-21 is later than today, 2026-12-20')
 
     def test_control_approved_today_is_accepted(self):
         self.assertAccepted(FILLED.replace("city,", "state,", 1)
@@ -243,14 +258,15 @@ class Rule4Expiry(TableCase):
         code, out, err = self.check(self.PAST)
         self.assertEqual((code, err), (0, ""))
         self.assertEqual(out.splitlines()[0],
-                         "EXPIRED city: expires_on 2026-11-30 has come; it reads as CONFIRM "
+                         'EXPIRED "city": '
+                         "expires_on 2026-11-30 has come; it reads as CONFIRM "
                          "again and is asked, not filled")
         self.assertEqual(self.counts(out), "filled 0, asked 1, left open 0, expired 1, refused 0")
 
     def test_on_its_expiry_day_the_answer_is_asked_again(self):
         code, out, _err = self.check(self.PAST, today=datetime.date(2026, 11, 30))
         self.assertEqual(code, 0)
-        self.assertIn("EXPIRED city: expires_on 2026-11-30 has come", out)
+        self.assertIn('EXPIRED "city": expires_on 2026-11-30 has come', out)
         self.assertEqual(self.counts(out), "filled 0, asked 1, left open 0, expired 1, refused 0")
 
     def test_control_the_day_before_its_expiry_the_answer_is_still_filled(self):
@@ -276,7 +292,7 @@ class Counts(TableCase):
         draft = "draft,a draft,text,Some words,all,CONFIRM,,,2026-11-30,,"
         code, out, _err = self.check(draft, Rule4Expiry.PAST)
         self.assertEqual(code, 0)
-        self.assertNotIn("EXPIRED draft", out)
+        self.assertNotIn('EXPIRED "draft"', out)
         self.assertEqual(self.counts(out), "filled 0, asked 2, left open 0, expired 1, refused 0")
 
 
@@ -323,7 +339,7 @@ class Rule6Approver(TableCase):
             with self.subTest(approver=approver):
                 self.assertRefused(FILLED.replace("city,", "state,", 1)
                                    .replace(",person,", ",%s," % approver),
-                                   'state: APPROVED by "%s": only a row approved by person '
+                                   '"state": APPROVED by "%s": only a row approved by person '
                                    'counts as APPROVED' % approver)
 
     def test_control_an_agent_may_draft_a_row_as_confirm(self):
@@ -346,7 +362,7 @@ class CommandLine(TableCase):
             with self.subTest(args=args):
                 code, out, _err = cli(["answers", "check"] + args + [EXAMPLE])
                 self.assertEqual(code, 0)
-                self.assertIn("EXPIRED prior_employee_of_company", out)
+                self.assertIn('EXPIRED "prior_employee_of_company"', out)
                 self.assertEqual(self.counts(out),
                                  "filled 7, asked 4, left open 1, expired 1, refused 0")
 
