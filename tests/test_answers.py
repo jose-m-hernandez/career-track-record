@@ -1,0 +1,288 @@
+"""Tests for ``track-record answers check`` (docs/specs/standing-answers.md, revision 1, not
+signed). All data is invented: Alex Rivera of Springfield is not a real person. Each refusal
+rule has a test that fails on code without the check and a control beside it that passes.
+The clock is fixed, so an expiry does not depend on the day the tests run."""
+
+from contextlib import redirect_stderr, redirect_stdout
+import datetime
+from io import StringIO
+import os
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from career_track_record import answers, config
+from career_track_record.cli import main
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+EXAMPLE = os.path.join(HERE, "fixtures", "standing-answers-example.csv")
+HEADER = ("key,question_pattern,answer_type,answer,scope,status,approved_by,approved_on,"
+          "expires_on,source,note")
+TODAY = datetime.date(2026, 12, 20)
+# An accepted row that is filled: the base each rule's case changes one cell of.
+FILLED = "city,current city,text,Springfield,all,APPROVED,person,2026-12-01,2027-06-01,sources/a.md,"
+
+
+def cli(args, today=TODAY, environ=None):
+    """(exit code, stdout, stderr) of the command line, with the clock fixed at ``today``."""
+    out, err = StringIO(), StringIO()
+    with patch.object(answers, "_today", lambda: today), redirect_stdout(out), \
+            redirect_stderr(err):
+        code = main(list(args), {} if environ is None else environ)
+    return code, out.getvalue(), err.getvalue()
+
+
+class TableCase(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def table(self, *rows):
+        path = os.path.join(self.tmp.name, "standing-answers.csv")
+        with open(path, "w", encoding="utf-8", newline="") as handle:
+            handle.write("\r\n".join((HEADER,) + rows) + "\r\n")
+        return path
+
+    def check(self, *rows, today=TODAY):
+        return cli(["answers", "check", self.table(*rows)], today=today)
+
+    def counts(self, out):
+        return out.splitlines()[-1].split(": ", 1)[1]
+
+    def assertRefused(self, row, words):
+        code, out, err = self.check(FILLED, row)
+        self.assertEqual(code, 1, err)
+        self.assertIn("REFUSED line 3 ", out)
+        self.assertIn(words, out)
+        self.assertEqual(self.counts(out),
+                         "filled 1, asked 0, left open 0, expired 0, refused 1")
+
+    def assertAccepted(self, row):
+        code, out, err = self.check(FILLED, row)
+        self.assertEqual(code, 0, err)
+        self.assertNotIn("REFUSED", out)
+
+
+class Example(TableCase):
+    def test_the_example_is_accepted_and_counted_with_no_record_folder(self):
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.tmp.name)
+        code, out, err = cli(["answers", "check", EXAMPLE])
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(out.splitlines()[-1].split(": ", 1)[1],
+                         "filled 8, asked 4, left open 1, expired 0, refused 0")
+        self.assertEqual(len(out.splitlines()), 1)
+
+    def test_the_example_a_month_later_names_its_expired_row(self):
+        code, out, _err = cli(["answers", "check", EXAMPLE], today=datetime.date(2027, 1, 11))
+        self.assertEqual(code, 0)
+        self.assertEqual(out.splitlines()[0],
+                         "EXPIRED prior_employee_of_company: expires_on 2027-01-10 has passed; "
+                         "it reads as CONFIRM again and is asked, not filled")
+        self.assertEqual(self.counts(out), "filled 7, asked 5, left open 1, expired 1, refused 0")
+
+    def test_the_example_is_invented(self):
+        with open(EXAMPLE, encoding="utf-8") as handle:
+            text = handle.read()
+        self.assertIn("Alex Rivera", text)
+        self.assertIn("Springfield, USA", text)
+
+
+class Rule1AnswerType(TableCase):
+    def test_an_unknown_answer_type_is_refused_naming_the_row(self):
+        self.assertRefused(FILLED.replace("city,", "state,", 1).replace(",text,", ",maybe,"),
+                           'state: answer_type "maybe" is not one of text, yes_no, number, '
+                           'date, choice')
+
+    def test_control_each_known_answer_type_is_accepted(self):
+        for kind in answers.ANSWER_TYPES:
+            with self.subTest(kind=kind):
+                self.assertAccepted(FILLED.replace("city,", "other,", 1)
+                                    .replace(",text,", ",%s," % kind))
+
+
+class Rule2Scope(TableCase):
+    CLAIM = "go,experience with Go,text,One merged change.,per_claim,CONFIRM,,,,%s,"
+
+    def test_an_unknown_scope_is_refused_naming_the_row(self):
+        self.assertRefused(FILLED.replace("city,", "state,", 1).replace(",all,", ",everyone,"),
+                           'state: scope "everyone" is not one of all, per_company, '
+                           'per_application, per_claim')
+
+    def test_a_per_claim_row_with_no_claim_id_is_refused(self):
+        for source in ("", "sources/notes.md", "record/claims.csv", "record/claims.csv#"):
+            with self.subTest(source=source):
+                self.assertRefused(self.CLAIM % source,
+                                   "go: scope per_claim needs a claim id in source")
+
+    def test_control_a_per_claim_row_with_a_claim_id_is_accepted_and_asked(self):
+        code, out, _err = self.check(FILLED, self.CLAIM % "record/claims.csv#c-0042")
+        self.assertEqual(code, 0)
+        self.assertEqual(self.counts(out), "filled 1, asked 1, left open 0, expired 0, refused 0")
+
+    def test_control_the_other_scopes_are_accepted(self):
+        for scope in ("all", "per_company", "per_application"):
+            with self.subTest(scope=scope):
+                self.assertAccepted(FILLED.replace("city,", "other,", 1)
+                                    .replace(",all,", ",%s," % scope))
+
+
+class Rule3Status(TableCase):
+    def test_an_unknown_status_is_refused(self):
+        for status in ("DONE", "approved", ""):
+            with self.subTest(status=status):
+                self.assertRefused(FILLED.replace("city,", "state,", 1)
+                                   .replace(",APPROVED,", ",%s," % status),
+                                   "state: status")
+
+    def test_approved_without_approved_by_is_refused(self):
+        self.assertRefused(FILLED.replace("city,", "state,", 1).replace(",person,", ",,"),
+                           "state: APPROVED needs approved_by")
+
+    def test_approved_without_approved_on_is_refused(self):
+        self.assertRefused(FILLED.replace("city,", "state,", 1).replace(",2026-12-01,", ",,"),
+                           "state: APPROVED needs approved_on")
+
+    def test_an_open_row_that_holds_an_answer_is_refused(self):
+        self.assertRefused("vendor,uses <vendor>,yes_no,No,per_application,OPEN,,,,,",
+                           "vendor: OPEN holds no answer")
+
+    def test_a_person_row_that_holds_an_answer_is_refused(self):
+        self.assertRefused("salary,salary expectation,choice,90000,per_application,PERSON,,,,,",
+                           "salary: PERSON is left blank for the person each time")
+
+    def test_a_date_that_is_not_a_day_is_refused(self):
+        self.assertRefused(FILLED.replace("city,", "state,", 1).replace("2027-06-01", "June"),
+                           'state: expires_on "June" is not a day as YYYY-MM-DD')
+        self.assertRefused(FILLED.replace("city,", "state,", 1).replace("2026-12-01", "2026-02-30"),
+                           'state: approved_on "2026-02-30" is not a day as YYYY-MM-DD')
+
+    def test_control_each_status_in_its_own_form_is_accepted(self):
+        for row in ("vendor,uses <vendor>,yes_no,,per_application,OPEN,,,,,",
+                    "salary,salary expectation,choice,,per_application,PERSON,,,,,",
+                    "draft,a draft,text,Some words,all,CONFIRM,,,,,"):
+            with self.subTest(row=row):
+                self.assertAccepted(row)
+
+
+class Rule4Expiry(TableCase):
+    PAST = FILLED.replace("2027-06-01", "2026-11-30")
+
+    def test_an_answer_past_its_expiry_is_not_filled_and_is_named(self):
+        code, out, err = self.check(self.PAST)
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(out.splitlines()[0],
+                         "EXPIRED city: expires_on 2026-11-30 has passed; it reads as CONFIRM "
+                         "again and is asked, not filled")
+        self.assertEqual(self.counts(out), "filled 0, asked 1, left open 0, expired 1, refused 0")
+
+    def test_control_on_its_expiry_day_the_answer_is_still_filled(self):
+        code, out, _err = self.check(self.PAST, today=datetime.date(2026, 11, 30))
+        self.assertEqual(code, 0)
+        self.assertNotIn("EXPIRED", out)
+        self.assertEqual(self.counts(out), "filled 1, asked 0, left open 0, expired 0, refused 0")
+
+    def test_control_a_row_with_no_expiry_never_expires(self):
+        code, out, _err = self.check(FILLED.replace("2027-06-01", ""),
+                                     today=datetime.date(2099, 1, 1))
+        self.assertEqual(code, 0)
+        self.assertEqual(self.counts(out), "filled 1, asked 0, left open 0, expired 0, refused 0")
+
+
+class Rule5NeverFilled(TableCase):
+    def test_never_filled_rows_are_asked_even_when_approved(self):
+        for row, left_open in (
+                (FILLED.replace(",all,", ",per_application,"), 0),
+                (FILLED.replace("city,", "pay,", 1), 0),
+                (FILLED.replace("city,", "expected_pay,", 1), 0),
+                (FILLED.replace("city,", "referrer_name,", 1), 0),
+                ("vendor,uses <vendor>,yes_no,,all,OPEN,,,,,", 1)):
+            with self.subTest(row=row):
+                code, out, _err = self.check(row)
+                self.assertEqual(code, 0)
+                self.assertEqual(self.counts(out), "filled 0, asked 1, left open %d, expired 0, "
+                                 "refused 0" % left_open)
+
+    def test_control_a_key_that_only_holds_the_letters_of_pay_is_filled(self):
+        for key in ("payroll_system", "city"):
+            with self.subTest(key=key):
+                code, out, _err = self.check(FILLED.replace("city,", key + ",", 1))
+                self.assertEqual(code, 0)
+                self.assertEqual(self.counts(out),
+                                 "filled 1, asked 0, left open 0, expired 0, refused 0")
+
+
+class Rule6Approver(TableCase):
+    def test_approved_by_anyone_but_the_person_is_refused(self):
+        for approver in ("agent", "assistant", "Person"):
+            with self.subTest(approver=approver):
+                self.assertRefused(FILLED.replace("city,", "state,", 1)
+                                   .replace(",person,", ",%s," % approver),
+                                   'state: APPROVED by "%s": only a row approved by person '
+                                   'counts as APPROVED' % approver)
+
+    def test_control_an_agent_may_draft_a_row_as_confirm(self):
+        code, out, _err = self.check(FILLED.replace(",APPROVED,person,", ",CONFIRM,agent,"))
+        self.assertEqual(code, 0)
+        self.assertEqual(self.counts(out), "filled 0, asked 1, left open 0, expired 0, refused 0")
+
+
+class CommandLine(TableCase):
+    def test_help(self):
+        for args in (["answers", "--help"], ["answers", "check", "-h"]):
+            with self.subTest(args=args):
+                code, out, err = cli(args)
+                self.assertEqual((code, err), (0, ""))
+                self.assertTrue(out.startswith("usage: track-record answers check [FILE]\n"))
+
+    def test_usage_errors_exit_2(self):
+        for args, line in (
+                (["answers"], "cannot run: answers needs a subcommand: check\n"),
+                (["answers", "fill"], "cannot run: unknown subcommand fill; answers has one: "
+                                      "check\n"),
+                (["answers", "check", "--all"], "cannot run: unknown option --all\n"),
+                (["answers", "check", "a.csv", "b.csv"],
+                 "cannot run: answers check takes one FILE, not several\n")):
+            with self.subTest(args=args):
+                self.assertEqual(cli(args), (2, "", line))
+
+    def test_a_missing_file_or_column_cannot_run(self):
+        missing = os.path.join(self.tmp.name, "none.csv")
+        code, out, err = cli(["answers", "check", missing])
+        self.assertEqual((code, out), (2, ""))
+        self.assertTrue(err.startswith("cannot run: "))
+        path = os.path.join(self.tmp.name, "short.csv")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("key,answer\nname,Alex\n")
+        code, out, err = cli(["answers", "check", path])
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("has no column question_pattern", err)
+
+    def test_no_file_and_no_config_cannot_run(self):
+        environ = {"CTR_CONFIG_DIR": os.path.join(self.tmp.name, "config")}
+        self.assertEqual(cli(["answers", "check"], environ=environ),
+                         (2, "", "cannot run: answers check needs a FILE, or a record folder "
+                                 "chosen with track-record setup\n"))
+
+    def test_without_a_file_the_record_folders_table_is_read(self):
+        folder = os.path.join(self.tmp.name, "my-record")
+        os.makedirs(os.path.join(folder, "record"))
+        with open(EXAMPLE, "rb") as source, \
+                open(os.path.join(folder, "record", "standing-answers.csv"), "wb") as copy:
+            copy.write(source.read())
+        environ = {"CTR_CONFIG_DIR": os.path.join(self.tmp.name, "config")}
+        config.write_config(folder, environ)
+        code, out, err = cli(["answers", "check"], environ=environ)
+        self.assertEqual(code, 0)
+        self.assertIn("standing-answers.csv (from config ", err)
+        self.assertEqual(self.counts(out), "filled 8, asked 4, left open 1, expired 0, refused 0")
+
+    def test_it_writes_nothing(self):
+        path = self.table(FILLED)
+        before = sorted(os.listdir(self.tmp.name))
+        cli(["answers", "check", path])
+        self.assertEqual(sorted(os.listdir(self.tmp.name)), before)
+
+
+if __name__ == "__main__":
+    unittest.main()
