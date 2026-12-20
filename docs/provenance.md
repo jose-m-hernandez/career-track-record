@@ -565,7 +565,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | tests/test_setup.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-16 |
 | tests/test_source_hygiene.py | not recorded | not recorded | not recorded |
 | tests/test_spec_readings.py | claude-code | claude-haiku-5-5, claude-sonnet-5-5 | 2026-12-11 |
-| tests/test_spec_revisions.py | claude-code, codex | claude-fable-5-1, claude-fable-5-2, claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-17 |
+| tests/test_spec_revisions.py | claude-code, codex | claude-fable-5-1, claude-fable-5-2, claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-20 |
 | tests/test_stats.py | claude-code | claude-sonnet-5-5 | 2026-11-10 |
 | tests/test_storage.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | tests/test_support.py | claude-code | claude-opus-5-5 | 2026-12-16 |
