@@ -61,14 +61,30 @@ Three application commands add one row each, written by the tool (`actor` is `to
 
 Not wired, and why:
 
-- `approve` is held. Its signed spec (approve.md section 1) and the signed cli.md say it writes only the claims list and the approvals table, so a trail row from it needs the owner to change a signed spec. This is a stop condition of the build order.
+- `approve` adds no row. Its signed spec (approve.md section 1) and the signed cli.md say it writes only the claims list and the approvals table, so a row from it needs the owner to change a signed spec. Wiring it is left as a decision for the owner. Until then a person records an approval with `note --kind approval`.
 - `take-back` is not in the build order.
 - `ready` is not wired: its signed spec (ready.md) says it records nothing and writes nothing.
 - `build` and `panel` are not wired: each takes a source or plan path and knows no application folder, so a row from either is not a one-place hook.
 
-## 6. Known limits
+## 6. The report
+
+`track-record report APP --html [--out FILE]` writes one HTML file, by default `report.html` in the application folder, through the safe write of storage spec section 5. Like the commands of section 4, it is not in the signed `cli.md` or the top-level help list. It exits 0 when written, 1 when the trail is damaged (rule 8; nothing is written), and 2 when it cannot run. The file:
+
+- holds its styles and a short script inline, names no outside address, loads nothing and works opened from the disk. A content security policy in the file allows nothing but its own inline style and script. Text that holds `://` is written with the two slashes as character references, so no address string appears in the file;
+- shows a step board, the steps `status` lists for the application with their state, and under it the steps still open for the person (those `status` does not list as done);
+- shows a timeline of every row, oldest first, with a filter by kind and a filter by actor;
+- shows a row still waiting for confirmation with an "unconfirmed" badge and withholds its words. Once confirmed, the quoted row shows its words only when they equal the confirmed text; otherwise it points to the confirming row;
+- lists the check rows with their sha256, or "no file";
+- compares any two versions of the résumé and of the letter, using the comparison `drafts journey` uses (removals and additions, by sentence for prose and by line for bullets and headings); a document with fewer than two versions says so;
+- HTML-escapes every piece of text it shows;
+- is the same bytes on two runs from the same files with the same clock.
+
+## 7. Known limits
 
 - A person can still edit `trail.csv` by hand. An edit that breaks a rule of section 3 is refused when the trail is next read; an edit that keeps every rule, such as changing the words of a `what` cell, is not caught.
 - `sha256` is the hash when the row was written. A later change to the evidence file is not noticed.
 - `refs` is never checked: an id typed there may name nothing.
+- `approve` writes no row (section 5). An approval is in the trail only when a person adds it with `note --kind approval`, so the trail can miss an approval the approvals table holds.
+- `trail confirm` always writes `person` as the actor: confirming is the person's act, whoever types the command.
+- The report reads `status` and the versions files as they are when it runs; it is a copy, not kept up to date. A versions file that cannot be read is named in the report and not compared.
 - On a file system that keeps no locks (storage spec section 3), two commands adding a row at the same moment can each write the file with only their own new row, so one of the two rows is lost.

@@ -12,8 +12,8 @@ from career_track_record import (ab, absence, application, approve, authorship, 
                                  gather_authors, gather_evidence, gather_fleet, gather_inventory,
                                  gather_mine, keywords, page_budget, packet,
                                  panel, parse, reader_harness, ready, posting_file, record_check,
-                                 setup_cmd, storage, tables, tone, trail, try_cmd,
-                                 write_guard, wrapped_compounds)
+                                 setup_cmd, storage, tables, tone, trail, trail_report,
+                                 try_cmd, write_guard, wrapped_compounds)
 from career_track_record import __version__
 
 
@@ -2404,6 +2404,59 @@ def _main_trail(args, environ):
     return 0
 
 
+_REPORT_HELP = """\
+usage: track-record report APP --html [--out FILE]
+
+Write one HTML page of an application's decision trail: the steps status
+lists, the steps still open for you, every trail row (filter by kind and by
+actor), the check rows with their sha256, and the changes between any two
+versions. The page holds its own styles and script, loads nothing and works
+opened from the disk. Words still waiting for confirmation are withheld.
+
+  APP         the application folder or name, as status lists it
+  --html      write the page as HTML (the only form)
+  --out FILE  where to write it (default: report.html in the application folder)
+  -h, --help  show this summary and exit
+
+exit: 0 written, 1 refused (the trail is damaged), 2 it cannot run
+"""
+
+
+def _main_report(args, environ):
+    if _asks_for_help(args, ("--out",), ("--out", "--html")):
+        _out(_REPORT_HELP)
+        return 0
+    try:
+        plain, found = _parse_small(args, ("--out",), ("--html",))
+        if len(plain) != 1:
+            raise _OptionError("report needs one APP" if not plain else
+                               "report takes one APP, not several")
+        if "html" not in found:
+            raise _OptionError("report needs --html")
+    except _OptionError as exc:
+        _err("cannot run: %s\n" % exc)
+        return 2
+    places = _trail_application(plain[0], environ)
+    if places is None:
+        return 2
+    record, app = places
+    target = found.get("out") or os.path.join(app, trail_report.FILE)
+    refused = _write_refused([target], environ)
+    if refused is not None:
+        return refused
+    try:
+        written = trail_report.write(record, app, target)
+    except trail.TrailError as exc:
+        _err("refused: %s\n" % exc)
+        return 1
+    except (storage.StorageError, tables.TableError, application.ApplicationError, OSError,
+            UnicodeError) as exc:
+        _err("cannot run: %s\n" % exc)
+        return 2
+    _out("wrote %s\n" % _command_path(written))
+    return 0
+
+
 def main(argv=None, environ=None):
     try:
         return _main(argv, environ)
@@ -2454,6 +2507,8 @@ def _main(argv, environ):
         return _main_setup(argv[1:], os.environ if environ is None else environ)
     if argv and argv[0] == "note":
         return _main_note(argv[1:], os.environ if environ is None else environ)
+    if argv and argv[0] == "report":
+        return _main_report(argv[1:], os.environ if environ is None else environ)
     if argv and argv[0] == "trail":
         return _main_trail(argv[1:], os.environ if environ is None else environ)
     if argv and argv[0] in _APPLICATION_COMMANDS:

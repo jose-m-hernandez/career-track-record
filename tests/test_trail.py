@@ -18,7 +18,7 @@ from pathlib import Path
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
 
-from career_track_record import claims, cli, tables, trail  # noqa: E402
+from career_track_record import application, claims, cli, tables, trail, trail_report  # noqa: E402
 
 RESUME = """Alex Rivera
 alex.rivera@example.com · Springfield, IL
@@ -449,6 +449,113 @@ class Hooks(TrailCase):
         self.assertTrue(err.count("warning:") == 1 and err.endswith("\n"),
                         "there is not one warning line")
         self.assertTrue(trail.FILE in err, "the warning does not name the trail")
+
+
+class Report(TrailCase):
+    """The HTML report (spec section 6)."""
+
+    def built(self):
+        app = self.started()
+        self.run_cli("version", app, "resume", "--from", self.write("new.md", PAGE),
+                     "--change", "tightened the summary")
+        Path(app, "claims-run.txt").write_bytes(b"claims: 0 findings, invented\n")
+        self.run_cli("note", app, "--kind", "check", "--what", "Ran the claim check",
+                     "--evidence", os.path.join(app, "claims-run.txt"))
+        self.run_cli("note", app, "--kind", "decision", "--what",
+                     "<script>planted()</script> see https://example.com/role")
+        self.run_cli("note", app, "--kind", "fact-given", "--what",
+                     "I ran the Springfield office alone", "--quote")
+        return app
+
+    def page(self, app):
+        record = os.path.dirname(os.path.dirname(app))
+        return trail_report.page(record, app, clock=fixed_clock)
+
+    def test_the_page_names_no_address(self):
+        text = self.page(self.built())
+        self.assertFalse("http://" in text or "https://" in text,
+                         "the page holds an address")
+
+    def test_the_page_holds_every_row_id(self):
+        app = self.built()
+        text = self.page(app)
+        ids = [row["id"] for row in trail.read(app)]
+        self.assertTrue(len(ids) == 5 and all(("<td>%s</td>" % i) in text for i in ids),
+                        "a row id is missing from the page")
+
+    def test_a_planted_script_is_escaped(self):
+        text = self.page(self.built())
+        self.assertFalse("<script>planted" in text, "the planted script is in the page bare")
+        self.assertTrue("&lt;script&gt;planted()&lt;/script&gt;" in text,
+                        "the planted cell is not shown escaped")
+
+    def test_an_unconfirmed_quote_is_withheld_until_confirmed(self):
+        app = self.built()
+        text = self.page(app)
+        self.assertFalse("Springfield office alone" in text, "a pending quote is shown")
+        self.assertTrue('class="badge unconfirmed"' in text, "the badge is missing")
+        trail.confirm(app, "T0005", "I ran the Springfield office alone", clock=fixed_clock)
+        text = self.page(app)
+        self.assertTrue("Springfield office alone" in text, "the confirmed words are missing")
+        self.assertFalse('class="badge unconfirmed"' in text,
+                         "the confirmed quote is still badged unconfirmed")
+
+    def test_two_runs_with_a_fixed_clock_are_byte_identical(self):
+        app = self.built()
+        record = os.path.dirname(os.path.dirname(app))
+        first = Path(trail_report.write(record, app, clock=fixed_clock)).read_bytes()
+        second = Path(trail_report.write(record, app, clock=fixed_clock)).read_bytes()
+        self.assertTrue(first == second, "two runs differ")
+        self.assertTrue(b"Made 2026-12-20T12:00:00Z" in first, "the clock was not used")
+
+    def test_a_check_row_shows_its_sha256(self):
+        text = self.page(self.built())
+        want = hashlib.sha256(b"claims: 0 findings, invented\n").hexdigest()
+        self.assertTrue(('<td class="sha">%s</td>' % want) in text,
+                        "the check row's sha256 is not listed")
+
+    def test_the_step_board_and_open_steps_come_from_status(self):
+        app = self.built()
+        text = self.page(app)
+        record = os.path.dirname(os.path.dirname(app))
+        _info, rows, _warnings = application.status_board(record, app)
+        self.assertTrue(all(trail_report.escape(step) in text for step, _s, _d in rows),
+                        "a status step is missing from the board")
+        self.assertTrue("Open steps for you" in text and "employer research" in text,
+                        "the open steps are missing")
+
+    def test_two_versions_can_be_compared(self):
+        text = self.page(self.built())
+        self.assertTrue('data-pair="v1-v2"' in text and 'class="added"' in text,
+                        "the version comparison is missing")
+
+    def test_the_command_writes_the_page_in_the_application_folder(self):
+        app = self.built()
+        code, out, _err = self.run_cli("report", app, "--html")
+        self.assertEqual(code, 0, "report did not exit 0")
+        self.assertTrue(os.path.isfile(os.path.join(app, "report.html")) and "wrote" in out,
+                        "the page was not written in the application folder")
+
+    def test_the_command_writes_where_out_says(self):
+        app = self.built()
+        out_path = os.path.join(self.dir, "elsewhere.html")
+        code, _out, _err = self.run_cli("report", app, "--html", "--out", out_path)
+        self.assertEqual(code, 0, "report --out did not exit 0")
+        self.assertTrue(os.path.isfile(out_path), "the page was not written at --out")
+
+    def test_the_command_needs_html(self):
+        app = self.built()
+        code, _out, _err = self.run_cli("report", app)
+        self.assertEqual(code, 2, "report without --html did not exit 2")
+
+    def test_a_damaged_trail_is_refused(self):
+        app = self.built()
+        path = os.path.join(app, trail.FILE)
+        Path(path).write_bytes(Path(path).read_bytes() + b"T0099,broken\r\n")
+        code, _out, _err = self.run_cli("report", app, "--html")
+        self.assertEqual(code, 1, "a damaged trail did not exit 1")
+        self.assertFalse(os.path.exists(os.path.join(app, "report.html")),
+                         "a page was written from a damaged trail")
 
 
 if __name__ == "__main__":

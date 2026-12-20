@@ -960,6 +960,19 @@ def status(app_path, environ):
         return "Applications in %s\n\n%s" % (chosen, table_text(["Application", "Where"],
                                                                 rows))
     record, app = application(app_path, environ)
+    info, rows, warnings = status_board(record, app)
+    out = ["%s, %s (%s)" % (info.get("role", "?"), info.get("company", "?"),
+                            os.path.basename(app)), "",
+           table_text(["Step", "State", "Detail"], rows).rstrip("\n")]
+    if warnings:
+        out.append("")
+        out.extend(warnings)
+    return "\n".join(out) + "\n"
+
+
+def status_board(record, app):
+    """(posting header, [(step, state, detail)], warnings) of one application: what
+    ``status`` shows for it, and what the trail report's step board shows."""
     info = meta(app)
     rows = []
 
@@ -1010,17 +1023,11 @@ def status(app_path, environ):
         os.path.isdir(final) else []
     rows.append(("files to send", "done" if len(made) >= 2 else "left",
                  ", ".join(made) if made else "run track-record finish when both are approved"))
-    out = ["%s, %s (%s)" % (info.get("role", "?"), info.get("company", "?"),
-                            os.path.basename(app)), "",
-           table_text(["Step", "State", "Detail"], rows).rstrip("\n")]
     warnings = []
     for part in ("", "record", "sources"):
         warnings.extend(storage.check_folder(os.path.join(record, part)))
     warnings.extend(storage.check_folder(app))
-    if warnings:
-        out.append("")
-        out.extend(warnings)
-    return "\n".join(out) + "\n"
+    return info, rows, warnings
 
 
 def _fake_run(run):

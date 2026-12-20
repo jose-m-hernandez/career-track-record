@@ -1,0 +1,249 @@
+"""``track-record report APP --html``: one self-contained HTML page of an application's trail.
+
+The page holds a step board (the steps ``status`` lists), the open steps that wait on the
+person, a timeline of every trail row that can be filtered by kind and by actor, the check
+rows with their sha256, and the changes between any two versions of the résumé and of the
+letter. Its styles and its short script are inside the file: it names no outside address,
+loads nothing and works opened from the disk. Every piece of text is HTML-escaped. A row
+still waiting for the person to confirm its words shows an "unconfirmed" badge, and its words
+are withheld. Behaviour: docs/specs/decision-trail.md, revision 1 (not signed).
+"""
+
+import html
+import os
+
+from career_track_record import application, drafts_journey, storage, trail
+
+FILE = "report.html"
+TITLE = {"resume": "Résumé", "letter": "Letter"}
+
+_STYLE = """
+body{font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;margin:0;color:#1d1d1f;
+background:#fafaf8}
+main{max-width:1040px;margin:0 auto;padding:24px 20px 48px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:28px 0 8px}
+.quiet{color:#666}.card{background:#fff;border:1px solid #ddd;border-radius:8px;padding:12px}
+table{border-collapse:collapse;width:100%;background:#fff}
+th,td{border-bottom:1px solid #e4e4e0;padding:6px 8px;text-align:left;vertical-align:top}
+th{font-size:13px;color:#555;font-weight:600}
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+.step{border:1px solid #ddd;border-radius:8px;padding:8px 10px;background:#fff}
+.step.done{border-left:5px solid #2e7d32}.step.left{border-left:5px solid #b26a00}
+.badge{display:inline-block;font-size:12px;border-radius:10px;padding:1px 8px;
+background:#eee;margin-right:4px}
+.badge.unconfirmed{background:#fde2c8;color:#7a3e00}.badge.confirmed{background:#dcefdc}
+.sha{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;word-break:break-all}
+.removed{background:#fde8e8;text-decoration:line-through}.added{background:#e3f4e3}
+.filters label{margin-right:14px}
+[hidden]{display:none}
+"""
+
+_SCRIPT = """
+(function(){
+  function apply(){
+    var kind=document.getElementById('kind').value;
+    var actor=document.getElementById('actor').value;
+    var rows=document.querySelectorAll('#timeline tbody tr');
+    for(var i=0;i<rows.length;i++){
+      var r=rows[i];
+      r.hidden=!((kind===''||r.getAttribute('data-kind')===kind)&&
+                 (actor===''||r.getAttribute('data-actor')===actor));
+    }
+  }
+  function pair(doc){
+    var a=document.getElementById(doc+'-a').value,b=document.getElementById(doc+'-b').value;
+    var blocks=document.querySelectorAll('[data-doc="'+doc+'"]');
+    for(var i=0;i<blocks.length;i++){
+      blocks[i].hidden=blocks[i].getAttribute('data-pair')!==a+'-'+b;
+    }
+  }
+  if(document.getElementById('kind')){
+    document.getElementById('kind').onchange=apply;
+    document.getElementById('actor').onchange=apply;
+  }
+  var docs=document.querySelectorAll('select[data-doc-select]');
+  for(var i=0;i<docs.length;i++){
+    (function(doc){
+      document.getElementById(doc+'-a').onchange=function(){pair(doc);};
+      document.getElementById(doc+'-b').onchange=function(){pair(doc);};
+      pair(doc);
+    })(docs[i].getAttribute('data-doc-select'));
+  }
+})();
+"""
+
+
+def escape(text):
+    """HTML-escaped text. The two slashes after a colon are written as character references,
+    so text that names an address puts no address string into the file."""
+    return html.escape(str(text), quote=True).replace("://", ":&#47;&#47;")
+
+
+def _shown_what(row, state, confirmed_by, rows_by_id):
+    """The what cell as the page shows it: withheld while the row waits for confirmation."""
+    if row["confirmed"] != "pending-confirm":
+        return escape(row["what"])
+    if state[row["id"]] == "pending-confirm":
+        return '<span class="quiet">(words withheld until confirmed)</span>'
+    by = confirmed_by.get(row["id"])
+    if by and rows_by_id[by]["what"] == row["what"]:
+        return escape(row["what"])
+    return '<span class="quiet">(the confirmed words are in %s)</span>' % escape(by or "?")
+
+
+def _badge(row, state, confirmed_by):
+    if state[row["id"]] == "pending-confirm":
+        return '<span class="badge unconfirmed">unconfirmed</span>'
+    if row["confirmed"] == "pending-confirm":
+        return ('<span class="badge confirmed">confirmed in %s</span>'
+                % escape(confirmed_by.get(row["id"], "?")))
+    return ""
+
+
+def _board(rows):
+    return '<div class="board">%s</div>' % "".join(
+        '<div class="step %s"><strong>%s</strong><br><span class="badge">%s</span> '
+        '<span class="quiet">%s</span></div>'
+        % ("done" if state == "done" else "left", escape(step), escape(state), escape(detail))
+        for step, state, detail in rows)
+
+
+def _open_steps(rows):
+    left = [(step, detail) for step, state, detail in rows if state != "done"]
+    if not left:
+        return '<p class="quiet">Nothing is left: every step status lists is done.</p>'
+    return "<ul>%s</ul>" % "".join("<li>%s: %s</li>" % (escape(step), escape(detail))
+                                   for step, detail in left)
+
+
+def _options(values, label):
+    return ('<option value="">%s</option>' % escape(label)
+            + "".join('<option value="%s">%s</option>' % (escape(v), escape(v))
+                      for v in values))
+
+
+def _timeline(rows):
+    if not rows:
+        return '<p class="quiet">The trail has no rows yet.</p>'
+    state = trail.states(rows)
+    confirmed_by = trail.confirmed_by(rows)
+    by_id = dict((row["id"], row) for row in rows)
+    actors = sorted(set(row["actor"] for row in rows))
+    body = []
+    for row in rows:
+        change = ("%s &rarr; %s" % (escape(row["from"] or "?"), escape(row["to"] or "?"))
+                  if row["from"] or row["to"] else "")
+        evidence = escape(row["evidence"])
+        if row["sha256"]:
+            evidence += '<br><span class="sha">%s</span>' % escape(row["sha256"])
+        body.append(
+            '<tr data-kind="%s" data-actor="%s"><td>%s</td><td>%s</td><td>%s</td><td>%s</td>'
+            '<td>%s%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>'
+            % (escape(row["kind"]), escape(row["actor"]), escape(row["id"]),
+               escape(row["when"]), escape(row["actor"]), escape(row["kind"]),
+               _badge(row, state, confirmed_by), _shown_what(row, state, confirmed_by, by_id),
+               escape(row["why"]), change, evidence, escape(row["refs"]),
+               escape(row["corrects"])))
+    return ('<p class="filters"><label>Kind <select id="kind">%s</select></label>'
+            '<label>Actor <select id="actor">%s</select></label></p>'
+            '<table id="timeline"><thead><tr><th>Id</th><th>When</th><th>Actor</th>'
+            '<th>Kind</th><th>What</th><th>Why</th><th>From &rarr; to</th>'
+            '<th>Evidence</th><th>Refs</th><th>Corrects</th></tr></thead><tbody>%s</tbody>'
+            '</table>' % (_options(trail.KINDS, "every kind"), _options(actors, "every actor"),
+                          "".join(body)))
+
+
+def _checks(rows):
+    found = [row for row in rows if row["kind"] == "check"]
+    if not found:
+        return '<p class="quiet">No check rows yet.</p>'
+    return ("<table><thead><tr><th>Id</th><th>What</th><th>Evidence</th><th>sha256</th></tr>"
+            "</thead><tbody>%s</tbody></table>" % "".join(
+                '<tr><td>%s</td><td>%s</td><td>%s</td><td class="sha">%s</td></tr>'
+                % (escape(row["id"]), escape(row["what"]), escape(row["evidence"]),
+                   escape(row["sha256"]) if row["sha256"] else
+                   '<span class="quiet">no file</span>') for row in found))
+
+
+def _units_html(units, mark):
+    return "".join('<div class="%s">%s</div>' % (mark, escape(unit)) for unit in units)
+
+
+def _pair_html(old, new, same_version):
+    """The changes from one version's units to another's, removals before additions."""
+    if same_version:
+        return '<p class="quiet">Pick two different versions.</p>'
+    found = drafts_journey.changes(old, new)
+    if not found:
+        return '<p class="quiet">The two versions hold the same text.</p>'
+    return "".join('<div class="card">%s%s</div>'
+                   % (_units_html(removed, "removed"), _units_html(added, "added"))
+                   for removed, added in found)
+
+
+def _versions(app, document):
+    """The section comparing any two versions of one document."""
+    try:
+        found = storage.versions(os.path.join(app, document + ".md"))
+    except storage.StorageError as error:
+        return '<p class="quiet">%s cannot be read: %s</p>' % (escape(document + ".md"),
+                                                                escape(error))
+    if len(found) < 2:
+        return ('<p class="quiet">%s has %s; two are needed to compare.</p>'
+                % (escape(TITLE[document]), "no version" if not found else "one version"))
+    ids = [ident for ident, _text, _change, _date in found]
+    texts = dict((ident, drafts_journey.units(text.split("\n")))
+                 for ident, text, _change, _date in found)
+    blocks = []
+    for first in range(len(ids)):
+        for second in range(len(ids)):
+            a, b = ids[first], ids[second]
+            blocks.append('<div data-doc="%s" data-pair="%s-%s"%s>%s</div>'
+                          % (document, escape(a), escape(b),
+                             "" if (first, second) == (len(ids) - 2, len(ids) - 1)
+                             else " hidden", _pair_html(texts[a], texts[b], a == b)))
+
+    def select(suffix, chosen):
+        return '<select id="%s-%s"%s>%s</select>' % (
+            document, suffix, ' data-doc-select="%s"' % document if suffix == "a" else "",
+            "".join('<option value="%s"%s>%s</option>'
+                    % (escape(i), " selected" if i == chosen else "", escape(i)) for i in ids))
+
+    return ('<p class="filters"><label>From %s</label><label>To %s</label></p>%s'
+            % (select("a", ids[-2]), select("b", ids[-1]), "".join(blocks)))
+
+
+def page(record, app, clock=None):
+    """The report's HTML text. Raises trail.TrailError for a damaged trail."""
+    rows = trail.read(app)
+    info, board, _warnings = application.status_board(record, app)
+    made = trail.when_text((clock or trail._now)())
+    name = os.path.basename(os.path.normpath(app))
+    parts = [
+        "<!DOCTYPE html>",
+        '<html lang="en"><head><meta charset="utf-8">',
+        '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '
+        'style-src \'unsafe-inline\'; script-src \'unsafe-inline\'">',
+        '<meta name="viewport" content="width=device-width, initial-scale=1">',
+        "<title>Decision trail: %s</title>" % escape(name),
+        "<style>%s</style></head><body><main>" % _STYLE,
+        "<h1>%s, %s</h1>" % (escape(info.get("role", "?")), escape(info.get("company", "?"))),
+        '<p class="quiet">%s. Made %s from trail.csv. This page is your own copy: it loads '
+        "nothing and is not sent anywhere.</p>" % (escape(name), escape(made)),
+        "<h2>Steps</h2>", _board(board),
+        "<h2>Open steps for you</h2>", _open_steps(board),
+        "<h2>Timeline</h2>", _timeline(rows),
+        "<h2>Checks</h2>", _checks(rows),
+    ]
+    for document in application.DOCUMENTS:
+        parts += ["<h2>%s versions</h2>" % escape(TITLE[document]), _versions(app, document)]
+    parts.append("</main><script>%s</script></body></html>" % _SCRIPT)
+    return "\n".join(parts) + "\n"
+
+
+def write(record, app, out=None, clock=None):
+    """Write the report at ``out`` (default: report.html in the application folder) and
+    return its path."""
+    target = out or os.path.join(app, FILE)
+    storage.write_new_or_replace(target, page(record, app, clock).encode("utf-8"))
+    return target
