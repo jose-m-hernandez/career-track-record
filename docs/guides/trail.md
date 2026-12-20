@@ -47,7 +47,7 @@ A row is never edited. To correct one, add a row of kind `correction` that names
 
     track-record note applications/2026-12-20-example-corp-office-manager --kind correction --what "Applied on the 21st, not the 20th" --corrects T0002 --actor person
 
-A row still waiting for confirmation can only be settled with `trail confirm`. A row added another way that corrects it, for example by hand, leaves it unconfirmed.
+A correction cannot be written with `--quote`: put someone's own words in a row of their own. A row still waiting for confirmation can only be settled with `trail confirm`. A row added another way that corrects it, for example by hand, leaves it unconfirmed.
 
 ## The report
 

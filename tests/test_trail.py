@@ -483,13 +483,28 @@ class Rules(TrailCase):
             self.add()
         self.assertTrue(reads and all(reads), "the trail was read outside the lock")
 
-    def test_a_quoted_correction_marks_the_corrected_row(self):
-        # Rule 7 as written: the latest corrector's confirmed cell is the state.
+    def test_a_quoted_correction_is_refused(self):
         self.add()
-        self.add(kind="correction", what="She said wait a week", corrects="T0001",
-                 confirmed="pending-confirm")
-        self.assertTrue(trail.states(trail.read(self.folder))["T0001"] == "pending-confirm",
-                        "the correction did not set the corrected row's state")
+        with self.assertRaises(trail.TrailError):
+            self.add(kind="correction", what="She said wait a week", corrects="T0001",
+                     confirmed="pending-confirm")
+        self.assertTrue(self.add(kind="correction", what="She said wait a week",
+                                 corrects="T0001") == "T0002",
+                        "a plain correction was refused")
+
+    def test_a_hand_made_quoted_correction_leaves_the_corrected_row_as_it_was(self):
+        self.add()
+        path = os.path.join(self.folder, trail.FILE)
+        with open(path, "ab") as handle:
+            handle.write(tables.row_text(["T0002", "2026-12-20T12:00:00Z", "agent",
+                                          "correction", "She said wait a week", "", "", "",
+                                          "", "", "", "T0001", "pending-confirm"]
+                                         ).encode("utf-8"))
+        state = trail.states(trail.read(self.folder))
+        self.assertTrue(state["T0001"] == "yes" and state["T0002"] == "pending-confirm",
+                        "a quoted correction changed the corrected row's state")
+        with self.assertRaises(trail.TrailError):
+            trail.confirm(self.folder, "T0001", "anything at all", clock=fixed_clock)
 
     def test_a_pending_correction_shaped_like_a_confirmation_confirms_nothing(self):
         self.add(kind="fact-given", what="I led the move", confirmed="pending-confirm",
@@ -556,6 +571,21 @@ class Commands(TrailCase):
         code, _out, _err = self.run_cli("note", app, "--kind", "correction", "--what",
                                         "I ran it", "--corrects", ident)
         self.assertEqual(code, 1, "a correction settled a pending quote")
+
+    def test_a_quoted_correction_is_refused_and_confirms_nothing(self):
+        # The fresh read's case B.
+        app = self.started()
+        self.run_cli("note", app, "--kind", "decision", "--what", "Apply this week")
+        decision = trail.read(app)[-1]["id"]
+        code, _out, err = self.run_cli("note", app, "--kind", "correction", "--corrects",
+                                       decision, "--what", "She said wait a week", "--quote")
+        self.assertEqual(code, 1, "a quoted correction did not exit 1")
+        self.assertTrue("correction is not quoted" in err, "the refusal does not say why")
+        code, _out, _err = self.run_cli("trail", "confirm", app, decision, "--text",
+                                        "anything at all")
+        self.assertEqual(code, 1, "trail confirm confirmed a row that holds no quote")
+        self.assertFalse("(unconfirmed)" in self.run_cli("trail", "show", app)[1],
+                         "a row is marked unconfirmed")
 
     def test_a_damaged_trail_is_refused_by_show(self):
         app = self.started()

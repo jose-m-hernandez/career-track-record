@@ -177,16 +177,12 @@ def corrected_by(rows):
 def states(rows):
     """{id: the row's state}. A row written pending-confirm is yes once a confirmation row
     corrects it and pending-confirm until then, whatever else corrects it. Any other row's
-    state is the confirmed cell of the latest row that corrects it, or its own when no row
-    does."""
+    state is its own confirmed cell: a correction, quoted or not, never changes it."""
     confirmed = confirmed_by(rows)
     found = dict((row["id"], row["confirmed"]) for row in rows)
-    pending = set(row["id"] for row in rows if row["confirmed"] == "pending-confirm")
-    for row in rows:
-        if row["corrects"] and row["corrects"] not in pending:
-            found[row["corrects"]] = row["confirmed"]
-    for quoted in pending:
-        found[quoted] = "yes" if quoted in confirmed else "pending-confirm"
+    for quoted in found:
+        if found[quoted] == "pending-confirm" and quoted in confirmed:
+            found[quoted] = "yes"
     return found
 
 
@@ -194,7 +190,7 @@ def append(folder, kind, what, why="", evidence="", from_="", to="", refs="", co
            confirmed="yes", actor=PERSON, clock=None):
     """Add one row at the end of the folder's trail and return its id. Raises TrailError, in
     plain words, for an unknown kind, an empty what, a corrects that names no row, an unknown
-    actor or confirmed value, or a damaged trail. A line break in any cell is written as one
+    actor or confirmed value, a quoted correction, or a damaged trail. A line break in any cell is written as one
     space. Nothing already in the file is changed."""
     kind, what, why = flatten(kind), flatten(what).strip(), flatten(why)
     evidence, from_, to = flatten(evidence), flatten(from_), flatten(to)
@@ -211,6 +207,9 @@ def append(folder, kind, what, why="", evidence="", from_="", to="", refs="", co
                          % (actor or "(empty)"))
     if corrects and kind != "correction":
         raise TrailError("--corrects goes with the kind correction, not %s" % kind)
+    if kind == "correction" and confirmed == "pending-confirm":
+        raise TrailError("a correction is not quoted: add the person's words as their own row "
+                         "with --quote, then correct the row with a plain correction")
     moment = (clock or _now)()
     path = path_of(folder)
     with storage.locked(folder):
