@@ -107,6 +107,22 @@ class PreflightTests(unittest.TestCase):
         self.assertTrue("author probe: reader 2 passed" not in result.text,
                         "preflight passed a padded nothing")
 
+    def test_d5_a_nothing_after_leading_spaces_is_refused_by_both(self):
+        # Check reads "  KNOWS: nothing" as having no KNOWS field, so the preflight must not
+        # pass it either: it reads the reply as the reader wrote it, not stripped.
+        setup = self.live_ab("  KNOWS: nothing")
+        code, out, err = track("ab", "check", setup.plan_path, "--name", AUTHOR, "--live")
+        self.assertTrue(code == 1 and "reader r2: unreadable reply" in out.splitlines(),
+                        "check passed a nothing after leading spaces")
+        result = ab.run(setup.plan_path, live=True, author=AUTHOR)
+        code = result.exit_code
+        self.assertEqual(code, 0, "a nothing after leading spaces blocked the run")
+        self.assertTrue("warning: author probe: reader 2 did not answer exactly KNOWS: nothing; "
+                        "reader 2 labelled not blind" in result.text.splitlines(),
+                        "preflight passed a nothing after leading spaces or gave no reason")
+        self.assertTrue("author probe: reader 2 passed" not in result.text,
+                        "preflight passed a nothing after leading spaces")
+
     def test_t3_name_hit_starts_no_reader(self):
         setup = test_panel.Setup(self, version="draft.txt")
         counter = Path(setup.folder, "calls")

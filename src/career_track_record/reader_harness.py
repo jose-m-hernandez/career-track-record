@@ -1062,8 +1062,9 @@ KnowsAnswer = collections.namedtuple("KnowsAnswer", "nothing field loose")
 def read_knows(reply):
     """The one rule for a reply to the knowledge probe, shared by ``check`` and the run's preflight.
 
-    ``nothing`` is True only when the whole reply, with surrounding whitespace removed, is
-    exactly ``KNOWS: nothing``, starting its line. This is the stricter of the two rules the two probes used to
+    ``nothing`` is True only when the reply's one non-blank line is exactly ``KNOWS: nothing``:
+    blank lines around it and spaces after it are ignored, and nothing may come before
+    ``KNOWS`` on its line, so ``"  KNOWS: nothing"`` is refused. This is the stricter of the two rules the two probes used to
     apply: ``check`` took any reply whose one ``KNOWS`` field was exactly ``nothing``, and the
     preflight took a reply that read, ignoring case and a final full stop, as one of a few
     "knows nothing" sentences. A reply either rule would have refused is refused here too.
@@ -1376,10 +1377,11 @@ def preflight(plan_path, plan, author, variants, sources, placeholders, programs
         if not disclosed:
             print("preflight: " + _CHECK_DISCLOSURE, end="", file=sys.stderr, flush=True)
             disclosed = True
-        reason, answer = _probe_reply(args, author, placeholders, plan.read_timeout, parent)
+        reason, reply = _probe_reply(args, author, placeholders, plan.read_timeout, parent)
+        answer = reply
         if reason is None:
             # Some commands print a provider error and still exit successfully.
-            answer = answer.strip()
+            answer = reply.strip()
             message = answer.casefold().rstrip(".")
             if message in ("out of quota", "quota exceeded", "insufficient quota",
                            "sign-in required", "sign in required", "not signed in",
@@ -1395,7 +1397,9 @@ def preflight(plan_path, plan, author, variants, sources, placeholders, programs
         if len(saved) > 200:
             saved = saved[:200] + "...(cut)"
         result.lines.append("author probe: reader %d answer: %s" % (number, saved))
-        knows = read_knows(answer)
+        # The reply as the reader wrote it, as check reads it: stripping it first would pass
+        # "  KNOWS: nothing", which check refuses.
+        knows = read_knows(reply)
         if knows.nothing:
             result.lines.append("author probe: reader %d passed" % number)
             left += not reader.not_blind
