@@ -17,7 +17,7 @@ Facts, claim links, the barred list and payroll stay out of the trail. They appe
 | Column | Holds |
 | --- | --- |
 | `id` | `T0001`, `T0002` and so on: the next id is the number of rows plus one. An id is never reused. |
-| `when` | ISO 8601 UTC time to the second, such as `2026-12-20T15:04:05Z`, from the clock. |
+| `when` | ISO 8601 UTC time to the second, such as `2026-12-20T15:04:05Z`, from the clock. On read it must be a real instant: a month, day and time that exist. |
 | `actor` | `person`, `agent`, or `tool track-record <version>` for a row a command writes by itself. |
 | `kind` | One of `decision`, `fact-given`, `change`, `check`, `approval`, `source`, `correction`, `parser-iteration`. |
 | `what` | One line saying what was done or decided. Never empty. |

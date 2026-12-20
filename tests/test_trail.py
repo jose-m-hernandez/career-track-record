@@ -404,6 +404,8 @@ class Reader(TrailCase):
     def test_each_cell_outside_the_spec_is_refused_naming_its_line(self):
         cases = ((b"2026-12-20T12:00:00Z", b"2026-12-20 12:00"),
                  (b"2026-12-20T12:00:00Z", b"2026-12-20T12:00Z"),
+                 (b"2026-12-20T12:00:00Z", b"2026-13-45T99:99:99Z"),
+                 (b"2026-12-20T12:00:00Z", b"2026-02-30T12:00:00Z"),
                  (b",person,", b",robot,"),
                  (b",person,", b",tool track-record 1 2,"),
                  (b",Applied late,", b",   ,"),
@@ -413,6 +415,13 @@ class Reader(TrailCase):
             self.add(what="Applied late")
             self.damage(old, new)
             self.assertRefusedAt(2)
+
+    def test_a_time_that_does_not_exist_stops_the_next_add(self):
+        self.add()
+        self.damage(b"2026-12-20T12:00:00Z", b"2026-13-45T99:99:99Z")
+        self.assertRefusedAt(2)
+        with self.assertRaises(trail.TrailError):
+            self.add()
 
     def test_a_corrects_that_names_no_earlier_row_is_refused(self):
         self.add()

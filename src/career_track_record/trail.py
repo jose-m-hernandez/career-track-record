@@ -120,10 +120,22 @@ def read(folder):
     return rows
 
 
+def _real_time(text):
+    """Whether ``text`` is a real UTC instant written as when_text writes it, such as
+    2026-12-20T15:04:05Z: the right shape, and a month, day and time that exist."""
+    if not _WHEN.fullmatch(text):
+        return False
+    try:
+        datetime.datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ")
+    except ValueError:
+        return False
+    return True
+
+
 def _row_problem(row, position, seen):
     if row["id"] != ident(position):
         return "the id is %s where %s comes next" % (row["id"] or "empty", ident(position))
-    if not _WHEN.fullmatch(row["when"]):
+    if not _real_time(row["when"]):
         return "the time is not an ISO 8601 UTC time"
     if not _ACTOR.fullmatch(row["actor"]):
         return "the actor is not person, agent or a track-record tool"
