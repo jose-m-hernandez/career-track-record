@@ -29,7 +29,7 @@ Confirming adds a new row, written as `person` whoever types the command; the qu
 
     track-record note applications/2026-12-20-example-corp-office-manager --kind approval --what "Approved the résumé's job line" --refs "c4" --actor person
 
-`--refs` keeps ids of your own, such as a fact or claim id, as plain text; track-record never looks them up. `--evidence FILE` names a file that backs the row, and its sha256 is kept when the file exists.
+`--refs` keeps ids of your own, such as a fact or claim id, as plain text; track-record never looks them up. `--evidence FILE` names a file that backs the row, and its sha256 is kept when the file exists. An evidence file outside the application folder is kept as its whole path, which shows in `trail.csv` and in `report.html`, so read the report before you share it.
 
 `track-record trail show applications/2026-12-20-example-corp-office-manager` prints one row a line, newest last (your times will differ):
 
