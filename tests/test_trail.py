@@ -1,6 +1,7 @@
 """The decision trail (docs/specs/decision-trail.md, revision 1, not signed): trail.csv in an
-application folder, its writer, its reader and the note and trail commands. Each rule has a
-test that fails without its check, with a passing control beside it. All data is invented
+application folder, its writer, its reader, the note and trail commands and the report. Each
+rule has a test with a passing control beside it; the pull request lists the one-change
+mutants of trail.py and trail_report.py these tests let through. All data is invented
 (Alex Rivera of Springfield, Example Corp). Assertions follow the hygiene rule
 (ci/hygiene.py): a boolean and a fixed message."""
 
@@ -14,11 +15,13 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
 
-from career_track_record import application, claims, cli, tables, trail, trail_report  # noqa: E402
+from career_track_record import (__version__, application, claims, cli, storage, tables, trail,  # noqa: E402
+                                 trail_report)
 
 RESUME = """Alex Rivera
 alex.rivera@example.com · Springfield, IL
@@ -317,6 +320,10 @@ class Confirmation(TrailCase):
 
 
 class Reader(TrailCase):
+    def fresh(self):
+        if os.path.exists(os.path.join(self.folder, trail.FILE)):
+            os.remove(os.path.join(self.folder, trail.FILE))
+
     def damage(self, old, new):
         path = os.path.join(self.folder, trail.FILE)
         Path(path).write_bytes(self.raw().replace(old, new))
@@ -358,6 +365,143 @@ class Reader(TrailCase):
         self.add()
         self.damage(b"id,when", b"key,when")
         self.assertRefusedAt(1)
+
+    def test_a_duplicate_id_is_refused_naming_its_line(self):
+        self.add()
+        self.add(kind="check", what="Ran the claim check")
+        self.damage(b"T0002,", b"T0001,")
+        self.assertRefusedAt(3)
+
+    def test_a_doubled_byte_order_mark_is_refused(self):
+        self.add()
+        Path(self.folder, trail.FILE).write_bytes(tables.BOM + self.raw())
+        self.assertRefusedAt(1)
+
+    def test_a_line_break_inside_a_cell_is_refused(self):
+        for broken in (b'"Applied\r\nlate"', b'"Applied\x0blate"'):
+            self.fresh()
+            self.add(what="Applied late")
+            self.damage(b"Applied late", broken)
+            self.assertRefusedAt(2)
+
+    def test_lf_line_ends_are_read_and_an_add_keeps_the_bytes_before_it(self):
+        self.add()
+        Path(self.folder, trail.FILE).write_bytes(self.raw().replace(b"\r\n", b"\n"))
+        before = self.raw()
+        self.assertTrue(len(trail.read(self.folder)) == 1, "an LF trail was not read")
+        self.add()
+        self.assertTrue(self.raw().startswith(before), "the add rewrote the bytes before it")
+
+    def test_a_file_that_is_not_a_table_cannot_be_read(self):
+        Path(self.folder, trail.FILE).write_bytes(b"")
+        try:
+            trail.read(self.folder)
+        except trail.TrailError as exc:
+            self.assertTrue("cannot be read" in str(exc), "the refusal does not say why")
+            return
+        self.fail("an empty file was read")
+
+    def test_each_cell_outside_the_spec_is_refused_naming_its_line(self):
+        cases = ((b"2026-12-20T12:00:00Z", b"2026-12-20 12:00"),
+                 (b"2026-12-20T12:00:00Z", b"2026-12-20T12:00Z"),
+                 (b",person,", b",robot,"),
+                 (b",person,", b",tool track-record 1 2,"),
+                 (b",Applied late,", b",   ,"),
+                 (b",yes\r\n", b",maybe\r\n"))
+        for old, new in cases:
+            self.fresh()
+            self.add(what="Applied late")
+            self.damage(old, new)
+            self.assertRefusedAt(2)
+
+    def test_a_corrects_that_names_no_earlier_row_is_refused(self):
+        self.add()
+        self.add(kind="correction", what="Not that role", corrects="T0001")
+        self.damage(b",T0001,yes", b",T0002,yes")
+        self.assertRefusedAt(3)
+
+    def test_a_corrects_on_another_kind_is_refused(self):
+        self.add()
+        self.add(kind="check", what="Ran the claim check")
+        self.damage(b",Ran the claim check,,,,,,,,yes", b",Ran the claim check,,,,,,,T0001,yes")
+        self.assertRefusedAt(3)
+
+
+class Rules(TrailCase):
+    """The writer's and the state's rules that no other test pins down."""
+
+    def test_an_unknown_confirmed_value_is_refused(self):
+        with self.assertRaises(trail.TrailError):
+            self.add(confirmed="maybe")
+
+    def test_corrects_on_another_kind_is_refused_by_the_writer(self):
+        self.add()
+        with self.assertRaises(trail.TrailError):
+            self.add(kind="decision", what="Changed my mind", corrects="T0001")
+
+    def test_every_line_break_character_becomes_one_space(self):
+        self.add(what="a\x0bb\x0cc\x1cd\x1de\x1ef\x85g\u2028h\u2029i")
+        self.assertTrue(trail.read(self.folder)[0]["what"] == "a b c d e f g h i",
+                        "a line break character was kept")
+
+    def test_corrects_is_taken_without_its_spaces(self):
+        self.add()
+        self.add(kind="correction", what="Not that role", corrects=" T0001 ")
+        self.assertTrue(trail.read(self.folder)[1]["corrects"] == "T0001",
+                        "corrects kept its spaces")
+
+    def test_the_tool_actor_names_the_version(self):
+        self.assertTrue(trail.tool_actor() == "tool track-record %s" % __version__,
+                        "the tool actor does not name the version")
+
+    def test_a_clock_in_another_zone_is_written_in_utc(self):
+        zone = datetime.timezone(datetime.timedelta(hours=-8))
+        trail.append(self.folder, "decision", "Applied", clock=lambda: NOON.astimezone(zone))
+        self.assertTrue(trail.read(self.folder)[0]["when"] == "2026-12-20T12:00:00Z",
+                        "the time is not written in UTC")
+
+    def test_the_trail_is_read_under_the_folder_lock(self):
+        held = []
+        reads = []
+        real_locked, real_read = storage.locked, trail.read
+
+        @contextlib.contextmanager
+        def locked(folder):
+            with real_locked(folder):
+                held.append(True)
+                try:
+                    yield
+                finally:
+                    held.pop()
+
+        def read(folder):
+            reads.append(bool(held))
+            return real_read(folder)
+
+        with mock.patch.object(storage, "locked", locked), \
+                mock.patch.object(trail, "read", read):
+            self.add()
+        self.assertTrue(reads and all(reads), "the trail was read outside the lock")
+
+    def test_a_quoted_correction_marks_the_corrected_row(self):
+        # Rule 7 as written: the latest corrector's confirmed cell is the state.
+        self.add()
+        self.add(kind="correction", what="She said wait a week", corrects="T0001",
+                 confirmed="pending-confirm")
+        self.assertTrue(trail.states(trail.read(self.folder))["T0001"] == "pending-confirm",
+                        "the correction did not set the corrected row's state")
+
+    def test_a_pending_correction_shaped_like_a_confirmation_confirms_nothing(self):
+        self.add(kind="fact-given", what="I led the move", confirmed="pending-confirm",
+                 actor="agent")
+        path = os.path.join(self.folder, trail.FILE)
+        with open(path, "ab") as handle:
+            handle.write(tables.row_text(["T0002", "2026-12-20T12:00:00Z", "person",
+                                          "correction", "I led the move", trail.CONFIRM_WHY,
+                                          "", "", "", "", "", "T0001", "pending-confirm"]
+                                         ).encode("utf-8"))
+        self.assertTrue(trail.confirmed_by(trail.read(self.folder)) == {},
+                        "a pending row confirmed a quote")
 
 
 class Commands(TrailCase):
@@ -655,6 +799,120 @@ class Report(TrailCase):
         self.assertEqual(code, 1, "a damaged trail did not exit 1")
         self.assertFalse(os.path.exists(os.path.join(app, "report.html")),
                          "a page was written from a damaged trail")
+
+
+class ReportParts(TrailCase):
+    """The parts of the report page one at a time (spec section 6)."""
+
+    def setUp(self):
+        super().setUp()
+        self.app = self.started()
+        self.record = os.path.dirname(os.path.dirname(self.app))
+
+    def page(self):
+        return trail_report.page(self.record, self.app, clock=fixed_clock)
+
+    def section(self, title):
+        return self.page().split("<h2>%s</h2>" % title, 1)[1].split("<h2>", 1)[0]
+
+    def hand_row(self, actor, kind, what):
+        path = os.path.join(self.app, trail.FILE)
+        number = len(trail.read(self.app)) + 1
+        with open(path, "ab") as handle:
+            handle.write(tables.row_text([trail.ident(number), "2026-12-20T12:00:00Z", actor,
+                                          kind, what, "", "", "", "", "", "", "", "yes"]
+                                         ).encode("utf-8"))
+
+    def test_a_hostile_actor_is_escaped_once_in_its_attribute_and_filter(self):
+        self.hand_row('tool track-record 1"onmouseover=x&y', "decision", "Applied")
+        text = self.page()
+        self.assertFalse('"onmouseover' in text, "a quote in the actor broke its attribute")
+        self.assertTrue('data-actor="tool track-record 1&quot;onmouseover=x&amp;y"' in text,
+                        "the actor attribute is not escaped")
+        self.assertTrue('<option value="tool track-record 1&quot;onmouseover=x&amp;y">' in text
+                        and "&amp;amp;" not in text, "the actor filter is not escaped once")
+
+    def test_the_kind_filter_lists_every_kind(self):
+        text = self.page()
+        self.assertTrue(all(('<option value="%s">' % kind) in text for kind in trail.KINDS),
+                        "a kind is missing from the filter")
+
+    def test_the_page_sets_a_strict_content_security_policy(self):
+        self.assertTrue('<meta http-equiv="Content-Security-Policy" content="default-src '
+                        "'none'; " in self.page(), "the content security policy is missing")
+
+    def test_the_title_escapes_the_folder_name(self):
+        moved = os.path.join(os.path.dirname(self.app), "example-<i>-role")
+        os.rename(self.app, moved)
+        self.app = moved
+        text = self.page()
+        self.assertTrue("<title>Decision trail: example-&lt;i&gt;-role</title>" in text,
+                        "the title does not escape the folder name")
+
+    def test_a_version_row_shows_from_and_to(self):
+        self.run_cli("version", self.app, "resume", "--from", self.write("new.md", PAGE),
+                     "--change", "tightened the summary")
+        self.assertTrue("<td>v1 &rarr; v2</td>" in self.section("Timeline"),
+                        "the version row does not show from and to")
+
+    def test_evidence_with_a_file_shows_its_sha256_in_the_timeline(self):
+        want = hashlib.sha256(Path(self.app, "posting.md").read_bytes()).hexdigest()
+        self.assertTrue(('<span class="sha">%s</span>' % want) in self.section("Timeline"),
+                        "the timeline does not show the evidence sha256")
+
+    def test_the_checks_table_lists_only_check_rows(self):
+        self.assertTrue("No check rows yet." in self.section("Checks"),
+                        "a trail with no check row lists one")
+        self.run_cli("note", self.app, "--kind", "check", "--what", "Read it again")
+        checks = self.section("Checks")
+        self.assertTrue("<td>T0002</td>" in checks and "<td>T0001</td>" not in checks,
+                        "the Checks table does not list only check rows")
+        self.assertTrue("no file" in checks, "a check without evidence does not say no file")
+
+    def test_an_empty_trail_says_so(self):
+        os.remove(os.path.join(self.app, trail.FILE))
+        self.assertTrue("The trail has no rows yet." in self.section("Timeline"),
+                        "an empty trail does not say so")
+
+    def test_the_step_board_marks_done_and_left_steps(self):
+        board = self.section("Steps")
+        _info, rows, _warnings = application.status_board(self.record, self.app)
+        for step, state, _detail in rows:
+            mark = "done" if state == "done" else "left"
+            self.assertTrue(('<div class="step %s"><strong>%s</strong>'
+                             % (mark, trail_report.escape(step))) in board,
+                            "a step has the wrong mark")
+        left = self.section("Open steps for you")
+        self.assertTrue("posting saved" not in left and "employer research" in left,
+                        "the open steps are not the steps left")
+
+    def test_open_steps_say_when_nothing_is_left(self):
+        self.assertTrue("Nothing is left" in trail_report._open_steps([("letter", "done", "")]),
+                        "an all-done board does not say nothing is left")
+
+    def test_the_version_comparison_opens_on_the_latest_pair(self):
+        self.run_cli("version", self.app, "resume", "--from", self.write("new.md", PAGE),
+                     "--change", "tightened the summary")
+        text = self.section("Résumé versions")
+        self.assertTrue('data-pair="v1-v2"><div class="card">' in text,
+                        "the latest pair is not shown first")
+        self.assertTrue('<select id="resume-a" data-doc-select="resume"><option value="v1" '
+                        'selected>' in text and '<option value="v2" selected>' in text,
+                        "the latest pair is not selected")
+        self.assertTrue('data-pair="v1-v1" hidden><p class="quiet">Pick two different '
+                        'versions.' in text, "a version paired with itself is compared")
+
+    def test_two_versions_with_the_same_text_say_so(self):
+        units = ["Kept 300 supply orders on time each year."]
+        self.assertTrue("hold the same text" in trail_report._pair_html(units, units, False),
+                        "the same text does not say so")
+
+    def test_a_versions_file_that_cannot_be_read_is_named(self):
+        with mock.patch.object(storage, "versions",
+                               side_effect=storage.StorageError("not the drafts form")):
+            text = trail_report._versions(self.app, "resume")
+        self.assertTrue("resume.md cannot be read: not the drafts form" in text,
+                        "a versions file that cannot be read is not named")
 
 
 class Withheld(TrailCase):
