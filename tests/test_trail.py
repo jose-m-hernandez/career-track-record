@@ -973,10 +973,31 @@ class ReportParts(TrailCase):
                         "the Checks table does not list only check rows")
         self.assertTrue("no file" in checks, "a check without evidence does not say no file")
 
-    def test_an_empty_trail_says_so(self):
-        os.remove(os.path.join(self.app, trail.FILE))
-        self.assertTrue("The trail has no rows yet." in self.section("Timeline"),
-                        "an empty trail does not say so")
+    def assertNoPage(self):
+        out_path = os.path.join(self.dir, "elsewhere.html")
+        for args in ((), ("--out", out_path)):
+            code, _out, err = self.run_cli("report", self.app, "--html", *args)
+            self.assertEqual(code, 1, "a report with nothing to show did not exit 1")
+            self.assertTrue(err.startswith("refused:"), "the refusal does not say refused")
+        self.assertFalse(os.path.exists(os.path.join(self.app, trail_report.FILE))
+                         or os.path.exists(out_path), "a page was written")
+
+    def test_a_trail_with_no_rows_writes_no_page(self):
+        path = os.path.join(self.app, trail.FILE)
+        Path(path).write_bytes(tables.data(list(trail.COLUMNS), []))
+        self.assertNoPage()
+        os.remove(path)
+        self.assertNoPage()
+
+    def test_a_trail_that_cannot_be_read_writes_no_page(self):
+        Path(self.app, trail.FILE).write_bytes(b"\xff\xfe not a table")
+        self.assertNoPage()
+
+    def test_a_trail_with_rows_writes_a_page(self):
+        code, _out, _err = self.run_cli("report", self.app, "--html")
+        self.assertEqual(code, 0, "a trail with a row did not exit 0")
+        self.assertTrue(os.path.getsize(os.path.join(self.app, trail_report.FILE)) > 0,
+                        "the page is empty")
 
     def test_the_step_board_marks_done_and_left_steps(self):
         board = self.section("Steps")

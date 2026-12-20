@@ -155,8 +155,6 @@ def _options(values, label, escaped=False):
 
 
 def _timeline(rows, view):
-    if not rows:
-        return '<p class="quiet">The trail has no rows yet.</p>'
     actors = sorted(set(_cell(row, "actor", view) for row in rows))
     body = []
     for row in rows:
@@ -245,8 +243,12 @@ def _versions(app, document):
 
 
 def page(record, app, clock=None):
-    """The report's HTML text. Raises trail.TrailError for a damaged trail."""
+    """The report's HTML text. Raises trail.TrailError for a trail that is damaged or cannot be
+    read, and for one with no rows: an empty page is never a report."""
     rows = trail.read(app)
+    if not rows:
+        raise trail.TrailError("%s has no rows yet, so there is nothing to report"
+                               % trail.FILE)
     view = _View(rows)
     info, board, _warnings = application.status_board(record, app)
     made = trail.when_text((clock or trail._now)())

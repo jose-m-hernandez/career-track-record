@@ -2417,7 +2417,8 @@ opened from the disk. Words still waiting for confirmation are withheld.
   --out FILE  where to write it (default: report.html in the application folder)
   -h, --help  show this summary and exit
 
-exit: 0 written, 1 refused (the trail is damaged), 2 it cannot run
+exit: 0 written, 1 refused (the trail has no rows, is damaged or cannot be
+read; no page is written), 2 it cannot run
 """
 
 

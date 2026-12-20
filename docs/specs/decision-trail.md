@@ -68,7 +68,7 @@ Not wired, and why:
 
 ## 6. The report
 
-`track-record report APP --html [--out FILE]` writes one HTML file, by default `report.html` in the application folder, through the safe write of storage spec section 5. Like the commands of section 4, it is not in the signed `cli.md` or the top-level help list. It exits 0 when written, 1 when the trail is damaged (rule 8; nothing is written), and 2 when it cannot run. The file:
+`track-record report APP --html [--out FILE]` writes one HTML file, by default `report.html` in the application folder, through the safe write of storage spec section 5. Like the commands of section 4, it is not in the signed `cli.md` or the top-level help list. It exits 0 when written, 1 when the trail has no rows (a missing trail, or a header only) or is damaged or cannot be read (rule 8), and 2 when it cannot run. On exit 1 no page is written: an empty page is never success. The file:
 
 - holds its styles and a short script inline and works opened from the disk. It has no link, `src` or event attribute, so it loads nothing, and a strict content security policy in the file allows nothing but its own inline style and script. Text that holds `://` is written with the two slashes as character references, so no `://` string appears in the file. Other text that names an address, such as one starting `javascript:`, `mailto:` or `//`, is shown as plain escaped text, which the page does not follow;
 - shows a step board, the steps `status` lists for the application with their state, and under it the steps still open for the person (those `status` does not list as done);

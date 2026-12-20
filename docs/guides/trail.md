@@ -53,7 +53,7 @@ A correction cannot be written with `--quote`: put someone's own words in a row 
 
     track-record report applications/2026-12-20-example-corp-office-manager --html
 
-writes `report.html` in the application folder (`--out FILE` writes it elsewhere). It is one file with its own styles and a small script, and it works opened from the disk. It has no links and loads nothing: a strict content security policy in the page allows only its own style and script. An address written in a row shows as plain text, not as a link. It shows the steps `status` lists, the steps still open for you, every row of the trail with filters by kind and by actor, the check rows with their sha256, and the changes between any two versions of the résumé and of the letter. A row still waiting for confirmation is shown with an "unconfirmed" badge, and its what, why and refs are withheld until it is confirmed.
+writes `report.html` in the application folder (`--out FILE` writes it elsewhere). If the trail has no rows yet, or cannot be read, it writes no page and exits `1`. It is one file with its own styles and a small script, and it works opened from the disk. It has no links and loads nothing: a strict content security policy in the page allows only its own style and script. An address written in a row shows as plain text, not as a link. It shows the steps `status` lists, the steps still open for you, every row of the trail with filters by kind and by actor, the check rows with their sha256, and the changes between any two versions of the résumé and of the letter. A row still waiting for confirmation is shown with an "unconfirmed" badge, and its what, why and refs are withheld until it is confirmed.
 
 ## When the trail is damaged
 
