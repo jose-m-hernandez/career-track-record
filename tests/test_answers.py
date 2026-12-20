@@ -303,7 +303,30 @@ class CommandLine(TableCase):
             with self.subTest(args=args):
                 code, out, err = cli(args)
                 self.assertEqual((code, err), (0, ""))
-                self.assertTrue(out.startswith("usage: track-record answers check [FILE]\n"))
+                self.assertTrue(out.startswith("usage: track-record answers check "
+                                               "[--today YYYY-MM-DD] [FILE]\n"))
+
+    def test_today_sets_the_day_expiry_is_judged_on(self):
+        for args in (["--today", "2027-01-11"], ["--today=2027-01-11"]):
+            with self.subTest(args=args):
+                code, out, _err = cli(["answers", "check"] + args + [EXAMPLE])
+                self.assertEqual(code, 0)
+                self.assertIn("EXPIRED prior_employee_of_company", out)
+                self.assertEqual(self.counts(out),
+                                 "filled 7, asked 4, left open 1, expired 1, refused 0")
+
+    def test_control_today_on_the_clock_day_changes_nothing(self):
+        self.assertEqual(cli(["answers", "check", "--today", "2026-12-20", EXAMPLE]),
+                         cli(["answers", "check", EXAMPLE]))
+
+    def test_today_that_is_not_a_real_day_cannot_run(self):
+        for value in ("2027-02-30", "tomorrow", "2027-1-5", ""):
+            with self.subTest(value=value):
+                self.assertEqual(cli(["answers", "check", "--today=" + value, EXAMPLE]),
+                                 (2, "", "cannot run: --today %s is not a day as YYYY-MM-DD\n"
+                                  % value))
+        self.assertEqual(cli(["answers", "check", EXAMPLE, "--today"]),
+                         (2, "", "cannot run: --today needs a day as YYYY-MM-DD\n"))
 
     def test_usage_errors_exit_2(self):
         for args, line in (

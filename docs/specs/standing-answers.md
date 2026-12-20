@@ -48,9 +48,11 @@ A row that breaks rule 1, 2, 3 or 6 is refused. A refusal names the row's line a
 5. Never filled from the table, and counted as asked (or left open, for an `OPEN` row): anything `per_application`, anything `OPEN`, and any row whose `key` or `question_pattern` holds one of the words `pay`, `salary`, `compensation`, `referrer`, `referral` or `referred`. Words are whole words, split at every character that is not a letter and compared without case: `expected_pay` and `who referred you` hold one, `payroll_system` does not.
 6. An agent may only draft a row as `CONFIRM`. Only a row whose `approved_by` is exactly `person` counts as `APPROVED`; an `APPROVED` row with any other approver is refused.
 
-## 4. `<cli> answers check [FILE]`
+## 4. `<cli> answers check [--today YYYY-MM-DD] [FILE]`
 
 Reads `FILE`, or, without it, `record/standing-answers.csv` in the record folder the config names, announced by one `using ... (from config ...)` line on standard error. It reads no other file: a claim id is checked for its form only, and `record/claims.csv` is not opened.
+
+`--today YYYY-MM-DD` (or `--today=YYYY-MM-DD`) judges rules 4 and 6's dates on that day instead of the UTC day. A value that is not a real day, or a missing value, cannot run. With it or without it, the check fills nothing and writes nothing. The owner ruled that the command keeps the name `answers` and that there is no `fill` command in this revision.
 
 Each row is counted once, as one of four:
 
@@ -65,7 +67,7 @@ Standard output holds one `REFUSED line <n> <key>: <reason>` line for each refus
 
     answers <file>: filled <n>, asked <n>, left open <n>, expired <n>, refused <n>
 
-Exit status: `0` when no row is refused, `1` when any row is, `2` when it cannot run (no file and no config, a file that cannot be read, a ragged row, a column missing or named twice, an unknown option or subcommand, more than one `FILE`). A run that cannot go on writes one `cannot run: ...` line to standard error and nothing to standard output. `-h` and `--help` print the command's help and exit `0`.
+Exit status: `0` when no row is refused, `1` when any row is, `2` when it cannot run (no file and no config, a file that cannot be read, a ragged row, a column missing or named twice, an unknown option or subcommand, a `--today` that is not a day, more than one `FILE`). A run that cannot go on writes one `cannot run: ...` line to standard error and nothing to standard output. `-h` and `--help` print the command's help and exit `0`.
 
 ## 5. Known limits
 

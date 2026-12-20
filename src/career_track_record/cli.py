@@ -1210,7 +1210,7 @@ def _main_ready(args, environ):
 # ``answers`` is not in the top-level help list yet: docs/specs/cli.md is signed with
 # twenty-seven commands, and adding one waits for the owner (docs/specs/standing-answers.md).
 _ANSWERS_HELP = """\
-usage: track-record answers check [FILE]
+usage: track-record answers check [--today YYYY-MM-DD] [FILE]
 
 Check a table of standing answers (record/standing-answers.csv) and count what
 it would fill: one REFUSED line for each row that breaks a rule, one EXPIRED
@@ -1220,6 +1220,8 @@ among the asked rows.
 
 FILE is the table; without it, record/standing-answers.csv in the record
 folder that setup chose is read.
+
+  --today YYYY-MM-DD  judge expiry on this day instead of today (UTC)
 
 It reads one file, writes nothing and fills nothing.
 
@@ -1237,6 +1239,7 @@ def _parse_answers(args):
         raise _OptionError("unknown subcommand %s; answers has one: check"
                            % barred.printed_path(args[0]))
     files = []
+    today = None
     i = 1
     while i < len(args):
         arg = args[i]
@@ -1247,10 +1250,21 @@ def _parse_answers(args):
         if not arg.startswith("-") or arg == "-":
             files.append(arg)
             continue
-        raise _OptionError("unknown option %s" % barred.printed_path(arg.partition("=")[0]))
+        name, equals, value = arg.partition("=")
+        if name != "--today":
+            raise _OptionError("unknown option %s" % barred.printed_path(name))
+        if not equals:
+            if i >= len(args):
+                raise _OptionError("--today needs a day as YYYY-MM-DD")
+            value = args[i]
+            i += 1
+        today = answers.day(value)
+        if today is None:
+            raise _OptionError("--today %s is not a day as YYYY-MM-DD"
+                               % barred.printed_path(value))
     if len(files) > 1:
         raise _OptionError("answers check takes one FILE, not several")
-    return {"file": files[0] if files else None}
+    return {"file": files[0] if files else None, "today": today}
 
 
 def _main_answers(args, environ):
@@ -1272,7 +1286,7 @@ def _main_answers(args, environ):
                  "track-record setup\n")
             return 2
         path = found[answers.FILE_NAME]
-    result = answers.run(path)
+    result = answers.run(path, today=opts["today"])
     if not result.ran:
         _err(result.error + "\n")
         return result.exit_code

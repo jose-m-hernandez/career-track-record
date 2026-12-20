@@ -37,7 +37,7 @@ Result = collections.namedtuple("Result", "exit_code ran text error")
 Row = collections.namedtuple("Row", "line key verdict reason expired_on")
 
 
-def _day(value):
+def day(value):
     """The date a YYYY-MM-DD cell names, or None when it names no real day."""
     if not _DAY.match(value):
         return None
@@ -87,9 +87,9 @@ def _refusal(cells):
         return "OPEN holds no answer; an open answer is never guessed"
     if status == "PERSON" and cells["answer"] != "":
         return "PERSON is left blank for the person each time"
-    if cells["approved_on"] != "" and _day(cells["approved_on"]) is None:
+    if cells["approved_on"] != "" and day(cells["approved_on"]) is None:
         return "approved_on %s is not a day as YYYY-MM-DD" % _shown(cells["approved_on"])
-    if cells["expires_on"] != "" and _day(cells["expires_on"]) is None:
+    if cells["expires_on"] != "" and day(cells["expires_on"]) is None:
         return "expires_on %s is not a day as YYYY-MM-DD" % _shown(cells["expires_on"])
     return None
 
@@ -112,7 +112,7 @@ def judge(cells, today):
         return "refused", reason, None
     if cells["status"] == "OPEN":
         return "open", None, None
-    expires = _day(cells["expires_on"]) if cells["expires_on"] else None
+    expires = day(cells["expires_on"]) if cells["expires_on"] else None
     expired = (cells["expires_on"] if cells["status"] == "APPROVED" and expires is not None
                and expires <= today else None)
     if cells["status"] == "APPROVED" and expired is None and not _never_filled(cells):

@@ -4,8 +4,9 @@ Application forms ask the same questions again and again. Keep the answers you h
 
     track-record answers check
     track-record answers check path/to/standing-answers.csv
+    track-record answers check --today 2027-01-11
 
-Without a file, it reads `record/standing-answers.csv` in the record folder that `track-record setup` chose.
+Without a file, it reads `record/standing-answers.csv` in the record folder that `track-record setup` chose. `--today` checks the table as it would read on another day, to see what expires next.
 
 The full rules are in [the spec](../specs/standing-answers.md) (revision 1, a draft not yet signed).
 
