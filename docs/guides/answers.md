@@ -36,18 +36,19 @@ For the invented example, run on 20 December 2026, it prints one line and exits 
     answers tests/fixtures/standing-answers-example.csv: filled 8, asked 3, left open 1, expired 0, refused 0
 
 - **filled:** approved by you, in date, and of a kind that may be offered again.
-- **asked:** everything else that you answer or confirm: drafts, blanks, expired answers, anything for one application, and any row whose key or question holds a word about pay or a referral.
+- **asked:** everything else that you answer or confirm: drafts, blanks, expired answers, anything for one application, and any row whose key or question holds the word pay, salary, compensation, referrer, referral or referred.
 - **left open:** rows marked `OPEN`, which hold no answer until a source settles it.
-- **refused:** rows that break a rule (below).
+- **refused:** rows that break a rule. Each gets a `REFUSED line <n> "<key>": <reason>` line, and the run exits `1`. Fix the row and run it again.
 
-Filled, asked, left open and refused add up to the rows in the table.
+Filled, asked, left open and refused add up to the rows in the table: 8, 3, 1 and 0 make the example's 12.
 
-- **expired:** shown beside the four: the approved rows whose `expires_on` day has come, now among the asked. Each one also gets its own line, so an expiry is never silent:
+**expired** is counted beside them: the approved rows whose `expires_on` day has come, which are now among the asked. Each one also gets its own line, so an expiry is never silent. Run on 11 January 2027 (`--today 2027-01-11`), the example prints:
 
       EXPIRED "prior_employee_of_company": expires_on 2027-01-10 has come; it reads as CONFIRM again and is asked, not filled
 
-  Look at the answer again, and if it still holds, approve it with a new `approved_on` and `expires_on`.
-- A refused row gets a `REFUSED line <n> "<key>": <reason>` line, and the run exits `1`. Fix the row and run it again.
+Look at that answer again, and if it still holds, approve it with a new `approved_on` and `expires_on`.
+
+A row is refused for an unknown `answer_type`, `scope` or `status`; a `per_claim` row without a claim id; an `APPROVED` row without `person`, a day, or an answer; an `OPEN` or `PERSON` row that holds an answer; a day that is not a real `YYYY-MM-DD`; an `approved_on` after `expires_on` or later than today; an empty key; or a key an earlier row already uses.
 
 It exits `2`, with one `cannot run:` line, when it cannot read the table.
 

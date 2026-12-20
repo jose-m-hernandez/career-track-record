@@ -1,7 +1,7 @@
 # Standing answers table and `<cli> answers check`: spec
 
-Status: draft, not signed. Written on 2026-12-20 from the owner's build order of the same day. It describes what `answers check` does on branch standing-answers-table; the owner has not signed it.
-Revision: 1. First draft; not signed.
+Status: draft, not signed. Written on 2026-12-20 from the owner's build order of the same day, and revised the same day after the owner took the Career officer's five recommendations. It describes what `answers check` does on branch standing-answers-table; the owner has not signed it.
+Revision: 2. Draft; not signed.
 Date: 2026-12-20
 
 ## 1. What it is for
@@ -75,3 +75,15 @@ Exit status: `0` when no row is refused, `1` when any row is, `2` when it cannot
 - A claim id is checked for its form only. `record/claims.csv` has no id column today, so the check cannot tell whether the claim exists or is approved.
 - `question_pattern` is not matched against any form, and `answer` is not checked against its `answer_type`.
 - `answers` is not in the list that `<cli> --help` prints, nor in `cli.md`, which is signed with twenty-seven commands. Adding it there is the owner's change to make.
+
+## 6. Changes in revision 2
+
+The owner took the Career officer's five recommendations on 2026-12-20. Against revision 1:
+
+- A row expires on its own `expires_on` day, not the day after (rule 4).
+- The four counts no longer overlap: left open is counted apart from asked, and expired counts only `APPROVED` rows (section 4).
+- A second row with a key already used is refused, naming both lines (section 3).
+- The never-filled words are pay, salary, compensation, referrer, referral and referred, matched in the key and in `question_pattern` (rule 5).
+- `--today` is added; the command keeps the name `answers`, and there is no `fill` command (section 4).
+- Also refused: an `APPROVED` row with no answer, an `approved_on` after `expires_on`, and an `approved_on` later than today (rule 3). The empty-key rule and the claim id's form are stated (section 3, rule 2).
+- Keys are printed quoted on one line (section 4).
