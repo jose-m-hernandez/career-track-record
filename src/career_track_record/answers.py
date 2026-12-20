@@ -1,0 +1,171 @@
+"""Standing answers check: read record/standing-answers.csv and count what it would fill.
+
+The behaviour is stated in docs/specs/standing-answers.md (revision 1, a first draft, not
+signed). In short: every row is checked against six rules. A row that breaks one is refused,
+naming its line and key. Every other row is either filled (approved by the person, not past
+its expiry, and not a kind that is never filled) or asked (the person answers or confirms it).
+Of the asked rows, ``left open`` counts the OPEN rows, which hold no answer, and ``expired``
+counts the rows whose expires_on day has passed, which read as CONFIRM again. Each expired row
+is named on its own line, so an expiry is never silent.
+
+It reads one file, writes nothing and reads no other part of the record: a per_claim row's
+claim id is checked for its form only. Exit 0 when no row is refused, 1 when any row is, 2 when
+the file cannot be read."""
+
+import collections
+import datetime
+import re
+
+from career_track_record import tables
+from career_track_record.barred import printed_path
+
+FILE_NAME = "record/standing-answers.csv"
+COLUMNS = ("key", "question_pattern", "answer_type", "answer", "scope", "status",
+           "approved_by", "approved_on", "expires_on", "source", "note")
+ANSWER_TYPES = ("text", "yes_no", "number", "date", "choice")
+SCOPES = ("all", "per_company", "per_application", "per_claim")
+STATUSES = ("APPROVED", "CONFIRM", "OPEN", "PERSON")
+APPROVER = "person"
+NEVER_FILLED_WORDS = ("pay", "referrer")
+_DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}\Z")
+_CLAIM_ID = re.compile(r"record/claims\.csv#[A-Za-z0-9][A-Za-z0-9._-]*\Z")
+_KEY_WORD = re.compile(r"[a-z0-9]+")
+
+Result = collections.namedtuple("Result", "exit_code ran text error")
+Row = collections.namedtuple("Row", "line key verdict reason expired_on")
+
+
+def _day(value):
+    """The date a YYYY-MM-DD cell names, or None when it names no real day."""
+    if not _DAY.match(value):
+        return None
+    try:
+        return datetime.date(int(value[:4]), int(value[5:7]), int(value[8:]))
+    except ValueError:
+        return None
+
+
+def _never_filled(cells):
+    """True for a row that is never filled from the table (rule 5): anything per_application,
+    anything OPEN, and any key that holds the word pay or referrer."""
+    words = _KEY_WORD.findall(cells["key"].lower())
+    return (cells["scope"] == "per_application" or cells["status"] == "OPEN"
+            or any(word in words for word in NEVER_FILLED_WORDS))
+
+
+def _refusal(cells):
+    """The reason a row is refused, or None when it is accepted. Rules 1, 2, 3 and 6, and
+    the dates rule 3 and rule 4 need."""
+    if cells["key"] == "":
+        return "key is empty"
+    if cells["answer_type"] not in ANSWER_TYPES:
+        return "answer_type %s is not one of %s" % (_shown(cells["answer_type"]),
+                                                     ", ".join(ANSWER_TYPES))
+    if cells["scope"] not in SCOPES:
+        return "scope %s is not one of %s" % (_shown(cells["scope"]), ", ".join(SCOPES))
+    if cells["scope"] == "per_claim" and not _CLAIM_ID.match(cells["source"]):
+        return ("scope per_claim needs a claim id in source, as record/claims.csv#<id>; "
+                "a per_claim answer never travels alone")
+    status = cells["status"]
+    if status not in STATUSES:
+        return "status %s is not one of %s" % (_shown(status), ", ".join(STATUSES))
+    if status == "APPROVED":
+        if cells["approved_by"] == "":
+            return "APPROVED needs approved_by"
+        if cells["approved_by"] != APPROVER:
+            return ("APPROVED by %s: only a row approved by %s counts as APPROVED; "
+                    "an agent may only draft a row as CONFIRM"
+                    % (_shown(cells["approved_by"]), APPROVER))
+        if cells["approved_on"] == "":
+            return "APPROVED needs approved_on"
+    if status == "OPEN" and cells["answer"] != "":
+        return "OPEN holds no answer; an open answer is never guessed"
+    if status == "PERSON" and cells["answer"] != "":
+        return "PERSON is left blank for the person each time"
+    if cells["approved_on"] != "" and _day(cells["approved_on"]) is None:
+        return "approved_on %s is not a day as YYYY-MM-DD" % _shown(cells["approved_on"])
+    if cells["expires_on"] != "" and _day(cells["expires_on"]) is None:
+        return "expires_on %s is not a day as YYYY-MM-DD" % _shown(cells["expires_on"])
+    return None
+
+
+def _shown(value):
+    """A cell as printed in a refusal: quoted, cut at 40 characters, on one line."""
+    one_line = " ".join(value.split())
+    if len(one_line) > 40:
+        one_line = one_line[:40] + "..."
+    return '"%s"' % one_line
+
+
+def judge(cells, today):
+    """(verdict, reason, expired day) of one row's cells: verdict is refused, filled or asked.
+    The expired day is set for an accepted row whose expires_on is before ``today``."""
+    reason = _refusal(cells)
+    if reason is not None:
+        return "refused", reason, None
+    expires = _day(cells["expires_on"]) if cells["expires_on"] else None
+    expired = cells["expires_on"] if expires is not None and expires < today else None
+    if cells["status"] == "APPROVED" and expired is None and not _never_filled(cells):
+        return "filled", None, None
+    return "asked", None, expired
+
+
+def rows_of(path):
+    """(header, [(line, cells)]) of the table at ``path``; raises tables.TableError in plain
+    words when it cannot be read or a column is missing."""
+    table = tables.load(path)
+    name = printed_path(path)
+    if table.reason is not None:
+        raise tables.TableError("%s cannot be read: %s" % (name, table.reason))
+    if table.ragged:
+        number, fields = table.ragged[0]
+        raise tables.TableError("%s line %d has %d cells where the header has %d"
+                                % (name, number, len(fields), len(table.header)))
+    for column in COLUMNS:
+        count = table.header.count(column)
+        if count != 1:
+            raise tables.TableError("%s %s column %s" % (
+                name, "has no" if count == 0 else "names twice the", column))
+    found = []
+    for number, fields in table.rows:
+        cells = dict((column, fields[table.header.index(column)]) for column in COLUMNS)
+        found.append((number, cells))
+    return table.header, found
+
+
+def _today():
+    """The UTC day, which an expiry is judged against. Tests fix it."""
+    return datetime.datetime.now(datetime.timezone.utc).date()
+
+
+def run(path, today=None):
+    """Check the standing answers table at ``path`` on the day ``today`` (a datetime.date;
+    the UTC day when None). Returns a Result; ``text`` ends with the count line."""
+    if today is None:
+        today = _today()
+    try:
+        _header, found = rows_of(path)
+    except tables.TableError as exc:
+        return Result(2, False, "", "cannot run: %s" % " ".join(str(exc).split()))
+    rows = []
+    for number, cells in found:
+        verdict, reason, expired = judge(cells, today)
+        rows.append(Row(number, cells["key"], verdict, reason, expired))
+    lines = []
+    for row in rows:
+        if row.verdict == "refused":
+            lines.append("REFUSED line %d %s: %s" % (row.line, row.key or "(no key)", row.reason))
+    for row in rows:
+        if row.expired_on is not None:
+            lines.append("EXPIRED %s: expires_on %s has passed; it reads as CONFIRM again and "
+                         "is asked, not filled" % (row.key, row.expired_on))
+    left_open = len([r for r, (_n, c) in zip(rows, found)
+                     if r.verdict == "asked" and c["status"] == "OPEN"])
+    counts = (len([r for r in rows if r.verdict == "filled"]),
+              len([r for r in rows if r.verdict == "asked"]),
+              left_open,
+              len([r for r in rows if r.expired_on is not None]),
+              len([r for r in rows if r.verdict == "refused"]))
+    lines.append("answers %s: filled %d, asked %d, left open %d, expired %d, refused %d"
+                 % ((printed_path(path),) + counts))
+    return Result(1 if counts[4] else 0, True, "\n".join(lines) + "\n", None)
