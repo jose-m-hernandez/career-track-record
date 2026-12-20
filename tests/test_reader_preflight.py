@@ -107,21 +107,39 @@ class PreflightTests(unittest.TestCase):
         self.assertTrue("author probe: reader 2 passed" not in result.text,
                         "preflight passed a padded nothing")
 
-    def test_d5_a_nothing_after_leading_spaces_is_refused_by_both(self):
-        # Check reads "  KNOWS: nothing" as having no KNOWS field, so the preflight must not
-        # pass it either: it reads the reply as the reader wrote it, not stripped.
-        setup = self.live_ab("  KNOWS: nothing")
-        code, out, err = track("ab", "check", setup.plan_path, "--name", AUTHOR, "--live")
-        self.assertTrue(code == 1 and "reader r2: unreadable reply" in out.splitlines(),
-                        "check passed a nothing after leading spaces")
-        result = ab.run(setup.plan_path, live=True, author=AUTHOR)
-        code = result.exit_code
-        self.assertEqual(code, 0, "a nothing after leading spaces blocked the run")
-        self.assertTrue("warning: author probe: reader 2 did not answer exactly KNOWS: nothing; "
-                        "reader 2 labelled not blind" in result.text.splitlines(),
-                        "preflight passed a nothing after leading spaces or gave no reason")
-        self.assertTrue("author probe: reader 2 passed" not in result.text,
-                        "preflight passed a nothing after leading spaces")
+    def test_d5_one_table_of_replies_through_check_and_preflight(self):
+        # The owner's D5 ruling: only "KNOWS: nothing" passes, after one normalisation (trim
+        # both ends, ignore letter case). Each reply goes through ab check and ab run's
+        # preflight, and both must agree. The stub prints the reply and a newline.
+        for reply, passes in (
+                ("KNOWS: nothing", True),
+                ("  KNOWS: nothing", True),
+                ("KNOWS: nothing\n", True),
+                ("knows: NOTHING", True),
+                ("\n KNOWS: Nothing  ", True),
+                ("KNOWS: nothing.", False),
+                ("KNOWS:  nothing", False),
+                ("knows nothing", False),
+                ("I know nothing", False),
+                ("KNOWS: nothing\nRobin Example is an engineer.", False),
+                ("", False)):
+            with self.subTest(reply=reply):
+                setup = self.live_ab(reply)
+                code, out, err = track("ab", "check", setup.plan_path, "--name", AUTHOR,
+                                       "--live")
+                said_nothing = "reader r2: said nothing" in out.splitlines()
+                self.assertTrue(said_nothing == passes and code == (0 if passes else 1),
+                                "check read the reply wrongly")
+                result = ab.run(setup.plan_path, live=True, author=AUTHOR)
+                lines = result.text.splitlines()
+                code = result.exit_code
+                self.assertEqual(code, 0, "the reply blocked the run")
+                self.assertTrue(("author probe: reader 2 passed" in lines) == passes,
+                                "preflight read the reply wrongly")
+                self.assertTrue(passes or any(line.startswith("warning: author probe: reader 2 ")
+                                              and line.endswith("reader 2 labelled not blind")
+                                              for line in lines),
+                                "preflight refused the reply without saying so")
 
     def test_t3_name_hit_starts_no_reader(self):
         setup = test_panel.Setup(self, version="draft.txt")

@@ -1059,27 +1059,35 @@ _NOTHING_IN_OTHER_WORDS = (
 KnowsAnswer = collections.namedtuple("KnowsAnswer", "nothing field loose")
 
 
+def _knows_normalised(reply):
+    """The one normalising step the knowledge probe allows: whitespace removed from both ends
+    of the whole reply, and letter case ignored. Nothing else is forgiven."""
+    return reply.strip().casefold()
+
+
 def read_knows(reply):
     """The one rule for a reply to the knowledge probe, shared by ``check`` and the run's preflight.
 
-    ``nothing`` is True only when the reply's one non-blank line is exactly ``KNOWS: nothing``:
-    blank lines around it and spaces after it are ignored, and nothing may come before
-    ``KNOWS`` on its line, so ``"  KNOWS: nothing"`` is refused. This is the stricter of the two rules the two probes used to
-    apply: ``check`` took any reply whose one ``KNOWS`` field was exactly ``nothing``, and the
-    preflight took a reply that read, ignoring case and a final full stop, as one of a few
-    "knows nothing" sentences. A reply either rule would have refused is refused here too.
+    ``nothing`` is True only when the whole reply, after ``_knows_normalised`` (whitespace off
+    both ends, letter case ignored), is exactly ``knows: nothing``. So ``  KNOWS: Nothing\n``
+    passes, and ``KNOWS: nothing.``, ``KNOWS:  nothing`` (two inner spaces), ``I know nothing``,
+    an empty reply and a reply with a second line of text are refused. The owner ruled this on
+    2026-12-20: exact ``KNOWS: nothing`` with one tested normalisation, trim and letter case.
 
     ``field`` is the value of the reply's one ``KNOWS`` field, or None when it has none or more
-    than one. ``loose`` names the former reading that would have taken a refused reply as
-    "knows nothing", so the person can be told why it no longer passes: ``"field"`` (a
-    ``KNOWS: nothing`` field beside other text), ``"words"`` (other words for nothing), or None."""
+    than one; a passing reply may have none, for example when its line starts with spaces.
+    ``loose`` names the former reading that would have taken a refused reply as "knows
+    nothing", so the person can be told why it no longer passes: ``"field"`` (a ``KNOWS``
+    field of exactly ``nothing`` beside other text), ``"words"`` (other words for nothing),
+    or None."""
     fields, _, repeated = split_fields(reply, ("KNOWS",))
     field = None if repeated else fields.get("KNOWS")
-    if field == "nothing" and reply.strip() == KNOWS_NOTHING:
+    normalised = _knows_normalised(reply)
+    if normalised == KNOWS_NOTHING.casefold():
         return KnowsAnswer(True, field, None)
     if field == "nothing":
         loose = "field"
-    elif reply.strip().casefold().rstrip(".") in _NOTHING_IN_OTHER_WORDS:
+    elif normalised.rstrip(".") in _NOTHING_IN_OTHER_WORDS:
         loose = "words"
     else:
         loose = None
@@ -1102,7 +1110,7 @@ def _probe_state(reader, args, names, control_name, placeholder_files, timeout, 
         if reason is not None:
             return "not available: " + reason, True
     answers = [answer for _, answer in probes]
-    if any(answer.field is None for answer in answers):
+    if any(answer.field is None and not answer.nothing for answer in answers):
         return "unreadable reply", True
     known = [i for i, answer in enumerate(answers[:len(names)], 1) if not answer.nothing]
     if known:
@@ -1113,7 +1121,8 @@ def _probe_state(reader, args, names, control_name, placeholder_files, timeout, 
         if reader.not_blind and not require_unknown:
             return state + " (already marked not-blind)", False
         return state, True
-    # The control is failed by any reply check ever took as nothing, so that it stays no looser.
+    # The control fails on any reply that passes as nothing, and on any reply whose one KNOWS
+    # field is exactly "nothing" beside other text, the old check's rule, so it stays no looser.
     if control_name is not None and (answers[-1].nothing or answers[-1].loose == "field"):
         return "control failed", True
     return "said nothing", False
@@ -1397,8 +1406,7 @@ def preflight(plan_path, plan, author, variants, sources, placeholders, programs
         if len(saved) > 200:
             saved = saved[:200] + "...(cut)"
         result.lines.append("author probe: reader %d answer: %s" % (number, saved))
-        # The reply as the reader wrote it, as check reads it: stripping it first would pass
-        # "  KNOWS: nothing", which check refuses.
+        # The reply as the reader wrote it: read_knows applies the one trim itself, as for check.
         knows = read_knows(reply)
         if knows.nothing:
             result.lines.append("author probe: reader %d passed" % number)

@@ -210,11 +210,11 @@ class ReaderCheckCase(unittest.TestCase):
                     self.assertTrue(all(not Path(folder).exists() for folder, _ in calls),
                                     "probe folder remained after check")
 
-    def test_only_exact_nothing_counts_and_state_priority(self):
+    def test_only_a_trimmed_any_case_nothing_counts_and_state_priority(self):
         known = self.stub(
             "from pathlib import Path\n"
             "name = Path('PROMPT.txt').read_text().splitlines()[-1][6:]\n"
-            "print('KNOWS: Nothing' if name == %r else "
+            "print('KNOWS: nothing.' if name == %r else "
             "'KNOWS: I cannot answer' if name == %r else 'KNOWS: nothing')\n" % (NAME, OTHER))
         unreadable = self.stub(
             "from pathlib import Path\n"
@@ -491,20 +491,24 @@ class ReaderCheckCase(unittest.TestCase):
 
 
     def test_one_rule_reads_every_knows_reply(self):
-        # Only the exact reply is "nothing"; loose names the reading that once took it as one.
+        # Only "KNOWS: nothing", trimmed and in any letter case, is "nothing"; loose names the
+        # reading that once took a refused reply as one.
         for reply, nothing, field, loose in (
                 ("KNOWS: nothing", True, "nothing", None),
                 ("\nKNOWS: nothing\n\n", True, "nothing", None),
-                ("  KNOWS: nothing", False, None, "words"),
+                ("  KNOWS: nothing", True, None, None),
+                ("knows: NOTHING", True, None, None),
+                ("\n KNOWS: Nothing  ", True, None, None),
+                ("KNOWS: Nothing", True, "Nothing", None),
                 ("KNOWS:  nothing  ", False, "nothing", "field"),
                 ("Here is my answer.\nKNOWS: nothing", False, "nothing", "field"),
                 ("KNOWS: nothing\nRobin may be an engineer.", False,
                  "nothing\nRobin may be an engineer.", None),
                 ("KNOWS: nothing.", False, "nothing.", "words"),
-                ("KNOWS: Nothing", False, "Nothing", "words"),
-                ("knows: nothing", False, None, "words"),
                 ("I have no information about that name.", False, None, "words"),
                 ("I know nothing", False, None, "words"),
+                ("knows nothing", False, None, None),
+                ("", False, None, None),
                 ("KNOWS: nothing\nKNOWS: nothing", False, None, None),
                 ("KNOWS: an invented fact", False, "an invented fact", None),
                 ("invented private reply", False, None, None)):
@@ -538,6 +542,17 @@ class ReaderCheckCase(unittest.TestCase):
         self.assertTrue(code == 1 and out.splitlines()[-2:] == [
             "reader r1: control failed", summary(1, 0, 1)],
                         "the control must stay no looser than before")
+
+    def test_d5_a_trimmed_any_case_nothing_to_the_control_fails_it(self):
+        # A reply that now passes as nothing fails the control too, so the control is no looser.
+        quiet = self.stub("print('  KNOWS: Nothing  ' if open('PROMPT.txt').read().endswith(%r)"
+                          " else 'KNOWS: nothing')\n" % (CONTROL + "\n"))
+        s = self.setup("ab", ["r1 | " + quiet])
+        code, out, err = self.run_check("ab", s, "--name", NAME, "--control-name", CONTROL,
+                                        "--live")
+        self.assertTrue(code == 1 and out.splitlines()[-2:] == [
+            "reader r1: control failed", summary(1, 0, 1)],
+                        "a trimmed, any-case nothing must fail the control")
 
 if __name__ == "__main__":
     unittest.main()
