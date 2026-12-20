@@ -4,9 +4,11 @@ Each row says who did or decided what, when, why and on what evidence. Rows are 
 added at the end: a row once written is never changed or removed. A correction is a new row
 of kind ``correction`` whose ``corrects`` names an earlier row. A row holding a person's own
 words is written ``pending-confirm`` until the person confirms the exact text; confirming adds
-a new correction row with ``confirmed`` set to ``yes``, and the quoted row stays as written.
-The state of a row is the ``confirmed`` cell of the latest row that corrects it, or its own
-when none does.
+a new correction row with ``confirmed`` set to ``yes``, actor ``person`` and the fixed why
+CONFIRM_WHY, and the quoted row stays as written. Such a row waits until the earliest of
+those confirmation rows; any other row that corrects it is a correction, never its
+confirmation. The trail is a plain file the person owns: the reader shows a row it did not
+expect as unconfirmed, but it cannot prove that the file was not edited by hand.
 
 The file is a table of the record (docs/specs/storage.md section 4): UTF-8 with a byte order
 mark, CRLF line ends, and the formula guard of tables.py on every cell. Nothing here sends or
@@ -30,6 +32,7 @@ KINDS = ("decision", "fact-given", "change", "check", "approval", "source", "cor
 CONFIRMED = ("yes", "pending-confirm")
 PERSON = "person"
 AGENT = "agent"
+CONFIRM_WHY = "the person confirmed the exact words"
 
 # The line breaks str.splitlines splits on; a CRLF pair is one break.
 _BREAK = re.compile("\r\n|[\n\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029]")
@@ -139,23 +142,51 @@ def _row_problem(row, position, seen):
     return None
 
 
-def states(rows):
-    """{id: the row's state}: the confirmed cell of the latest row that corrects it, or its
-    own when no row does."""
-    found = dict((row["id"], row["confirmed"]) for row in rows)
-    for row in rows:
-        if row["corrects"]:
-            found[row["corrects"]] = row["confirmed"]
-    return found
+def is_confirmation(row, by_id):
+    """Whether ``row`` confirms the row it corrects: kind correction, ``corrects`` names a row
+    written pending-confirm, confirmed yes, actor person and why CONFIRM_WHY, as
+    ``trail confirm`` writes it."""
+    target = by_id.get(row["corrects"])
+    return (row["kind"] == "correction" and target is not None
+            and target["confirmed"] == "pending-confirm" and row["confirmed"] == "yes"
+            and row["actor"] == PERSON and row["why"] == CONFIRM_WHY)
 
 
 def confirmed_by(rows):
-    """{id: the id of the latest confirmation row}, for rows written pending-confirm that a
-    later correction row confirmed."""
+    """{id: the id of its earliest confirmation row}, for rows written pending-confirm that
+    a confirmation row (is_confirmation) corrects. A later row, of any actor, never takes
+    its place."""
+    by_id = dict((row["id"], row) for row in rows)
     found = {}
     for row in rows:
-        if row["corrects"] and row["confirmed"] == "yes":
+        if is_confirmation(row, by_id) and row["corrects"] not in found:
             found[row["corrects"]] = row["id"]
+    return found
+
+
+def corrected_by(rows):
+    """{id: [ids of the later rows that correct it and are not its confirmation]}."""
+    confirmations = set(confirmed_by(rows).values())
+    found = {}
+    for row in rows:
+        if row["corrects"] and row["id"] not in confirmations:
+            found.setdefault(row["corrects"], []).append(row["id"])
+    return found
+
+
+def states(rows):
+    """{id: the row's state}. A row written pending-confirm is yes once a confirmation row
+    corrects it and pending-confirm until then, whatever else corrects it. Any other row's
+    state is the confirmed cell of the latest row that corrects it, or its own when no row
+    does."""
+    confirmed = confirmed_by(rows)
+    found = dict((row["id"], row["confirmed"]) for row in rows)
+    pending = set(row["id"] for row in rows if row["confirmed"] == "pending-confirm")
+    for row in rows:
+        if row["corrects"] and row["corrects"] not in pending:
+            found[row["corrects"]] = row["confirmed"]
+    for quoted in pending:
+        found[quoted] = "yes" if quoted in confirmed else "pending-confirm"
     return found
 
 
@@ -198,9 +229,10 @@ def append(folder, kind, what, why="", evidence="", from_="", to="", refs="", co
     return new
 
 
-def confirm(folder, row_id, text, actor=PERSON, clock=None):
+def confirm(folder, row_id, text, clock=None):
     """Confirm the exact words of a row written pending-confirm: add a correction row whose
-    what is ``text`` and whose confirmed is yes. The quoted row stays as written. Raises
+    what is ``text``, confirmed yes, actor person and why CONFIRM_WHY: confirming is the
+    person's act, whoever types the command. The quoted row stays as written. Raises
     TrailError when ``row_id`` is not a row or is not waiting for confirmation."""
     rows = read(folder)
     found = [row for row in rows if row["id"] == row_id]
@@ -209,8 +241,8 @@ def confirm(folder, row_id, text, actor=PERSON, clock=None):
     if states(rows)[row_id] != "pending-confirm":
         raise TrailError("%s is not waiting for confirmation, so there is nothing to confirm"
                          % row_id)
-    return append(folder, "correction", text, why="the person confirmed the exact words",
-                  corrects=row_id, confirmed="yes", actor=actor, clock=clock)
+    return append(folder, "correction", text, why=CONFIRM_WHY, corrects=row_id,
+                  confirmed="yes", actor=PERSON, clock=clock)
 
 
 def refuse_pending(folder, corrects):
@@ -227,11 +259,14 @@ def refuse_pending(folder, corrects):
 
 def show(folder):
     """The trail as text: one line per row, oldest first (newest last), with a row still
-    waiting for confirmation marked (unconfirmed)."""
+    waiting for confirmation marked (unconfirmed), a confirmed quote naming its earliest
+    confirmation row and a corrected row naming the rows that correct it."""
     rows = read(folder)
     if not rows:
         return "No trail yet in %s.\n" % os.path.basename(os.path.normpath(folder))
     state = states(rows)
+    confirmed = confirmed_by(rows)
+    corrected = corrected_by(rows)
     out = []
     for row in rows:
         parts = ["%s %s %s %s:" % (row["id"], row["when"], row["actor"], row["kind"]),
@@ -249,6 +284,10 @@ def show(folder):
             parts.append("refs: %s" % row["refs"])
         if state[row["id"]] == "pending-confirm":
             parts.append("(unconfirmed)")
+        if row["id"] in confirmed:
+            parts.append("(confirmed in %s)" % confirmed[row["id"]])
+        if row["id"] in corrected:
+            parts.append("(corrected in %s)" % ", ".join(corrected[row["id"]]))
         out.append(" ".join(parts))
     return "\n".join(out) + "\n"
 

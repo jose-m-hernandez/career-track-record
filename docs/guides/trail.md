@@ -25,7 +25,7 @@ When a row holds someone's own words, add `--quote`. The row waits, marked uncon
     track-record note applications/2026-12-20-example-corp-office-manager --kind fact-given --what "I ran the supply room on my own for two years" --quote --actor agent
     track-record trail confirm applications/2026-12-20-example-corp-office-manager T0003 --text "I ran the supply room on my own for two years"
 
-Confirming adds a new row; the quoted row stays as it was written. To record an approval:
+Confirming adds a new row, written as `person` whoever types the command; the quoted row stays as it was written. The first such row holds the confirmed words. A later correction of the quoted row is listed beside it, in `trail show` as `(corrected in T0006)` when row T0006 corrects it and in the report as a "corrected in" badge, and never replaces the confirmed words. To record an approval:
 
     track-record note applications/2026-12-20-example-corp-office-manager --kind approval --what "Approved the résumé's job line" --refs "c4" --actor person
 
@@ -35,11 +35,11 @@ Confirming adds a new row; the quoted row stays as it was written. To record an 
 
     T0001 2026-12-20T16:10:02Z tool track-record 0.34.2 source: saved the posting for Office Manager at Example Corp from posting.txt evidence: posting.md sha256 52ae3a10105fbb0768b42598fcb542f855c01fb74746b2a2ab7e4ba679a90745
     T0002 2026-12-20T16:10:02Z person decision: Apply to the Office Manager role because: close to home in Springfield
-    T0003 2026-12-20T16:10:02Z agent fact-given: I ran the supply room on my own for two years
+    T0003 2026-12-20T16:10:02Z agent fact-given: I ran the supply room on my own for two years (confirmed in T0004)
     T0004 2026-12-20T16:10:02Z person correction: I ran the supply room on my own for two years [corrects T0003] because: the person confirmed the exact words
     T0005 2026-12-20T16:10:02Z person approval: Approved the résumé's job line refs: c4
 
-Before T0004 was added, the T0003 row ended with `(unconfirmed)`.
+Before T0004 was added, the T0003 row ended with `(unconfirmed)` in place of `(confirmed in T0004)`.
 
 ## Corrections
 
@@ -47,7 +47,7 @@ A row is never edited. To correct one, add a row of kind `correction` that names
 
     track-record note applications/2026-12-20-example-corp-office-manager --kind correction --what "Applied on the 21st, not the 20th" --corrects T0002 --actor person
 
-A row still waiting for confirmation can only be settled with `trail confirm`.
+A row still waiting for confirmation can only be settled with `trail confirm`. A row added another way that corrects it, for example by hand, leaves it unconfirmed.
 
 ## The report
 
@@ -57,4 +57,4 @@ writes `report.html` in the application folder (`--out FILE` writes it elsewhere
 
 ## When the trail is damaged
 
-If `trail.csv` was changed by hand in a way the rules do not allow, such as a row with a missing cell or an id out of order, `note`, `trail` and `report` refuse it and name the line, and exit `1`. Put the line back as it was. A hand edit that keeps every rule, such as new words in a cell, is not caught.
+`trail.csv` is a plain file that you own. track-record guards the rows it writes. If the file was changed by hand in a way the rules do not allow, such as a row with a missing cell or an id out of order, `note`, `trail` and `report` refuse it and name the line, and exit `1`. Put the line back as it was. A row it did not expect, such as a hand-made row that corrects a quoted row, is shown as unconfirmed. track-record cannot prove that the file was not edited by hand: an edit that keeps every rule, such as new words in a cell, is not caught.

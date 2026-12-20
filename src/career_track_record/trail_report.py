@@ -91,6 +91,7 @@ class _View(object):
     def __init__(self, rows):
         self.state = trail.states(rows)
         self.confirmed_by = trail.confirmed_by(rows)
+        self.corrected_by = trail.corrected_by(rows)
         self.by_id = dict((row["id"], row) for row in rows)
 
 
@@ -112,12 +113,18 @@ def _cell(row, column, view):
 
 
 def _badge(row, view):
+    """The row's badges: unconfirmed, or confirmed in its earliest confirmation row; and the
+    later rows that correct it, which never take the confirmed words' place."""
+    found = ""
     if view.state[row["id"]] == "pending-confirm":
-        return '<span class="badge unconfirmed">unconfirmed</span>'
-    if row["confirmed"] == "pending-confirm":
-        return ('<span class="badge confirmed">confirmed in %s</span>'
-                % escape(view.confirmed_by.get(row["id"], "?")))
-    return ""
+        found = '<span class="badge unconfirmed">unconfirmed</span>'
+    elif row["confirmed"] == "pending-confirm":
+        found = ('<span class="badge confirmed">confirmed in %s</span>'
+                 % escape(view.confirmed_by.get(row["id"], "?")))
+    if row["id"] in view.corrected_by:
+        found += ('<span class="badge">corrected in %s</span>'
+                  % escape(", ".join(view.corrected_by[row["id"]])))
+    return found
 
 
 def _board(rows):

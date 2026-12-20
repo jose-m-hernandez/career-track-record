@@ -226,6 +226,96 @@ class Words(TrailCase):
                         "a confirmed row cannot be corrected")
 
 
+class Confirmation(TrailCase):
+    """A quoted row's confirmed words are those of its earliest confirmation row: kind
+    correction, confirmed yes, actor person, why CONFIRM_WHY, as trail confirm writes it.
+    The reader checks this on read, not only the writer. start adds T0001, so the quote is
+    T0002."""
+
+    def setUp(self):
+        super().setUp()
+        self.folder = self.started()
+
+    def hand_row(self, *cells):
+        """Add a row to trail.csv by hand, as a person editing the file could."""
+        path = os.path.join(self.folder, trail.FILE)
+        number = len(trail.read(self.folder)) + 1
+        with open(path, "ab") as handle:
+            handle.write(tables.row_text([trail.ident(number), "2026-12-20T12:00:00Z"]
+                                         + list(cells)).encode("utf-8"))
+
+    def quoted(self):
+        return self.add(kind="fact-given", what="I ran the PLANTEDNIGHT shift",
+                        confirmed="pending-confirm", actor="agent")
+
+    def page(self):
+        record = os.path.dirname(os.path.dirname(self.folder))
+        return trail_report.page(record, self.folder, clock=fixed_clock)
+
+    def test_a_later_correction_does_not_take_the_confirmation_s_place(self):
+        self.quoted()
+        trail.confirm(self.folder, "T0002", "I ran the PLANTEDNIGHT shift", clock=fixed_clock)
+        self.add(kind="correction", what="typo: the night shift was in 2021",
+                 corrects="T0002", actor="agent")
+        rows = trail.read(self.folder)
+        self.assertTrue(trail.confirmed_by(rows) == {"T0002": "T0003"},
+                        "a later correction took the confirmation's place")
+        self.assertTrue(trail.corrected_by(rows) == {"T0002": ["T0004"]},
+                        "the later correction is not listed beside the row")
+        shown = trail.show(self.folder).splitlines()[1]
+        self.assertTrue("(confirmed in T0003)" in shown and "(corrected in T0004)" in shown,
+                        "trail show does not name the confirmation and the correction")
+        page = self.page()
+        self.assertTrue("confirmed in T0003" in page and "corrected in T0004" in page,
+                        "the report does not name the confirmation and the correction")
+        self.assertTrue("I ran the PLANTEDNIGHT shift</td>" in page,
+                        "the report does not show the confirmed words")
+        self.assertFalse("confirmed words are in T0004" in page,
+                         "the report points to the later correction")
+
+    def test_the_earliest_of_two_confirmations_holds(self):
+        self.quoted()
+        trail.confirm(self.folder, "T0002", "I ran the PLANTEDNIGHT shift", clock=fixed_clock)
+        self.hand_row("person", "correction", "I ran the day shift", trail.CONFIRM_WHY, "",
+                      "", "", "", "", "T0002", "yes")
+        rows = trail.read(self.folder)
+        self.assertTrue(trail.confirmed_by(rows) == {"T0002": "T0003"},
+                        "a later confirmation took the earliest one's place")
+
+    def test_a_hand_made_confirmation_that_trail_confirm_did_not_write_is_unconfirmed(self):
+        self.quoted()
+        for actor, why, kind in (("agent", trail.CONFIRM_WHY, "correction"),
+                                 (trail.tool_actor(), trail.CONFIRM_WHY, "correction"),
+                                 ("person", "I checked it myself", "correction")):
+            self.hand_row(actor, kind, "I ran the day shift", why, "", "", "", "", "",
+                          "T0002", "yes")
+            rows = trail.read(self.folder)
+            self.assertTrue(trail.states(rows)["T0002"] == "pending-confirm",
+                            "a row trail confirm did not write confirmed a quote")
+            self.assertTrue(trail.confirmed_by(rows) == {}, "an unexpected row is a confirmation")
+        self.assertTrue("(unconfirmed)" in trail.show(self.folder).splitlines()[1],
+                        "trail show does not mark the quote unconfirmed")
+        page = self.page()
+        self.assertTrue('class="badge unconfirmed"' in page,
+                        "the report does not badge the quote unconfirmed")
+        self.assertFalse("PLANTEDNIGHT" in page, "the report shows the quote's words")
+
+    def test_a_confirmation_from_trail_confirm_is_one(self):
+        self.quoted()
+        trail.confirm(self.folder, "T0002", "I ran the PLANTEDNIGHT shift", clock=fixed_clock)
+        rows = trail.read(self.folder)
+        self.assertTrue(rows[2]["actor"] == "person" and rows[2]["why"] == trail.CONFIRM_WHY,
+                        "trail confirm did not write person and the fixed why")
+        self.assertTrue(trail.states(rows)["T0002"] == "yes", "the confirmation did not count")
+
+    def test_a_confirmation_shaped_row_of_a_plain_row_confirms_nothing(self):
+        self.add()
+        self.add(kind="correction", what="Applied on the 21st", corrects="T0002",
+                 why=trail.CONFIRM_WHY)
+        self.assertTrue(trail.confirmed_by(trail.read(self.folder)) == {},
+                        "a row that was never quoted has a confirmation")
+
+
 class Reader(TrailCase):
     def damage(self, old, new):
         path = os.path.join(self.folder, trail.FILE)

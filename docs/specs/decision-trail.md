@@ -36,8 +36,8 @@ Facts, claim links, the barred list and payroll stay out of the trail. They appe
 3. **What.** An empty `what`, or one of spaces only, is refused.
 4. **One line per cell.** A line break in any cell is written as one space; a CRLF pair counts as one break.
 5. **Corrections.** A correction is a new row of kind `correction` whose `corrects` names an existing id. A `corrects` that names no row of the trail is refused, and so is a `corrects` on a row of another kind.
-6. **A person's own words.** A row holding someone's own words is written with `confirmed` set to `pending-confirm`. Only `trail confirm` settles it: it adds a new row of kind `correction`, `corrects` the quoted row, `confirmed` `yes`, and `what` the exact text the person confirmed. The quoted row stays as written. A plain correction of a row still waiting for confirmation is refused, so that no other row marks words as confirmed.
-7. **State.** A row's state is the `confirmed` cell of the latest row that corrects it, or its own when no row corrects it. Confirming a row that is not waiting for confirmation is refused.
+6. **A person's own words.** A row holding someone's own words is written with `confirmed` set to `pending-confirm`. Only `trail confirm` settles it: it adds a new row of kind `correction`, `corrects` the quoted row, `confirmed` `yes`, actor `person`, `why` the fixed text `the person confirmed the exact words`, and `what` the exact text the person confirmed. That row is a confirmation. The quoted row stays as written. A plain correction of a row still waiting for confirmation is refused by `note`, so that no other row marks words as confirmed.
+7. **State.** A row written `pending-confirm` stays waiting until a confirmation row (rule 6: kind `correction`, `corrects` that row, `confirmed` `yes`, actor `person`, the fixed `why`) corrects it; its confirmed words are those of the earliest such row. A later row that corrects it, of any actor, is shown as a correction beside it and never takes the confirmed words' place, in `trail show` or in the report. The reader checks this whenever it reads the trail, so a row that corrects a quoted row but is not a confirmation, such as one added by hand without actor `person`, leaves the quoted row unconfirmed. Any other row's state is the `confirmed` cell of the latest row that corrects it, or its own when no row corrects it. Confirming a row that is not waiting for confirmation is refused.
 8. **Reading.** A missing trail is an empty trail. A trail that cannot be read as a table, whose header is not the columns above in order, or with a row that has too few or too many cells, an id out of order, a time, actor, kind or confirmed value outside this spec, an empty what, a cell holding a line break, or a `corrects` that names no earlier row, is refused with a message naming the line. A damaged line is never skipped.
 9. **Private.** Nothing is exported or sent anywhere.
 
@@ -47,7 +47,7 @@ These commands are not in the signed `cli.md` and are not in the top-level help 
 
 - `track-record note APP --kind KIND --what TEXT [--why TEXT] [--evidence PATH] [--refs TEXT] [--corrects ID] [--quote] [--actor person|agent]` adds one row. APP is an application folder or a name under `applications/`, as `status` and `finish` take it. With `--quote` the row is written `pending-confirm` and the output prints the `trail confirm` command that confirms it. `--actor` takes only `person` or `agent`; without it the row's actor is the tool, `tool track-record <version>`. An evidence file inside the application folder is kept as a path from that folder; any other is kept as a whole path.
 - `track-record trail confirm APP ID --text TEXT` adds the confirmation row of rule 6.
-- `track-record trail show APP` prints the rows, one line each, oldest first and newest last, marking each row still waiting for confirmation `(unconfirmed)`.
+- `track-record trail show APP` prints the rows, one line each, oldest first and newest last, marking each row still waiting for confirmation `(unconfirmed)`, each confirmed quote `(confirmed in ID)` with its earliest confirmation row, and each corrected row `(corrected in ID)` with the later rows that correct it.
 
 Exit codes: 0 done, 1 refused (a rule above, or a damaged trail), 2 it cannot run (a usage error, an application that cannot be found, a file that cannot be read or written).
 
@@ -73,7 +73,7 @@ Not wired, and why:
 - holds its styles and a short script inline, names no outside address, loads nothing and works opened from the disk. A content security policy in the file allows nothing but its own inline style and script. Text that holds `://` is written with the two slashes as character references, so no address string appears in the file;
 - shows a step board, the steps `status` lists for the application with their state, and under it the steps still open for the person (those `status` does not list as done);
 - shows a timeline of every row, oldest first, with a filter by kind and a filter by actor;
-- shows a row still waiting for confirmation with an "unconfirmed" badge and withholds its words. Once confirmed, the quoted row shows its words only when they equal the confirmed text; otherwise it points to the confirming row;
+- shows a row still waiting for confirmation with an "unconfirmed" badge and withholds its words. Once confirmed, the quoted row shows its words only when they equal the text of its earliest confirmation row; otherwise it points to that row. A later correction is named beside the row in a "corrected in" badge;
 - lists the check rows with their sha256, or "no file";
 - compares any two versions of the résumé and of the letter, using the comparison `drafts journey` uses (removals and additions, by sentence for prose and by line for bullets and headings); a document with fewer than two versions says so;
 - HTML-escapes every piece of text it shows;
@@ -81,7 +81,7 @@ Not wired, and why:
 
 ## 7. Known limits
 
-- A person can still edit `trail.csv` by hand. An edit that breaks a rule of section 3 is refused when the trail is next read; an edit that keeps every rule, such as changing the words of a `what` cell, is not caught.
+- The trail is a plain file the person owns, and they can edit it by hand. CTR guards the rows it writes. When it reads the trail it refuses a line that breaks rule 8, and it shows a row it did not expect, such as a correction of a quoted row that is not a confirmation, as unconfirmed. It does not prove that a hand edit did not happen: an edit that keeps every rule of rule 8, such as new words in a `what` cell or a hand-made row shaped exactly like a confirmation, is not caught.
 - `sha256` is the hash when the row was written. A later change to the evidence file is not noticed.
 - `refs` is never checked: an id typed there may name nothing.
 - `approve` writes no row (section 5). An approval is in the trail only when a person adds it with `note --kind approval`, so the trail can miss an approval the approvals table holds.
