@@ -2228,7 +2228,8 @@ row it corrects. Nothing is sent anywhere.
   --corrects ID    the row this correction corrects (with --kind correction)
   --quote          the what holds someone's own words: the row waits for them
                    to confirm the exact text with track-record trail confirm
-  --actor WHO      person (the default) or agent
+  --actor WHO      person or agent; without it the row names track-record
+                   itself as the actor
   -h, --help       show this summary and exit
 
 exit: 0 added, 1 refused, 2 it cannot run
@@ -2326,7 +2327,7 @@ def _main_note(args, environ):
         for name in ("kind", "what"):
             if name not in found:
                 raise _OptionError("note needs --%s" % name)
-        if found.get("actor", trail.PERSON) not in (trail.PERSON, trail.AGENT):
+        if "actor" in found and found["actor"] not in (trail.PERSON, trail.AGENT):
             raise _OptionError("--actor is person or agent")
     except _OptionError as exc:
         _err("cannot run: %s\n" % exc)
@@ -2342,7 +2343,7 @@ def _main_note(args, environ):
                            evidence=_evidence_path(app, found.get("evidence", "")),
                            refs=found.get("refs", ""), corrects=found.get("corrects", ""),
                            confirmed="pending-confirm" if quote else "yes",
-                           actor=found.get("actor", trail.PERSON))
+                           actor=found.get("actor") or trail.tool_actor())
     except trail.TrailError as exc:
         _err("refused: %s\n" % exc)
         return 1

@@ -342,6 +342,22 @@ class Commands(TrailCase):
         self.assertTrue(row["evidence"] == "posting.md" and len(row["sha256"]) == 64,
                         "the evidence path or its sha256 is wrong")
 
+    def test_note_names_the_tool_unless_an_actor_is_given(self):
+        app = self.started()
+        self.run_cli("note", app, "--kind", "decision", "--what", "Apply")
+        self.run_cli("note", app, "--kind", "decision", "--what", "Apply", "--actor", "agent")
+        self.run_cli("note", app, "--kind", "decision", "--what", "Apply", "--actor", "person")
+        actors = [row["actor"] for row in trail.read(app)][-3:]
+        self.assertTrue(actors == [trail.tool_actor(), "agent", "person"],
+                        "the actors are not the tool, agent and person")
+
+    def test_note_refuses_any_other_actor(self):
+        app = self.started()
+        for actor in ("robot", "tool track-record 9.9"):
+            code, _out, _err = self.run_cli("note", app, "--kind", "decision", "--what",
+                                            "Apply", "--actor", actor)
+            self.assertEqual(code, 2, "an unknown actor did not exit 2")
+
     def test_help_exits_0(self):
         for args in (("note", "--help"), ("trail", "-h")):
             code, out, _err = self.run_cli(*args)

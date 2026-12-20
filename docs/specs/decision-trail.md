@@ -45,7 +45,7 @@ Facts, claim links, the barred list and payroll stay out of the trail. They appe
 
 These commands are not in the signed `cli.md` and are not in the top-level help list. Each has its own `--help`.
 
-- `track-record note APP --kind KIND --what TEXT [--why TEXT] [--evidence PATH] [--refs TEXT] [--corrects ID] [--quote] [--actor person|agent]` adds one row. APP is an application folder or a name under `applications/`, as `status` and `finish` take it. With `--quote` the row is written `pending-confirm` and the output prints the `trail confirm` command that confirms it. `--actor` defaults to `person`. An evidence file inside the application folder is kept as a path from that folder; any other is kept as a whole path.
+- `track-record note APP --kind KIND --what TEXT [--why TEXT] [--evidence PATH] [--refs TEXT] [--corrects ID] [--quote] [--actor person|agent]` adds one row. APP is an application folder or a name under `applications/`, as `status` and `finish` take it. With `--quote` the row is written `pending-confirm` and the output prints the `trail confirm` command that confirms it. `--actor` takes only `person` or `agent`; without it the row's actor is the tool, `tool track-record <version>`. An evidence file inside the application folder is kept as a path from that folder; any other is kept as a whole path.
 - `track-record trail confirm APP ID --text TEXT` adds the confirmation row of rule 6.
 - `track-record trail show APP` prints the rows, one line each, oldest first and newest last, marking each row still waiting for confirmation `(unconfirmed)`.
 
