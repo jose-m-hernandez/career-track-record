@@ -34,10 +34,10 @@ The owner ruled that `approved_on` is enough: track-record does not store the ex
 
 ## 3. Rules
 
-A row that breaks rule 1, 2, 3 or 6 is refused. A refusal names the row's line and key. A key is used once: a row whose key an earlier row already uses is refused, and the refusal names both lines.
+A row that breaks rule 1, 2, 3 or 6 is refused. A refusal names the row's line and key. A row with an empty `key` is refused. A key is used once: a row whose key an earlier row already uses is refused, and the refusal names both lines.
 
 1. `answer_type` is one of `text`, `yes_no`, `number`, `date`, `choice`. Anything else is refused.
-2. `scope` is one of `all`, `per_company`, `per_application`, `per_claim`. A `per_claim` row travels with a claim id in `source`, written `record/claims.csv#<id>`, and never alone: a `per_claim` row without one is refused.
+2. `scope` is one of `all`, `per_company`, `per_application`, `per_claim`. A `per_claim` row travels with a claim id in `source`, written exactly `record/claims.csv#<id>`, and never alone: a `per_claim` row without one is refused. The id starts with a letter or digit and holds only letters, digits, `.`, `_` and `-`, so `record/claims.csv#` with nothing after it, an id with a space and `record/claims.csv#a#b` are refused.
 3. `status` is one of these, and anything else is refused:
    - `APPROVED`: needs `approved_by` and `approved_on`;
    - `CONFIRM`: a draft for the person to confirm;

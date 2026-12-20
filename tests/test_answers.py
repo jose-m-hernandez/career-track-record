@@ -110,6 +110,14 @@ class Example(TableCase):
         self.assertIn("Springfield, USA", text)
 
 
+class EmptyKey(TableCase):
+    def test_a_row_with_an_empty_key_is_refused(self):
+        self.assertRefused(FILLED[len("city"):], ": key is empty")
+
+    def test_control_a_row_with_a_key_is_accepted(self):
+        self.assertAccepted(FILLED.replace("city,", "c,", 1))
+
+
 class DuplicateKey(TableCase):
     def test_a_second_row_with_the_same_key_is_refused_naming_both_lines(self):
         code, out, _err = self.check(FILLED, FILLED.replace("Springfield", "Shelbyville"))
@@ -146,7 +154,9 @@ class Rule2Scope(TableCase):
                            'per_application, per_claim')
 
     def test_a_per_claim_row_with_no_claim_id_is_refused(self):
-        for source in ("", "sources/notes.md", "record/claims.csv", "record/claims.csv#"):
+        for source in ("", "sources/notes.md", "record/claims.csv", "record/claims.csv#",
+                       "record/claims.csv#c 0042", "record/claims.csv#a#b",
+                       "record/claims.csv #c-0042", "claims.csv#c-0042"):
             with self.subTest(source=source):
                 self.assertRefused(self.CLAIM % source,
                                    "go: scope per_claim needs a claim id in source")
