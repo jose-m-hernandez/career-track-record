@@ -101,6 +101,13 @@ class Writer(TrailCase):
                         == [k for k in trail.KINDS if k != "correction"],
                         "a listed kind was not taken")
 
+    def test_an_extra_step_keeps_its_cause_and_the_old_name_is_refused(self):
+        self.add(kind="extra-step", what="Rewrote the dates: the form read 03/04 as April 3")
+        self.assertTrue(trail.read(self.folder)[0]["kind"] == "extra-step",
+                        "an extra-step row was not taken")
+        with self.assertRaises(trail.TrailError):
+            self.add(kind="parser-iteration", what="Rewrote the dates")
+
     def test_an_empty_what_is_refused(self):
         for what in ("", "   ", "\n"):
             with self.assertRaises(trail.TrailError):

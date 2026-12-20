@@ -18,7 +18,7 @@ Alex Rivera of Springfield has started an application for an Office Manager role
 
     track-record note applications/2026-12-20-example-corp-office-manager --kind decision --what "Apply to the Office Manager role" --why "close to home in Springfield" --actor person
 
-`--kind` is one of `decision`, `fact-given`, `change`, `check`, `approval`, `source`, `correction` and `parser-iteration`. `--actor` is `person` or `agent`; without it the row names track-record itself.
+`--kind` is one of `decision`, `fact-given`, `change`, `check`, `approval`, `source`, `correction` and `extra-step`. Use `extra-step` for an extra step you had to take, with the cause in `--what`. `--actor` is `person` or `agent`; without it the row names track-record itself.
 
 When a row holds someone's own words, add `--quote`. The row waits, marked unconfirmed, until the person confirms the exact text:
 

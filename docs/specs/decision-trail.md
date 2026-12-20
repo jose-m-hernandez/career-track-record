@@ -19,7 +19,7 @@ Facts, claim links, the barred list and payroll stay out of the trail. They appe
 | `id` | `T0001`, `T0002` and so on: the next id is the number of rows plus one. An id is never reused. |
 | `when` | ISO 8601 UTC time to the second, such as `2026-12-20T15:04:05Z`, from the clock. On read it must be a real instant: a month, day and time that exist. |
 | `actor` | `person`, `agent`, or `tool track-record <version>` for a row a command writes by itself. |
-| `kind` | One of `decision`, `fact-given`, `change`, `check`, `approval`, `source`, `correction`, `parser-iteration`. |
+| `kind` | One of `decision`, `fact-given`, `change`, `check`, `approval`, `source`, `correction`, `extra-step`. `extra-step` is an extra step the person had to take, and its `what` holds the cause. |
 | `what` | One line saying what was done or decided. Never empty. |
 | `why` | Free text. When none is given, or it is spaces only, the cell is the text `not stated`: the tool never writes a reason nobody gave. |
 | `evidence` | A path, or empty. A relative path is read from the application folder. |

@@ -28,7 +28,7 @@ FILE = "trail.csv"
 COLUMNS = ("id", "when", "actor", "kind", "what", "why", "evidence", "sha256", "from", "to",
            "refs", "corrects", "confirmed")
 KINDS = ("decision", "fact-given", "change", "check", "approval", "source", "correction",
-         "parser-iteration")
+         "extra-step")
 CONFIRMED = ("yes", "pending-confirm")
 PERSON = "person"
 AGENT = "agent"

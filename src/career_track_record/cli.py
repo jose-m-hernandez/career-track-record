@@ -2220,7 +2220,7 @@ row it corrects. Nothing is sent anywhere.
 
   APP              the application folder or name, as status lists it
   --kind KIND      decision, fact-given, change, check, approval, source,
-                   correction or parser-iteration
+                   correction or extra-step
   --what TEXT      what was done or decided, in one line
   --why TEXT       why, in your own words (optional)
   --evidence PATH  a file that backs the row; its sha256 is kept when it exists
