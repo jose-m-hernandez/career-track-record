@@ -1032,6 +1032,28 @@ class Withheld(TrailCase):
                 self.assertTrue(word in self.section(text, "Checks"),
                                 "the confirmed check words are not in the Checks table")
 
+    def withheld_cell(self, option):
+        """Plant a word in one cell of a quote: absent from the page while pending, in the
+        timeline once confirmed."""
+        app = self.started()
+        word = "PLANTED%sWORD" % option.strip("-").upper()
+        what = word if option == "--what" else "I ran the Springfield office"
+        extra = () if option == "--what" else (option, "she said %s" % word)
+        ident = self.quote(app, "fact-given", what, *extra)
+        self.assertFalse(word in self.page(app), "a pending quote's cell is in the page")
+        trail.confirm(app, ident, what, clock=fixed_clock)
+        self.assertTrue(word in self.section(self.page(app), "Timeline"),
+                        "a confirmed quote's cell is not shown")
+
+    def test_the_what_of_a_pending_quote_is_withheld_until_confirmed(self):
+        self.withheld_cell("--what")
+
+    def test_the_why_of_a_pending_quote_is_withheld_until_confirmed(self):
+        self.withheld_cell("--why")
+
+    def test_the_refs_of_a_pending_quote_are_withheld_until_confirmed(self):
+        self.withheld_cell("--refs")
+
     def test_a_pending_check_quote_is_withheld_in_the_checks_table(self):
         app = self.started()
         Path(app, "run.txt").write_bytes(b"check run, invented\n")

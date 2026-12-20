@@ -79,9 +79,10 @@ def escape(text):
     return html.escape(str(text), quote=True).replace("://", ":&#47;&#47;")
 
 
-# The columns of a row that can hold a person's own words: withheld while the row waits for
-# the person to confirm them.
-WITHHELD = ("what",)
+# The columns of a row that can hold a person's own words (a person's words can be typed
+# into --why or --refs as well as --what): withheld while the row waits for the person to
+# confirm them.
+WITHHELD = ("what", "why", "refs")
 _HELD = '<span class="quiet">(words withheld until confirmed)</span>'
 
 
