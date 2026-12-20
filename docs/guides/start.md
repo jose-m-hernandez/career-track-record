@@ -71,4 +71,6 @@ The [storage spec](../specs/storage.md) gives the layout. Your record folder can
 
 Each command that stops says why in plain words and what to do next, starting `Stopped:`. Run the same command again after fixing it; nothing is half-written, because every file is written to a new file first and then renamed.
 
+A command that stops with `cannot run: internal error` (or `cannot run: ready: internal error`) has met a bug in track-record. Run it again with `CTR_DEBUG=1` in front, for example `CTR_DEBUG=1 track-record barred ...`, to print the Python traceback to standard error before that line; nothing else changes. The traceback can show paths on your machine, so read it before you put it in an issue.
+
 What was tried: every step above was run in a Linux shell with Python 3.13, with invented files, from the downloaded folder. Not tried: macOS, Windows, a real cloud folder, and inside a desktop AI app.

@@ -1407,6 +1407,91 @@ class CatchAllCase(unittest.TestCase):
         self.assertEqual(result.text, "DEAD  %s: cannot read\n" % os.path.join(FX, "clean.txt"))
 
 
+    # D4: CTR_DEBUG=1 shows the traceback behind "internal error"; nothing changes by default.
+    def internal_error_sites(self):
+        """Each command that answers an unforeseen error with "internal error", with the
+        function its run catches from and a call of that run. Arguments go unread."""
+        from career_track_record import (absence, approve, change_page, claims, gather_evidence,
+                                         gather_inventory, gather_mine, page_budget, parse,
+                                         ready, wrapped_compounds)
+
+        def fail():
+            raise RuntimeError("invented failure")
+        return [
+            (absence, "_run", lambda: absence.run("d.txt")),
+            (approve, None, lambda: approve._result(fail)),
+            (barred, "_run", lambda: barred.run(list_path="l", files=["f"], controls=["c"])),
+            (change_page, "_run", lambda: change_page.run(
+                draft="d.txt", list_path="l", controls=["c"], postings="p", terms="t",
+                placeholders="h", out="o")),
+            (claims, "_run", lambda: claims.run(list_path="l", files=["f"], controls=["c"])),
+            (gather_evidence, "_run", lambda: gather_evidence.run("d.txt")),
+            (gather_inventory, "_run", lambda: gather_inventory.run("d.txt")),
+            (gather_mine, "_run", lambda: gather_mine.run("d.txt")),
+            (page_budget, "_run", lambda: page_budget.run(files=["f"], controls=["c"])),
+            (parse, "_run", lambda: parse.run(files=["f"], name=None, contacts=[], sections=None,
+                                              min_page_chars=None)),
+            (ready, "_judge", lambda: ready.run(sheet="s", names=None, list_path=None,
+                                                controls=["c"])),
+            (wrapped_compounds, "_run", lambda: wrapped_compounds.run(files=["f"],
+                                                                      controls=["c"])),
+        ]
+
+    def run_site(self, module, inner, call, debug):
+        environ = {"CTR_DEBUG": "1"} if debug else {}
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.dict(os.environ, environ, clear=True), \
+                mock.patch.object(sys, "stdout", out), mock.patch.object(sys, "stderr", err):
+            if inner is None:
+                result = call()
+            else:
+                with mock.patch.object(module, inner,
+                                       side_effect=RuntimeError("invented failure")):
+                    result = call()
+        return result, out.getvalue(), err.getvalue()
+
+    def test_d4_every_internal_error_site_shares_the_debug_helper(self):
+        sites = self.internal_error_sites()
+        self.assertTrue(len(sites) == 12, "expected the twelve internal-error sites")
+        for module, inner, call in sites:
+            with self.subTest(module=module.__name__):
+                quiet, out, err = self.run_site(module, inner, call, debug=False)
+                self.assertTrue((quiet.exit_code, quiet.ran) == (2, False)
+                                and quiet.error.endswith("internal error"),
+                                "the site no longer answers internal error")
+                self.assertTrue((out, err) == ("", ""), "printed something without CTR_DEBUG")
+                loud, out, err = self.run_site(module, inner, call, debug=True)
+                self.assertTrue(loud.error == quiet.error and loud.text == quiet.text,
+                                "CTR_DEBUG changed the result")
+                self.assertTrue(out == "", "a traceback reached standard output")
+                self.assertTrue(err.startswith("Traceback (most recent call last):\n")
+                                and err.endswith("RuntimeError: invented failure\n"),
+                                "CTR_DEBUG=1 did not print the traceback to standard error")
+
+    def test_d4_only_the_value_1_turns_the_traceback_on(self):
+        for value in ("", "0", "yes", "true", " 1"):
+            with self.subTest(value=value), \
+                    mock.patch.dict(os.environ, {"CTR_DEBUG": value}, clear=True), \
+                    mock.patch.object(barred, "_run", side_effect=RuntimeError("boom")), \
+                    mock.patch.object(sys, "stderr", io.StringIO()) as err:
+                barred.run(list_path=L1_PATH, files=["clean.txt"], controls=["Example Corp"])
+                self.assertTrue(err.getvalue() == "", "a value other than 1 printed a traceback")
+
+    def test_d4_the_command_line_output_is_unchanged_by_default(self):
+        from career_track_record import wrapped_compounds
+        with mock.patch.object(wrapped_compounds, "_run", side_effect=RuntimeError("boom")):
+            with mock.patch.dict(os.environ, {}, clear=True):
+                quiet = run_in_process(["wrapped-compounds", "--control", "Example Corp", "f.pdf"])
+            with mock.patch.dict(os.environ, {"CTR_DEBUG": "1"}, clear=True):
+                code, out, err = run_in_process(
+                    ["wrapped-compounds", "--control", "Example Corp", "f.pdf"])
+        self.assertTrue(quiet == (2, "", "cannot run: internal error\n"),
+                        "the default output changed")
+        self.assertEqual(code, 2, "CTR_DEBUG changed the exit status")
+        self.assertTrue(out == "" and err.startswith("Traceback (most recent call last):\n")
+                        and err.endswith("RuntimeError: boom\ncannot run: internal error\n"),
+                        "the traceback must come on standard error, before the one line")
+
 class HelpCase(RunCase):
     """barred -h and --help: fixed text, read nothing, win over option errors."""
 

@@ -14,6 +14,8 @@ import collections
 import os
 import re
 import stat
+import sys
+import traceback
 import unicodedata
 
 from career_track_record import pdf_text
@@ -44,6 +46,26 @@ class Result(object):
 
 def _cannot(message):
     return Result(2, False, text="", error="cannot run: " + message)
+
+
+DEBUG_VARIABLE = "CTR_DEBUG"
+
+
+def internal_error(result):
+    """Return ``result``, a command's own ``cannot run: ... internal error`` result, unchanged.
+
+    Every command that turns an unforeseen error into that one line calls this inside the
+    ``except`` clause that caught it. With ``CTR_DEBUG=1`` in the environment it first writes the
+    caught error's traceback to standard error, never to standard output. By default it writes
+    nothing, because a traceback can carry paths, so the output stays what it was. A standard
+    error that cannot be written changes nothing."""
+    if os.environ.get(DEBUG_VARIABLE) == "1":
+        try:
+            traceback.print_exc(file=sys.stderr)
+            sys.stderr.flush()
+        except (OSError, ValueError, AttributeError):
+            pass
+    return result
 
 
 # ---------------------------------------------------------------- folding
@@ -498,7 +520,7 @@ def run(*, list_path, files, controls, strip_comments=False, min_chars=500, capt
         return _run(list_path, list(files), list(controls), strip_comments, min_chars, captured,
                     require_regular_list)
     except Exception:
-        return _cannot("internal error")
+        return internal_error(_cannot("internal error"))
 
 
 def _run(list_path, files, controls, strip, min_chars, captured, require_regular_list):
