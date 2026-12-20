@@ -418,6 +418,11 @@ class Reader(TrailCase):
         self.add()
         self.damage(b",decision,", b",guess,")
         self.assertRefusedAt(2)
+        try:
+            trail.read(self.folder)
+        except trail.TrailError as exc:
+            self.assertTrue(all(kind in str(exc) for kind in trail.KINDS),
+                            "the refusal does not name the allowed kinds")
 
     def test_a_wrong_header_is_refused(self):
         self.add()
@@ -604,6 +609,8 @@ class Commands(TrailCase):
         code, _out, err = self.run_cli("note", app, "--kind", "guess", "--what", "x")
         self.assertEqual(code, 1, "an unknown kind did not exit 1")
         self.assertTrue("guess" in err, "the refusal does not name the kind")
+        self.assertTrue(all(kind in err for kind in trail.KINDS),
+                        "the refusal does not name the allowed kinds")
 
     def test_note_without_what_cannot_run(self):
         app = self.started()
