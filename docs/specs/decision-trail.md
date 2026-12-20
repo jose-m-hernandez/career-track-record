@@ -51,7 +51,22 @@ These commands are not in the signed `cli.md` and are not in the top-level help 
 
 Exit codes: 0 done, 1 refused (a rule above, or a damaged trail), 2 it cannot run (a usage error, an application that cannot be found, a file that cannot be read or written).
 
-## 5. Known limits
+## 5. Rows the application commands add
+
+Three application commands add one row each, written by the tool (`actor` is `tool track-record <version>`), and only after the command has succeeded. A run that stops adds no row. What the commands print and their exit codes do not change; the only visible change is that `trail.csv` exists afterwards. If the row cannot be added, the command still succeeds and prints one plain warning line on standard error.
+
+- `start` adds a `source` row once the application is made: `what` names the role, the employer and the posting's file name, and `evidence` is `posting.md` with its sha256.
+- `version` adds a `change` row: `from` is the latest version before the command (`none` when there was none), `to` the version the command ends on, `why` the `--change` text, and `evidence` the versions file (`resume.md` or `letter.md`). A text equal to the latest version adds nothing to the versions file and still adds one row, whose `from` and `to` are the same version and whose `what` says nothing was added.
+- `finish` adds a `change` row only when it exits 0: `from` and `to` are the application's state as `status` lists it (`in progress` or `finished files made`), and `what` names the versions the files were made from.
+
+Not wired, and why:
+
+- `approve` is held. Its signed spec (approve.md section 1) and the signed cli.md say it writes only the claims list and the approvals table, so a trail row from it needs the owner to change a signed spec. This is a stop condition of the build order.
+- `take-back` is not in the build order.
+- `ready` is not wired: its signed spec (ready.md) says it records nothing and writes nothing.
+- `build` and `panel` are not wired: each takes a source or plan path and knows no application folder, so a row from either is not a one-place hook.
+
+## 6. Known limits
 
 - A person can still edit `trail.csv` by hand. An edit that breaks a rule of section 3 is refused when the trail is next read; an edit that keeps every rule, such as changing the words of a `what` cell, is not caught.
 - `sha256` is the hash when the row was written. A later change to the evidence file is not noticed.

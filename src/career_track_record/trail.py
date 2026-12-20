@@ -18,6 +18,7 @@ import datetime
 import hashlib
 import os
 import re
+import sys
 
 from career_track_record import __version__, storage, tables
 
@@ -252,9 +253,20 @@ def show(folder):
     return "\n".join(out) + "\n"
 
 
-def record_after(folder, warn, **row):
-    """Add one row for a command that has already succeeded. A failure to write it never
-    fails the command: ``warn`` gets one plain line and None is returned."""
+def warn_stderr(text):
+    """Write one warning line to standard error; a closed or failing stream changes nothing."""
+    try:
+        sys.stderr.write(text)
+        sys.stderr.flush()
+    except Exception:
+        pass
+
+
+def record_after(folder, warn=None, **row):
+    """Add one row, written by the tool, for a command that has already succeeded. A failure
+    to write it never fails the command: one plain line goes to ``warn`` (standard error by
+    default) and None is returned."""
+    warn = warn or warn_stderr
     try:
         return append(folder, actor=tool_actor(), **row)
     except (TrailError, storage.StorageError, tables.TableError, OSError, UnicodeError) as exc:

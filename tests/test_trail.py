@@ -18,7 +18,7 @@ from pathlib import Path
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
 
-from career_track_record import cli, tables, trail  # noqa: E402
+from career_track_record import claims, cli, tables, trail  # noqa: E402
 
 RESUME = """Alex Rivera
 alex.rivera@example.com · Springfield, IL
@@ -29,6 +29,17 @@ Office Lead, Example Corp (2019 - 2024)
 POSTING = """Office Manager at Example Corp
 - Keep supply orders on time
 """
+PAGE = """# Alex Rivera
+Contact: alex.rivera@example.com · Springfield, IL
+
+## Experience
+
+### Office Lead, Example Corp | 2019 – 2024
+- Kept 300 supply orders on time each year.
+"""
+BODY = ["I admire Example Corp.", "Kept 300 supply orders on time each year.",
+        "I would keep every order on time.", "Thank you for reading."]
+LETTER = PAGE.split("\n## ")[0].rstrip() + "\n\n" + "\n\n".join(BODY) + "\n"
 NOON = datetime.datetime(2026, 12, 20, 12, 0, 0, tzinfo=datetime.timezone.utc)
 
 
@@ -336,6 +347,92 @@ class Commands(TrailCase):
             code, out, _err = self.run_cli(*args)
             self.assertEqual(code, 0, "help did not exit 0")
             self.assertTrue(out.startswith("usage: track-record"), "help is not the usage")
+
+
+class Hooks(TrailCase):
+    """Rows the application commands add once they have succeeded (spec section 5)."""
+
+    def rows(self, app):
+        return trail.read(app)
+
+    def version(self, app, document, text, name="new.md"):
+        return self.run_cli("version", app, document, "--from", self.write(name, text),
+                            "--change", "tightened the summary")
+
+    def approve_all(self):
+        listing = Path(self.dir, "record", "record", "claims.csv")
+        rows = [["approved", "Office Lead, Example Corp | 2019 – 2024", "sources/cv.txt",
+                 "Office Lead, Example Corp (2019 - 2024)", "", "", ""],
+                ["approved", BODY[1], "sources/cv.txt", BODY[1], "", "", ""]] + [
+            ["approved", line, "", "", "", "", ""] for line in BODY if line != BODY[1]]
+        listing.write_bytes(tables.data(list(claims.LIST_COLUMNS), rows))
+
+    def test_start_adds_one_source_row(self):
+        app = self.started()
+        rows = self.rows(app)
+        self.assertTrue(len(rows) == 1 and rows[0]["kind"] == "source",
+                        "start did not add one source row")
+        self.assertTrue(rows[0]["evidence"] == "posting.md" and len(rows[0]["sha256"]) == 64,
+                        "the source row does not name the saved posting")
+        self.assertTrue(rows[0]["actor"] == trail.tool_actor(), "the actor is not the tool")
+        self.assertTrue("Example Corp" in rows[0]["what"], "the what does not name the posting")
+
+    def test_a_failed_start_adds_no_row(self):
+        code, _out, _err = self.run_cli("start", "--resume", self.write("cv.txt", RESUME),
+                                        "--posting", self.write("posting.txt", "   \n"),
+                                        "--folder", os.path.join(self.dir, "record"))
+        self.assertEqual(code, 2, "an empty posting did not exit 2")
+        found = [name for _root, _dirs, files in os.walk(self.dir) for name in files
+                 if name == trail.FILE]
+        self.assertTrue(found == [], "a failed start wrote a trail")
+
+    def test_version_adds_one_change_row(self):
+        app = self.started()
+        code, _out, _err = self.version(app, "resume", PAGE)
+        self.assertEqual(code, 0, "version did not exit 0")
+        rows = self.rows(app)
+        self.assertTrue(len(rows) == 2, "version did not add exactly one row")
+        self.assertTrue(rows[1]["kind"] == "change" and rows[1]["from"] == "v1"
+                        and rows[1]["to"] == "v2", "the change row is wrong")
+        self.assertTrue(rows[1]["why"] == "tightened the summary", "the why is not the change")
+
+    def test_a_refused_version_adds_no_row(self):
+        app = self.started()
+        code, _out, _err = self.version(app, "resume", "no heading here\n")
+        self.assertEqual(code, 2, "a text outside the page format did not exit 2")
+        self.assertTrue(len(self.rows(app)) == 1, "a refused version added a row")
+
+    def test_finish_adds_one_change_row(self):
+        app = self.started()
+        self.approve_all()
+        self.version(app, "resume", PAGE)
+        self.version(app, "letter", LETTER, "letter-in.md")
+        count = len(self.rows(app))
+        code, _out, _err = self.run_cli("finish", app)
+        self.assertEqual(code, 0, "finish did not exit 0")
+        rows = self.rows(app)
+        self.assertTrue(len(rows) == count + 1, "finish did not add exactly one row")
+        self.assertTrue(rows[-1]["kind"] == "change" and rows[-1]["from"] == "in progress"
+                        and rows[-1]["to"] == "finished files made",
+                        "the finish row is wrong")
+
+    def test_a_finish_that_stops_adds_no_row(self):
+        app = self.started()
+        count = len(self.rows(app))
+        code, _out, _err = self.run_cli("finish", app)
+        self.assertEqual(code, 1, "finish with no letter did not exit 1")
+        self.assertTrue(len(self.rows(app)) == count, "a finish that stopped added a row")
+
+    def test_a_trail_that_cannot_be_written_only_warns(self):
+        app = self.started()
+        os.remove(os.path.join(app, trail.FILE))
+        os.makedirs(os.path.join(app, trail.FILE))
+        code, out, err = self.version(app, "resume", PAGE)
+        self.assertEqual(code, 0, "a trail that cannot be written failed the command")
+        self.assertTrue("added resume version v2" in out, "the command's output changed")
+        self.assertTrue(err.count("warning:") == 1 and err.endswith("\n"),
+                        "there is not one warning line")
+        self.assertTrue(trail.FILE in err, "the warning does not name the trail")
 
 
 if __name__ == "__main__":
