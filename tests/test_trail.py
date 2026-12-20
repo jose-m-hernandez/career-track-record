@@ -567,5 +567,60 @@ class Report(TrailCase):
                          "a page was written from a damaged trail")
 
 
+class Withheld(TrailCase):
+    """A row still waiting for confirmation has its words withheld in every section of the
+    page, every attribute and the script; once confirmed they show (spec section 6)."""
+
+    def page(self, app):
+        record = os.path.dirname(os.path.dirname(app))
+        return trail_report.page(record, app, clock=fixed_clock)
+
+    def section(self, text, title):
+        return text.split("<h2>%s</h2>" % title, 1)[1].split("<h2>", 1)[0]
+
+    def quote(self, app, kind, what, *extra):
+        code, _out, _err = self.run_cli("note", app, "--kind", kind, "--what", what,
+                                        "--quote", "--actor", "agent", *extra)
+        self.assertEqual(code, 0, "note --quote did not exit 0")
+        return trail.read(app)[-1]["id"]
+
+    def test_each_kind_of_quote_is_withheld_everywhere_until_confirmed(self):
+        app = self.started()
+        Path(app, "run.txt").write_bytes(b"check run, invented\n")
+        for kind in trail.KINDS:
+            if kind == "correction":
+                continue
+            word = "PLANTED%sWORD" % kind.replace("-", "").upper()
+            extra = ("--evidence", os.path.join(app, "run.txt")) if kind == "check" else ()
+            ident = self.quote(app, kind, "Alex said %s at Example Corp" % word, *extra)
+            self.assertFalse(word in self.page(app), "a pending quote's words are in the page")
+            trail.confirm(app, ident, "Alex said %s at Example Corp" % word, clock=fixed_clock)
+            text = self.page(app)
+            self.assertTrue(word in self.section(text, "Timeline"),
+                            "the confirmed words are not in the timeline")
+            if kind == "check":
+                self.assertTrue(word in self.section(text, "Checks"),
+                                "the confirmed check words are not in the Checks table")
+
+    def test_a_pending_check_quote_is_withheld_in_the_checks_table(self):
+        app = self.started()
+        Path(app, "run.txt").write_bytes(b"check run, invented\n")
+        self.quote(app, "check", "PLANTEDCHECKWORD ran clean", "--evidence",
+                   os.path.join(app, "run.txt"))
+        checks = self.section(self.page(app), "Checks")
+        self.assertFalse("PLANTEDCHECKWORD" in checks, "the Checks table shows a pending quote")
+        self.assertTrue("words withheld until confirmed" in checks,
+                        "the Checks table does not say the words are withheld")
+
+    def test_a_quote_confirmed_in_other_words_points_to_the_confirmation(self):
+        app = self.started()
+        ident = self.quote(app, "fact-given", "PLANTEDOLDWORD led the move")
+        new = trail.confirm(app, ident, "I led the office move", clock=fixed_clock)
+        text = self.page(app)
+        self.assertFalse("PLANTEDOLDWORD" in text, "words the person did not confirm show")
+        self.assertTrue(("the confirmed words are in %s" % new) in text,
+                        "the row does not point to its confirmation")
+
+
 if __name__ == "__main__":
     unittest.main()

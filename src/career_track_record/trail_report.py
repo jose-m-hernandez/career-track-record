@@ -79,24 +79,44 @@ def escape(text):
     return html.escape(str(text), quote=True).replace("://", ":&#47;&#47;")
 
 
-def _shown_what(row, state, confirmed_by, rows_by_id):
-    """The what cell as the page shows it: withheld while the row waits for confirmation."""
-    if row["confirmed"] != "pending-confirm":
-        return escape(row["what"])
-    if state[row["id"]] == "pending-confirm":
-        return '<span class="quiet">(words withheld until confirmed)</span>'
-    by = confirmed_by.get(row["id"])
-    if by and rows_by_id[by]["what"] == row["what"]:
-        return escape(row["what"])
-    return '<span class="quiet">(the confirmed words are in %s)</span>' % escape(by or "?")
+# The columns of a row that can hold a person's own words: withheld while the row waits for
+# the person to confirm them.
+WITHHELD = ("what",)
+_HELD = '<span class="quiet">(words withheld until confirmed)</span>'
 
 
-def _badge(row, state, confirmed_by):
-    if state[row["id"]] == "pending-confirm":
+class _View(object):
+    """What the page needs to know about the trail to show any one row's cells."""
+
+    def __init__(self, rows):
+        self.state = trail.states(rows)
+        self.confirmed_by = trail.confirmed_by(rows)
+        self.by_id = dict((row["id"], row) for row in rows)
+
+
+def _cell(row, column, view):
+    """One cell of a trail row as the page shows it, HTML-escaped. Every cell of every row,
+    in every section of the page and in every attribute, goes through here, so a row still
+    waiting for confirmation has its words withheld everywhere. Once confirmed, a quoted
+    row's what is shown only when it equals the confirmed text; otherwise it points to the
+    confirming row."""
+    value = row[column]
+    if column in WITHHELD and view.state[row["id"]] == "pending-confirm":
+        return _HELD
+    if column == "what" and row["confirmed"] == "pending-confirm":
+        by = view.confirmed_by.get(row["id"])
+        if not (by and view.by_id[by]["what"] == value):
+            return ('<span class="quiet">(the confirmed words are in %s)</span>'
+                    % escape(by or "?"))
+    return escape(value)
+
+
+def _badge(row, view):
+    if view.state[row["id"]] == "pending-confirm":
         return '<span class="badge unconfirmed">unconfirmed</span>'
     if row["confirmed"] == "pending-confirm":
         return ('<span class="badge confirmed">confirmed in %s</span>'
-                % escape(confirmed_by.get(row["id"], "?")))
+                % escape(view.confirmed_by.get(row["id"], "?")))
     return ""
 
 
@@ -116,52 +136,53 @@ def _open_steps(rows):
                                    for step, detail in left)
 
 
-def _options(values, label):
+def _options(values, label, escaped=False):
+    """The options of a filter: ``label`` for every value first, then each value.
+    ``escaped`` says the values are already HTML (cells from _cell)."""
+    shown = values if escaped else [escape(v) for v in values]
     return ('<option value="">%s</option>' % escape(label)
-            + "".join('<option value="%s">%s</option>' % (escape(v), escape(v))
-                      for v in values))
+            + "".join('<option value="%s">%s</option>' % (v, v) for v in shown))
 
 
-def _timeline(rows):
+def _timeline(rows, view):
     if not rows:
         return '<p class="quiet">The trail has no rows yet.</p>'
-    state = trail.states(rows)
-    confirmed_by = trail.confirmed_by(rows)
-    by_id = dict((row["id"], row) for row in rows)
-    actors = sorted(set(row["actor"] for row in rows))
+    actors = sorted(set(_cell(row, "actor", view) for row in rows))
     body = []
     for row in rows:
-        change = ("%s &rarr; %s" % (escape(row["from"] or "?"), escape(row["to"] or "?"))
+        change = ("%s &rarr; %s" % (_cell(row, "from", view) or "?",
+                                    _cell(row, "to", view) or "?")
                   if row["from"] or row["to"] else "")
-        evidence = escape(row["evidence"])
+        evidence = _cell(row, "evidence", view)
         if row["sha256"]:
-            evidence += '<br><span class="sha">%s</span>' % escape(row["sha256"])
+            evidence += '<br><span class="sha">%s</span>' % _cell(row, "sha256", view)
         body.append(
             '<tr data-kind="%s" data-actor="%s"><td>%s</td><td>%s</td><td>%s</td><td>%s</td>'
             '<td>%s%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>'
-            % (escape(row["kind"]), escape(row["actor"]), escape(row["id"]),
-               escape(row["when"]), escape(row["actor"]), escape(row["kind"]),
-               _badge(row, state, confirmed_by), _shown_what(row, state, confirmed_by, by_id),
-               escape(row["why"]), change, evidence, escape(row["refs"]),
-               escape(row["corrects"])))
+            % (_cell(row, "kind", view), _cell(row, "actor", view), _cell(row, "id", view),
+               _cell(row, "when", view), _cell(row, "actor", view), _cell(row, "kind", view),
+               _badge(row, view), _cell(row, "what", view), _cell(row, "why", view), change,
+               evidence, _cell(row, "refs", view), _cell(row, "corrects", view)))
     return ('<p class="filters"><label>Kind <select id="kind">%s</select></label>'
             '<label>Actor <select id="actor">%s</select></label></p>'
             '<table id="timeline"><thead><tr><th>Id</th><th>When</th><th>Actor</th>'
             '<th>Kind</th><th>What</th><th>Why</th><th>From &rarr; to</th>'
             '<th>Evidence</th><th>Refs</th><th>Corrects</th></tr></thead><tbody>%s</tbody>'
-            '</table>' % (_options(trail.KINDS, "every kind"), _options(actors, "every actor"),
+            '</table>' % (_options(trail.KINDS, "every kind"),
+                          _options(actors, "every actor", escaped=True),
                           "".join(body)))
 
 
-def _checks(rows):
+def _checks(rows, view):
     found = [row for row in rows if row["kind"] == "check"]
     if not found:
         return '<p class="quiet">No check rows yet.</p>'
     return ("<table><thead><tr><th>Id</th><th>What</th><th>Evidence</th><th>sha256</th></tr>"
             "</thead><tbody>%s</tbody></table>" % "".join(
                 '<tr><td>%s</td><td>%s</td><td>%s</td><td class="sha">%s</td></tr>'
-                % (escape(row["id"]), escape(row["what"]), escape(row["evidence"]),
-                   escape(row["sha256"]) if row["sha256"] else
+                % (_cell(row, "id", view), _cell(row, "what", view),
+                   _cell(row, "evidence", view),
+                   _cell(row, "sha256", view) if row["sha256"] else
                    '<span class="quiet">no file</span>') for row in found))
 
 
@@ -216,6 +237,7 @@ def _versions(app, document):
 def page(record, app, clock=None):
     """The report's HTML text. Raises trail.TrailError for a damaged trail."""
     rows = trail.read(app)
+    view = _View(rows)
     info, board, _warnings = application.status_board(record, app)
     made = trail.when_text((clock or trail._now)())
     name = os.path.basename(os.path.normpath(app))
@@ -232,8 +254,8 @@ def page(record, app, clock=None):
         "nothing and is not sent anywhere.</p>" % (escape(name), escape(made)),
         "<h2>Steps</h2>", _board(board),
         "<h2>Open steps for you</h2>", _open_steps(board),
-        "<h2>Timeline</h2>", _timeline(rows),
-        "<h2>Checks</h2>", _checks(rows),
+        "<h2>Timeline</h2>", _timeline(rows, view),
+        "<h2>Checks</h2>", _checks(rows, view),
     ]
     for document in application.DOCUMENTS:
         parts += ["<h2>%s versions</h2>" % escape(TITLE[document]), _versions(app, document)]
