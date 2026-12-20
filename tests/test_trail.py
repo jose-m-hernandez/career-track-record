@@ -186,6 +186,14 @@ class Writer(TrailCase):
         self.assertTrue(trail.read(self.folder)[0]["when"] == "2026-12-20T12:00:00Z",
                         "the time is not the clock's")
 
+    def test_a_row_without_a_why_says_not_stated(self):
+        self.add()
+        self.add(why="   ")
+        self.add(why="close to home")
+        self.assertTrue([row["why"] for row in trail.read(self.folder)]
+                        == ["not stated", "not stated", "close to home"],
+                        "a row without a why does not say not stated")
+
     def test_the_actor_must_be_known(self):
         with self.assertRaises(trail.TrailError):
             self.add(actor="robot")
@@ -475,7 +483,8 @@ class Reader(TrailCase):
     def test_a_corrects_on_another_kind_is_refused(self):
         self.add()
         self.add(kind="check", what="Ran the claim check")
-        self.damage(b",Ran the claim check,,,,,,,,yes", b",Ran the claim check,,,,,,,T0001,yes")
+        self.damage(b",Ran the claim check,not stated,,,,,,,yes",
+                    b",Ran the claim check,not stated,,,,,,T0001,yes")
         self.assertRefusedAt(3)
 
 
@@ -708,6 +717,12 @@ class Hooks(TrailCase):
                         "the source row does not name the saved posting")
         self.assertTrue(rows[0]["actor"] == trail.tool_actor(), "the actor is not the tool")
         self.assertTrue("Example Corp" in rows[0]["what"], "the what does not name the posting")
+
+    def test_tool_rows_without_a_reason_say_not_stated(self):
+        app = self.started()
+        self.run_cli("note", app, "--kind", "decision", "--what", "Apply")
+        self.assertTrue([row["why"] for row in self.rows(app)] == ["not stated", "not stated"],
+                        "start or note made up a reason")
 
     def test_a_failed_start_adds_no_row(self):
         code, _out, _err = self.run_cli("start", "--resume", self.write("cv.txt", RESUME),

@@ -21,7 +21,7 @@ Facts, claim links, the barred list and payroll stay out of the trail. They appe
 | `actor` | `person`, `agent`, or `tool track-record <version>` for a row a command writes by itself. |
 | `kind` | One of `decision`, `fact-given`, `change`, `check`, `approval`, `source`, `correction`, `parser-iteration`. |
 | `what` | One line saying what was done or decided. Never empty. |
-| `why` | Free text; may be empty. |
+| `why` | Free text. When none is given, or it is spaces only, the cell is the text `not stated`: the tool never writes a reason nobody gave. |
 | `evidence` | A path, or empty. A relative path is read from the application folder. |
 | `sha256` | The sha256 of the evidence file when one is named and exists when the row is written; otherwise empty. |
 | `from`, `to` | For a change of state or version (such as `v1` and `v2`); otherwise empty. |

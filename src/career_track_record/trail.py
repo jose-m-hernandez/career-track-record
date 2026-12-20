@@ -33,6 +33,8 @@ CONFIRMED = ("yes", "pending-confirm")
 PERSON = "person"
 AGENT = "agent"
 CONFIRM_WHY = "the person confirmed the exact words"
+# The why of a row when none was given: the trail never makes up a reason.
+NOT_STATED = "not stated"
 
 # The line breaks str.splitlines splits on; a CRLF pair is one break.
 _BREAK = re.compile("\r\n|[\n\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029]")
@@ -225,6 +227,8 @@ def _add(folder, kind, what, why, evidence, from_, to, refs, corrects, confirmed
     is made after reading the trail under the folder's lock, so two commands at once cannot
     both pass it."""
     kind, what, why = flatten(kind), flatten(what).strip(), flatten(why)
+    if not why.strip():
+        why = NOT_STATED
     evidence, from_, to = flatten(evidence), flatten(from_), flatten(to)
     refs, corrects, confirmed, actor = (flatten(refs), flatten(corrects).strip(),
                                         flatten(confirmed), flatten(actor))

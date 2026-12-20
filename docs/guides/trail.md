@@ -29,15 +29,15 @@ Confirming adds a new row, written as `person` whoever types the command; the qu
 
     track-record note applications/2026-12-20-example-corp-office-manager --kind approval --what "Approved the résumé's job line" --refs "c4" --actor person
 
-`--refs` keeps ids of your own, such as a fact or claim id, as plain text; track-record never looks them up. `--evidence FILE` names a file that backs the row, and its sha256 is kept when the file exists. An evidence file outside the application folder is kept as its whole path, which shows in `trail.csv` and in `report.html`, so read the report before you share it.
+Without `--why`, a row's why reads `not stated`; track-record never makes up a reason. `--refs` keeps ids of your own, such as a fact or claim id, as plain text; track-record never looks them up. `--evidence FILE` names a file that backs the row, and its sha256 is kept when the file exists. An evidence file outside the application folder is kept as its whole path, which shows in `trail.csv` and in `report.html`, so read the report before you share it.
 
 `track-record trail show applications/2026-12-20-example-corp-office-manager` prints one row a line, newest last (your times will differ):
 
-    T0001 2026-12-20T16:10:02Z tool track-record 0.34.2 source: saved the posting for Office Manager at Example Corp from posting.txt evidence: posting.md sha256 52ae3a10105fbb0768b42598fcb542f855c01fb74746b2a2ab7e4ba679a90745
+    T0001 2026-12-20T16:10:02Z tool track-record 0.34.2 source: saved the posting for Office Manager at Example Corp from posting.txt because: not stated evidence: posting.md sha256 52ae3a10105fbb0768b42598fcb542f855c01fb74746b2a2ab7e4ba679a90745
     T0002 2026-12-20T16:10:02Z person decision: Apply to the Office Manager role because: close to home in Springfield
-    T0003 2026-12-20T16:10:02Z agent fact-given: I ran the supply room on my own for two years (confirmed in T0004)
+    T0003 2026-12-20T16:10:02Z agent fact-given: I ran the supply room on my own for two years because: not stated (confirmed in T0004)
     T0004 2026-12-20T16:10:02Z person correction: I ran the supply room on my own for two years [corrects T0003] because: the person confirmed the exact words
-    T0005 2026-12-20T16:10:02Z person approval: Approved the résumé's job line refs: c4
+    T0005 2026-12-20T16:10:02Z person approval: Approved the résumé's job line because: not stated refs: c4
 
 Before T0004 was added, the T0003 row ended with `(unconfirmed)` in place of `(confirmed in T0004)`.
 
