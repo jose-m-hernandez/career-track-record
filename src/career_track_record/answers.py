@@ -28,10 +28,10 @@ ANSWER_TYPES = ("text", "yes_no", "number", "date", "choice")
 SCOPES = ("all", "per_company", "per_application", "per_claim")
 STATUSES = ("APPROVED", "CONFIRM", "OPEN", "PERSON")
 APPROVER = "person"
-NEVER_FILLED_WORDS = ("pay", "referrer")
+NEVER_FILLED_WORDS = ("pay", "salary", "compensation", "referrer", "referral", "referred")
 _DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}\Z")
 _CLAIM_ID = re.compile(r"record/claims\.csv#[A-Za-z0-9][A-Za-z0-9._-]*\Z")
-_KEY_WORD = re.compile(r"[a-z0-9]+")
+_WORD = re.compile(r"[^\W\d_]+")
 
 Result = collections.namedtuple("Result", "exit_code ran text error")
 Row = collections.namedtuple("Row", "line key verdict reason expired_on")
@@ -49,8 +49,11 @@ def _day(value):
 
 def _never_filled(cells):
     """True for a row that is never filled from the table (rule 5): anything per_application,
-    anything OPEN, and any key that holds the word pay or referrer."""
-    words = _KEY_WORD.findall(cells["key"].lower())
+    anything OPEN, and any row whose key or question_pattern holds one of
+    NEVER_FILLED_WORDS as a whole word. Words are split at every character that is not a
+    letter, so expected_pay holds pay and payroll_system does not."""
+    words = set(_WORD.findall(cells["key"].lower())
+                + _WORD.findall(cells["question_pattern"].lower()))
     return (cells["scope"] == "per_application" or cells["status"] == "OPEN"
             or any(word in words for word in NEVER_FILLED_WORDS))
 

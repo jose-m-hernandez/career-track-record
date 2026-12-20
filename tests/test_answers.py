@@ -252,6 +252,12 @@ class Rule5NeverFilled(TableCase):
                 (FILLED.replace("city,", "pay,", 1), 0),
                 (FILLED.replace("city,", "expected_pay,", 1), 0),
                 (FILLED.replace("city,", "referrer_name,", 1), 0),
+                (FILLED.replace("city,", "salary,", 1), 0),
+                (FILLED.replace("city,", "pay2,", 1), 0),
+                (FILLED.replace("city,", "referral_source,", 1), 0),
+                (FILLED.replace("current city", "who referred you"), 0),
+                (FILLED.replace("current city", "base Compensation range"), 0),
+                (FILLED.replace("current city", "expected salary (yearly)"), 0),
                 ("vendor,uses <vendor>,yes_no,,all,OPEN,,,,,", 1)):
             with self.subTest(row=row):
                 code, out, _err = self.check(row)
@@ -260,9 +266,17 @@ class Rule5NeverFilled(TableCase):
                                  "refused 0" % (1 - left_open, left_open))
 
     def test_control_a_key_that_only_holds_the_letters_of_pay_is_filled(self):
-        for key in ("payroll_system", "city"):
+        for key in ("payroll_system", "prepaid_card", "city"):
             with self.subTest(key=key):
                 code, out, _err = self.check(FILLED.replace("city,", key + ",", 1))
+                self.assertEqual(code, 0)
+                self.assertEqual(self.counts(out),
+                                 "filled 1, asked 0, left open 0, expired 0, refused 0")
+
+    def test_control_a_question_that_only_holds_the_letters_of_the_words_is_filled(self):
+        for question in ("payroll system used", "salaryman films", "referees for sports"):
+            with self.subTest(question=question):
+                code, out, _err = self.check(FILLED.replace("current city", question))
                 self.assertEqual(code, 0)
                 self.assertEqual(self.counts(out),
                                  "filled 1, asked 0, left open 0, expired 0, refused 0")
