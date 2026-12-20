@@ -206,8 +206,18 @@ def to_build_markdown(text):
     name, contact lines follow, known section names become headings and marked lines bullets.
     Another line in capitals is kept as written, so it needs a yes like any line. The
     result is a first draft for the person and their AI app to correct, not a finished page."""
-    lines = [line.strip() for line in text.split("\n")]
-    lines = [line for line in lines if line != ""]
+    stripped = [line.strip() for line in text.split("\n")]
+    lines = [line for line in stripped if line != ""]
+    # The raw lines that follow a blank line: a wrapped bullet's continuation never does.
+    after_blank = set()
+    count, gap = 0, False
+    for line in stripped:
+        if line == "":
+            gap = True
+            continue
+        if gap and count:
+            after_blank.add(count)
+        count, gap = count + 1, False
     out = []
     if not lines:
         return ""
@@ -222,17 +232,28 @@ def to_build_markdown(text):
     out.extend("Contact: " + contact for contact in contacts if contact)
     if not contacts:
         out.append(CONTACT_PLACEHOLDER)
-    for raw in rest:
+    offset = len(lines) - len(rest)
+    wrapping = False
+    for number, raw in enumerate(rest, offset):
         heading = raw.lstrip("#").strip()
         plain = _clean(heading).rstrip(":")
         if raw.startswith("#") or plain.lower() in _SECTION_WORDS:
+            wrapping = False
             out.append("")
             out.append("## " + plain.title())
             continue
+        if wrapping and number not in after_blank and raw[:1].islower():
+            # A wrapped bullet: the next line, with no blank line between, starts in lower
+            # case. It joins the bullet with one space (new text only; a stored version
+            # is never rewritten).
+            out[-1] = "- " + _clean(out[-1][2:] + " " + raw)
+            continue
+        wrapping = False
         if _BULLET.match(raw):
             item = _clean(_BULLET.sub("", raw, count=1))
             if item:
                 out.append("- " + item)
+                wrapping = True
             continue
         out.append("")
         out.append(_clean(raw))
@@ -479,14 +500,46 @@ def guess_role_and_company(text):
     return role, company
 
 
+_DUTY_HEADING = re.compile(r"(?:key |main |core |your |the )?(?:responsibilit(?:y|ies)|duties|"
+                           r"what you(?:'ll| will) do|day[- ]to[- ]day|the role|about the role|"
+                           r"in this role)\s*:?\Z", re.I)
+_PLAIN_CAP = 20
+
+
+def _plain_duty_lines(text):
+    """The plain duty lines of a posting that has no bulleted line, at most 20, in file order:
+    the lines under its duties heading up to the next heading, or, with no such heading, the
+    lines after its first line, leaving out its "Label: value" header lines. A heading is a line
+    ending in a colon."""
+    lines = [line.strip() for line in text.split("\n") if line.strip()]
+    start = None
+    for number, line in enumerate(lines):
+        if _DUTY_HEADING.match(line):
+            start = number + 1
+            break
+    found = []
+    for line in (lines[start:] if start is not None else lines[1:]):
+        if line.endswith(":"):
+            if start is not None:
+                break
+            continue
+        if start is None and re.match(r"[A-Za-z][A-Za-z ]{0,24}:\s", line):
+            continue
+        found.append(line)
+        if len(found) == _PLAIN_CAP:
+            break
+    return found
+
+
 def requirement_lines(text):
-    """The posting's bullet lines, which most often hold what it asks for."""
+    """The posting's bullet lines, which most often hold what it asks for. A posting with no
+    bullet line gives its plain duty lines instead (``_plain_duty_lines``)."""
     found = []
     for line in text.split("\n"):
         stripped = line.strip()
         if _BULLET.match(stripped) and len(stripped) > 3:
             found.append(_BULLET.sub("", stripped, count=1).strip())
-    return found
+    return found or _plain_duty_lines(text)
 
 
 def _words(text):
