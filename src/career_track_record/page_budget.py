@@ -554,7 +554,8 @@ def run(*, files, controls, max_pages=None, max_bullet_lines=None, warn_bullet_l
                     (("--max-pages", max_pages), ("--max-bullet-lines", max_bullet_lines),
                      ("--warn-bullet-lines", warn_bullet_lines)), list(marks))
     except Exception:
-        return barred.Result(2, False, text="", error="cannot run: internal error")
+        return barred.internal_error(
+            barred.Result(2, False, text="", error="cannot run: internal error"))
 
 
 def _cannot(message):

@@ -329,5 +329,6 @@ def run(*, sheet, names, list_path, controls):
     except KeyboardInterrupt:
         return barred.Result(2, False, error="cannot run: ready: interrupted")
     except Exception:
-        return barred.Result(2, False, error="cannot run: ready: internal error")
+        return barred.internal_error(
+            barred.Result(2, False, error="cannot run: ready: internal error"))
     return barred.Result(code, True, text=text)
