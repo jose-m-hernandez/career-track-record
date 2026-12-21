@@ -11,7 +11,7 @@ from career_track_record import (ab, absence, answers, application, approve, aut
                                  build,
                                  change_page, claims, config, drafts, drafts_journey,
                                  gather_authors, gather_evidence, gather_fleet, gather_inventory,
-                                 gather_mine, keywords, page_budget, packet,
+                                 gather_mine, keyword_count, keywords, page_budget, packet,
                                  panel, parse, reader_harness, ready, posting_file, record_check,
                                  setup_cmd, storage, tables, tone, trail, trail_report,
                                  try_cmd, write_guard, wrapped_compounds)
@@ -2556,6 +2556,115 @@ def _main_report(args, environ):
     return 0
 
 
+# ------------------------------------------------- the keyword counter and the polish checks
+
+# ``keyword-count`` is not in the top-level help list yet: docs/specs/cli.md is signed with
+# twenty-seven commands, and docs/specs/cli-revision-keyword-polish.md waits for the owner.
+_KEYWORD_COUNT_HELP = """\
+usage: track-record keyword-count TABLE --posting FILE --text FILE
+    [--earlier FILE] [--repeat-limit N] [--control TEXT]... [--out FILE]
+
+Count each term of your keyword table in one plain-text r\u00e9sum\u00e9 and check that
+every line of one saved posting is accounted for. It counts whole terms only and
+does not judge whether a keyword is true or worth having.
+
+  TABLE             your keyword table, tab-separated (docs/guides/keyword-count.md)
+  --posting FILE    the saved posting the table was made from
+  --text FILE       the text to count in, UTF-8, as a reader sees it
+  --earlier FILE    an earlier text, to check the table's initial counts against
+  --repeat-limit N  the most times a term may appear without a reason (default 2)
+  --control TEXT    a phrase you know is in the text; repeatable; needed when any
+                    term counts 0
+  --out FILE        also write the output to this new file
+  -h, --help        show this summary and exit
+
+It writes nothing else, and reads only the files named here.
+
+exit: 0 the proof is met, 1 findings, 2 cannot run
+"""
+
+_KEYWORD_COUNT_SINGLE = ("--posting", "--text", "--earlier", "--repeat-limit", "--out")
+
+
+def _parse_files_and_options(command, args, words, single, flags=()):
+    """(the plain arguments, one for each of ``words``, {option: value}) for a command whose
+    options are ``single`` (once each), ``--control`` (repeatable) and ``flags``."""
+    valued = ("--control",) + single
+    if _asks_for_help(args, valued, valued + flags):
+        return None, None
+    plain = []
+    found = {"--control": []}
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        i += 1
+        if arg == "--":
+            plain.extend(args[i:])
+            break
+        if not arg.startswith("-") or arg == "-":
+            plain.append(arg)
+            continue
+        name, equals, value = arg.partition("=")
+        if name in found and name != "--control":
+            raise _OptionError("%s given twice" % name)
+        if name in flags and not equals:
+            found[name] = True
+            continue
+        if name not in valued:
+            raise _OptionError("unknown option %s" % barred.printed_path(name))
+        if not equals:
+            if i >= len(args) or args[i] in valued + flags:
+                raise _OptionError("%s needs a value" % name)
+            value = args[i]
+            i += 1
+        if name == "--control":
+            found[name].append(value)
+        else:
+            found[name] = value
+    if len(plain) != len(words):
+        raise _OptionError("%s takes %s" % (command, " ".join(words)))
+    return plain, found
+
+
+def _need(command, found, names):
+    for name in names:
+        if name not in found:
+            raise _OptionError("%s needs %s" % (command, name))
+
+
+def _finish_written(result):
+    """Print a result that may have written one new file (``wrote``). Exit 2 leaves nothing
+    behind, so when the output cannot be written that file is taken away again."""
+    if not result.ran:
+        _err(result.error + "\n")
+        return result.exit_code
+    try:
+        _out(result.text)
+    except _OutputError:
+        if result.wrote is not None:
+            keyword_count.remove(result.wrote)
+        raise
+    return result.exit_code
+
+
+def _main_keyword_count(args):
+    try:
+        plain, found = _parse_files_and_options("keyword-count", args, ("TABLE",),
+                                                _KEYWORD_COUNT_SINGLE)
+        if found is None:
+            _out(_KEYWORD_COUNT_HELP)
+            return 0
+        _need("keyword-count", found, ("--posting", "--text"))
+    except _OptionError as exc:
+        _err("cannot run: %s\n" % exc)
+        return 2
+    return _finish_written(keyword_count.run(
+        table=plain[0], posting=found["--posting"], text=found["--text"],
+        controls=found["--control"],
+        repeat_limit=found.get("--repeat-limit", keyword_count.DEFAULT_REPEAT_LIMIT),
+        earlier=found.get("--earlier"), out=found.get("--out")))
+
+
 def main(argv=None, environ=None):
     try:
         return _main(argv, environ)
@@ -2612,6 +2721,8 @@ def _main(argv, environ):
         return _main_trail(argv[1:], os.environ if environ is None else environ)
     if argv and argv[0] == "answers":
         return _main_answers(argv[1:], os.environ if environ is None else environ)
+    if argv and argv[0] == "keyword-count":
+        return _main_keyword_count(argv[1:])
     if argv and argv[0] in _APPLICATION_COMMANDS:
         return _main_application(argv[0], argv[1:], os.environ if environ is None else environ)
     return _main_keywords(argv, os.environ if environ is None else environ)
