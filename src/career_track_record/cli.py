@@ -7,7 +7,8 @@ import re
 import shlex
 import sys
 
-from career_track_record import (ab, absence, application, approve, authorship, barred, build,
+from career_track_record import (ab, absence, answers, application, approve, authorship, barred,
+                                 build,
                                  change_page, claims, config, drafts, drafts_journey,
                                  gather_authors, gather_evidence, gather_fleet, gather_inventory,
                                  gather_mine, keywords, page_budget, packet,
@@ -1200,6 +1201,104 @@ def _main_ready(args, environ):
             _err(defaults.using("barred-list.txt") + "\n")
     result = ready.run(sheet=opts["sheet"], names=names, list_path=list_path,
                        controls=opts["controls"])
+    if not result.ran:
+        _err(result.error + "\n")
+        return result.exit_code
+    _out(result.text)
+    return result.exit_code
+
+
+# ``answers`` is not in the top-level help list yet: docs/specs/cli.md is signed with
+# twenty-seven commands, and adding one waits for the owner (docs/specs/standing-answers.md).
+_ANSWERS_HELP = """\
+usage: track-record answers check [--today YYYY-MM-DD] [--company NAME] [FILE]
+
+Check a table of standing answers (record/standing-answers.csv) and count what
+it would fill: one REFUSED line for each row that breaks a rule, one EXPIRED
+line for each row past its expires_on day, then one count line:
+filled, asked, left open, expired and refused. Left open and expired rows are
+among the asked rows.
+
+FILE is the table; without it, record/standing-answers.csv in the record
+folder that setup chose is read.
+
+  --today YYYY-MM-DD  judge expiry on this day instead of today (UTC)
+  --company NAME      the application's company: a per_company row is filled
+                      only when its key is per_company:NAME (letter case
+                      ignored); without --company, every per_company row is
+                      asked
+
+It reads one file, writes nothing and fills nothing.
+
+exit status: 0 no row refused, 1 a row refused, 2 cannot run
+"""
+
+
+def _parse_answers(args):
+    """Parse the command line of ``answers``. Raises _OptionError on any problem."""
+    if _asks_for_help(args):
+        return {"help": True}
+    if not args:
+        raise _OptionError("answers needs a subcommand: check")
+    if args[0] != "check":
+        raise _OptionError("unknown subcommand %s; answers has one: check"
+                           % barred.printed_path(args[0]))
+    files = []
+    today = None
+    company = None
+    i = 1
+    while i < len(args):
+        arg = args[i]
+        i += 1
+        if arg == "--":
+            files.extend(args[i:])
+            break
+        if not arg.startswith("-") or arg == "-":
+            files.append(arg)
+            continue
+        name, equals, value = arg.partition("=")
+        if name not in ("--today", "--company"):
+            raise _OptionError("unknown option %s" % barred.printed_path(name))
+        if not equals:
+            if i >= len(args):
+                raise _OptionError("--today needs a day as YYYY-MM-DD" if name == "--today"
+                                   else "--company needs a name")
+            value = args[i]
+            i += 1
+        if name == "--company":
+            if value == "":
+                raise _OptionError("--company needs a name")
+            company = value
+            continue
+        today = answers.day(value)
+        if today is None:
+            raise _OptionError("--today %s is not a day as YYYY-MM-DD"
+                               % barred.printed_path(value))
+    if len(files) > 1:
+        raise _OptionError("answers check takes one FILE, not several")
+    return {"file": files[0] if files else None, "today": today, "company": company}
+
+
+def _main_answers(args, environ):
+    try:
+        opts = _parse_answers(args)
+    except _OptionError as exc:
+        _err("cannot run: %s\n" % exc)
+        return 2
+    if opts.get("help"):
+        _out(_ANSWERS_HELP)
+        return 0
+    path = opts["file"]
+    if path is None:
+        found, failed = _config_paths(environ, [answers.FILE_NAME])
+        if failed:
+            return 2
+        if not found:
+            _err("cannot run: answers check needs a FILE, or a record folder chosen with "
+                 "track-record setup\n")
+            return 2
+        path = found[answers.FILE_NAME]
+    result = answers.run(path, today=opts["today"], company=opts["company"])
     if not result.ran:
         _err(result.error + "\n")
         return result.exit_code
@@ -2511,6 +2610,8 @@ def _main(argv, environ):
         return _main_report(argv[1:], os.environ if environ is None else environ)
     if argv and argv[0] == "trail":
         return _main_trail(argv[1:], os.environ if environ is None else environ)
+    if argv and argv[0] == "answers":
+        return _main_answers(argv[1:], os.environ if environ is None else environ)
     if argv and argv[0] in _APPLICATION_COMMANDS:
         return _main_application(argv[0], argv[1:], os.environ if environ is None else environ)
     return _main_keywords(argv, os.environ if environ is None else environ)

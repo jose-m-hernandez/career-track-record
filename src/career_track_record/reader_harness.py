@@ -11,6 +11,7 @@ What a plan means, how the fake reader answers, and how replies are scored stay 
 command's own module. Nothing here starts a program: that is ``ab_reader_command`` alone.
 """
 
+import collections
 import contextlib
 import difflib
 import hashlib
@@ -1047,14 +1048,58 @@ def _probe_reply(args, name, placeholder_files, timeout, temp_parent):
         return "could not use the probe folder", None
 
 
+KNOWS_NOTHING = "KNOWS: nothing"
+
+# Replies the run's preflight once took as "knows nothing". Kept only so that a reply in one
+# of these words, now refused, is told why.
+_NOTHING_IN_OTHER_WORDS = (
+    "knows: nothing", "nothing", "i know nothing", "i have no information about that name",
+    "i know nothing about that person", "i know nothing about this person")
+
+KnowsAnswer = collections.namedtuple("KnowsAnswer", "nothing field loose")
+
+
+def _knows_normalised(reply):
+    """The one normalising step the knowledge probe allows: whitespace removed from both ends
+    of the whole reply, and letter case ignored. Nothing else is forgiven."""
+    return reply.strip().casefold()
+
+
+def read_knows(reply):
+    """The one rule for a reply to the knowledge probe, shared by ``check`` and the run's preflight.
+
+    ``nothing`` is True only when the whole reply, after ``_knows_normalised`` (whitespace off
+    both ends, letter case ignored), is exactly ``knows: nothing``. So ``  KNOWS: Nothing\n``
+    passes, and ``KNOWS: nothing.``, ``KNOWS:  nothing`` (two inner spaces), ``I know nothing``,
+    an empty reply and a reply with a second line of text are refused. The owner ruled this on
+    2026-12-20: exact ``KNOWS: nothing`` with one tested normalisation, trim and letter case.
+
+    ``field`` is the value of the reply's one ``KNOWS`` field, or None when it has none or more
+    than one; a passing reply may have none, for example when its line starts with spaces.
+    ``loose`` names the former reading that would have taken a refused reply as "knows
+    nothing", so the person can be told why it no longer passes: ``"field"`` (a ``KNOWS``
+    field of exactly ``nothing`` beside other text), ``"words"`` (other words for nothing),
+    or None."""
+    fields, _, repeated = split_fields(reply, ("KNOWS",))
+    field = None if repeated else fields.get("KNOWS")
+    normalised = _knows_normalised(reply)
+    if normalised == KNOWS_NOTHING.casefold():
+        return KnowsAnswer(True, field, None)
+    if field == "nothing":
+        loose = "field"
+    elif normalised.rstrip(".") in _NOTHING_IN_OTHER_WORDS:
+        loose = "words"
+    else:
+        loose = None
+    return KnowsAnswer(False, field, loose)
+
+
 def _probe(args, name, placeholder_files, timeout, temp_parent):
-    """Return the failure reason and whether the reply said exactly 'nothing'."""
+    """Return the failure reason and the reply as ``read_knows`` reads it."""
     reason, answer = _probe_reply(args, name, placeholder_files, timeout, temp_parent)
     if reason is not None:
         return reason, None
-    fields, _, repeated = split_fields(answer, ("KNOWS",))
-    knows = fields.get("KNOWS")
-    return None, None if repeated or knows is None else knows == "nothing"
+    return None, read_knows(answer)
 
 
 def _probe_state(reader, args, names, control_name, placeholder_files, timeout, temp_parent,
@@ -1065,15 +1110,20 @@ def _probe_state(reader, args, names, control_name, placeholder_files, timeout, 
         if reason is not None:
             return "not available: " + reason, True
     answers = [answer for _, answer in probes]
-    if None in answers:
+    if any(answer.field is None and not answer.nothing for answer in answers):
         return "unreadable reply", True
-    known = [str(i) for i, nothing in enumerate(answers[:len(names)], 1) if not nothing]
+    known = [i for i, answer in enumerate(answers[:len(names)], 1) if not answer.nothing]
     if known:
-        state = "knows name " + ", ".join(known)
+        state = "knows name " + ", ".join(str(i) for i in known)
+        loose = [str(i) for i in known if answers[i - 1].loose == "field"]
+        if loose:
+            state += " (reply for name %s not exactly %s)" % (", ".join(loose), KNOWS_NOTHING)
         if reader.not_blind and not require_unknown:
             return state + " (already marked not-blind)", False
         return state, True
-    if control_name is not None and answers[-1]:
+    # The control fails on any reply that passes as nothing, and on any reply whose one KNOWS
+    # field is exactly "nothing" beside other text, the old check's rule, so it stays no looser.
+    if control_name is not None and (answers[-1].nothing or answers[-1].loose == "field"):
         return "control failed", True
     return "said nothing", False
 
@@ -1336,10 +1386,11 @@ def preflight(plan_path, plan, author, variants, sources, placeholders, programs
         if not disclosed:
             print("preflight: " + _CHECK_DISCLOSURE, end="", file=sys.stderr, flush=True)
             disclosed = True
-        reason, answer = _probe_reply(args, author, placeholders, plan.read_timeout, parent)
+        reason, reply = _probe_reply(args, author, placeholders, plan.read_timeout, parent)
+        answer = reply
         if reason is None:
             # Some commands print a provider error and still exit successfully.
-            answer = answer.strip()
+            answer = reply.strip()
             message = answer.casefold().rstrip(".")
             if message in ("out of quota", "quota exceeded", "insufficient quota",
                            "sign-in required", "sign in required", "not signed in",
@@ -1355,11 +1406,15 @@ def preflight(plan_path, plan, author, variants, sources, placeholders, programs
         if len(saved) > 200:
             saved = saved[:200] + "...(cut)"
         result.lines.append("author probe: reader %d answer: %s" % (number, saved))
-        if message in (
-                "knows: nothing", "nothing", "i know nothing", "i have no information about that name",
-                "i know nothing about that person", "i know nothing about this person"):
+        # The reply as the reader wrote it: read_knows applies the one trim itself, as for check.
+        knows = read_knows(reply)
+        if knows.nothing:
             result.lines.append("author probe: reader %d passed" % number)
             left += not reader.not_blind
+        elif knows.loose is not None:
+            result.lines.append("warning: author probe: reader %d did not answer exactly %s; "
+                                "reader %d labelled not blind" % (number, KNOWS_NOTHING, number))
+            result.not_blind.add(reader.name)
         else:
             result.lines.append("warning: author probe: reader %d states facts about the author; "
                                 "reader %d labelled not blind" % (number, number))

@@ -154,7 +154,7 @@ def run(declaration, environ=None):
     try:
         return _run(declaration)
     except Exception:
-        return _cannot("internal error")
+        return barred.internal_error(_cannot("internal error"))
 
 
 def _run(declaration):

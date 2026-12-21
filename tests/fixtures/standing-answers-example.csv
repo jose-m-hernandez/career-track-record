@@ -1,0 +1,13 @@
+key,question_pattern,answer_type,answer,scope,status,approved_by,approved_on,expires_on,source,note
+legal_name,first and last name,text,Alex Rivera,all,APPROVED,person,2026-12-01,,sources/identity.md,Copy exactly as on the passport
+work_authorization_us,authorized to work in the United States,yes_no,Yes,all,APPROVED,person,2026-12-01,2027-12-01,sources/identity.md,Expires yearly so a change of status is asked again
+sponsorship_needed,require visa sponsorship now or in the future,yes_no,No,all,APPROVED,person,2026-12-01,2027-12-01,sources/identity.md,
+years_experience_total,total years of professional experience,number,9,all,APPROVED,person,2026-12-01,2027-06-01,record/jobs.csv,Computed from the first job start; asked again each June
+location_city,current city and country,text,"Springfield, USA",all,APPROVED,person,2026-12-01,2027-06-01,sources/identity.md,A move changes this
+salary_expectation,salary expectation,choice,,per_application,PERSON,,,,,"Never filled from the table; the person answers each time, and answers are not reused"
+demographics_gender,"gender, race, veteran, disability",choice,Decline to answer,all,APPROVED,person,2026-12-01,2027-12-01,,Voluntary; the person chose decline once
+vendor_use_past_two_years,worked for a company that uses <vendor> in the last 2 years,yes_no,,per_application,OPEN,,,,,"Person is unsure; the table holds no answer until a source settles it. Never guessed, never reused"
+prior_employee_of_company,previously employed by <company>,yes_no,No,per_company,APPROVED,person,2026-12-10,2027-01-10,record/jobs.csv,Scope is one company; a new company asks again
+go_experience,experience with Go,text,One small merged change to an open-source tool.,per_claim,CONFIRM,,,,record/claims.csv#c-0042,"States a fact: needs an approved claim id; wording is a claim, so it travels with the claim, not on its own"
+referrer_name,who referred you,text,,per_application,PERSON,,,,,Blank unless the person names one for this application
+start_date,earliest start date,date,2027-01-15,all,APPROVED,person,2026-12-01,2027-03-01,sources/notice.md,Expires before it can become stale

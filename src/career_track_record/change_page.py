@@ -64,7 +64,7 @@ def run(*, draft, list_path, controls, postings, terms, placeholders, out, envir
         return _run(draft, list_path, list(controls), postings, terms, placeholders, out,
                     {} if environ is None else environ)
     except Exception:
-        return _cannot("internal error")
+        return barred.internal_error(_cannot("internal error"))
 
 
 def _run(draft, list_path, controls, postings, terms, placeholders, out, environ):

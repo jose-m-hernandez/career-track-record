@@ -29,6 +29,7 @@ SPEC_REVISIONS = {
     "ready.md": "2",
     "record-check.md": "1",
     "series.md": "2",
+    "standing-answers.md": "3",
     "storage.md": "1",
     "tone-and-tells.md": "6",
     "version-metadata-gap-report.md": EXEMPT,

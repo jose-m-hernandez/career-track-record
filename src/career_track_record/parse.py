@@ -357,7 +357,7 @@ def run(*, files, name, contacts, sections, min_page_chars):
     try:
         return _run(list(files), name, list(contacts), sections, min_page_chars)
     except Exception:
-        return _cannot("internal error")
+        return barred.internal_error(_cannot("internal error"))
 
 
 def _run(files, name, contacts, sections, min_page_chars):
