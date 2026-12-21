@@ -28,6 +28,7 @@
     "test_ab_vr2": {"pipeline": "readers", "schema": "plan"},
     "test_absence": {"pipeline": "scans", "schema": "posting"},
     "test_absence_pdf": {"pipeline": "scans", "schema": "PDF"},
+    "test_answers": {"pipeline": "start-record", "schema": "record"},
     "test_approve": {"pipeline": "approve-claims", "schema": "approvals.tsv"},
     "test_approve_acceptance": {"pipeline": "approve-claims", "schema": "approvals.tsv"},
     "test_authorship": {"pipeline": "gather", "schema": "none"},
