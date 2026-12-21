@@ -743,13 +743,30 @@ def run(*, list_path, files, controls, stale_check=False, check_sources=False,
                     check_sources or require_local_sources, require_local_sources,
                     require_approval_record, source_root)
     except Exception:
-        return barred.internal_error(_cannot("internal error"))
+        result = _cannot("internal error")
+        # ``polish`` prints no traceback, even with CTR_DEBUG=1.
+        return result if source_root is not None else barred.internal_error(result)
 
 
 _QUOTE_FOUND = "found"
 _QUOTE_NOT_FOUND = "not found"
 _QUOTE_UNREADABLE = "unreadable"
 _QUOTE_UNVERIFIED = "unverified"
+
+
+def _holds_a_link(path, root):
+    """Whether any folder on the way from ``root`` down to ``path``, or ``path`` itself, is a
+    symbolic link. The walk ends at the first component that cannot be looked up, which the
+    caller's own lookup then meets."""
+    here = root
+    for name in os.path.relpath(path, root).split(os.sep):
+        here = os.path.join(here, name)
+        try:
+            if stat.S_ISLNK(os.lstat(here).st_mode):
+                return True
+        except (OSError, ValueError):
+            return False
+    return False
 
 
 def _check_one_source(list_path, source, quote, root=None):
@@ -769,7 +786,9 @@ def _check_one_source(list_path, source, quote, root=None):
     With ``root``, a real path (docs/specs/keyword-polish-checks.md section 3.2), the source is
     resolved to its real path, every symbolic link followed, and that path is what is looked up
     and opened. Unless it is below the root, on a component boundary, the quote is unverified,
-    before the lookup, so a run says nothing about a file outside, not even whether it is there."""
+    before the lookup, so a run says nothing about a file outside, not even whether it is there.
+    Then every folder on the way to the source is checked: a symbolic link there gives the same
+    result."""
     # quote_check imports this module, so it is imported here, when a run needs it.
     from career_track_record import quote_check
     resolved = os.path.join(_source_folder(list_path), source)
@@ -779,6 +798,8 @@ def _check_one_source(list_path, source, quote, root=None):
         except (OSError, ValueError):
             return _QUOTE_UNVERIFIED, ""
         if not resolved.startswith(os.path.join(root, "")):
+            return _QUOTE_UNVERIFIED, ""
+        if _holds_a_link(resolved, root):
             return _QUOTE_UNVERIFIED, ""
     try:
         os.lstat(resolved)

@@ -202,6 +202,11 @@ class PolishCase(unittest.TestCase):
         self.assertFalse(self.exists("LOCK-A"))
         return err
 
+    def assertUnverified(self, got):
+        err = self.assertNotLocked(got, "approved, entry #1: source unverified")
+        self.assertNotIn("zzoutside", err)
+        self.assertNotIn("unreadable", err)
+
     def assertNoPass(self, got, *words):
         err = self.assertCannot(got, *words)
         self.assertFalse(self.exists("LOCK-A.pass"))
@@ -307,11 +312,6 @@ class LockRows(PolishCase):
             self.write(written, "zzoutside\nOld text. %s\n" % CA[0])
         self.claims("CA", CA, sources={1: source})
         return self.lock()
-
-    def assertUnverified(self, got):
-        err = self.assertNotLocked(got, "approved, entry #1: source unverified")
-        self.assertNotIn("zzoutside", err)
-        self.assertNotIn("unreadable", err)
 
     def test_p21_r(self):
         self.assertUnverified(self.cite(self.path("elsewhere/note.txt"), "elsewhere/note.txt"))
@@ -735,6 +735,69 @@ class LockRules(PolishCase):
             claims._check_one_source(self.path("rec/lists/CA.txt"), outside, CA[0],
                                      self.rec)
         self.assertEqual((asked, opened.call_count), ([], 0))
+
+    def lock_and_watch_opens(self, source, watched):
+        """P1 where entry 1 cites ``source``, and whether anything opened ``watched``."""
+        self.claims("CA", CA, sources={1: source})
+        opened = []
+
+        def watch(real):
+            def seen(path, *args, **kwargs):
+                if not isinstance(path, int) and os.path.exists(path):
+                    opened.append(os.path.samefile(path, watched))
+                return real(path, *args, **kwargs)
+            return seen
+
+        with patch("builtins.open", watch(open)), patch.object(os, "open", watch(os.open)):
+            got = self.lock()
+        self.assertTrue(opened, "the watch saw no file opened")
+        return got, any(opened)
+
+    def link_in_lists(self, name, target):
+        os.symlink(target, self.path("rec/lists/" + name))
+
+    def test_every_folder_on_the_way_to_a_source_is_checked(self):
+        outside = self.write("elsewhere/note.txt", "zzoutside\nOld text. %s\n" % CA[0])
+        self.link_in_lists("loop", "loop")
+        self.link_in_lists("out", outside)
+        got, opened = self.lock_and_watch_opens("loop/../out", outside)
+        self.assertFalse(opened)
+        self.assertUnverified(got)
+
+    def test_a_source_that_is_a_link_out_of_the_record_is_unverified(self):
+        outside = self.write("elsewhere/note.txt", "zzoutside\nOld text. %s\n" % CA[0])
+        self.link_in_lists("out", outside)
+        got, opened = self.lock_and_watch_opens("out", outside)
+        self.assertFalse(opened)
+        self.assertUnverified(got)
+
+    def test_a_normal_source_in_the_record_is_checked_as_usual(self):
+        inside = self.write("rec/lists/deep/er/note.txt", "Old text. %s\n" % CA[0])
+        got, opened = self.lock_and_watch_opens("deep/er/note.txt", inside)
+        self.assertTrue(opened)
+        self.assertLocked(got)
+        self.write("rec/lists/deep/er/note.txt", "Another text.\n")
+        os.remove(self.path("work/LOCK-A"))
+        self.assertNotLocked(self.lock(), "approved, entry #1: quote not found")
+
+    def test_the_command_reads_the_real_environment(self):
+        args = ["polish", "lock", self.path("work/PA"), "--claims",
+                self.path("rec/lists/CA.txt"), "--facts", self.path("rec/lists/FA.tsv"),
+                *FRONT_DESK, "--out", self.path("work/LOCK-A")]
+        out, err = StringIO(), StringIO()
+        with patch.dict("os.environ", {"CTR_CONFIG_DIR": self.path("home")}), \
+                redirect_stdout(out), redirect_stderr(err):
+            code = cli.main(args)
+        self.assertNotLocked((code, out.getvalue(), err.getvalue()),
+                             "set by the environment: CTR_CONFIG_DIR")
+
+    def test_an_internal_error_prints_no_traceback_with_ctr_debug(self):
+        for place in ("career_track_record.polish._fact_rows",
+                      "career_track_record.claims._run"):
+            with self.subTest(place), patch.dict("os.environ", {"CTR_DEBUG": "1"}), \
+                    patch(place, side_effect=RuntimeError("zzplanted")):
+                self.assertNotIn("zzplanted", self.assertNotLocked(self.lock(),
+                                                                   "internal error"))
 
     def test_claims_alone_still_reads_a_source_outside_the_record(self):
         outside = self.write("elsewhere/note.txt", "Old text. %s\n" % CA[0])
