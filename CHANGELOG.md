@@ -9,6 +9,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - `track-record keyword-count`, `polish lock` and `polish compare`: the first counts a keyword table in one résumé text and checks that every line of one posting is accounted for; the other two lock a finished text and check that one polish pass changed no locked claim or fact and that every added claim was named as reviewed ([keyword-count](docs/guides/keyword-count.md), [polish](docs/guides/polish.md)). They are not in `track-record --help` yet: `docs/specs/cli-revision-keyword-polish.md` waits for the owner.
+- For `keyword-count` and `polish`, an internal error prints no traceback, even with `CTR_DEBUG=1`.
 
 ## [0.34.2] - 2026-12-19
 

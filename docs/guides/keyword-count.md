@@ -29,7 +29,7 @@ A text file with tabs between the cells. Its first line ties it to the posting, 
 - `flag` is `cut: ` or `keep: ` and a reason, for a term that appears more often than the limit.
 - `limit` replaces the repeat limit for one term.
 
-Get the posting's hash with `shasum -a 256 posting.txt` on macOS and Linux.
+Get the posting's hash with `shasum -a 256 posting.txt` on macOS and Linux. The posting's `.meta.json` file, if it has one, is not checked.
 
 ## How it counts
 
@@ -44,14 +44,14 @@ For the example, on a résumé text that says filing twice and indexing once, it
 
     | term | exact | equivalent | total | status | where | limit | flag |
     |---|---|---|---|---|---|---|---|
-    | filing | 2 | 0 | 2 | exact | 2, 4 | 2 | cut |
+    | filing | 2 | 0 | 2 | exact | 2, 4 | 2 | cut: skills entry replaced |
     | indexing | 1 | 0 | 1 | exact | 3 | 2 |  |
     | payroll | 0 | 0 | 0 | absent |  | 2 |  |
 
     control: front desk: 1
     Keywords: proof met (3 terms: 2 covered, 1 skipped)
 
-`where` holds the line numbers in your résumé text. It prints your table's terms and line numbers, and no sentence of the résumé or the posting. The `flag` column shows only `cut` or `keep`, not your reason.
+`where` holds the line numbers in your résumé text. It prints your table's terms and line numbers, and no sentence of the résumé or the posting. The `flag` column prints your whole flag cell, the reason included, so keep that reason free of anything you would not want in the output.
 
 It exits `1` and prints one `finding:` line for each of these:
 
@@ -71,7 +71,7 @@ A count of 0 means something only if the command could see the text. So when any
 
 It exits `2`, with one `cannot run:` line and no output, when a file is missing or not UTF-8, when the table does not match the posting, when a cell breaks its form, when a term is on two rows, or when `--out` names a file that exists.
 
-It also stops when a file, a table cell or a control phrase holds a hidden character, such as a zero-width space, or a carriage return that does not end a line, and when the résumé text holds an HTML tag or a hidden comment. The line names the file and the line and does not show the character. If it says to re-save the file without a byte order mark, save it as plain UTF-8.
+It also stops when a file, a table cell or a control phrase holds a hidden character, such as a zero-width space, or a carriage return that does not end a line, and when the résumé text holds an HTML tag or a hidden comment. HTML tags and hidden comments are refused in the `--earlier` text too. The line names the file and the line and does not show the character. If it says to re-save the file without a byte order mark, save it as plain UTF-8.
 
 ## What it cannot do
 

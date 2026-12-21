@@ -424,11 +424,10 @@ def prove(table, posting, text, controls, repeat_limit=DEFAULT_REPEAT_LIMIT, ear
         elif row in covered and row.evidence == "":
             findings.append("%s: covered, and its evidence cell is empty" % row.term)
         findings.extend(_term_findings(row, counted, limit, before))
-        # The flag's word only: the reason is the person's sentence, and 2.8 prints terms.
         table_rows.append([keywords._escape_cell_pattern(row.term), str(counted.exact),
                            str(counted.equivalent), str(counted.total), counted.status,
                            ", ".join("%d" % line for line in counted.where), str(limit),
-                           row.flagged[0]])
+                           keywords._escape_cell_pattern(row.flag)])
         if counted.status == "equivalent":
             absent.append("posting's wording absent: %s (matched: %s)"
                           % (row.term, "; ".join(phrase.strip(" ")

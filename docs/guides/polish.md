@@ -10,7 +10,7 @@ Unset both of these variables first, in the terminal you will use:
 
     unset CTR_CONFIG_DIR XDG_CONFIG_HOME
 
-`polish` reads your record folder's place only from the config that `track-record setup` writes under your home folder, and it refuses to run while either variable is set, even to nothing. If you ran `setup` with one of them set, run it again without. Your home folder comes from the system's user database and not from `HOME`, so `polish` does not run on Windows.
+`polish` reads your record folder's place only from the config that `track-record setup` writes under your home folder, and it refuses to run while either variable is set, even to nothing. If you ran `setup` with one of them set, run it again without. Your home folder comes from the system's user database and not from `HOME`. `polish` does not run on Windows, which has no such database.
 
 You need:
 
@@ -25,7 +25,7 @@ You need:
 
 It runs [`claims`](claims.md) on the text with `--require-local-sources` and `--require-approval-record`, and writes the lock only when that is clean. `--control` is a phrase you know is in the text; give one that the polish will not change. Each one you give must be there.
 
-A source is read only when it is inside your record folder, with every symbolic link followed. One outside is reported as `source unverified`, whether or not it is there, and is not opened.
+A source is read only when it is inside your record folder, with every symbolic link followed. One outside is reported as `source unverified`, whether or not it is there, and is not opened. A source file that another program swaps between the check and the reading is not detected.
 
 The lock holds hashes, the claim numbers, the fact identifiers and the day. It holds no sentence, but someone who guesses a short claim or fact can confirm the guess from its hash, so keep the lock beside your record and out of anything shared or synced.
 
@@ -52,7 +52,7 @@ Write it yourself. The command records that the line is there, and cannot know t
 
 ### See the text: `--show-text`
 
-By default the output holds line numbers, claim numbers and fact identifiers, and the terms of your keyword table. `--show-text` also prints the changed lines of both texts, and beside each added claim the facts you linked to it. **Run it yourself, in your own terminal**, and do not ask an AI app to run it, because what it prints would stay in that app's transcript. Hidden characters are printed as codes such as `\u001B`, a printed line is cut at 200 characters, and at most 50 lines of text are printed.
+By default the output holds line numbers, claim numbers and fact identifiers, and the terms and flag cells of your keyword table. `--show-text` also prints the changed lines of both texts, and beside each added claim the facts you linked to it. **Run it yourself, in your own terminal**, and do not ask an AI app to run it, because what it prints would stay in that app's transcript. Hidden characters are printed as codes such as `\u001B`, a printed line is cut at 200 characters, and at most 50 lines of text are printed.
 
 ### One pass for each lock
 

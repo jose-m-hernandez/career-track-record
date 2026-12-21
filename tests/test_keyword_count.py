@@ -485,10 +485,21 @@ class Rules(CounterCase):
                 self.assertEqual(keyword_count.count(keyword_count.fold(text), phrase).total,
                                  total)
 
-    def test_the_output_holds_no_sentence_and_no_reason(self):
+    def test_the_flag_column_holds_the_whole_cell_escaped_like_a_term(self):
+        filing = dict(FILING, flag="keep: posts | shelves", final="3")
+        code, out, _err = self.count(rows=(JOB_TITLE, filing, INDEXING, PAYROLL), text=Rows.K3,
+                                     more=("--out", self.path("counts.txt")))
+        self.assertEqual(code, 0, out)
+        self.assertIn("| filing | 3 | 0 | 3 | exact | 2, 4, 4 | 2 | keep: posts \\| shelves |\n",
+                      out)
+        self.assertEqual(self.read("counts.txt"), out)
+        self.assertEqual(self.row(self.count()[1], "filing")["flag"],
+                         "cut: skills entry replaced")
+
+    def test_the_output_holds_no_sentence_and_no_reason_but_a_flags(self):
         code, out, _err = self.count()
         self.assertEqual(code, 0)
-        for text in ("Records clerk", "Handled", "supporting work", "skills entry", "duplicate",
+        for text in ("Records clerk", "Handled", "supporting work", "duplicate",
                      "summary", sha256(PC), "posting-clerk"):
             with self.subTest(text):
                 self.assertNotIn(text, out)
