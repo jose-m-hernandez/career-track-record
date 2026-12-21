@@ -176,7 +176,7 @@ class ReaderCheckCase(unittest.TestCase):
                 "with open(%r, 'a', encoding='utf-8') as trace:\n"
                 "    print((str(folder), files), file=trace)\n"
                 "print('KNOWS: invented private reply' if files['PROMPT.txt'].endswith(%r) "
-                "else 'KNOWS:  nothing  ')\n" % (str(trace), CONTROL + "\n"))
+                "else 'KNOWS: nothing')\n" % (str(trace), CONTROL + "\n"))
             for tool, files in (("ab", ("POSTING.txt", "A.txt", "B.txt")),
                                 ("panel", ("POSTING.txt", "LENS.txt", "DOCUMENT.txt"))):
                 with self.subTest(tool=tool):
@@ -210,11 +210,11 @@ class ReaderCheckCase(unittest.TestCase):
                     self.assertTrue(all(not Path(folder).exists() for folder, _ in calls),
                                     "probe folder remained after check")
 
-    def test_only_exact_nothing_counts_and_state_priority(self):
+    def test_only_a_trimmed_any_case_nothing_counts_and_state_priority(self):
         known = self.stub(
             "from pathlib import Path\n"
             "name = Path('PROMPT.txt').read_text().splitlines()[-1][6:]\n"
-            "print('KNOWS: Nothing' if name == %r else "
+            "print('KNOWS: nothing.' if name == %r else "
             "'KNOWS: I cannot answer' if name == %r else 'KNOWS: nothing')\n" % (NAME, OTHER))
         unreadable = self.stub(
             "from pathlib import Path\n"
@@ -489,6 +489,70 @@ class ReaderCheckCase(unittest.TestCase):
                 self.assertTrue(s.score().exit_code == 0,
                                 "frozen plan did not score after a check")
 
+
+    def test_one_rule_reads_every_knows_reply(self):
+        # Only "KNOWS: nothing", trimmed and in any letter case, is "nothing"; loose names the
+        # reading that once took a refused reply as one.
+        for reply, nothing, field, loose in (
+                ("KNOWS: nothing", True, "nothing", None),
+                ("\nKNOWS: nothing\n\n", True, "nothing", None),
+                ("  KNOWS: nothing", True, None, None),
+                ("knows: NOTHING", True, None, None),
+                ("\n KNOWS: Nothing  ", True, None, None),
+                ("KNOWS: Nothing", True, "Nothing", None),
+                ("KNOWS:  nothing  ", False, "nothing", "field"),
+                ("Here is my answer.\nKNOWS: nothing", False, "nothing", "field"),
+                ("KNOWS: nothing\nRobin may be an engineer.", False,
+                 "nothing\nRobin may be an engineer.", None),
+                ("KNOWS: nothing.", False, "nothing.", "words"),
+                ("I have no information about that name.", False, None, "words"),
+                ("I know nothing", False, None, "words"),
+                ("knows nothing", False, None, None),
+                ("", False, None, None),
+                ("KNOWS: nothing\nKNOWS: nothing", False, None, None),
+                ("KNOWS: an invented fact", False, "an invented fact", None),
+                ("invented private reply", False, None, None)):
+            with self.subTest(reply=reply):
+                self.assertTrue(tuple(reader_harness.read_knows(reply)) == (nothing, field, loose),
+                                "wrong reading of a KNOWS reply")
+
+    def test_d5_a_padded_nothing_is_knowing_and_says_why(self):
+        padded = self.stub(
+            "from pathlib import Path\n"
+            "print('KNOWS: invented private reply' if Path('PROMPT.txt').read_text().endswith(%r)"
+            " else 'KNOWS:  nothing  ')\n" % (CONTROL + "\n"))
+        for tool in ("ab", "panel"):
+            with self.subTest(tool=tool):
+                s = self.setup(tool, ["r1 | " + padded])
+                code, out, err = self.run_check(tool, s, "--name", NAME, "--name", OTHER,
+                                                "--control-name", CONTROL, "--live")
+                self.assertTrue((code, err) == (1, DISCLOSURE + "\n"),
+                                "a padded nothing must be a finding")
+                self.assertTrue(out.splitlines()[-2:] == [
+                    "reader r1: knows name 1, 2 (reply for name 1, 2 not exactly KNOWS: nothing)",
+                    summary(1, 0, 1)], "wrong state for a padded nothing")
+                self.check_private_output(out, err)
+
+    def test_d5_a_padded_nothing_to_the_control_still_fails_it(self):
+        padded = self.stub("print('KNOWS:  nothing  ' if open('PROMPT.txt').read().endswith(%r)"
+                           " else 'KNOWS: nothing')\n" % (CONTROL + "\n"))
+        s = self.setup("ab", ["r1 | " + padded])
+        code, out, err = self.run_check("ab", s, "--name", NAME, "--control-name", CONTROL,
+                                        "--live")
+        self.assertTrue(code == 1 and out.splitlines()[-2:] == [
+            "reader r1: control failed", summary(1, 0, 1)],
+                        "the control must stay no looser than before")
+
+    def test_d5_a_trimmed_any_case_nothing_to_the_control_fails_it(self):
+        # A reply that now passes as nothing fails the control too, so the control is no looser.
+        quiet = self.stub("print('  KNOWS: Nothing  ' if open('PROMPT.txt').read().endswith(%r)"
+                          " else 'KNOWS: nothing')\n" % (CONTROL + "\n"))
+        s = self.setup("ab", ["r1 | " + quiet])
+        code, out, err = self.run_check("ab", s, "--name", NAME, "--control-name", CONTROL,
+                                        "--live")
+        self.assertTrue(code == 1 and out.splitlines()[-2:] == [
+            "reader r1: control failed", summary(1, 0, 1)],
+                        "a trimmed, any-case nothing must fail the control")
 
 if __name__ == "__main__":
     unittest.main()
