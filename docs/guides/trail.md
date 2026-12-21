@@ -22,7 +22,7 @@ Alex Rivera of Springfield has started an application for an Office Manager role
 
 `--kind` is one of `decision`, `fact-given`, `change`, `check`, `approval`, `source`, `correction` and `extra-step`. Use `extra-step` for an extra step you had to take, with the cause in `--what`. `--actor` is `person` or `agent`; without it the row names track-record itself.
 
-When a row holds someone's own words, add `--quote`. The row waits, marked unconfirmed, until the person confirms the exact text:
+When a row holds someone's own words, add `--quote`. The row waits, marked unconfirmed, until the person confirms the exact text. Its words sit in `trail.csv` from the start, since that file is yours and private, but the report page does not show them until the person confirms them:
 
     track-record note applications/2026-12-20-example-corp-office-manager --kind fact-given --what "I ran the supply room on my own for two years" --quote --actor agent
     track-record trail confirm applications/2026-12-20-example-corp-office-manager T0003 --text "I ran the supply room on my own for two years"
