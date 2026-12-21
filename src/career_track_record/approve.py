@@ -127,7 +127,7 @@ def _result(action):
     except (_Refused, claims.ListError) as exc:
         return barred._cannot(str(exc))
     except Exception:
-        return barred._cannot("internal error")
+        return barred.internal_error(barred._cannot("internal error"))
 
 
 def _sha(data):

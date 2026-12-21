@@ -261,7 +261,8 @@ def run(*, files, controls):
     try:
         return _run(list(files), list(controls))
     except Exception:
-        return barred.Result(2, False, text="", error="cannot run: internal error")
+        return barred.internal_error(
+            barred.Result(2, False, text="", error="cannot run: internal error"))
 
 
 def _cannot(message):

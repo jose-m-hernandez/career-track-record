@@ -741,7 +741,7 @@ def run(*, list_path, files, controls, stale_check=False, check_sources=False,
                     check_sources or require_local_sources, require_local_sources,
                     require_approval_record)
     except Exception:
-        return _cannot("internal error")
+        return barred.internal_error(_cannot("internal error"))
 
 
 _QUOTE_FOUND = "found"

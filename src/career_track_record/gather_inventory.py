@@ -302,7 +302,7 @@ def run(declaration, environ=None):
     try:
         return _run(declaration, os.environ if environ is None else environ)
     except Exception:
-        return _cannot("internal error")
+        return barred.internal_error(_cannot("internal error"))
 
 
 def _run(declaration, environ):
