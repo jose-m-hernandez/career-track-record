@@ -5,10 +5,11 @@ Application forms ask the same questions again and again. Keep the answers you h
     track-record answers check
     track-record answers check path/to/standing-answers.csv
     track-record answers check --today 2027-01-11
+    track-record answers check --company example-corp
 
-Without a file, it reads `record/standing-answers.csv` in the record folder that `track-record setup` chose. `--today` checks the table as it would read on another day, to see what expires next.
+Without a file, it reads `record/standing-answers.csv` in the record folder that `track-record setup` chose. `--today` checks the table as it would read on another day, to see what expires next. `--company` names the company you are applying to, so a `per_company` answer for that company can be offered again; without it, every `per_company` row is asked.
 
-The full rules are in [the spec](../specs/standing-answers.md) (revision 1, a draft not yet signed).
+The full rules are in [the spec](../specs/standing-answers.md): revision 2, which you signed, and revision 3 after it, a draft not yet signed.
 
 ## The table
 
@@ -24,6 +25,7 @@ An invented example, for Alex Rivera of Springfield, is `tests/fixtures/standing
 
 - `answer_type` is `text`, `yes_no`, `number`, `date` or `choice`.
 - `scope` is `all`, `per_company`, `per_application` or `per_claim`. A `per_claim` answer states a fact, so it names its claim in `source` as `record/claims.csv#<id>`.
+- A `per_company` answer holds for one company, so its key names it: `per_company:<name>`, such as `per_company:example-corp`. It is filled only when you run the check with `--company` and that name, letter case ignored. A `per_company` row with any other key, or one naming another company, is asked.
 - `status` is `APPROVED` (you approved it: `approved_by` is `person` and `approved_on` is the day), `CONFIRM` (a draft for you to confirm), `OPEN` (nobody knows yet, so there is no answer) or `PERSON` (left blank: you answer it each time).
 - `expires_on` is the first day you are asked again. Leave it empty for an answer that never goes stale.
 
@@ -33,14 +35,14 @@ Your AI app may add a row only as `CONFIRM`. A row stays a draft until you chang
 
 For the invented example, run on 20 December 2026, it prints one line and exits `0`:
 
-    answers tests/fixtures/standing-answers-example.csv: filled 8, asked 3, left open 1, expired 0, refused 0
+    answers tests/fixtures/standing-answers-example.csv: filled 7, asked 4, left open 1, expired 0, refused 0
 
-- **filled:** approved by you, in date, and of a kind that may be offered again.
-- **asked:** everything else that you answer or confirm: drafts, blanks, expired answers, anything for one application, and any row whose key or question holds the word pay, salary, compensation, referrer, referral or referred.
+- **filled:** approved by you, in date, of a kind that may be offered again, and, for a `per_company` row, keyed to the company you named with `--company`.
+- **asked:** everything else that you answer or confirm: drafts, blanks, expired answers, anything for one application, any `per_company` row not keyed to the company you named, and any row whose key or question holds the word pay, salary, compensation, referrer, referral or referred.
 - **left open:** rows marked `OPEN`, which hold no answer until a source settles it.
 - **refused:** rows that break a rule. Each gets a `REFUSED line <n> "<key>": <reason>` line, and the run exits `1`. Fix the row and run it again.
 
-Filled, asked, left open and refused add up to the rows in the table: 8, 3, 1 and 0 make the example's 12.
+Filled, asked, left open and refused add up to the rows in the table: 7, 4, 1 and 0 make the example's 12. The example's `prior_employee_of_company` row is a `per_company` row with a key that names no company, so it is asked, with `--company` or without it.
 
 **expired** is counted beside them: the approved rows whose `expires_on` day has come, which are now among the asked. Each one also gets its own line, so an expiry is never silent. Run on 11 January 2027 (`--today 2027-01-11`), the example prints:
 

@@ -1,10 +1,11 @@
 """Standing answers check: read record/standing-answers.csv and count what it would fill.
 
-The behaviour is stated in docs/specs/standing-answers.md (revision 1, a first draft, not
-signed). In short: every row is checked against the rules. A row that breaks one is refused,
+The behaviour is stated in docs/specs/standing-answers.md (revision 2, signed, and revision 3,
+a draft after it, not signed). In short: every row is checked against the rules. A row that breaks one is refused,
 naming its line and key; so is a row whose key an earlier row already
-uses. Every other row is filled (approved by the person, in date, and not
-a kind that is never filled), left open (an OPEN row, which holds no answer) or asked (the
+uses. Every other row is filled (approved by the person, in date, not
+a kind that is never filled, and, for a per_company row, keyed to the application's company),
+left open (an OPEN row, which holds no answer) or asked (the
 person answers or confirms it); filled, asked, left open and refused add up to the rows.
 ``expired`` counts, beside them, the APPROVED rows whose expires_on day has come, which read
 as CONFIRM again and are among the asked. Each is named on its own line, so an expiry is never
@@ -32,6 +33,7 @@ NEVER_FILLED_WORDS = ("pay", "salary", "compensation", "referrer", "referral", "
 _DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}\Z")
 _CLAIM_ID = re.compile(r"record/claims\.csv#[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 _WORD = re.compile(r"[^\W\d_]+")
+COMPANY_KEY_PREFIX = "per_company:"
 
 Result = collections.namedtuple("Result", "exit_code ran text error")
 Row = collections.namedtuple("Row", "line key verdict reason expired_on")
@@ -56,6 +58,17 @@ def _never_filled(cells):
                 + _WORD.findall(cells["question_pattern"].lower()))
     return (cells["scope"] == "per_application" or cells["status"] == "OPEN"
             or any(word in words for word in NEVER_FILLED_WORDS))
+
+
+def _company_matches(cells, company):
+    """True for a per_company row that may be filled for the application's ``company``
+    (rule J, revision 3): its key is ``per_company:<name>``, and <name>, the part after the
+    first colon, equals ``company`` with letter case ignored. A bare per_company key, a key
+    naming another company, or no ``company`` at all (None) is False: the row is asked."""
+    if company is None or not cells["key"].startswith(COMPANY_KEY_PREFIX):
+        return False
+    name = cells["key"].split(":", 1)[1]
+    return name.casefold() == company.casefold()
 
 
 def _refusal(cells, today):
@@ -113,11 +126,13 @@ def _shown(value):
     return '"%s"' % one_line
 
 
-def judge(cells, today):
+def judge(cells, today, company=None):
     """(verdict, reason, expired day) of one row's cells. The verdict is refused, filled,
     asked or open (an accepted OPEN row); the four never overlap. The expired day is set for
     an APPROVED row whose expires_on is ``today`` or earlier: expires_on is the first day the
-    row is asked again, so such a row is asked, and counted as expired beside the four."""
+    row is asked again, so such a row is asked, and counted as expired beside the four.
+    ``company`` is the application's company, or None; a per_company row is filled only when
+    its key names that company (rule J)."""
     reason = _refusal(cells, today)
     if reason is not None:
         return "refused", reason, None
@@ -126,7 +141,8 @@ def judge(cells, today):
     expires = day(cells["expires_on"]) if cells["expires_on"] else None
     expired = (cells["expires_on"] if cells["status"] == "APPROVED" and expires is not None
                and expires <= today else None)
-    if cells["status"] == "APPROVED" and expired is None and not _never_filled(cells):
+    if (cells["status"] == "APPROVED" and expired is None and not _never_filled(cells)
+            and (cells["scope"] != "per_company" or _company_matches(cells, company))):
         return "filled", None, None
     return "asked", None, expired
 
@@ -159,9 +175,11 @@ def _today():
     return datetime.datetime.now(datetime.timezone.utc).date()
 
 
-def run(path, today=None):
+def run(path, today=None, company=None):
     """Check the standing answers table at ``path`` on the day ``today`` (a datetime.date;
-    the UTC day when None). Returns a Result; ``text`` ends with the count line."""
+    the UTC day when None), for an application to ``company`` (None when no company is
+    named, so every per_company row is asked). Returns a Result; ``text`` ends with the count
+    line."""
     if today is None:
         today = _today()
     try:
@@ -178,7 +196,7 @@ def run(path, today=None):
             continue
         if key != "":
             first_line[key] = number
-        verdict, reason, expired = judge(cells, today)
+        verdict, reason, expired = judge(cells, today, company)
         rows.append(Row(number, key, verdict, reason, expired))
     lines = []
     for row in rows:

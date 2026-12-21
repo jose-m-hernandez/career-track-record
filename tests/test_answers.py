@@ -1,5 +1,5 @@
-"""Tests for ``track-record answers check`` (docs/specs/standing-answers.md, revision 1, not
-signed). All data is invented: Alex Rivera of Springfield is not a real person. Each refusal
+"""Tests for ``track-record answers check`` (docs/specs/standing-answers.md: revision 2, signed,
+and revision 3, a draft after it, not signed). All data is invented: Alex Rivera of Springfield is not a real person. Each refusal
 rule has a test that fails on code without the check and a control beside it that passes.
 The clock is fixed, so an expiry does not depend on the day the tests run."""
 
@@ -70,7 +70,7 @@ class Example(TableCase):
         code, out, err = cli(["answers", "check", EXAMPLE])
         self.assertEqual((code, err), (0, ""))
         self.assertEqual(out.splitlines()[-1].split(": ", 1)[1],
-                         "filled 8, asked 3, left open 1, expired 0, refused 0")
+                         "filled 7, asked 4, left open 1, expired 0, refused 0")
         self.assertEqual(len(out.splitlines()), 1)
 
     def test_the_example_a_month_later_names_its_expired_row(self):
@@ -296,6 +296,71 @@ class Counts(TableCase):
         self.assertEqual(self.counts(out), "filled 0, asked 2, left open 0, expired 1, refused 0")
 
 
+class RuleJPerCompany(TableCase):
+    """Rule J (revision 3): a per_company row is filled only when its key is
+    per_company:<name> and <name> equals the application's company, letter case ignored."""
+    KEYED = ("per_company:harbor-lane,previously employed by this company,yes_no,No,per_company,"
+             "APPROVED,person,2026-12-01,2027-06-01,record/jobs.csv,")
+    BARE = KEYED.replace("per_company:harbor-lane,", "prior_employee,", 1)
+
+    def check_for(self, company, *rows):
+        args = ["answers", "check"]
+        if company is not None:
+            args += ["--company", company]
+        return cli(args + [self.table(*rows)])
+
+    def test_control_the_same_company_fills(self):
+        code, out, err = self.check_for("harbor-lane", self.KEYED)
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(self.counts(out), "filled 1, asked 0, left open 0, expired 0, refused 0")
+
+    def test_another_company_asks(self):
+        code, out, _err = self.check_for("quarry-row", self.KEYED)
+        self.assertEqual(code, 0)
+        self.assertEqual(self.counts(out), "filled 0, asked 1, left open 0, expired 0, refused 0")
+
+    def test_a_bare_per_company_row_asks(self):
+        for company in (None, "harbor-lane", "prior_employee"):
+            with self.subTest(company=company):
+                code, out, _err = self.check_for(company, self.BARE)
+                self.assertEqual(code, 0)
+                self.assertEqual(self.counts(out),
+                                 "filled 0, asked 1, left open 0, expired 0, refused 0")
+
+    def test_control_letter_case_differences_still_fill(self):
+        for company in ("Harbor-Lane", "HARBOR-LANE"):
+            with self.subTest(company=company):
+                code, out, _err = self.check_for(company, self.KEYED)
+                self.assertEqual(code, 0)
+                self.assertEqual(self.counts(out),
+                                 "filled 1, asked 0, left open 0, expired 0, refused 0")
+
+    def test_without_company_every_per_company_row_asks(self):
+        code, out, _err = self.check_for(None, self.KEYED, FILLED)
+        self.assertEqual(code, 0)
+        self.assertEqual(self.counts(out), "filled 1, asked 1, left open 0, expired 0, refused 0")
+
+    def test_control_company_changes_no_row_of_another_scope(self):
+        code, out, _err = self.check_for("harbor-lane", FILLED)
+        self.assertEqual(self.counts(out), "filled 1, asked 0, left open 0, expired 0, refused 0")
+        self.assertEqual(code, 0)
+
+    def test_company_with_equals_and_its_usage_errors(self):
+        code, out, _err = cli(["answers", "check", "--company=harbor-lane",
+                               self.table(self.KEYED)])
+        self.assertEqual((code, self.counts(out)),
+                         (0, "filled 1, asked 0, left open 0, expired 0, refused 0"))
+        for args in (["--company="], ["--company", ""], ["x.csv", "--company"]):
+            with self.subTest(args=args):
+                self.assertEqual(cli(["answers", "check"] + args),
+                                 (2, "", "cannot run: --company needs a name\n"))
+
+    def test_the_example_with_a_company_still_asks_its_bare_row(self):
+        code, out, _err = cli(["answers", "check", "--company", "example-corp", EXAMPLE])
+        self.assertEqual(code, 0)
+        self.assertEqual(self.counts(out), "filled 7, asked 4, left open 1, expired 0, refused 0")
+
+
 class Rule5NeverFilled(TableCase):
     def test_never_filled_rows_are_asked_even_when_approved(self):
         for row, left_open in (
@@ -355,7 +420,8 @@ class CommandLine(TableCase):
                 code, out, err = cli(args)
                 self.assertEqual((code, err), (0, ""))
                 self.assertTrue(out.startswith("usage: track-record answers check "
-                                               "[--today YYYY-MM-DD] [FILE]\n"))
+                                               "[--today YYYY-MM-DD] [--company NAME] [FILE]\n"))
+                self.assertIn("without --company, every per_company row is\n", out)
 
     def test_today_sets_the_day_expiry_is_judged_on(self):
         for args in (["--today", "2027-01-11"], ["--today=2027-01-11"]):
@@ -419,7 +485,7 @@ class CommandLine(TableCase):
         code, out, err = cli(["answers", "check"], environ=environ)
         self.assertEqual(code, 0)
         self.assertIn("standing-answers.csv (from config ", err)
-        self.assertEqual(self.counts(out), "filled 8, asked 3, left open 1, expired 0, refused 0")
+        self.assertEqual(self.counts(out), "filled 7, asked 4, left open 1, expired 0, refused 0")
 
     def test_it_writes_nothing(self):
         path = self.table(FILLED)

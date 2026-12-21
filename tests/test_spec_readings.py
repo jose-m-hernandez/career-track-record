@@ -1,4 +1,4 @@
-"""Pin test: the build interpretations after the signed text of docs/specs/reader-ab.md (revision 4) and docs/specs/reader-panel.md (revision 4)."""
+"""Pin test: the build interpretations after the signed text of docs/specs/reader-ab.md (revision 4) and docs/specs/reader-panel.md (revision 4), and the unsigned revision 3 after the signed text of docs/specs/standing-answers.md."""
 
 import hashlib
 import os
@@ -14,6 +14,7 @@ HEADINGS = {
     "reader-panel.md": "## Build interpretations of revision 4 (maintainer, 2026-11-18)",
     "reader-ab-aa-band.md": "## Build interpretations of revision 1 (maintainer, 2026-11-18)",
     "series.md": "## Build interpretations of revision 1 (maintainer, 2026-11-18)",
+    "standing-answers.md": "## Revision 3 (draft, not signed)",
 }
 
 BLOCK_SHA = {
@@ -21,6 +22,7 @@ BLOCK_SHA = {
     "reader-panel.md": "2f1c3091058ff6086f91a78fd78115329c146ad27a3c918b2a932a4a3224dc71",
     "reader-ab-aa-band.md": "5a5d13c04abb239252cf981f5040dd86c3a901f4db0cfb31114e54a22f0422a7",
     "series.md": "aca76ec47091352ab291613a861e0efaacffcf0e00a562cc19639da400a8a037",
+    "standing-answers.md": "5a75dff494238d98e129b966b2d0e5ca25fe29d08f47cc080aa4365db7d27ed5",
 }
 
 # Signed blocks pinned without a build-interpretations section after them, so the section tests skip them.
@@ -32,7 +34,6 @@ BLOCK_ONLY_SHA = {
     "wrapped-compounds.md": "67900aa355e20e974e7ab7856d08fe1b45a048d8d1c4f521eba73db96fcb5692",
     "parse.md": "90800e13a23122829da577aec6f3559f8d5a96f2b7e97688896e1b36138dd7ae",
     "absence.md": "9cd89599f133ac4a9c0449638cfed7c2ddb51ec6f49b2e1e6337e5b4206b159c",
-    "standing-answers.md": "5a75dff494238d98e129b966b2d0e5ca25fe29d08f47cc080aa4365db7d27ed5",
 }
 
 # The key phrases that the restored 2.1 methods pin, and those pinned by the revision 4 section's points.
@@ -138,6 +139,15 @@ SERIES_REVISION_1 = [
     "A `series-note` without `series` is refused at freeze",
 ]
 
+# Revision 3 of docs/specs/standing-answers.md, a draft after the signed text of revision 2.
+STANDING_ANSWERS_REVISION_3 = [
+    "is filled only when its key is `per_company:<name>`",
+    "compared with letter case ignored",
+    "is asked, never filled",
+    "Without it, every `per_company` row is asked",
+    "`<cli> answers check [--today YYYY-MM-DD] [--company NAME] [FILE]`",
+    "`filled 7, asked 4, left open 1, expired 0, refused 0`",
+]
 
 ERRATA_HEADING = "## Errata (maintainer, 2026-11-17)"
 
@@ -268,6 +278,11 @@ class SpecReadingsCase(unittest.TestCase):
         for phrase in SERIES_REVISION_1:
             with self.subTest(phrase=phrase):
                 self.assertOnce("series.md", phrase)
+
+    def test_standing_answers_revision_3_readings(self):
+        for phrase in STANDING_ANSWERS_REVISION_3:
+            with self.subTest(phrase=phrase):
+                self.assertOnce("standing-answers.md", phrase)
 
     def test_errata_sections_follow_the_signed_text_once_each(self):
         for name in ERRATA:
