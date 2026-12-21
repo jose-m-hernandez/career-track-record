@@ -1,10 +1,9 @@
 """The decision trail (docs/specs/decision-trail.md: revision 1 is signed, its appended
 Revision 2 is not): trail.csv in an application folder, its writer, its reader, the note and
-trail commands and the report. Each
-rule has a test with a passing control beside it; the pull request lists the one-change
-mutants of trail.py and trail_report.py these tests let through. All data is invented
-(Alex Rivera of Springfield, Example Corp). Assertions follow the hygiene rule
-(ci/hygiene.py): a boolean and a fixed message."""
+trail commands and the report. Each rule has a test with a passing control beside it; the pull
+request lists the one-change mutants of trail.py and trail_report.py these tests let through.
+All data is invented (Alex Rivera of Springfield, Example Corp). Assertions follow the hygiene
+rule (ci/hygiene.py): a boolean and a fixed message."""
 
 import contextlib
 import datetime
