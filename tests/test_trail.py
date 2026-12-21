@@ -209,6 +209,10 @@ class Writer(TrailCase):
 
 
 class Words(TrailCase):
+    def fresh(self):
+        if os.path.exists(os.path.join(self.folder, trail.FILE)):
+            os.remove(os.path.join(self.folder, trail.FILE))
+
     def test_a_quote_stays_pending_until_confirmed(self):
         self.add(kind="fact-given", what="I led the move to Springfield",
                  confirmed="pending-confirm")
@@ -222,6 +226,19 @@ class Words(TrailCase):
                         "the quoted row was rewritten")
         self.assertTrue(rows[1]["kind"] == "correction" and rows[1]["corrects"] == "T0001"
                         and rows[1]["confirmed"] == "yes", "the confirmation row is wrong")
+
+    def test_confirming_in_other_words_writes_the_typed_words_and_keeps_the_quote(self):
+        for typed in ("I led the office move in 2023", "I led the move"):
+            self.fresh()
+            self.add(kind="fact-given", what="I led the move", confirmed="pending-confirm")
+            quoted = trail.read(self.folder)[0]
+            trail.confirm(self.folder, "T0001", typed, clock=fixed_clock)
+            rows = trail.read(self.folder)
+            self.assertTrue(rows[0] == quoted, "confirming changed the quoted row")
+            self.assertTrue(rows[1]["what"] == typed and rows[1]["corrects"] == "T0001",
+                            "the confirmation does not hold the typed words")
+            self.assertTrue(trail.confirmed_by(rows) == {"T0001": "T0002"},
+                            "the quote is not confirmed in the later row")
 
     def test_confirming_a_confirmed_row_is_refused(self):
         self.add(kind="fact-given", what="I led the move", confirmed="pending-confirm")

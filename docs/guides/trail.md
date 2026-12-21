@@ -27,7 +27,7 @@ When a row holds someone's own words, add `--quote`. The row waits, marked uncon
     track-record note applications/2026-12-20-example-corp-office-manager --kind fact-given --what "I ran the supply room on my own for two years" --quote --actor agent
     track-record trail confirm applications/2026-12-20-example-corp-office-manager T0003 --text "I ran the supply room on my own for two years"
 
-Confirming adds a new row, written as `person` whoever types the command; the quoted row stays as it was written. The first such row holds the confirmed words. A later correction of the quoted row is listed beside it, in `trail show` as `(corrected in T0006)` when row T0006 corrects it and in the report as a "corrected in" badge, and never replaces the confirmed words. To record an approval:
+Confirming adds a new row, written as `person` whoever types the command; the quoted row stays as it was written. The first such row holds the confirmed words. A later correction of the quoted row is listed beside it, in `trail show` as `(corrected in T0006)` when row T0006 corrects it and in the report as a "corrected in" badge, and never replaces the confirmed words. Confirm takes the words as you type them, not as the row first quoted them. If they differ from the quote, the quoted row keeps its original words, the report shows the row as confirmed in the later row, and the later row holds the words that count. Type them exactly as the person said them. To record an approval:
 
     track-record note applications/2026-12-20-example-corp-office-manager --kind approval --what "Approved the résumé's job line" --refs "c4" --actor person
 
