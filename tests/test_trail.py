@@ -1009,6 +1009,28 @@ class ReportParts(TrailCase):
                         trail_report.NOT_RECORDED,
                         "the page does not say approve and build are not recorded")
 
+    def test_a_narrow_screen_shows_each_row_as_a_card(self):
+        # The page cannot be measured here; these are the rules that keep it inside a 390 px
+        # screen: rows become cards below 800 px, each cell labelled, free text may break.
+        self.run_cli("note", self.app, "--kind", "check", "--what", "Read it again")
+        text = self.page()
+        narrow = text.split("@media (max-width:800px){", 1)[1].split("</style>", 1)[0]
+        self.assertTrue('<table id="timeline" class="rows">' in text
+                        and '<table id="checks" class="rows">' in text,
+                        "the two row tables are not marked for the narrow layout")
+        self.assertTrue(".rows,.rows tbody,.rows tr,.rows td{display:block;width:auto}" in narrow
+                        and ".rows thead{display:none}" in narrow,
+                        "a narrow screen does not show rows as cards")
+        self.assertTrue(all(('#timeline td:nth-child(%d)::before' % n) in narrow
+                            for n in range(1, len(trail_report.TIMELINE_COLUMNS) + 1))
+                        and all(('#checks td:nth-child(%d)::before' % n) in narrow
+                                for n in range(1, len(trail_report.CHECK_COLUMNS) + 1)),
+                        "a cell in the narrow layout has no label")
+        self.assertTrue("[hidden]{display:none!important}" in text,
+                        "a filtered-out row would show as a card")
+        self.assertTrue("overflow-wrap:anywhere" in narrow and "select{max-width:100%}" in text,
+                        "long text or a filter can run past a narrow screen")
+
     def test_the_kind_filter_lists_every_kind(self):
         text = self.page()
         self.assertTrue(all(('<option value="%s">' % kind) in text for kind in trail.KINDS),

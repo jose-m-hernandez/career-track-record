@@ -41,8 +41,32 @@ background:#eee;margin-right:4px}
 .sha{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;word-break:break-all}
 .removed{background:#fde8e8;text-decoration:line-through}.added{background:#e3f4e3}
 .filters label{margin-right:14px}
-[hidden]{display:none}
+li,p,h1,.card,.step,.added,.removed{overflow-wrap:anywhere}
+#timeline td:nth-child(5),#timeline td:nth-child(6),#timeline td:nth-child(8),
+#timeline td:nth-child(9),#checks td:nth-child(2),#checks td:nth-child(3){overflow-wrap:anywhere}
+select{max-width:100%}
+[hidden]{display:none!important}
+@media (max-width:800px){
+main{padding:16px 12px 40px}
+.rows thead{display:none}
+.rows,.rows tbody,.rows tr,.rows td{display:block;width:auto}
+.rows tr{border:1px solid #e4e4e0;border-radius:8px;margin:0 0 8px;padding:4px 0;background:#fff}
+.rows td{border:0;padding:2px 10px;overflow-wrap:anywhere}
+.rows td:empty{display:none}
+.rows td::before{font-size:12px;color:#555;font-weight:600}
+LABELS}
 """
+
+# On a narrow screen each row of the timeline and the Checks table stands as a card, one
+# cell a line, with the cell's column name before it, so no row is wider than the screen.
+TIMELINE_COLUMNS = ("Id", "When", "Actor", "Kind", "What", "Why", "From &rarr; to", "Evidence",
+                    "Refs", "Corrects")
+CHECK_COLUMNS = ("Id", "What", "Evidence", "sha256")
+_STYLE = _STYLE.replace("LABELS", "".join(
+    '#%s td:nth-child(%d)::before{content:"%s: "}\n' % (table, number, label.replace(
+        "&rarr; ", "\\2192  "))
+    for table, columns in (("timeline", TIMELINE_COLUMNS), ("checks", CHECK_COLUMNS))
+    for number, label in enumerate(columns, 1)))
 
 _SCRIPT = """
 (function(){
@@ -178,11 +202,10 @@ def _timeline(rows, view):
                evidence, _cell(row, "refs", view), _cell(row, "corrects", view)))
     return ('<p class="filters"><label>Kind <select id="kind">%s</select></label>'
             '<label>Actor <select id="actor">%s</select></label></p>'
-            '<table id="timeline"><thead><tr><th>Id</th><th>When</th><th>Actor</th>'
-            '<th>Kind</th><th>What</th><th>Why</th><th>From &rarr; to</th>'
-            '<th>Evidence</th><th>Refs</th><th>Corrects</th></tr></thead><tbody>%s</tbody>'
+            '<table id="timeline" class="rows"><thead><tr>%s</tr></thead><tbody>%s</tbody>'
             '</table>' % (_options(trail.KINDS, "every kind"),
                           _options(actors, "every actor", escaped=True),
+                          "".join("<th>%s</th>" % label for label in TIMELINE_COLUMNS),
                           "".join(body)))
 
 
@@ -190,13 +213,13 @@ def _checks(rows, view):
     found = [row for row in rows if row["kind"] == "check"]
     if not found:
         return '<p class="quiet">No check rows yet.</p>'
-    return ("<table><thead><tr><th>Id</th><th>What</th><th>Evidence</th><th>sha256</th></tr>"
-            "</thead><tbody>%s</tbody></table>" % "".join(
+    return ('<table id="checks" class="rows"><thead><tr>%s</tr></thead><tbody>%s</tbody>'
+            "</table>" % ("".join("<th>%s</th>" % label for label in CHECK_COLUMNS), "".join(
                 '<tr><td>%s</td><td>%s</td><td>%s</td><td class="sha">%s</td></tr>'
                 % (_cell(row, "id", view), _cell(row, "what", view),
                    _cell(row, "evidence", view),
                    _cell(row, "sha256", view) if row["sha256"] else
-                   '<span class="quiet">no file</span>') for row in found))
+                   '<span class="quiet">no file</span>') for row in found)))
 
 
 def _units_html(units, mark):
