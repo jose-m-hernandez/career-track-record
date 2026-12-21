@@ -34,6 +34,7 @@ BLOCK_ONLY_SHA = {
     "wrapped-compounds.md": "67900aa355e20e974e7ab7856d08fe1b45a048d8d1c4f521eba73db96fcb5692",
     "parse.md": "90800e13a23122829da577aec6f3559f8d5a96f2b7e97688896e1b36138dd7ae",
     "absence.md": "9cd89599f133ac4a9c0449638cfed7c2ddb51ec6f49b2e1e6337e5b4206b159c",
+    "decision-trail.md": "73b0ba104f7cef7d67d6ff35a37e4b727c638353cd4551457de1dec90524744b",
 }
 
 # The key phrases that the restored 2.1 methods pin, and those pinned by the revision 4 section's points.

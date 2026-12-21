@@ -112,6 +112,7 @@
     "test_test_hygiene": {"pipeline": "cli-docs", "schema": "none"},
     "test_tone": {"pipeline": "scans", "schema": "drafts"},
     "test_tone_pdf": {"pipeline": "scans", "schema": "PDF"},
+    "test_trail": {"pipeline": "start-record", "schema": "record"},
     "test_try": {"pipeline": "readers", "schema": "plan"},
     "test_versions_csv": {"pipeline": "start-record", "schema": "record"},
     "test_walk_skill": {"pipeline": "cli-docs", "schema": "none"},

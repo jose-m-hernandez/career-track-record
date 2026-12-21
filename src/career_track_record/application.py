@@ -25,7 +25,7 @@ from pathlib import Path
 
 from career_track_record import (build, claims, config, docx_text, pdf_read, pdf_text,
                                  quote_check, record_folder, setup_cmd, storage, tables,
-                                 write_guard)
+                                 trail, write_guard)
 from career_track_record.storage import StorageError
 
 DOCUMENTS = ("resume", "letter")
@@ -725,6 +725,9 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
                "walk-the-method). Check where things stand any time with: track-record "
                "status %s" % _command_path(app))
     out.append(_PRIVACY)
+    trail.record_after(app, kind="source", evidence="posting.md",
+                       what="saved the posting for %s at %s from %s"
+                       % (role, company, os.path.basename(str(posting))))
     return "\n".join(out) + "\n"
 
 
@@ -957,6 +960,19 @@ def status(app_path, environ):
         return "Applications in %s\n\n%s" % (chosen, table_text(["Application", "Where"],
                                                                 rows))
     record, app = application(app_path, environ)
+    info, rows, warnings = status_board(record, app)
+    out = ["%s, %s (%s)" % (info.get("role", "?"), info.get("company", "?"),
+                            os.path.basename(app)), "",
+           table_text(["Step", "State", "Detail"], rows).rstrip("\n")]
+    if warnings:
+        out.append("")
+        out.extend(warnings)
+    return "\n".join(out) + "\n"
+
+
+def status_board(record, app):
+    """(posting header, [(step, state, detail)], warnings) of one application: what
+    ``status`` shows for it, and what the trail report's step board shows."""
     info = meta(app)
     rows = []
 
@@ -1007,17 +1023,11 @@ def status(app_path, environ):
         os.path.isdir(final) else []
     rows.append(("files to send", "done" if len(made) >= 2 else "left",
                  ", ".join(made) if made else "run track-record finish when both are approved"))
-    out = ["%s, %s (%s)" % (info.get("role", "?"), info.get("company", "?"),
-                            os.path.basename(app)), "",
-           table_text(["Step", "State", "Detail"], rows).rstrip("\n")]
     warnings = []
     for part in ("", "record", "sources"):
         warnings.extend(storage.check_folder(os.path.join(record, part)))
     warnings.extend(storage.check_folder(app))
-    if warnings:
-        out.append("")
-        out.extend(warnings)
-    return "\n".join(out) + "\n"
+    return info, rows, warnings
 
 
 def _fake_run(run):
@@ -1114,6 +1124,10 @@ def add_version(app_path, document, source, change, environ):
     out.extend(_check_report(record, app, document, text))
     out.extend(approval_offer(record, app, document, ident, text))
     out.append(_extract_hint(app, document, ident))
+    if ident != before:
+        trail.record_after(app, kind="change", from_=before or "none", to=ident,
+                           evidence=document + ".md", why=" ".join(change.split()),
+                           what="added %s version %s" % (document, ident))
     return "\n".join(out) + "\n"
 
 
@@ -1441,6 +1455,7 @@ def _add_pdf_row(record, app, document, ident, text, pdf):
 
 def finish(app_path, *, versions, max_pages, environ):
     record, app = application(app_path, environ)
+    before = _finish_state(app)
     info = meta(app)
     company = info.get("company", "")
     out = []
@@ -1516,7 +1531,19 @@ def finish(app_path, *, versions, max_pages, environ):
                "open and unchanged, and read its application form; each form answer is a "
                "claim too.")
     out.append(_MODEL_READERS)
+    if code == 0:
+        trail.record_after(app, kind="change", from_=before, to=_finish_state(app),
+                           what="made the files to send from %s"
+                           % ", ".join("%s %s" % (document, ident)
+                                       for document, ident, _text, _lines in ready))
     return code, "\n".join(out) + "\n"
+
+
+def _finish_state(app):
+    """The application's state as the status list names it."""
+    final = os.path.join(app, "final")
+    made = os.path.isdir(final) and os.listdir(final)
+    return "finished files made" if made else "in progress"
 
 
 def _check_final(pdf, lines, identity, max_pages):
