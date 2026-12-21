@@ -44,7 +44,12 @@ For the invented example, run on 20 December 2026, it prints one line and exits 
 
 Filled, asked, left open and refused add up to the rows in the table: 7, 4, 1 and 0 make the example's 12. The example's `prior_employee_of_company` row is a `per_company` row with a key that names no company, so it is asked, with `--company` or without it.
 
-**expired** is counted beside them: the approved rows whose `expires_on` day has come, which are now among the asked. Each one also gets its own line, so an expiry is never silent. Run on 11 January 2027 (`--today 2027-01-11`), the example prints:
+**expired** is counted beside them: the approved rows whose `expires_on` day has come, which are now among the asked. Each one also gets its own line, so an expiry is never silent.
+
+- `expired` counts only `APPROVED` rows that have lapsed. A `CONFIRM` draft past its `expires_on` is not counted, since it is asked anyway.
+- `--today` is for tests, and the day is never read from the table itself. It also sets the day for the refusal of an `approved_on` later than today.
+
+Run on 11 January 2027 (`--today 2027-01-11`), the example prints:
 
       EXPIRED "prior_employee_of_company": expires_on 2027-01-10 has come; it reads as CONFIRM again and is asked, not filled
 
