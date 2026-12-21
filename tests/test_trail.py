@@ -794,6 +794,30 @@ class Hooks(TrailCase):
         self.assertEqual(code, 1, "finish with no letter did not exit 1")
         self.assertTrue(len(self.rows(app)) == count, "a finish that stopped added a row")
 
+    def test_every_command_keeps_the_bytes_of_earlier_rows(self):
+        # Acceptance check T1: after any command, the bytes before are a prefix of the bytes after.
+        app = self.started()
+        self.approve_all()
+        path = Path(app, trail.FILE)
+        steps = (("note", app, "--kind", "fact-given", "--what", "I ran it", "--quote"),
+                 ("trail", "confirm", app, "T0002", "--text", "I ran it"),
+                 ("note", app, "--kind", "correction", "--what", "I ran it alone",
+                  "--corrects", "T0002"),
+                 ("version", app, "resume", "--from", self.write("new.md", PAGE), "--change",
+                  "tightened the summary"),
+                 ("version", app, "letter", "--from", self.write("letter-in.md", LETTER),
+                  "--change", "first letter"),
+                 ("finish", app),
+                 ("trail", "show", app),
+                 ("report", app, "--html"))
+        for step in steps:
+            before = path.read_bytes()
+            code, _out, _err = self.run_cli(*step)
+            self.assertEqual(code, 0, "a command in the sequence did not exit 0")
+            self.assertTrue(path.read_bytes().startswith(before),
+                            "a command changed the bytes of an earlier row")
+        self.assertTrue(len(self.rows(app)) == 7, "the sequence did not add its rows")
+
     def test_a_trail_that_cannot_be_written_only_warns(self):
         app = self.started()
         os.remove(os.path.join(app, trail.FILE))
