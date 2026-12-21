@@ -243,6 +243,9 @@ def _add(folder, kind, what, why, evidence, from_, to, refs, corrects, confirmed
                          % (actor or "(empty)"))
     if corrects and kind != "correction":
         raise TrailError("--corrects goes with the kind correction, not %s" % kind)
+    if kind == "correction" and not corrects and not confirming:
+        raise TrailError("a correction names the row it corrects: add --corrects with that "
+                         "row's id, for example --corrects T0002 (trail show lists the ids)")
     if kind == "correction" and confirmed == "pending-confirm":
         raise TrailError("a correction is not quoted: add the person's words as their own row "
                          "with --quote, then correct the row with a plain correction")

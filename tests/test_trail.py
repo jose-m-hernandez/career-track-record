@@ -648,6 +648,23 @@ class Commands(TrailCase):
                                         "I ran it", "--corrects", ident)
         self.assertEqual(code, 1, "a correction settled a pending quote")
 
+    def test_a_correction_without_corrects_is_refused_and_writes_nothing(self):
+        # Acceptance check T4: kind correction needs a corrects id.
+        app = self.started()
+        self.run_cli("note", app, "--kind", "decision", "--what", "Apply this week")
+        path = Path(app, trail.FILE)
+        before = path.read_bytes()
+        code, _out, err = self.run_cli("note", app, "--kind", "correction", "--what",
+                                       "Apply next week")
+        self.assertEqual(code, 1, "a correction without --corrects did not exit 1")
+        self.assertTrue("--corrects T0002" in err, "the refusal does not say what to do next")
+        self.assertTrue(path.read_bytes() == before, "the refused correction wrote to the trail")
+        code, _out, _err = self.run_cli("note", app, "--kind", "correction", "--what",
+                                        "Apply next week", "--corrects", "T0002")
+        self.assertEqual(code, 0, "a correction with --corrects T0002 did not exit 0")
+        self.assertTrue(trail.read(app)[-1]["corrects"] == "T0002",
+                        "the correction does not name T0002")
+
     def test_a_quoted_correction_is_refused_and_confirms_nothing(self):
         # The fresh read's case B.
         app = self.started()
