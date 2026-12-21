@@ -12,7 +12,7 @@ from career_track_record import (ab, absence, answers, application, approve, aut
                                  change_page, claims, config, drafts, drafts_journey,
                                  gather_authors, gather_evidence, gather_fleet, gather_inventory,
                                  gather_mine, keyword_count, keywords, page_budget, packet,
-                                 panel, parse, reader_harness, ready, posting_file, record_check,
+                                 panel, parse, polish, reader_harness, ready, posting_file, record_check,
                                  setup_cmd, storage, tables, tone, trail, trail_report,
                                  try_cmd, write_guard, wrapped_compounds)
 from career_track_record import __version__
@@ -2665,6 +2665,83 @@ def _main_keyword_count(args):
         earlier=found.get("--earlier"), out=found.get("--out")))
 
 
+_POLISH_HELP = """\
+usage: track-record polish lock PARENT --claims FILE --facts FILE
+           --control TEXT [--control TEXT]... --out LOCK
+           [--supersedes OLDLOCK --authorized-by TEXT]
+       track-record polish compare LOCK PARENT RESULT --claims FILE --facts FILE
+           --decision changed|no-change --tells FILE
+           --control TEXT [--control TEXT]... [--added-claims-reviewed FILE]
+           [--keyword-table TABLE --posting FILE] [--show-text]
+
+lock binds a finished text to the claims list and facts table it was made from,
+once the claims check passes on it. compare then checks one polish pass against
+that lock: what changed, that no locked claim or fact did, and that you named
+every added claim as reviewed. Neither judges whether a wording kept its meaning.
+
+  --claims FILE        your claims list
+  --facts FILE         your facts table (its first column is id)
+  --control TEXT       a phrase you know is in the text (for compare, in RESULT);
+                       repeatable, and every one must be there
+  --out LOCK           the new lock file
+  --supersedes OLDLOCK the lock this one replaces, after you corrected a fact
+  --authorized-by TEXT your short reason for that, one line, at most 80 characters
+  --decision WORD      changed or no-change
+  --tells FILE         what your check for tells found; it may say none found
+  --added-claims-reviewed FILE
+                       one line for each added claim: its number, a tab, the fact
+                       identifiers, a tab, your own words
+  --keyword-table TABLE, --posting FILE
+                       recount the keywords in RESULT (see keyword-count)
+  --show-text          also print the changed lines and the linked facts; run it
+                       yourself, in your own terminal
+  -h, --help           show this summary and exit
+
+Unset CTR_CONFIG_DIR and XDG_CONFIG_HOME first: polish refuses when either is set.
+compare writes LOCK.pass, so a lock is good for one pass.
+
+exit: 0 clean, 1 findings or the keyword recount was not run, 2 cannot run
+"""
+
+_LOCK_OPTIONS = ("--claims", "--facts", "--out", "--supersedes", "--authorized-by")
+_COMPARE_OPTIONS = ("--claims", "--facts", "--decision", "--tells", "--added-claims-reviewed",
+                    "--keyword-table", "--posting")
+
+
+def _main_polish(args, environ):
+    try:
+        if _asks_for_help(args[:1]):
+            _out(_POLISH_HELP)
+            return 0
+        if not args or args[0] not in ("lock", "compare"):
+            raise _OptionError("polish needs lock or compare")
+        locking = args[0] == "lock"
+        name = "polish " + args[0]
+        plain, found = _parse_files_and_options(
+            name, args[1:], ("PARENT",) if locking else ("LOCK", "PARENT", "RESULT"),
+            _LOCK_OPTIONS if locking else _COMPARE_OPTIONS,
+            () if locking else ("--show-text",))
+        if found is None:
+            _out(_POLISH_HELP)
+            return 0
+        _need(name, found, ("--claims", "--facts", "--out") if locking else
+              ("--claims", "--facts", "--decision", "--tells"))
+    except _OptionError as exc:
+        _err("cannot run: %s\n" % exc)
+        return 2
+    shared = {"list_path": found["--claims"], "facts": found["--facts"],
+              "controls": found["--control"], "environ": environ}
+    if locking:
+        return _finish_written(polish.lock(
+            parent=plain[0], out=found["--out"], supersedes=found.get("--supersedes"),
+            authorized_by=found.get("--authorized-by"), **shared))
+    return _finish_written(polish.compare(
+        lock_path=plain[0], parent=plain[1], result=plain[2], decision=found["--decision"],
+        tells=found["--tells"], reviewed=found.get("--added-claims-reviewed"),
+        table=found.get("--keyword-table"), posting=found.get("--posting"),
+        show_text=found.get("--show-text", False), **shared))
+
+
 def main(argv=None, environ=None):
     try:
         return _main(argv, environ)
@@ -2723,6 +2800,8 @@ def _main(argv, environ):
         return _main_answers(argv[1:], os.environ if environ is None else environ)
     if argv and argv[0] == "keyword-count":
         return _main_keyword_count(argv[1:])
+    if argv and argv[0] == "polish":
+        return _main_polish(argv[1:], os.environ if environ is None else environ)
     if argv and argv[0] in _APPLICATION_COMMANDS:
         return _main_application(argv[0], argv[1:], os.environ if environ is None else environ)
     return _main_keywords(argv, os.environ if environ is None else environ)

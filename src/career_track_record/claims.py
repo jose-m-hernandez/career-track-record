@@ -735,11 +735,13 @@ def _check_file(path, by_sentence, longest, controls, most_stops, approved):
 
 
 def run(*, list_path, files, controls, stale_check=False, check_sources=False,
-        require_local_sources=False, require_approval_record=False):
+        require_local_sources=False, require_approval_record=False, source_root=None):
+    """Run the check. Only ``polish`` gives a ``source_root``, a folder already resolved to its
+    real path: a source outside it is unverified and is not opened (_check_one_source)."""
     try:
         return _run(list_path, list(files), list(controls), stale_check,
                     check_sources or require_local_sources, require_local_sources,
-                    require_approval_record)
+                    require_approval_record, source_root)
     except Exception:
         return barred.internal_error(_cannot("internal error"))
 
@@ -750,7 +752,7 @@ _QUOTE_UNREADABLE = "unreadable"
 _QUOTE_UNVERIFIED = "unverified"
 
 
-def _check_one_source(list_path, source, quote):
+def _check_one_source(list_path, source, quote, root=None):
     """(result, reason) for one quote: found, not found, unreadable with a reason, or unverified.
 
     The source is a path relative to the source base folder, looked up without following a final
@@ -762,10 +764,22 @@ def _check_one_source(list_path, source, quote):
     refused never looked. A source that is there but is not a regular
     file (a directory, a FIFO, a device, a socket, or a symbolic link to one) is unreadable, and
     its type is checked before anything opens it, so it cannot hang the run. A dangling symbolic
-    link is there, so the lookup succeeds, following it fails, and it cannot be read."""
+    link is there, so the lookup succeeds, following it fails, and it cannot be read.
+
+    With ``root``, a real path (docs/specs/keyword-polish-checks.md section 3.2), the source is
+    resolved to its real path, every symbolic link followed, and that path is what is looked up
+    and opened. Unless it is below the root, on a component boundary, the quote is unverified,
+    before the lookup, so a run says nothing about a file outside, not even whether it is there."""
     # quote_check imports this module, so it is imported here, when a run needs it.
     from career_track_record import quote_check
     resolved = os.path.join(_source_folder(list_path), source)
+    if root is not None:
+        try:
+            resolved = os.path.realpath(resolved)
+        except (OSError, ValueError):
+            return _QUOTE_UNVERIFIED, ""
+        if not resolved.startswith(os.path.join(root, "")):
+            return _QUOTE_UNVERIFIED, ""
     try:
         os.lstat(resolved)
     except OSError as error:
@@ -788,7 +802,7 @@ def _check_one_source(list_path, source, quote):
     return _QUOTE_UNREADABLE, reason
 
 
-def _check_sources(list_path, quotes, unsourced, require):
+def _check_sources(list_path, quotes, unsourced, require, root=None):
     """The source lines, the four count lines, and what the sources do to the exit status.
 
     Lines name an entry only by its number, and for an entry with no source its list line; no
@@ -802,7 +816,7 @@ def _check_sources(list_path, quotes, unsourced, require):
     for number, status, source, quote in quotes:
         if status not in counts:
             continue
-        result, reason = _check_one_source(list_path, source, quote)
+        result, reason = _check_one_source(list_path, source, quote, root)
         counts[status][order.index(result)] += 1
         if result == _QUOTE_NOT_FOUND:
             lines.append("%s, entry #%d: quote not found" % (status, number))
@@ -833,7 +847,7 @@ def _check_sources(list_path, quotes, unsourced, require):
 
 
 def _run(list_path, files, controls, stale_check, check_sources, require_local_sources,
-         require_approval_record):
+         require_approval_record, source_root):
     if not files:
         return _cannot("no input file")
     if not controls:
@@ -888,7 +902,7 @@ def _run(list_path, files, controls, stale_check, check_sources, require_local_s
         code = max(code, 1)
     if check_sources:
         source_lines, least = _check_sources(list_path, quotes, unsourced,
-                                             require_local_sources)
+                                             require_local_sources, source_root)
         lines.extend(source_lines)
         code = max(code, least)
     return barred.Result(code, True, text="".join(line + "\n" for line in lines))

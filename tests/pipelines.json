@@ -83,6 +83,7 @@
     "test_pdf_text": {"pipeline": "build-pdf", "schema": "PDF"},
     "test_pipeline_map": {"pipeline": "meta", "schema": "pipelines.json"},
     "test_placeholders": {"pipeline": "cli-docs", "schema": "none"},
+    "test_polish": {"pipeline": "approve-claims", "schema": "claims-list"},
     "test_posting_file": {"pipeline": "start-record", "schema": "posting"},
     "test_provenance": {"pipeline": "cli-docs", "schema": "provenance"},
     "test_quote_check": {"pipeline": "approve-claims", "schema": "source-text"},

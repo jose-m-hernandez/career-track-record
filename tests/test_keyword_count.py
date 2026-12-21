@@ -186,6 +186,7 @@ class Rows(CounterCase):
         self.assertEqual(code, 0, out)
         found = self.row(out, "records clerk")
         self.assertEqual((found["exact"], found["equivalent"], found["total"]), ("1", "1", "2"))
+        self.assertNotIn("posting's wording absent", out)
 
     # The spec's text for K7 has no "front desk", and it gives no --earlier; the control here
     # is a phrase that is on line 4 of it.
@@ -303,7 +304,7 @@ class Rows(CounterCase):
 
     def test_k19_r(self):
         got = self.count(controls=("--control", "front\u202e desk"))
-        err = self.assertCannot(got, "--control phrase 1")
+        err = self.assertCannot(got, "--control phrase 1 holds a hidden or control character")
         self.assertNotIn("front", err)
         self.assertNotIn("\u202e", err)
 
@@ -370,6 +371,17 @@ class Rules(CounterCase):
                 self.assertCannot(self.count(rows=whole.replace(header, changed)), word)
         self.assertCannot(self.count(rows=whole.split("\n", 2)[2]), "posting-sha256")
 
+    def test_a_row_with_more_cells_than_columns_is_refused_and_a_short_one_is_read(self):
+        whole = table(*TC)
+        self.assertCannot(self.count(rows=whole.replace("replaced\t\n", "replaced\t\t9\n")),
+                          "table line 5 has 12 cells")
+        self.assertMet(self.count(rows=whole.replace("replaced\t\n", "replaced\n")))
+
+    def test_the_longest_string_that_matches_at_a_place_is_the_one_counted(self):
+        folded = keyword_count.fold("Project management, then a project.")
+        got = keyword_count.count(folded, "project", ["project management"])
+        self.assertEqual((got.exact, got.equivalent, got.total), (1, 1, 2))
+
     def test_a_cell_that_breaks_its_form_is_refused_by_its_line(self):
         for name, cell in (("lines", "2-3"), ("lines", ""), ("lines", "4"), ("lines", "0"),
                            ("value", "nice"), ("initial", "x"), ("final", ""), ("final", "-1"),
@@ -427,6 +439,7 @@ class Rules(CounterCase):
                     "<p title=\"<\">"):
             with self.subTest(tag):
                 self.assertCannot(self.count(text=T1 + tag + "\n"), "an HTML tag", "line 6")
+        self.assertCannot(self.count(earlier=T0 + "<!-- filing -->\n"), "earlier.txt line 6")
         self.assertMet(self.count(text=T1 + "Fewer than <3 errors, <alex@example.com>\n"))
 
     def test_a_carriage_return_counts_only_before_a_line_feed(self):
@@ -455,6 +468,14 @@ class Rules(CounterCase):
         broken = header.replace("bytes:", "size:") + PC
         code, out, _err = self.count(rows=table(*moved, posting=broken), posting=broken)
         self.assertEqual((code, len(self.findings(out))), (1, 6), out)
+        cut = header.split("\n")[0] + "\n"
+        code, out, _err = self.count(rows=table(posting=cut), posting=cut)
+        self.assertEqual((code, self.findings(out)),
+                         (1, ["posting line 1 is not accounted for"]))
+
+    def test_a_posting_line_of_white_space_needs_no_row(self):
+        posting = PC + " \t\n\n"
+        self.assertMet(self.count(rows=table(*TC, posting=posting), posting=posting))
 
     def test_a_symbol_at_an_edge_has_no_boundary_there(self):
         for phrase, text, total in (("c++", "C++ and c++11", 2), (".net", "asp.net .NET", 2),
