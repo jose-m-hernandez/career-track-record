@@ -19,6 +19,7 @@ SPEC_REVISIONS = {
     "decision-trail.md": "2",
     "cli.md": "21",
     "drafts.md": "1",
+    "keyword-polish-checks.md": "7",
     "keyword-scan.md": EXEMPT,
     "packet.md": "3",
     "parse.md": "5",
