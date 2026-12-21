@@ -2,7 +2,7 @@
 
 Each application keeps a decision trail: `trail.csv` in the application's own folder. A row says what was done or decided, when, by whom, why and on what evidence. Rows are only added, never changed, so the trail shows how an application got where it is. It stays in your folder: nothing exports it or sends it anywhere.
 
-The behaviour is in [the decision trail spec](../specs/decision-trail.md), revision 1, which is not signed yet. These commands are not in the top-level help list; each has its own `--help`.
+The behaviour is in [the decision trail spec](../specs/decision-trail.md). Its revision 1 is signed (sha256 beginning `73b0ba104f7c`), and the Revision 2 section appended after it is the unsigned part. These commands are not in the top-level help list; each has its own `--help`.
 
 ## What adds a row
 

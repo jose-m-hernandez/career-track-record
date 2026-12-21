@@ -13,7 +13,8 @@ expect as unconfirmed, but it cannot prove that the file was not edited by hand.
 The file is a table of the record (docs/specs/storage.md section 4): UTF-8 with a byte order
 mark, CRLF line ends, and the formula guard of tables.py on every cell. Nothing here sends or
 exports anything; the trail stays in the application folder. Behaviour:
-docs/specs/decision-trail.md, revision 1 (not signed).
+docs/specs/decision-trail.md: revision 1 is signed (sha256 73b0ba104f7c...), and its appended
+Revision 2 is the unsigned part.
 """
 
 import datetime

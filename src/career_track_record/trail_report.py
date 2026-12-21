@@ -7,7 +7,8 @@ letter. Its styles and its short script are inside the file: it has no link, src
 attribute, loads nothing and works opened from the disk. Every piece of text is HTML-escaped,
 and an address written in a row is plain text. A row
 still waiting for the person to confirm its words shows an "unconfirmed" badge, and its words
-are withheld. Behaviour: docs/specs/decision-trail.md, revision 1 (not signed).
+are withheld. Behaviour: docs/specs/decision-trail.md: revision 1 is signed (sha256
+73b0ba104f7c...), and its appended Revision 2 is the unsigned part.
 """
 
 import html
