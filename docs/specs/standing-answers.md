@@ -1,5 +1,16 @@
 # Standing answers table and `<cli> answers check`: spec
 
+Status: accepted.
+Date: 2026-12-21.
+Revision: 2. The signed spec (sha256 5a75dff494238d98e129b966b2d0e5ca25fe29d08f47cc080aa4365db7d27ed5) is reproduced below verbatim. Its owner signed it on 2026-12-20, as it stood at commit d6b49409 of branch standing-answers-table. Its own Status line says "draft, not signed" because it is the text as it was signed; the signature is recorded here.
+
+Changes after the signed text go in their own sections after it, headed "Revision N (draft, not signed)". They are not signed and do not edit the signed text.
+
+## Signed spec
+
+<!-- signed spec begins: sha256 5a75dff494238d98e129b966b2d0e5ca25fe29d08f47cc080aa4365db7d27ed5 -->
+# Standing answers table and `<cli> answers check`: spec
+
 Status: draft, not signed. Written on 2026-12-20 from the owner's build order of the same day, and revised the same day after the owner took the Career officer's five recommendations. It describes what `answers check` does on branch standing-answers-table; the owner has not signed it.
 Revision: 2. Draft; not signed.
 Date: 2026-12-20
@@ -87,3 +98,4 @@ The owner took the Career officer's five recommendations on 2026-12-20. Against 
 - `--today` is added; the command keeps the name `answers`, and there is no `fill` command (section 4).
 - Also refused: an `APPROVED` row with no answer, an `approved_on` after `expires_on`, and an `approved_on` later than today (rule 3). The empty-key rule and the claim id's form are stated (section 3, rule 2).
 - Keys are printed quoted on one line (section 4).
+<!-- signed spec ends -->
