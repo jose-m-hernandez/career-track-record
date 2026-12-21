@@ -17,6 +17,7 @@ SPEC_REVISIONS = {
     "barred.md": "8",
     "claims.md": "5",
     "decision-trail.md": "2",
+    "cli-revision-keyword-polish.md": EXEMPT,
     "cli.md": "21",
     "drafts.md": "1",
     "keyword-polish-checks.md": "7",
