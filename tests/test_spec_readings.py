@@ -14,7 +14,7 @@ HEADINGS = {
     "reader-panel.md": "## Build interpretations of revision 4 (maintainer, 2026-11-18)",
     "reader-ab-aa-band.md": "## Build interpretations of revision 1 (maintainer, 2026-11-18)",
     "series.md": "## Build interpretations of revision 1 (maintainer, 2026-11-18)",
-    "standing-answers.md": "## Revision 3 (draft, not signed)",
+    "standing-answers.md": "## Revision 3 (signed 2026-12-22)",
 }
 
 BLOCK_SHA = {

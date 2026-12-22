@@ -22,7 +22,9 @@ leave a blank line between paragraphs. Write plain text inside each item.
 | Write | What it produces |
 | --- | --- |
 | `# Mira Tern` on the first nonblank line | Your name |
-| `Contact: mira.tern@example.invalid` after your name | One contact detail per line, without the `Contact:` marker |
+| `Title: Volunteer Coordinator \| Tool Libraries` directly after your name | A title line under your name, without the `Title:` marker |
+| `Contact: mira.tern@example.invalid` after your name, or after the title line | One contact detail per line, without the `Contact:` marker |
+| `Contact: [www.example.invalid/mira](https://www.example.invalid/mira)` among the contact lines | A contact line that shows the label and opens the address when clicked ([links](#links)) |
 | `## Experience` | A section heading |
 | `### Volunteer Coordinator, Larkfen Tool Library \| 2022-04 – Present` below a section heading | A role line with its title and dates |
 | `- Wrote a shift handover checklist.` | A bullet in a single-level list |
@@ -30,13 +32,45 @@ leave a blank line between paragraphs. Write plain text inside each item.
 
 Give at least one contact detail and some body content. Put all contact lines before
 the body. A cover letter can use paragraphs for its greeting, body and sign-off.
-For a role, write `YYYY` or `YYYY-MM`. To make a range, add a spaced en dash or hyphen
-and another date or `Present`. The PDF preserves the role's pipe and dates.
+The title line is optional. A page takes one, only as the first line after your name,
+so before every contact line. It may hold a pipe. A line that starts with `Title: `
+anywhere else is refused. A title line states something about you, so `finish` asks for
+your yes on it as for a summary paragraph, with or without a figure in it.
+
+For a role, write `YYYY`, `YYYY-MM` or `Mon YYYY`, where `Mon` is exactly one of `Jan`,
+`Feb`, `Mar`, `Apr`, `May`, `Jun`, `Jul`, `Aug`, `Sep`, `Oct`, `Nov` or `Dec`. To make a
+range, add a spaced en dash or hyphen and another date or `Present`. The PDF preserves
+the role's pipe and dates. Use one date form on a page: the `parse` check reports date
+ranges in two forms, such as `Mar 2011` in one and `2022-04` in another, as a finding.
 
 Use one space after markers. Keep lines free of indentation, trailing whitespace and
-control characters. The subset excludes other Markdown constructs such as links,
-images, emphasis, numbered lists, nested lists, tables, block quotes, code and inline
+control characters. The subset excludes other Markdown constructs such as links
+other than a [contact link](#links), images, emphasis, numbered lists, nested lists, tables, block quotes, code and inline
 HTML. A source error names its original line number.
+
+## Links
+
+A `Contact:` line can be one link, `[label](address)`, when the link is its whole value.
+A link on any other line, or with other text or a second link beside it, is refused.
+
+- The address starts with `https://` or `mailto:`, is printable ASCII and holds no space,
+  bracket or parenthesis.
+- The label follows the rules for any contact value.
+
+The page shows the label alone, and both renderers make it clickable. After writing the
+PDF, `build` prints `link: label -> address` for each link. `finish` prints the same for each
+link in a PDF it lists, naming the document: `resume link: label -> address` or
+`letter link: label -> address`. Read those lines: a label does not have to match where it
+points. Neither command opens the address.
+
+`build`, `start`, `version` and `finish` judge the line by its label. `build` compares
+the label with your claims list, as it does every visible line. For `start`, `version` and
+`finish`, a label that is a contact detail, such as `www.example.invalid/mira`, needs no
+approval, and a label such as `GitHub` needs approval. `approve` cannot propose a line under three
+words.
+`change-page`, `polish` and `track-record claims` run directly on the Markdown file are
+different: they check the file as written, so they read the link with its address and treat
+the line as not approved.
 
 ## Use a local stylesheet
 
@@ -48,8 +82,8 @@ body { font-family: Georgia, serif; }
 .date { color: #305878; }
 ```
 
-Use `.name`, `.contact`, `.section`, `.role`, `.bullet` and `.paragraph` to style each
-kind of line. In a role, `.date` covers the text after the last comma if it contains
+Use `.name`, `.title`, `.contact`, `.section`, `.role`, `.bullet` and `.paragraph` to
+style each kind of line. In a role, `.date` covers the text after the last comma if it contains
 a four-digit year or the word Present. In the example, that includes the library
 name. Bullets and paragraphs under a Skills heading also match `.skills`.
 
@@ -100,7 +134,8 @@ reports date-format and wrapped-compound findings.
 `--max-pages` also runs `page-budget` with the name as its control and reports the
 result. The PDF stays available for review when a check finds a problem.
 
-If your configured record folder contains `claims-list.txt`, the command compares
+If your configured record folder has a claims list, `record/claims.csv`, or
+`claims-list.txt` in an earlier folder, the command compares
 each visible source line, including headings and contact details, with the approved
 entries using the [claims matching rules](../specs/claims.md). Matching happens within
 each line. Findings give the original line number and distinguish unlisted text from

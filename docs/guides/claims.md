@@ -53,6 +53,38 @@ Markdown marks such as `**` count as ordinary text. A word that layout split wit
 
 Exit 0 means every file is OK and no other check failed. Exit 1 means a sentence is not approved, with `--stale-check` an approved entry no file uses, with `--check-sources` an approved quote not found, with `--require-local-sources` also an approved quote it could not check or an approved entry with no source, or with `--require-approval-record` an approved entry with no approval row (`approved, entry #1: no approval record`) or with its approval withdrawn (`approval withdrawn, entry #1`). Exit 2 means a file is DEAD, with `--check-sources` or `--require-local-sources` an approved entry's source cannot be read, or the gate couldn't run, for example because no file or control was named, or the list has an unknown status, two entries for one sentence, or a quote line it can't use (before the first entry, a second one for an entry, under an entry with no source, or with no quote). Spec: [docs/specs/claims.md](../specs/claims.md).
 
+## Is each sentence under the right job?
+
+**Link your facts to jobs by hand first.** No command fills these in. Put the ids of the facts behind each claim in the `facts` column of your claims list, and the id of a job in the `job` column of your facts table. A first run on a record that is not linked fails: every sentence under a job is reported UNPLACED, and the run is DEAD.
+
+The claim gate does not know which job's heading a sentence sits under. This check does:
+
+    track-record claims --placement placement.txt resume.md
+
+It reads and writes nothing. `placement.txt` names your tables, relative to its own folder, and the headings that name no job (invented):
+
+```text
+label: invented
+claims: record/claims.csv
+facts: record/facts.csv
+jobs: record/jobs.csv
+neutral-headings:
+  Summary
+  Skills
+  Education
+  Experience
+```
+
+The tables are CSV files with a header row. The jobs table needs `id`, `employer`, `title`, `start` and `end`, and may add `names`. The facts table needs `id` and `job`. The claims list needs `status` and `sentence`; its `facts` cell holds fact ids separated by commas or spaces. Without an `id` column a finding prints the row number, and without a `facts` column every claim has no job and is reported UNPLACED.
+
+A job starts at a heading or bold line that holds the employer's name, or at a line that is not a bullet and holds the name and a year. If your résumé calls a job something other than the `employer` cell, add a `names` column to the jobs table and separate the names with `;`. This check ends a sentence at a heading or a job line, so it needs no blank line around them. The gate still does: there, a bullet with no full stop that runs straight into a job line is read as one sentence with it. A job line you have approved is a sentence too, so give it a fact of its job, or it is reported UNPLACED.
+
+A finding names the file, the line, the claim's id and the job ids, never the sentence. `MISPLACED` is a sentence under a job that none of its facts name. `UNPLACED` is a sentence under a job whose facts name no job. The summary line also counts sentences that are `shared` (under one employer line that two of your roles share), `neutral` (under a neutral heading), `unlinked` (no job, and under none) and the `other lines` inside a job that the list has not approved. For those, run the gate on the same file.
+
+Exit 0 means no MISPLACED and no UNPLACED. Exit 1 means at least one. Exit 2 is never a pass: the check cannot run (a file or table it cannot use, a fact id your facts table lacks, a `.pdf` résumé), or it prints a `DEAD` line, because a sentence with a job sits under no job and no neutral heading, or because no sentence with a job was found under any job.
+
+Read the summary's counts even on exit 0. A job line the check does not recognise, such as a misspelled employer, starts nothing, and before the first recognised job under a neutral `Experience` its sentences count as `neutral`. Spec: [docs/specs/claims-placement.md](../specs/claims-placement.md).
+
 ## Beyond the gate: how far a claim stands
 
 The gate above checks sentences against your list. The rest of this page is method. It says what to ask before you approve a sentence, and where a shipped command stops and your own judgement starts.
@@ -90,6 +122,6 @@ How to read who did the work in a code repository (a way of working; no command 
 
 The record says who made a change. It doesn't say who designed it, who directed it, or who was on the hook if it failed; those show, when they show at all, in other records, such as a design document, a review thread or a ticket that names an owner. Choose the verb for the work you can show from any of them, and where none shows it, write what you did and leave the strong verb unused.
 
-**A sentence can sit under the wrong job.** To test. The gate checks each sentence against your list. It does not know which job's heading the sentence sits under, so an approved line moved from one job to another still passes. Before you send a résumé, read each line under its heading and ask whether it happened in that job. If you have entered fact ids in the `facts` column of your claims list ([approve](approve.md)), follow each id to its fact and read the job that fact names ([facts table](gather.md#gather-evidence)). No command makes this comparison. Invented example: "Wrote the filing rules for the records office." is approved from a records coordinator job. Placed under an earlier counter clerk job, it still passes.
+**A sentence can sit under the wrong job.** The gate checks each sentence against your list. It does not know which job's heading the sentence sits under, so an approved line moved from one job to another still passes it. For a Markdown résumé whose facts you have linked to jobs, the command under [Is each sentence under the right job?](#is-each-sentence-under-the-right-job) makes that comparison for the sentences it finds. For everything else, read each line under its heading before you send it and ask whether it happened in that job: another file format, a list with no facts linked, and the lines the command counts as `other lines`. If you have entered fact ids in the `facts` column of your claims list ([approve](approve.md)), follow each id to its fact and read the job that fact names ([facts table](gather.md#gather-evidence)). Invented example: "Wrote the filing rules for the records office." is approved from a records coordinator job. Placed under an earlier counter clerk job, it still passes.
 
 **Ids and folding.** The gate folds case, ligatures, invisible characters, curly quotes and some hyphens before it compares a sentence with an entry (spec, § 2, "Scope"), so two spellings of one sentence count as one. If you give claims ids of your own, as a `claims` table key, the ids need not fold that far. An id names one entry and a record can't repeat a key (`docs/record-model.md`, section "The check for each"), and the record check compares keys and references exactly (`docs/specs/record-check.md`, § 3.3, "Cell rules"); two lines that differ only in case may deserve two ids, even though the gate would treat their sentences as the same. The record check finds a repeated key and mints none (`docs/record-model.md`, section "What the model doesn't do"). The gate has no ids: it names a list entry by its number.

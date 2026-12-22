@@ -4,11 +4,12 @@
 The behaviour is stated in docs/specs/approve.md. A listing (``--proposals``) writes nothing. A
 proposal is offered when its source is a file under the record folder's ``sources/`` folder, its
 quote is found there, its sentence is not in the claims list and both are at least three words
-long. The listing ends with ``shown: H``, a hash of the two list files, the offered entries and
-the source lines printed for them. Deciding (``--shown H --yes LIST --no LIST``) builds the
-listing again, goes on only when H is unchanged, and appends to the claims list and to
-``approvals.tsv``. Withdrawing (``--withdraw N``) appends to ``approvals.tsv`` only. Neither
-writes when the two names lead to one file.
+long, or it is a title line of the source, which is offered at any length. The listing ends
+with ``shown: H``, a hash of the two list files, the offered entries and the source lines
+printed for them. Deciding (``--shown H --yes LIST --no LIST``) builds the listing again, goes
+on only when H is unchanged, and appends to the claims list and to ``approvals.tsv``.
+Withdrawing (``--withdraw N``) appends to ``approvals.tsv`` only. Neither writes when the two
+names lead to one file.
 
 Unlike ``claims``, this output holds quotes, source paths and source text: it is the person's
 screen for reviewing their own files (spec section 10).
@@ -30,11 +31,19 @@ import os
 import stat
 import unicodedata
 
-from career_track_record import (barred, claims, quote_check, record_check, storage, tables,
-                                 write_guard)
+from career_track_record import (application, barred, claims, quote_check, record_check, storage,
+                                 tables, write_guard)
 from career_track_record.barred import printed_path
 
 _UNREAD = "the list file cannot be read"
+# A proposals file gets its own line, naming the option to check. _UNREAD stays for the claims
+# list, which no option names here and which --withdraw reads with no proposals file at all.
+# The owner signed this wording (spec sections 2 and 9): change it only with his signature.
+_UNREAD_PROPOSALS = ("the proposals file cannot be read; check the path after --proposals, then "
+                     "run the command again")
+# The line before shown: when an entry is not offered, exactly as spec section 4 has it.
+_FIX_AND_LIST = "For a line not offered, fix its entry in your proposals file and list again; " \
+    "docs/guides/approve.md says what each reason means."
 _NOT_A_SOURCE = "source is not a file under sources/"
 _NOT_FOUND = "quote not found"
 _CHANGED = "the proposals, your claims list or a source changed since they were shown; list " \
@@ -249,7 +258,7 @@ def _read_proposals(folder, path):
     try:
         data = _read_contained(folder, path, folder)
     except (OSError, ValueError):
-        raise _Refused(_UNREAD)
+        raise _Refused(_UNREAD_PROPOSALS)
     entries, quotes, unsourced, sentences = claims._parse_list(data)[:4]
     noted, long_quotes = _extra_fields(data)
     quoted = dict((number, (source, quote)) for number, _status, source, quote in quotes)
@@ -408,10 +417,14 @@ def _offer(folder, listed, prepared, source, quote, snapshots):
         return None, _unreadable(reason)
     if prepared in listed:
         return None, "already in the claims list"
-    if len(prepared.split()) < 3:
-        return None, "fewer than three words"
-    if len(claims.prepare(quote).split()) < 3:
-        return None, "quote fewer than three words"
+    quoted = claims.prepare(quote)
+    short = ("fewer than three words" if len(prepared.split()) < 3 else
+             "quote fewer than three words" if len(quoted.split()) < 3 else None)
+    # A title line is offered at any length (spec section 3). The quote must be the sentence
+    # itself, so that the person says yes to the title and nothing else.
+    if short and not (quoted == prepared
+                      and application.source_holds_title(prepared, source, data=data)):
+        return None, short
     found, reason = quote_check.places(quote, source, data=data)
     if found is None:
         return None, _unreadable(reason)
@@ -448,6 +461,8 @@ def _listing(proposals, folder):
         hashed.append("%d %s %s" % (len(offered), claims.record_key(prepared, source, quote),
                                     context))
     out.extend(refused)
+    if refused:
+        out.append(_FIX_AND_LIST)
     shown = _sha("".join(line + "\n" for line in hashed).encode("utf-8"))
     out.append("shown: %s" % shown)
     return _Listed("".join(line + "\n" for line in out), shown, offered, listed, list_data)
@@ -457,7 +472,8 @@ def _decide(proposals, folder, shown, yes, no, environ):
     listing = _listing(proposals, folder)
     # The order of these refusals is spec section 5's.
     if shown is None:
-        raise _Refused("--shown is required with --yes or --no")
+        raise _Refused("--shown is required with --yes or --no; list the proposals, then run "
+                       "the command again with --shown and the value the listing ends with")
     if yes is None and no is None:
         raise _Refused("give --yes or --no with --shown")
     if shown != listing.shown:

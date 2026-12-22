@@ -622,6 +622,21 @@ class Commands(TrailCase):
         self.assertTrue("Apply to Example Corp" in out and "because: close to home" in out,
                         "trail show did not list the row")
 
+    def test_report_says_a_step_file_that_is_not_utf8_cannot_be_read(self):
+        app = self.started()
+        self.run_cli("note", app, "--kind", "decision", "--what", "Apply to Example Corp")
+        report = Path(app, "report.html")
+        for name in ("research.md", "requirement-map.md"):
+            with self.subTest(name):
+                path = Path(app, name)
+                kept = path.read_bytes()
+                path.write_bytes(b"\xff invented")
+                code, out, err = self.run_cli("report", app, "--html")
+                path.write_bytes(kept)
+                self.assertEqual(code, 0, out + err)
+                self.assertNotIn("Traceback", out + err)
+                self.assertIn("%s cannot be read" % name, report.read_text(encoding="utf-8"))
+
     def test_note_refuses_an_unknown_kind_with_exit_1(self):
         app = self.started()
         code, _out, err = self.run_cli("note", app, "--kind", "guess", "--what", "x")
@@ -1159,10 +1174,16 @@ class ReportEvidence(TrailCase):
         timeline, checks = text.split("<h2>Checks</h2>", 1)
         in_timeline = timeline.split("<td>%s</td>" % ident, 1)[1].split("</tr>", 1)[0]
         first = in_timeline.split("<td>")[-3].split("</td>")[0].split("<br>")[0]
-        if "<td>%s</td>" % ident in checks:
+        kinds = [row["kind"] for row in trail.read(self.app) if row["id"] == ident]
+        if kinds == ["check"]:
+            self.assertTrue("<td>%s</td>" % ident in checks,
+                            "a check row is missing from the Checks table")
             in_checks = checks.split("<td>%s</td>" % ident, 1)[1].split("</tr>", 1)[0]
             second = in_checks.split("<td>")[2].split("</td>")[0]
             self.assertTrue(first == second, "the two tables show different evidence")
+        else:
+            self.assertFalse("<td>%s</td>" % ident in checks,
+                             "a row that is not a check is in the Checks table")
         return first
 
     def offer(self):

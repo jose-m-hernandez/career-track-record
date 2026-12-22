@@ -82,6 +82,7 @@ class Section(object):
         self.fault = None
         self.keys = {}
         self.text_lines = []
+        self.text_numbers = []
 
     def digits(self):
         """The order of a version's number: a longer run of digits is the larger number,
@@ -154,6 +155,7 @@ def _form(section):
     if section.kind == "version":
         if stop is not None:
             section.text_lines = [line for _number, line in body[stop + 1:]]
+            section.text_numbers = [number for number, _line in body[stop + 1:]]
             if all(is_blank(line) for line in section.text_lines):
                 found.append((section.header, 5, "empty text"))
     else:
@@ -215,24 +217,101 @@ def _digest(section):
 
 
 _MARK = re.compile(r"#{1,6}(?: |$)")
+_DEEP = re.compile(r"#{2,6}(?: |$)")
 
 
 def is_fact_line(line):
     """False for a line that ``--facts-only`` leaves out: a blank line, a Markdown heading
-    (a run of one to six ``#`` then a space or the end), and the contact line (one that starts
-    with ``Contact:``). Every other line stays, bullets included."""
+    (a run of one to six ``#`` then a space or the end), the title line (one that starts with
+    ``Title:``) and the contact line (one that starts with ``Contact:``). Every other line
+    stays, bullets included."""
     if is_blank(line):
         return False
     if _MARK.match(line):
         return False
-    return not line.lstrip(" \t").startswith("Contact:")
+    return not line.lstrip(" \t").startswith(("Title:", "Contact:"))
+
+
+_SENTENCE_END = re.compile(r"""[.!?]["'’”)\]]*[ \t]*\Z""")
+_NAME_MARKS = re.compile(r"[,.]")
+
+
+def _name_words(text):
+    """The words of a line for the signed-name rule: lower case, commas and full stops left out."""
+    return _NAME_MARKS.sub("", text).lower().split()
+
+
+def _page_name(lines):
+    """The words of the text of the first ``# `` heading line of a version's text, or None when
+    the text has no such line."""
+    for line in lines:
+        if line.startswith("# "):
+            return set(_name_words(line[2:]))
+    return None
+
+
+def _is_signed_name(text, name):
+    """Whether a line under a sign-off is the page's own name: at least one word, and every word
+    of it is a word of ``name`` (the page's heading text). With no name, nothing is one."""
+    words = _name_words(text)
+    return name is not None and bool(words) and all(word in name for word in words)
+
+
+def _letter_lines(lines):
+    """The positions in ``lines`` of a letter's parts that make no claim: the greeting and the
+    date-only lines above it, each sign-off, and the name directly under a sign-off. The rules
+    for a greeting, a date and a sign-off are the claim check's own."""
+    if any(_DEEP.match(line) for line in lines):
+        return set()
+    # Imported here because application imports storage, which imports this module.
+    from career_track_record import application, build
+
+    body = [build.SourceLine(at, "paragraph", line.strip(" \t"))
+            for at, line in enumerate(lines) if is_fact_line(line)]
+    dated, greeting = application._above_greeting(body)
+    found = set() if greeting is None else set(line.number for line in dated + [greeting])
+    name = _page_name(lines)
+    signed = False
+    for at, line in enumerate(lines):
+        if is_blank(line):
+            continue
+        text = line.strip(" \t")
+        if is_fact_line(line) and at not in found:
+            # A wrapped sentence may end on a line that reads "best" or "thanks"; that line is
+            # part of the sentence, not a sign-off.
+            fresh = (at > 0 and (at - 1 in found or not is_fact_line(lines[at - 1])
+                                 or _SENTENCE_END.search(lines[at - 1])))
+            if fresh and application._SIGN_OFF.fullmatch(text):
+                found.add(at)
+                signed = True
+                continue
+            if signed and _is_signed_name(text, name):
+                found.add(at)
+        signed = False
+    return found
 
 
 def facts_bytes(section):
     """The bytes ``extract --facts-only`` writes for a version: the lines of version_bytes
-    that is_fact_line keeps, each followed by one line feed. Not the version's sha256 bytes."""
-    return "".join(line + "\n" for line in section.text_lines
-                   if is_fact_line(line)).encode("utf-8")
+    that is_fact_line keeps, less a letter's date, greeting, sign-off and signed name, each
+    followed by one line feed. Not the version's sha256 bytes."""
+    left_out = _letter_lines(section.text_lines)
+    return "".join(line + "\n" for at, line in enumerate(section.text_lines)
+                   if is_fact_line(line) and at not in left_out).encode("utf-8")
+
+
+def left_out_line(section):
+    """The standard-error line that ``--facts-only`` writes when it leaves out a line of the
+    version's text that is not blank: how many, and their line numbers in the drafts file. None
+    when it leaves out no such line."""
+    numbers = [number for at, (number, line) in enumerate(zip(section.text_numbers,
+                                                             section.text_lines))
+               if not is_blank(line) and (at in _letter_lines(section.text_lines)
+                                          or not is_fact_line(line))]
+    if not numbers:
+        return None
+    return "--facts-only left out %d %s: %s" % (len(numbers), "line" if len(numbers) == 1
+                                                 else "lines", ", ".join(str(n) for n in numbers))
 
 
 # ------------------------------------------------------------------ the rules
@@ -741,6 +820,10 @@ def extract(path, version_id, out, earlier=None, emit=_discard, facts_only=False
         lines = ["%s:%d: %s" % (shown, line, text) for line, text in passing(report)]
         if earlier is None:
             lines.append(NO_EARLIER_LINE)
+        if facts_only:
+            left = left_out_line(wanted)
+            if left is not None:
+                lines.append(left)
         code = 0
     text = "".join(line + "\n" for line in lines)
     if text:

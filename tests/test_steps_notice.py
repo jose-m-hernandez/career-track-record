@@ -208,6 +208,36 @@ class StepsNotice(unittest.TestCase):
         self.assertEqual(code, 0, out + err)
         self.assert_ends(out, self.notice())
 
+    def test_status_says_which_lines_its_claim_check_does_not_read(self):
+        code, out, err = self.run_cli("status", self.app)
+        self.assertEqual((code, err), (0, ""), out)
+        self.assertNotIn("every line", out)
+        self.assertNotIn("claim check:", out)
+        self.approve()
+        code, out, err = self.run_cli("status", self.app)
+        self.assertEqual((code, err), (0, ""), out)
+        self.assertIn("v1: every line it reads is approved", out)
+        self.assertIn("\n\nresume: %s\n" % application._PASSED_RESUME, out)
+        self.assertNotIn("letter: ", out)
+        self.add_letter()
+        code, out, err = self.run_cli("status", self.app)
+        self.assertEqual((code, err), (0, ""), out)
+        self.assertIn("\n\nresume: %s\nletter: %s\n"
+                      % (application._PASSED_RESUME, application._PASSED_LETTER), out)
+
+    def test_status_refuses_a_step_file_that_is_not_utf8(self):
+        for name in ("research.md", "requirement-map.md"):
+            with self.subTest(name):
+                path = Path(self.app, name)
+                kept = path.read_bytes()
+                path.write_bytes(b"\xff invented")
+                code, out, err = self.run_cli("status", self.app)
+                path.write_bytes(kept)
+                self.assertEqual((code, out), (2, ""), err)
+                self.assertEqual(err, "Stopped: %s is not UTF-8 text; save it as UTF-8, then "
+                                 "run the same command again\n"
+                                 % application._command_path(str(path)))
+
     def test_7_8_take_back_ends_with_the_lines(self):
         edited = self.write("resume-edit.md", self.first + "- Trained two new clerks.\n")
         code, out, err = self.run_cli("take-back", self.app, edited)

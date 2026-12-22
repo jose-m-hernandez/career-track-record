@@ -655,9 +655,9 @@ Date: 2026-12-13
 
 This section is drafted for the maintainer's signature. It edits the prompt file revision above in one place: its sentence "Use this key with the default `document: résumé`." no longer holds. A plan may name `prompt` together with any `document` value, and `freeze` no longer refuses that pair. The prompt file's bytes are every read's `PROMPT.txt` whatever the `document`, and the freeze and the result record the file's SHA-256 as before. With a prompt file, `document` changes no prompt: the result prints `document: <kind>` for a kind other than `résumé`, as it does without a prompt file. Without a prompt file nothing changes. No verdict, exit status or built-in prompt changes.
 
-## Reader program revision (signed 2026-12-11)
+## Reader program revision (draft signed 2026-12-11; changed since)
 
-The maintainer signed this section on 2026-12-11: sha256 c566fed81356a71d3b198a839bdb2f63f46f5adf3138165bddb40110bd1ac04d of this file at commit `ae2d279`, where the heading reads `## Reader program revision (draft, not signed)` and this paragraph is absent. The maintainer took the recommended answer to each open question; those answers were written into the text after that commit.
+The maintainer signed the draft of this section on 2026-12-11: sha256 c566fed81356a71d3b198a839bdb2f63f46f5adf3138165bddb40110bd1ac04d of this file at commit `ae2d279`, where the heading reads `## Reader program revision (draft, not signed)` and this paragraph is absent. The maintainer took the recommended answer to each open question; those answers were written into the text after that commit, and the section as it reads now is not signed.
 
 Date: 2026-12-12
 
@@ -739,9 +739,9 @@ reader-program: reader-1 2 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 - To confirm: the shapes of the reader commands really in use (a single script, an interpreter and a script, a wrapper), to confirm that rules 1 and 2 cover them.
 - The changelog line, tests with local stub scripts, and the reader guide.
 
-## Reader check revision (signed 2026-12-11)
+## Reader check revision (draft signed 2026-12-11; changed since)
 
-The maintainer signed this section on 2026-12-11: sha256 c566fed81356a71d3b198a839bdb2f63f46f5adf3138165bddb40110bd1ac04d of this file at commit `ae2d279`, where the heading reads `## Reader check revision (draft, not signed)` and this paragraph is absent. The maintainer took the recommended answer to each open question; those answers were written into the text after that commit.
+The maintainer signed the draft of this section on 2026-12-11: sha256 c566fed81356a71d3b198a839bdb2f63f46f5adf3138165bddb40110bd1ac04d of this file at commit `ae2d279`, where the heading reads `## Reader check revision (draft, not signed)` and this paragraph is absent. The maintainer took the recommended answer to each open question; those answers were written into the text after that commit, and the section as it reads now is not signed.
 
 Date: 2026-12-12
 

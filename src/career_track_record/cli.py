@@ -12,9 +12,10 @@ from career_track_record import (ab, absence, answers, application, approve, aut
                                  change_page, claims, config, drafts, drafts_journey, find_lines,
                                  gather_authors, gather_evidence, gather_fleet, gather_inventory,
                                  gather_mine, keyword_count, keywords, page_budget, packet,
-                                 panel, parse, polish, reader_harness, ready, posting_file,
-                                 record_check, save_posting, setup_cmd, storage, tables, tone,
-                                 trail, trail_report, try_cmd, write_guard, wrapped_compounds)
+                                 panel, parse, placement, polish, reader_harness, ready,
+                                 posting_file, record_check, save_posting, setup_cmd, storage,
+                                 tables, tone, trail, trail_report, try_cmd, write_guard,
+                                 wrapped_compounds)
 from career_track_record import __version__
 
 
@@ -173,6 +174,17 @@ def _build_parser():
                    help="check your keyword table against one r\u00e9sum\u00e9 and one posting",
                    add_help=False)
     top.add_parser("polish", help="lock a finished text and check one polish pass against it",
+                   add_help=False)
+    top.add_parser("note", help="add one row to an application's decision trail",
+                   add_help=False)
+    top.add_parser("trail", help="show a decision trail, or confirm someone's exact words",
+                   add_help=False)
+    top.add_parser("report", help="write one HTML page of an application's decision trail",
+                   add_help=False)
+    top.add_parser("answers", help="check your table of standing answers",
+                   add_help=False)
+    top.add_parser("save-posting",
+                   help="write the sidecar for a saved posting, so keywords can read it",
                    add_help=False)
     # Listed for --help only: main() hands "setup" to its own parser (_parse_setup).
     top.add_parser("setup", help="choose your record folder", add_help=False)
@@ -422,6 +434,7 @@ _CLAIMS_HELP = """\
 usage: track-record claims --list FILE --control TEXT [--control TEXT]...
     [--stale-check] [--check-sources] [--require-local-sources]
     [--require-approval-record] FILE...
+       track-record claims --placement DECLARATION RESUME.md
 
 Fail on any sentence your claims list has not approved.
 
@@ -434,6 +447,8 @@ Fail on any sentence your claims list has not approved.
                    or an approved entry with no source
   --require-approval-record
                    fail an approved entry with no approval record, or with its approval withdrawn
+  --placement      with a declaration and a résumé: is each approved sentence
+                   under its job's heading
   -h, --help       show this summary and exit
 
 exit: 0 every sentence approved, 1 a sentence not approved, 2 a DEAD file or cannot run;
@@ -541,7 +556,9 @@ journey writes one page that shows each change and why it was made.
 
   --earlier COPY  an earlier copy that must still be the start of FILE
   --out OUT       the new file extract or journey writes; it must not exist
-  --facts-only    extract only: leave out headings, the Contact: line and blank lines
+  --facts-only    extract only: leave out headings, the Title: and Contact:
+                  lines, blank lines, and in a letter the date, greeting,
+                  sign-off and the name under it
   -h, --help      show this summary and exit
 
 exit: 0 OK, 1 a fault that check reports or extract refuses,
@@ -1311,8 +1328,6 @@ def _main_ready(args, environ):
     return result.exit_code
 
 
-# ``answers`` is not in the top-level help list yet: docs/specs/cli.md does not list it,
-# and adding it there waits for the owner (docs/specs/standing-answers.md).
 _ANSWERS_HELP = """\
 usage: track-record answers check [--today YYYY-MM-DD] [--company NAME] [FILE]
 
@@ -1613,6 +1628,16 @@ def _parse_claims(args):
 
 
 def _main_claims(args, environ):
+    # ``claims --placement DECLARATION RESUME.md`` and nothing else: a third word that starts
+    # with a hyphen, -h and --help included, leaves the line to the parser below.
+    if (len(args) == 3 and args[0] == "--placement"
+            and not any(arg.startswith("-") for arg in args[1:])):
+        result = placement.run(args[1], args[2])
+        if not result.ran:
+            _err(result.error + "\n")
+            return result.exit_code
+        _out(result.text)
+        return result.exit_code
     try:
         opts = _parse_claims(args)
     except _OptionError as exc:
@@ -2984,8 +3009,6 @@ def _main(argv, environ):
         return _main_authorship(argv[1:])
     if argv and argv[0] == "page-budget":
         return _main_page_budget(argv[1:])
-    # Not in the top-level --help list: that list is docs/specs/cli.md section 4, which this
-    # command's spec leaves for its own revision (save-posting.md sections 2 and 7).
     if argv and argv[0] == "save-posting":
         return _main_save_posting(argv[1:])
     if argv and argv[0] == "change-page":

@@ -10,7 +10,7 @@ Your career record: yours to own, and to present as well as you can. It lives in
 
 Nineteen checks for the career copy you send, six tools for gathering evidence, a change page for a draft, a PDF builder, and a setup command. Open the repository in your own AI agent and ask in plain words. To try one now, go to [First run](#first-run). Use [`track-record try`](docs/guides/try.md) to prepare a redacted reader test for a saved posting.
 
-To see what it produces before installing anything, read [one invented application, start to finish](docs/showcase.md): the sources, both versions of the résumé, why each line changed, and what the checks printed.
+To see what it produces before installing anything, read [one invented application, start to finish](docs/showcase.md): the sources, both versions of the résumé, the reason for each change, and what the checks printed.
 
 To go from your old résumés and a job posting to a checked draft, paste this sentence into your AI app with the repository open:
 
@@ -77,6 +77,11 @@ track-record sends nothing anywhere and the project receives nothing. Your AI ap
 | `track-record polish lock` | Can I bind this finished text to the claims and facts it was made from? | [polish](docs/guides/polish.md) |
 | `track-record polish compare` | Did one polish pass change a locked claim or fact, and did I name each added claim as reviewed? `compare` reports a claim as added only when it is not in the lock. Make the lock before you approve the new sentence. | [polish](docs/guides/polish.md) |
 | `track-record build` | Can I build and check a PDF from one Markdown file? | [build](docs/guides/build.md) |
+| `track-record note` | How do I record what was decided or done on this application, and why? | [decision trail](docs/guides/trail.md) |
+| `track-record trail` | What does the decision trail say, and which quoted words still wait to be confirmed? | [decision trail](docs/guides/trail.md) |
+| `track-record report` | Can I read this application's decision trail as one page? | [the report](docs/guides/trail.md#the-report) |
+| `track-record answers check` | Are my standing application answers in order, and how many would I still be asked? | [answers](docs/guides/answers.md) |
+| `track-record save-posting` | How do I make a posting I saved readable by `keywords` without writing the sidecar by hand? | [save-posting](docs/guides/save-posting.md) |
 | `track-record setup` | Where do my files live, so `keywords`, `barred`, `tone` and `claims` find them without a path? It asks in a terminal; without one, give `--folder PATH`. | [setup](docs/guides/setup.md) |
 
 The approved list that `claims` reads can come from your old résumés: `approve` shows each sentence it can offer beside the old text it quotes and records your yes or no, and `claims --require-local-sources --require-approval-record` then fails an approved sentence with no source, one whose quote's source is not a file, and one with no yes on record.
@@ -173,6 +178,11 @@ Every tool exits 0, 1 or 2; what each means per tool:
 - `track-record keyword-count`: Exit 0 means the proof is met, 1 means findings, and 2 means it cannot run.
 - `track-record polish lock`: Exit 0 means the lock was written and 2 means anything else.
 - `track-record polish compare`: Exit 0 means every check ran clean, 1 means a finding or a keyword recount that was not run, and 2 means it cannot run.
+- `track-record note`: Exit 0 means the row was added, 1 means it was refused (a rule, or a damaged trail), and 2 means the command couldn't run.
+- `track-record trail`: Exit 0 means done, 1 means it was refused (a rule, or a damaged trail), and 2 means the command couldn't run.
+- `track-record report`: Exit 0 means the page was written, 1 means no page is written: the trail has no rows, is damaged or can't be read, or the record folder refuses the write, and 2 means the command couldn't run.
+- `track-record answers check`: Exit 0 means no row was refused, 1 means a row was refused, and 2 means the command couldn't run.
+- `track-record save-posting`: Exit 0 means the sidecar was written (or help was printed), and 2 means the command couldn't run and wrote nothing.
 ## Why you can trust a result
 
 - **A check that finds nothing shows it was looking.** Every barred-wording run names a control phrase that must be in each file. A file too short or lacking it is DEAD, never OK. The reader tools are different: their readers can't be checked the same way. Reader A/B runs an A/A control in every run, which shows how often a reader picks a side when the drafts are the same. It doesn't show that a reader noticed your change.

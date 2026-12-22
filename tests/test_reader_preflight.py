@@ -1,6 +1,7 @@
 """Run preflight, with invented inputs and local stub readers only."""
 
 import sys
+import tempfile
 import unittest
 from unittest import mock
 from pathlib import Path
@@ -192,6 +193,52 @@ class PreflightTests(unittest.TestCase):
         self.assertTrue((result.exit_code, result.error) == (2, "no author given"),
                         "missing author must exit 2 with the expected reason")
         self.assertFalse(setup.exists(ab.KEY_FILE), "missing author wrote a key")
+
+    def test_a_name_the_scan_reads_as_empty_is_refused_as_missing(self):
+        # A soft hyphen, a zero width space, a combining accent and a control character
+        # are not blank, but the name scan drops each of them.
+        counter_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(counter_dir.cleanup)
+        counter = Path(counter_dir.name, "calls")
+        command = test_ab_live.stub_command(
+            self, "open(%r, 'a').write('call\\n')\n" % str(counter))
+        setups = (
+            (ab, "ab", test_ab.Setup(
+                self, readers=["r1 | fake | family m1", "r2 | %s | family m2" % command],
+                reads_per_reader="2")),
+            (panel, "panel", test_panel.Setup(self, readers=["r1 | " + command])),
+        )
+        case = test_packet.PacketCase()
+        case.setUp()
+        self.addCleanup(case.doCleanups)
+        plans = [(label, setup.plan_path) for _module, label, setup in setups]
+        for _module, _label, setup in setups:
+            code = setup.freeze().exit_code
+            self.assertEqual(code, 0, "plan did not freeze")
+        plans.append(("packet", case.frozen(readers=["r1 | " + command], fake_reader=None)))
+        soft_hyphen = chr(0xAD)
+        empties = (soft_hyphen, chr(0x200B), chr(0x301), chr(1), " %s " % soft_hyphen)
+        for label, path in plans:
+            for empty in empties:
+                for options, reason in (
+                        (("--author", empty), "no author given"),
+                        (("--author", AUTHOR, "--author-variant", empty),
+                         "--author-variant needs a name")):
+                    with self.subTest(command=label, name=ascii(empty), reason=reason):
+                        code, out, err = track(label, "run", path, "--live", *options)
+                        self.assertTrue((code, out, err)
+                                        == (2, "", "cannot run: %s\n" % reason),
+                                        "an empty name was not refused as missing")
+                        self.assertFalse(counter.exists(), "a reader started")
+
+    def test_a_plan_author_the_scan_reads_as_empty_is_refused_as_missing(self):
+        setup = test_panel.Setup(self, author=chr(0xAD))
+        code = setup.freeze().exit_code
+        self.assertEqual(code, 0, "plan did not freeze")
+        code, out, err = track("panel", "run", setup.plan_path)
+        self.assertTrue((code, out, err) == (2, "", "cannot run: no author given\n"),
+                        "an empty plan author was not refused as missing")
+        self.assertFalse(setup.exists(panel.KEY_FILE), "the refusal wrote a key")
 
     def test_t7_fake_reader_skips_probe(self):
         setup = test_ab.Setup(self)

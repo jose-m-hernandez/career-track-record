@@ -358,10 +358,10 @@ class HelpTest(d.DraftsCase):
         """The signed summary with the help changes of the revision 2 and 3 sections applied."""
         spec = base.read(d.SPEC)
         summary = base.fenced_after(spec, "The summary is the text below")
-        revision = spec[spec.index("## Revision 2 (draft, not signed)"):]
+        revision = spec[spec.index("## Revision 2 (signed 2026-12-22)"):]
         usage = base.fenced_after(revision, "The `extract` usage line reads:")
         option = base.fenced_after(revision, "This line is added directly above")
-        third = spec[spec.index("## Revision 3 (draft, not signed)"):]
+        third = spec[spec.index("## Revision 3 (signed 2026-12-22)"):]
         journey = base.fenced_after(third, "This usage line follows the `extract` usage line:")
         line = base.fenced_after(third, "This line follows the line")
         out = base.fenced_after(third, "And the `--out` line reads:")
@@ -376,7 +376,7 @@ class HelpTest(d.DraftsCase):
             self.assertEqual(summary.count(before), 1)
             summary = summary.replace(before, after)
         self.assertEqual(summary, cli._DRAFTS_HELP)
-        self.assertEqual(len(cli._DRAFTS_HELP.encode("utf-8")), 728)
+        self.assertEqual(len(cli._DRAFTS_HELP.encode("utf-8")), 841)
         self.assertTrue(cli._DRAFTS_HELP.endswith("\n"))
         self.assertFalse(cli._DRAFTS_HELP.endswith("\n\n"))
 

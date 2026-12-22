@@ -4,7 +4,7 @@ career-track-record checks what your résumé says against sentences you have ap
 records why a draft changed. Here is one invented application run through it.
 
 [examples/showcase/pat-example/](../examples/showcase/pat-example/) holds one invented
-application from start to finish: the source résumés and the claims list, two versions of a
+application from start to finish: the source résumés and the claims list (approved sentences, each with its source), two versions of a
 résumé with the reason for each change, the claim check's output for both, the page `build`
 turned into a PDF, what `build` printed, and a panel run (several readers score one page
 under a written plan; see [docs/guides/panel.md](guides/panel.md)). Pat Example-000, the
@@ -16,7 +16,7 @@ Rebuild the folder from the repository root with one command (Python 3.9 or late
 
 It runs this repository's own commands on the invented files in
 `tests/fixtures/people/pat-example/`. No model reads anything and nothing is sent. The
-approvals are written by hand as a fixture: no person said yes and `approve` was not run.
+approvals are written by hand for this example: no person said yes and `approve` was not run.
 
 ## What changed between the two versions
 
@@ -27,7 +27,7 @@ approvals are written by hand as a fixture: no person said yes and `approve` was
 | The labelling-guide line was added | the posting asks for notes other volunteers can follow |
 
 [drafts/journey.html](../examples/showcase/pat-example/drafts/journey.html) shows the same as
-a page. Download it and open it in a browser; GitHub shows its source.
+a page. Download it and open it in a browser; GitHub shows its source. The finished résumé is [pdf/resume.md](../examples/showcase/pat-example/pdf/resume.md).
 
 ## Three receipts
 
@@ -41,7 +41,7 @@ The first version says Pat "led" a move that the record says Pat "helped" with. 
     claim-check/v1-lines.txt:3: unlisted: Led the move of the society's survey maps into flat storage.
         closest approved sentence, entry #5 (3 of 12 words differ): Helped move the society's survey maps into flat storage.
 
-The [second version](../examples/showcase/pat-example/claim-check/v2.txt) passes. The check
+The second version passes ([what `claims` printed](../examples/showcase/pat-example/claim-check/v2.txt)). The check
 read the sentences in the two `-lines.txt` files, which leave out the name, the contact line
 and the section heading.
 
@@ -49,16 +49,14 @@ and the section heading.
 
 **NOT COUNTED (fake readers; scores invented)**
 
-[panel/result-1.txt](../examples/showcase/pat-example/panel/result-1.txt) shows both lenses
-(the two points of view a reader scores from: recruiter and hiring manager) INCONCLUSIVE, with
-a score of 7 on every read of the résumé. The 7 is written in the plan. The run shows what a
+The panel in [panel/result-1.txt](../examples/showcase/pat-example/panel/result-1.txt) gives an INCONCLUSIVE verdict under both lenses (the two points of view a reader scores from: recruiter and hiring manager), with a score of 7 on every read of the résumé. The 7 is written in the plan. The run shows what a
 panel records and how its rules are applied, and nothing about the résumé.
 
 `NOT COUNTED` is this case study's label, not the program's. In `result-1.txt`,
-`lens l1: counted` means only that the lens passed its anchor check, the two sample documents
-scored as the plan told the fake readers to score them. Both rules are INCONCLUSIVE for the
-reason the file prints: 2 valid strong-anchor reads, at least 3 needed. Its `validity` line
-speaks of models; no model read anything in this run.
+`lens l1: counted` means only that the lens passed its anchor check: the two sample documents,
+one strong and one weak, got the scores the plan told the fake readers to give. Both rules are
+INCONCLUSIVE for the reason the file prints: 2 valid strong-anchor reads, at least 3 needed.
+This plan has only 2, so neither rule could pass. The `validity` line in `result-1.txt` speaks of models; no model read anything in this run.
 
 ### Where things came from
 
@@ -73,8 +71,7 @@ reader that scored the résumé.
 
 [pdf/resume.md](../examples/showcase/pat-example/pdf/resume.md) is the text the PDF is made
 from. The command above writes `examples/showcase/pat-example/pdf/resume.pdf`, which shows the
-invented email address `pat.example@example.invalid`. The PDF is not committed, because every
-file committed here has to be UTF-8 text and this one is not. What `build` printed when it
+invented email address `pat.example@example.invalid`. The PDF is not committed. What `build` printed when it
 made and checked the PDF is in
 [pdf/checks.txt](../examples/showcase/pat-example/pdf/checks.txt). `claims: skipped` in that
 file means `build` had no claims list configured; the claim check ran separately, shown above.

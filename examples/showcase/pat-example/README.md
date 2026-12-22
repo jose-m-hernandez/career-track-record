@@ -4,9 +4,11 @@ Everyone and everything here is invented. `python3 scripts/make_showcase.py` bui
 folder, and [docs/showcase.md](../../../docs/showcase.md) says what to look at.
 
 - [posting.txt](posting.txt): a posting from an employer that does not exist.
-- `record/`: the source résumés, the proposals, the claims list and its approval rows. The
-  approval rows are written by hand: no person said yes, and `approve` was not run.
-- `drafts/`: two versions of the résumé with the reason for each change, and the journey page.
+- `record/`: the source résumés, the suggested sentences (proposals), the claims list and the
+  record of approvals (approval rows). The approval rows are written by hand: no person said
+  yes, and `approve` was not run.
+- `drafts/`: two versions of the résumé with the reason for each change, and
+  [the journey page](drafts/journey.html) (download it and open it in a browser).
 - `claim-check/`: what `claims` printed for each version:
   [claim-check/v1.txt](claim-check/v1.txt), then [claim-check/v2.txt](claim-check/v2.txt).
 - `pdf/`: the page, [pdf/resume.md](pdf/resume.md), what `build` printed about its PDF, and

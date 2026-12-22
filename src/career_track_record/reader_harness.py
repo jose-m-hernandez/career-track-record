@@ -1347,9 +1347,9 @@ def preflight(plan_path, plan, author, variants, sources, placeholders, programs
         source += " (the plan line is ignored)"
     if author is None and not live:
         return result
-    if not author or not author.strip():
+    if not author or not barred.name_needles(author):
         raise PlanError(["no author given"])
-    if any(not variant.strip() for variant in variants):
+    if not all(barred.name_needles(variant) for variant in variants):
         raise PlanError(["--author-variant needs a name"])
     result.lines.append("preflight: author from " + source)
     _scan_names(sources, (author, *variants))

@@ -217,10 +217,25 @@ class KnownAnswerTest(DraftsCase):
                    "# Iris Example\nContact: iris@example.com\n\n## Experience\n"
                    "- Contact: led the team\n- Ran the warehouse for a year.\n")
         self.assertEqual(self.extract("draft.txt", "v1", "--out", "facts.txt", "--facts-only"),
-                         (0, "", NO_EARLIER_LINE))
+                         (0, "", NO_EARLIER_LINE + "--facts-only left out 3 lines: 6, 7, 9\n"))
         with open(folder.path("facts.txt"), "rb") as handle:
             self.assertEqual(handle.read(),
                              b"- Contact: led the team\n- Ran the warehouse for a year.\n")
+
+    def test_10_facts_only_leaves_out_the_title_line_and_nothing_else_more(self):
+        """A `Title: ` line is not a fact line; a bullet that holds `Title:` after its dash and
+        every other line stay."""
+        folder = self.work()
+        folder.put("draft.txt", "## v1\nparent: none\ndate: 2026-03-02\nchange: first\ntext:\n"
+                   "# Iris Example\nTitle: Warehouse Lead | Stock\nContact: iris@example.com\n\n"
+                   "## Experience\n- Title: kept the loading dock\nTitles are reviewed yearly.\n"
+                   "- Ran the warehouse for a year.\n")
+        self.assertEqual(self.extract("draft.txt", "v1", "--out", "facts.txt", "--facts-only"),
+                         (0, "", NO_EARLIER_LINE + "--facts-only left out 4 lines: 6, 7, 8, 10\n"))
+        with open(folder.path("facts.txt"), "rb") as handle:
+            self.assertEqual(handle.read(), b"- Title: kept the loading dock\n"
+                                            b"Titles are reviewed yearly.\n"
+                                            b"- Ran the warehouse for a year.\n")
 
     def test_10_the_known_answers_are_the_same_in_a_process_of_their_own(self):
         """A command run as a user runs it."""
@@ -229,6 +244,167 @@ class KnownAnswerTest(DraftsCase):
                                    "letter-before.txt"]), (0, OK_LINE + "\n", ""))
         self.assertEqual(self.sub(["drafts", "check", "letter-edited.txt", "--earlier",
                                    "letter-before.txt"]), (1, FAIL_EDITED, ""))
+
+
+SHIFT = "I ran the night shift at a warehouse for a year."
+GUIDE_LINE = "I wrote the guide new staff still use."
+CLOSE = "I would like to talk about the role with you."
+
+
+class LetterFactsTest(DraftsCase):
+    """``--facts-only`` on a letter: the date, greeting, sign-off and signed name are no claim.
+    The letters and names here are invented."""
+
+    def facts(self, text, left=""):
+        """The lines ``extract --facts-only`` writes for a version whose text is ``text``. ``left``
+        is the count and line numbers of the lines it leaves out (see LeftOutTest), or "" for none."""
+        folder = self.work()
+        folder.put("draft.txt", version("v1", text=text))
+        expected = NO_EARLIER_LINE + ("--facts-only left out %s\n" % left if left else "")
+        self.assertEqual(self.extract("draft.txt", "v1", "--out", "facts.txt", "--facts-only"),
+                         (0, "", expected))
+        with open(folder.path("facts.txt"), "rb") as handle:
+            return lines_of(handle.read().decode("utf-8"))
+
+    def test_a_letter_with_a_greeting_and_a_sign_off_passes_the_claims_check(self):
+        lines = self.facts(joined(["# Iris Example", "", "December 22, 2026", "", "Dear Hiring Team,",
+                                   "", SHIFT, "", GUIDE_LINE, "", CLOSE, "", "Sincerely,", "",
+                                   "Iris Example"]), "5 lines: 6, 8, 10, 18, 20")
+        with open("claims.txt", "w", encoding="utf-8") as handle:
+            handle.write("".join("approved\t%s\n" % s for s in (SHIFT, GUIDE_LINE, CLOSE)))
+        code, out, err = self.cli(["claims", "--list", "claims.txt", "--control", "warehouse",
+                                   "facts.txt"])
+        self.assertEqual((code, err), (0, ""), out)
+        self.assertEqual(lines, [SHIFT, GUIDE_LINE, CLOSE])
+
+    def test_a_title_line_does_not_hide_the_date_and_greeting_under_it(self):
+        self.assertEqual(self.facts(joined(["# Iris Example", "Title: Warehouse Lead",
+                                            "Contact: iris@example.com", "", "December 22, 2026",
+                                            "", "Dear Hiring Team,", "", SHIFT, "", "Sincerely,",
+                                            "", "Iris Example"]), "7 lines: 6, 7, 8, 10, 12, 16, 18"),
+                         [SHIFT])
+
+    def test_a_signed_name_is_left_out(self):
+        for name in ("Iris Example", "Iris", "J. Q. Example", "I. Example", "J.Q. Example",
+                     "Iris O'Example-Sample Jr.", "Iris Example III"):
+            with self.subTest(name):
+                self.assertEqual(self.facts(joined(["# " + name, "", SHIFT, "", "Best regards,",
+                                                    name]), "3 lines: 6, 10, 11"), [SHIFT])
+
+    def test_a_name_under_a_sign_off_is_left_out_only_when_the_page_heading_names_it(self):
+        for name in ("Iris Example", "Iris", "iris example"):
+            with self.subTest(name):
+                self.assertEqual(self.facts(joined(["# Iris Example", "", SHIFT, "",
+                                                    "Best regards,", name]), "3 lines: 6, 10, 11"),
+                                 [SHIFT])
+        for line in ("Night Shift Lead", "Award Winning Engineer", "Iris Example, Night Lead"):
+            with self.subTest(line):
+                self.assertEqual(self.facts(joined(["# Iris Example", "", SHIFT, "",
+                                                    "Best regards,", line]), "2 lines: 6, 10"),
+                                 [SHIFT, line])
+
+    def test_a_name_under_a_sign_off_stays_when_the_text_has_no_page_heading(self):
+        self.assertEqual(self.facts(joined([SHIFT, "", "Best regards,", "Iris Example"]),
+                                    "1 line: 8"),
+                         [SHIFT, "Iris Example"])
+
+    def test_a_line_under_a_sign_off_that_is_not_a_name_stays(self):
+        for line in (GUIDE_LINE, "Led The Night Shift.", "led the night shift",
+                     "Shipped The Importer In 2021", "Led Forty Engineers", "I Led Everything",
+                     "My Warehouse Work", "Our Best Guide", "Iris Example, Night Lead",
+                     "Iris Example | Night Lead", "Ran Every Single Night Shift Alone",
+                     "Night Lead!", "- Led The Night Shift"):
+            with self.subTest(line):
+                self.assertEqual(self.facts(joined([SHIFT, "", "Sincerely,", "", line]),
+                                            "1 line: 8"),
+                                 [SHIFT, line])
+
+    def test_only_the_line_directly_under_a_sign_off_is_taken_as_the_name(self):
+        self.assertEqual(self.facts(joined(["# Iris Example", "", SHIFT, "", "Thank you,",
+                                            "Sincerely", "Iris Example", "Night Lead"]),
+                                    "4 lines: 6, 10, 11, 12"),
+                         [SHIFT, "Night Lead"])
+
+    def test_a_sentence_that_opens_like_a_sign_off_stays(self):
+        lines = ["Thank you for reading about my year.", "Best results came from the night shift.",
+                 "Thank you for your time"]
+        self.assertEqual(self.facts(joined([SHIFT, ""] + lines)), [SHIFT] + lines)
+
+    def test_a_wrapped_sentence_that_ends_in_a_sign_off_word_keeps_every_line(self):
+        lines = ["On every shift I gave the work my", "best", "Every Single Time"]
+        self.assertEqual(self.facts(joined(lines)), lines)
+
+    def test_a_greeting_is_left_out_only_at_the_top(self):
+        self.assertEqual(self.facts(joined(["# Iris Example", "Contact: iris@example.com", "",
+                                            "Dear Hiring Team,", "", SHIFT]), "3 lines: 6, 7, 9"),
+                         [SHIFT])
+        self.assertEqual(self.facts(joined([SHIFT, "", "Dear Hiring Team,", "", CLOSE])),
+                         [SHIFT, "Dear Hiring Team,", CLOSE])
+
+    def test_a_greeting_shaped_line_with_a_claim_in_it_stays(self):
+        line = "Dear team that I grew from 2 to 40,"
+        self.assertEqual(self.facts(joined([line, "", SHIFT])), [line, SHIFT])
+
+    def test_a_date_line_with_no_greeting_under_it_stays(self):
+        self.assertEqual(self.facts(joined(["2026-12-22", "", SHIFT])), ["2026-12-22", SHIFT])
+
+    def test_a_version_with_a_second_level_heading_is_not_a_letter(self):
+        self.assertEqual(self.facts(joined(["# Iris Example", "", "## Experience", "", SHIFT, "",
+                                            "Thanks", "Iris Example"]), "2 lines: 6, 8"),
+                         [SHIFT, "Thanks", "Iris Example"])
+        self.assertEqual(self.facts(joined(["# Iris Example", "", "## Profile", "",
+                                            "Dear Hiring Team,", "", SHIFT]), "2 lines: 6, 8"),
+                         ["Dear Hiring Team,", SHIFT])
+
+    def test_a_first_line_is_never_a_sign_off(self):
+        self.assertEqual(self.facts(joined(["Thanks", "", SHIFT])), ["Thanks", SHIFT])
+
+    def test_a_heading_only_counts_at_the_start_of_the_line(self):
+        self.assertEqual(self.facts(joined(["  # Iris Example", "", SHIFT, "", "Sincerely,",
+                                            "", "Iris Example"]), "1 line: 10"),
+                         ["  # Iris Example", SHIFT, "Iris Example"])
+
+    def test_a_resume_extract_is_unchanged(self):
+        kept = ["Night lead at Example Corp, 2024 to 2025", "- Ran the night shift for a year.",
+                "- Thanks", "Skills: rotas, training"]
+        self.assertEqual(self.facts(joined(["# Iris Example", "Contact: iris@example.com", "",
+                                            "## Experience", ""] + kept), "3 lines: 6, 7, 9"),
+                         kept)
+
+
+class LeftOutTest(DraftsCase):
+    """``--facts-only`` says which lines it left out: on standard error, after the no-earlier
+    line, the count and the line numbers in the drafts file. The names here are invented."""
+
+    def left_out(self, text):
+        folder = self.work()
+        folder.put("draft.txt", version("v1", text=text))
+        code, out, err = self.extract("draft.txt", "v1", "--out", "facts.txt", "--facts-only")
+        with open(folder.path("facts.txt"), "rb") as handle:
+            written = handle.read().decode("utf-8")
+        return code, out, err, written
+
+    def test_a_resume_with_no_second_level_heading_names_the_line_it_leaves_out(self):
+        code, out, err, written = self.left_out(
+            joined(["# Iris Example", "- Ran the night shift for a year.", "", "Thanks"]))
+        self.assertEqual((code, out), (0, ""))
+        self.assertEqual(err, NO_EARLIER_LINE + "--facts-only left out 2 lines: 6, 9\n")
+        self.assertNotIn("Thanks", written)
+
+    def test_a_letter_names_every_line_it_leaves_out(self):
+        code, out, err, written = self.left_out(
+            joined(["# Iris Example", "", "December 22, 2026", "", "Dear Hiring Team,", "",
+                    "- Ran the night shift for a year.", "", "Best regards,", "", "Iris Example"]))
+        self.assertEqual((code, out), (0, ""))
+        self.assertEqual(err, NO_EARLIER_LINE + "--facts-only left out 5 lines: 6, 8, 10, 14, 16\n")
+        self.assertEqual(written, "- Ran the night shift for a year.\n")
+
+    def test_a_version_where_only_blank_lines_are_left_out_says_nothing_new(self):
+        code, out, err, written = self.left_out(
+            joined(["- Ran the night shift for a year.", "", "- Ran the warehouse for a year."]))
+        self.assertEqual((code, out, err), (0, "", NO_EARLIER_LINE))
+        self.assertEqual(written, "- Ran the night shift for a year.\n"
+                                  "- Ran the warehouse for a year.\n")
 
 
 class FormFaultTest(DraftsCase):

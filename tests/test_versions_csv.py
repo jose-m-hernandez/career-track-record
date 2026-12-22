@@ -25,8 +25,8 @@ COLUMNS = ["event", "document", "version", "parent", "day", "sha256", "posting",
 BODY = ["I admire Example Foods.", "Counted 900 shelves each week.",
         "I would count every aisle.", "Thank you for reading."]
 LETTER = PAGE.split("\n## ")[0].rstrip() + "\n\n" + "\n\n".join(BODY) + "\n"
-RESUME_PDF = "final/Avery-Quintal-Resume-Example-Foods.pdf"
-LETTER_PDF = "final/Avery-Quintal-Letter-Example-Foods.pdf"
+RESUME_PDF = "final/Avery-Quintal-Resume-Example-Foods-v2.pdf"
+LETTER_PDF = "final/Avery-Quintal-Letter-Example-Foods-v1.pdf"
 
 
 class VersionsCsv(StorageCase):
