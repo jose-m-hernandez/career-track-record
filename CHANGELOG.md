@@ -6,6 +6,15 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-12-22
+
+### Added
+
+- `track-record keyword-count`, `polish lock` and `polish compare`: the first counts a keyword table in one résumé text and checks that every line of one posting is accounted for; the other two lock a finished text and check that one polish pass changed no locked claim or fact and that each claim not in the lock was named as reviewed ([keyword-count](docs/guides/keyword-count.md), [polish](docs/guides/polish.md)).
+- `compare` reports a claim as added only when it is not in the lock. A claim approved before the lock was made is already in it, so with a lock made after you approve the reworded sentence `compare` prints `0 added` and asks for no reviewed-claims entry. Make the lock before you approve the new sentence.
+- `track-record polish` reports a cited source as `source unverified` when its path goes through a symbolic link outside your record folder, such as an absolute path under `/tmp` on macOS, even if it leads inside. Cite the file by a relative path or by its real path.
+- For `keyword-count` and `polish`, an internal error prints no traceback, even with `CTR_DEBUG=1`.
+
 ## [0.35.0] - 2026-12-21
 
 ### Added

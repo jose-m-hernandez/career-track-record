@@ -735,13 +735,17 @@ def _check_file(path, by_sentence, longest, controls, most_stops, approved):
 
 
 def run(*, list_path, files, controls, stale_check=False, check_sources=False,
-        require_local_sources=False, require_approval_record=False):
+        require_local_sources=False, require_approval_record=False, source_root=None):
+    """Run the check. Only ``polish`` gives a ``source_root``, a folder already resolved to its
+    real path: a source outside it is unverified and is not opened (_check_one_source)."""
     try:
         return _run(list_path, list(files), list(controls), stale_check,
                     check_sources or require_local_sources, require_local_sources,
-                    require_approval_record)
+                    require_approval_record, source_root)
     except Exception:
-        return barred.internal_error(_cannot("internal error"))
+        result = _cannot("internal error")
+        # ``polish`` prints no traceback, even with CTR_DEBUG=1.
+        return result if source_root is not None else barred.internal_error(result)
 
 
 _QUOTE_FOUND = "found"
@@ -750,7 +754,66 @@ _QUOTE_UNREADABLE = "unreadable"
 _QUOTE_UNVERIFIED = "unverified"
 
 
-def _check_one_source(list_path, source, quote):
+def _permitted(place, folder, root):
+    """Whether ``place`` is below ``root``, or is ``root`` or ``folder`` or a folder above either,
+    all compared as text."""
+    place = os.path.join(place, "")
+    inside = os.path.join(root, "")
+    return place.startswith(inside) or any(
+        end.startswith(place) for end in (inside, os.path.join(folder, "")))
+
+
+def _leaves_the_root(source, folder, root):
+    """Whether ``source``, walked part by part from ``folder`` (from ``/`` when absolute), comes to
+    a place that is not permitted (``_permitted``), with ``folder`` and ``root`` real paths. It
+    works on the text alone and looks nothing up."""
+    here = os.sep if os.path.isabs(source) else folder
+    for name in source.split(os.sep):
+        if name in ("", os.curdir):
+            continue
+        here = os.path.dirname(here) if name == os.pardir else os.path.join(here, name)
+        if not _permitted(here, folder, root):
+            return True
+    return False
+
+
+# More than the system follows in one path, so links that never end stop the walk.
+_MOST_LINKS = 40
+
+
+def _follow(source, folder, root):
+    """Where ``source`` leads from ``folder`` (from ``/`` when absolute), every symbolic link
+    replaced by its target, or None. Each place, those of a link's target included, is tested
+    (``_permitted``) before it is looked up. None when one is not permitted or the links do not
+    end. OSError or ValueError for a part that cannot be looked up, and nothing after it is."""
+    here = os.sep if os.path.isabs(source) else folder
+    ahead = source.split(os.sep)[::-1]
+    links = 0
+    while ahead:
+        name = ahead.pop()
+        if name in ("", os.curdir):
+            continue
+        if name == os.pardir:
+            # ``here`` holds no link, so its parent by name is its parent.
+            here = os.path.dirname(here)
+            continue
+        place = os.path.join(here, name)
+        if not _permitted(place, folder, root):
+            return None
+        if not stat.S_ISLNK(os.lstat(place).st_mode):
+            here = place
+            continue
+        links += 1
+        if links > _MOST_LINKS:
+            return None
+        target = os.readlink(place)
+        if os.path.isabs(target):
+            here = os.sep
+        ahead.extend(target.split(os.sep)[::-1])
+    return here
+
+
+def _check_one_source(list_path, source, quote, root=None):
     """(result, reason) for one quote: found, not found, unreadable with a reason, or unverified.
 
     The source is a path relative to the source base folder, looked up without following a final
@@ -762,11 +825,34 @@ def _check_one_source(list_path, source, quote):
     refused never looked. A source that is there but is not a regular
     file (a directory, a FIFO, a device, a socket, or a symbolic link to one) is unreadable, and
     its type is checked before anything opens it, so it cannot hang the run. A dangling symbolic
-    link is there, so the lookup succeeds, following it fails, and it cannot be read."""
+    link is there, so the lookup succeeds, following it fails, and it cannot be read.
+
+    With ``root``, a real path (docs/specs/keyword-polish-checks.md section 3.2), the cited path
+    is first walked as text (``_leaves_the_root``): one that leaves the root by its own parts is
+    unverified before anything on it is looked up. Then it is followed a part at a time
+    (``_follow``), each symbolic link's target tested the same way before it is looked up, so a
+    run says nothing about a file outside, not even whether it is there. Where that ends is what
+    is looked up and opened; unless it is below the root, on a component boundary, the quote is
+    unverified. The path as written must open that same file, since a source that cannot be
+    opened as cited is not a source."""
     # quote_check imports this module, so it is imported here, when a run needs it.
     from career_track_record import quote_check
-    resolved = os.path.join(_source_folder(list_path), source)
+    written = resolved = os.path.join(_source_folder(list_path), source)
+    if root is not None:
+        try:
+            folder = os.path.realpath(_source_folder(list_path))
+            if _leaves_the_root(source, folder, root):
+                return _QUOTE_UNVERIFIED, ""
+        except (OSError, ValueError):
+            return _QUOTE_UNVERIFIED, ""
     try:
+        if root is not None:
+            resolved = _follow(source, folder, root)
+            if resolved is None or not resolved.startswith(os.path.join(root, "")):
+                return _QUOTE_UNVERIFIED, ""
+            # The walk takes ``..`` by name, so the system is asked about the path as written.
+            if not os.path.samestat(os.stat(written), os.stat(resolved)):
+                return _QUOTE_UNVERIFIED, ""
         os.lstat(resolved)
     except OSError as error:
         if error.errno in (errno.ENOENT, errno.ENOTDIR, errno.ENAMETOOLONG, errno.EINVAL):
@@ -788,7 +874,7 @@ def _check_one_source(list_path, source, quote):
     return _QUOTE_UNREADABLE, reason
 
 
-def _check_sources(list_path, quotes, unsourced, require):
+def _check_sources(list_path, quotes, unsourced, require, root=None):
     """The source lines, the four count lines, and what the sources do to the exit status.
 
     Lines name an entry only by its number, and for an entry with no source its list line; no
@@ -802,7 +888,7 @@ def _check_sources(list_path, quotes, unsourced, require):
     for number, status, source, quote in quotes:
         if status not in counts:
             continue
-        result, reason = _check_one_source(list_path, source, quote)
+        result, reason = _check_one_source(list_path, source, quote, root)
         counts[status][order.index(result)] += 1
         if result == _QUOTE_NOT_FOUND:
             lines.append("%s, entry #%d: quote not found" % (status, number))
@@ -833,7 +919,7 @@ def _check_sources(list_path, quotes, unsourced, require):
 
 
 def _run(list_path, files, controls, stale_check, check_sources, require_local_sources,
-         require_approval_record):
+         require_approval_record, source_root):
     if not files:
         return _cannot("no input file")
     if not controls:
@@ -888,7 +974,7 @@ def _run(list_path, files, controls, stale_check, check_sources, require_local_s
         code = max(code, 1)
     if check_sources:
         source_lines, least = _check_sources(list_path, quotes, unsourced,
-                                             require_local_sources)
+                                             require_local_sources, source_root)
         lines.extend(source_lines)
         code = max(code, least)
     return barred.Result(code, True, text="".join(line + "\n" for line in lines))

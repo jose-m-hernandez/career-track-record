@@ -8,7 +8,7 @@ Your career record: yours to own, and to present as well as you can. It lives in
 
 ![Your AI drafts, you approve sentence by sentence, and you send, because the tool never sends for you.](docs/you-decide-visual.svg)
 
-Sixteen checks for the career copy you send, six tools for gathering evidence, a change page for a draft, a PDF builder, and a setup command. Open the repository in your own AI agent and ask in plain words. To try one now, go to [First run](#first-run). Use [`track-record try`](docs/guides/try.md) to prepare a redacted reader test for a saved posting.
+Nineteen checks for the career copy you send, six tools for gathering evidence, a change page for a draft, a PDF builder, and a setup command. Open the repository in your own AI agent and ask in plain words. To try one now, go to [First run](#first-run). Use [`track-record try`](docs/guides/try.md) to prepare a redacted reader test for a saved posting.
 
 To go from your old résumés and a job posting to a checked draft, paste this sentence into your AI app with the repository open:
 
@@ -70,6 +70,9 @@ track-record sends nothing anywhere and the project receives nothing. Your AI ap
 | `track-record authorship` | How much of a local Git repository's history carries my author address? | [authorship](docs/guides/authorship.md) |
 | `track-record page-budget` | Is my PDF within the pages and bullet lengths I set? | [page-budget](docs/guides/page-budget.md) |
 | `track-record change-page` | Which sentences in this draft have I not approved, which searched terms from my saved postings does it not say, and what were some of the choices made for me? | [change-page](docs/guides/change-page.md) |
+| `track-record keyword-count` | Does my résumé text hold the terms my table says, and is every line of the posting accounted for? | [keyword-count](docs/guides/keyword-count.md) |
+| `track-record polish lock` | Can I bind this finished text to the claims and facts it was made from? | [polish](docs/guides/polish.md) |
+| `track-record polish compare` | Did one polish pass change a locked claim or fact, and did I name each added claim as reviewed? `compare` reports a claim as added only when it is not in the lock. Make the lock before you approve the new sentence. | [polish](docs/guides/polish.md) |
 | `track-record build` | Can I build and check a PDF from one Markdown file? | [build](docs/guides/build.md) |
 | `track-record setup` | Where do my files live, so `keywords`, `barred`, `tone` and `claims` find them without a path? It asks in a terminal; without one, give `--folder PATH`. | [setup](docs/guides/setup.md) |
 
@@ -164,6 +167,9 @@ Every tool exits 0, 1 or 2; what each means per tool:
 - `track-record page-budget`: Exit 0 means within the limits you gave, 1 means over a limit, and 2 means a file is DEAD or the command could not run. 2 is not a pass. It reads one column, and can still count wrong for some second columns, for a two-line bullet set with wide spacing, for a bullet whose last line sits at the right edge, and for a heading that reads like a wrapped line; the [known limits](docs/guides/page-budget.md#known-limits) say which.
 - `track-record change-page`: Exit 0 means the page is written and every sentence in the draft is approved, 1 means the page is written and the claims check found a problem, and 2 means no page is written. 2 is not a pass.
 - `track-record build` exits 0 when the PDF was written and the checks that ran passed, 1 for findings, and 2 when the build or a check could not run. If the browser cannot print, it saves HTML beside the requested PDF. See the [build guide](docs/guides/build.md).
+- `track-record keyword-count`: Exit 0 means the proof is met, 1 means findings, and 2 means it cannot run.
+- `track-record polish lock`: Exit 0 means the lock was written and 2 means anything else.
+- `track-record polish compare`: Exit 0 means every check ran clean, 1 means a finding or a keyword recount that was not run, and 2 means it cannot run.
 ## Why you can trust a result
 
 - **A check that finds nothing shows it was looking.** Every barred-wording run names a control phrase that must be in each file. A file too short or lacking it is DEAD, never OK. The reader tools are different: their readers can't be checked the same way. Reader A/B runs an A/A control in every run, which shows how often a reader picks a side when the drafts are the same. It doesn't show that a reader noticed your change.
