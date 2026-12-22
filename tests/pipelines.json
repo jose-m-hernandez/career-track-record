@@ -106,6 +106,7 @@
     "test_run_shards_pipelines": {"pipeline": "meta", "schema": "none"},
     "test_save_posting": {"pipeline": "scans", "schema": "posting"},
     "test_setup": {"pipeline": "start-record", "schema": "config.json"},
+    "test_showcase": {"pipeline": "cli-docs", "schema": "none"},
     "test_source_hygiene": {"pipeline": "cli-docs", "schema": "none"},
     "test_spec_readings": {"pipeline": "cli-docs", "schema": "none"},
     "test_spec_revisions": {"pipeline": "cli-docs", "schema": "none"},

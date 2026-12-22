@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en" class="nojs"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Draft journey</title>
+<script>document.documentElement.className="";</script>
+<style>
+:root{color-scheme:light dark;--bg:oklch(0.992 0 0);--text:#222222;--quiet:#6d6d6d;
+--card:oklch(1 0 0);--border:#0000000d;--rm-tint:oklch(0.96 0.03 25);--rm-ink:oklch(0.50 0.09 25);
+--add-tint:oklch(0.96 0.03 145);--add-ink:oklch(0.50 0.09 145)}
+@media (prefers-color-scheme:dark){:root{--bg:oklch(0.145 0 0);--text:oklch(0.985 0 0);
+--quiet:#909090;--card:oklch(0.205 0 0);--border:#ffffff0d;--rm-tint:oklch(0.27 0.035 25);
+--rm-ink:oklch(0.72 0.09 25);--add-tint:oklch(0.27 0.035 145);--add-ink:oklch(0.72 0.09 145)}}
+*{box-sizing:border-box}
+html{background:var(--bg);color:var(--text);-webkit-text-size-adjust:100%}
+body{margin:0 auto;max-width:640px;padding:24px 16px 48px;
+font:14px/21px system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+overflow-wrap:anywhere}
+h1{font-size:15px;line-height:22px;font-weight:500;margin:0 0 4px}
+h2{font-size:15px;line-height:22px;font-weight:500;margin:32px 0 4px}
+h3{font-size:13px;line-height:20px;font-weight:500;margin:16px 0 8px;color:var(--quiet)}
+p{margin:0 0 8px}
+.quiet,.change-note{font-size:13px;line-height:20px;color:var(--quiet)}
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px 16px}
+.changes{list-style:none;margin:8px 0 0;padding:0}
+.change{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;padding:12px 16px;
+border-top:1px solid var(--border)}
+.change:first-child{border-top:0}
+.diff .u,.text .u{display:block;padding:2px 6px;margin:0 -6px 2px;border-radius:6px}
+.text .u{margin-bottom:6px}
+.u.h{font-weight:500}
+.diff .u.b,.text .u.b{display:flex}
+.u.b .sig,.u.b .dot{flex:none}
+.u.b .dot{width:1em}
+.u.b .t{flex:1;min-width:0}
+.why .line{margin-bottom:2px}
+.sig{display:inline-block;width:1.1em;font-weight:500}
+del.u{background:var(--rm-tint);color:var(--rm-ink);text-decoration:line-through;
+text-decoration-thickness:1px}
+del.u .sig{text-decoration:none}
+ins.u{background:var(--add-tint);color:var(--add-ink);text-decoration:none}
+.why+.why{margin-top:8px}
+.why p{margin:0}
+.loose .why+.why{border-top:1px solid var(--border);padding-top:8px}
+.loose .line{margin-bottom:4px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.pair h3{margin-top:0}
+.tabs{display:flex;gap:4px;margin:16px 0 0;border-bottom:1px solid var(--border)}
+.tabs label{padding:8px 12px;cursor:pointer;color:var(--quiet);border-bottom:2px solid transparent;
+margin-bottom:-1px}
+.tabradio{position:absolute;opacity:0;width:1px;height:1px}
+#tab-journey:checked~.tabs label[for=tab-journey],#tab-compare:checked~.tabs label[for=tab-compare]
+{color:var(--text);border-bottom-color:currentColor}
+#tab-journey:focus-visible~.tabs label[for=tab-journey],
+#tab-compare:focus-visible~.tabs label[for=tab-compare]{outline:2px solid currentColor;outline-offset:2px}
+.panel-compare{display:none}
+#tab-compare:checked~.panel-journey{display:none}
+#tab-compare:checked~.panel-compare{display:block}
+.panel-compare .change{grid-template-columns:minmax(0,1fr)}
+.nojs .tabs,.nojs .tabradio,.nojs .panel-compare{display:none}
+.choose{display:flex;gap:16px;flex-wrap:wrap;margin:16px 0 0}
+.choose label{display:flex;flex-direction:column;gap:4px;font-size:13px;line-height:20px;
+color:var(--quiet);min-width:0;flex:1 1 140px}
+select{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--border);
+border-radius:10px;padding:6px 8px;width:100%}
+@media (max-width:520px){.change{grid-template-columns:minmax(0,1fr);gap:8px}
+.pair{grid-template-columns:minmax(0,1fr)}}
+@media print{html{background:#fff;color:#000}.tabs,.choose{display:none}
+.card{border-color:#ccc;break-inside:avoid}.change{break-inside:avoid}}
+</style></head>
+<body>
+<input class="tabradio" type="radio" name="tab" id="tab-journey" checked>
+<input class="tabradio" type="radio" name="tab" id="tab-compare">
+<h1>Draft journey</h1>
+<p class="quiet">resume.txt</p>
+<p class="quiet">2 versions and 3 changes: 3 with a reason, 0 with the reason not stated. 1 why entry marks a correction of the app&#x27;s text.</p>
+<div class="tabs" role="presentation"><label for="tab-journey">Journey</label><label for="tab-compare">Compare two versions</label></div>
+<main class="panel-journey">
+<section class="step" id="v1">
+<h2>v1 · 2026-01-05 · first version</h2>
+<p class="change-note">first draft for the map records posting</p>
+<div class="card text"><span class="u h">Pat Example-000</span><span class="u">Contact: pat.example@example.invalid</span><span class="u h">Experience</span><span class="u b"><span class="dot" aria-hidden="true">•</span><span class="t">Typed catalogue cards for about 300 map sheets.</span></span><span class="u b"><span class="dot" aria-hidden="true">•</span><span class="t">Indexed sample maps and corrected duplicate labels.</span></span><span class="u b"><span class="dot" aria-hidden="true">•</span><span class="t">Led the move of the society&#x27;s survey maps into flat storage.</span></span></div>
+</section>
+<section class="step" id="v2">
+<h2>v2 · 2026-01-06 · from v1 · chosen to send</h2>
+<p class="change-note">takes out the refused line and leads with the posting&#x27;s first ask</p>
+<ol class="changes card"><li class="change"><div class="diff"><ins class="u b add"><span class="sig" aria-hidden="true">+</span><span class="t">Indexed sample maps and corrected duplicate labels.</span></ins></div><div class="notes"><div class="why"><p class="reason">the posting asks for indexing first</p><p class="quiet">by the app · from the posting · order · 2026-01-06</p></div></div></li><li class="change"><div class="diff"><del class="u b rm"><span class="sig" aria-hidden="true">−</span><span class="t">Indexed sample maps and corrected duplicate labels.</span></del><del class="u b rm"><span class="sig" aria-hidden="true">−</span><span class="t">Led the move of the society&#x27;s survey maps into flat storage.</span></del><ins class="u b add"><span class="sig" aria-hidden="true">+</span><span class="t">Helped move the society&#x27;s survey maps into flat storage.</span></ins><ins class="u b add"><span class="sig" aria-hidden="true">+</span><span class="t">Wrote a labelling guide for new volunteers.</span></ins></div><div class="notes"><div class="why"><p class="line quiet">“Led the move of the society&#x27;s survey maps into flat storage.”</p><p class="reason">the claim check did not pass it, and the record says helped</p><p class="quiet">by the app · from a check · a correction caught by the check · overclaim · 2026-01-06</p></div><div class="why"><p class="line quiet">“Indexed sample maps and corrected duplicate labels.”</p><p class="reason">the posting asks for indexing first</p><p class="quiet">by the app · from the posting · order · 2026-01-06</p></div><div class="why"><p class="line quiet">“Wrote a labelling guide for new volunteers.”</p><p class="reason">the posting asks for notes other volunteers can follow</p><p class="quiet">by the app · from the posting · 2026-01-06</p></div></div></li></ol>
+</section>
+<section class="ends"><h2>First and last</h2><div class="pair"><div class="card text"><h3>v1, first</h3><span class="u h">Pat Example-000</span><span class="u">Contact: pat.example@example.invalid</span><span class="u h">Experience</span><span class="u b"><span class="dot" aria-hidden="true">•</span><span class="t">Typed catalogue cards for about 300 map sheets.</span></span><del class="u b rm"><span class="sig" aria-hidden="true">−</span><span class="t">Indexed sample maps and corrected duplicate labels.</span></del><del class="u b rm"><span class="sig" aria-hidden="true">−</span><span class="t">Led the move of the society&#x27;s survey maps into flat storage.</span></del></div><div class="card text"><h3>v2, last</h3><span class="u h">Pat Example-000</span><span class="u">Contact: pat.example@example.invalid</span><span class="u h">Experience</span><ins class="u b add"><span class="sig" aria-hidden="true">+</span><span class="t">Indexed sample maps and corrected duplicate labels.</span></ins><span class="u b"><span class="dot" aria-hidden="true">•</span><span class="t">Typed catalogue cards for about 300 map sheets.</span></span><ins class="u b add"><span class="sig" aria-hidden="true">+</span><span class="t">Helped move the society&#x27;s survey maps into flat storage.</span></ins><ins class="u b add"><span class="sig" aria-hidden="true">+</span><span class="t">Wrote a labelling guide for new volunteers.</span></ins></div></div></section>
+</main>
+<section class="panel-compare"><div class="choose"><label>From<select id="from"><option value="v1">v1</option><option value="v2">v2</option></select></label><label>To<select id="to"><option value="v1">v1</option><option value="v2" selected>v2</option></select></label></div><div id="compared"></div>
+<template id="pair-v1-v2"><ol class="changes card"><li class="change"><div class="diff"><ins class="u b add"><span class="sig" aria-hidden="true">+</span><span class="t">Indexed sample maps and corrected duplicate labels.</span></ins></div></li><li class="change"><div class="diff"><del class="u b rm"><span class="sig" aria-hidden="true">−</span><span class="t">Indexed sample maps and corrected duplicate labels.</span></del><del class="u b rm"><span class="sig" aria-hidden="true">−</span><span class="t">Led the move of the society&#x27;s survey maps into flat storage.</span></del><ins class="u b add"><span class="sig" aria-hidden="true">+</span><span class="t">Helped move the society&#x27;s survey maps into flat storage.</span></ins><ins class="u b add"><span class="sig" aria-hidden="true">+</span><span class="t">Wrote a labelling guide for new volunteers.</span></ins></div></li></ol></template>
+</section>
+<script>
+(function(){
+var from=document.getElementById('from'),to=document.getElementById('to'),
+out=document.getElementById('compared'),names=[];
+for(var i=0;i<from.options.length;i++){names.push(from.options[i].value);}
+function show(){
+var a=names.indexOf(from.value),b=names.indexOf(to.value);
+if(a>b){var t=from.value;from.value=to.value;to.value=t;t=a;a=b;b=t;}
+while(out.firstChild){out.removeChild(out.firstChild);}
+if(a===b){var p=document.createElement('p');p.className='quiet';
+p.textContent='Choose two different versions.';out.appendChild(p);return;}
+var tpl=document.getElementById('pair-'+names[a]+'-'+names[b]);
+out.appendChild(tpl.content.cloneNode(true));}
+from.addEventListener('change',show);to.addEventListener('change',show);show();
+})();
+</script>
+</body></html>

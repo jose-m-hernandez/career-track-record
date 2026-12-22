@@ -1,0 +1,24 @@
+# An invented panel with two fake readers. The scores are written below, so it says nothing
+# about the resume.
+posting: posting.txt
+version: resume.md
+anchors:
+  strong | anchor-strong.txt | written-by user
+  weak | anchor-weak.txt | written-by user
+lenses:
+  recruiter | lenses/recruiter.lens.txt | author-edited-version no
+  hiring-manager | lenses/hiring-manager.lens.txt | author-edited-version no
+readers:
+  reader-1 | fake
+  reader-2 | fake
+reads-per-reader: 1
+anchor-reads-per-reader: 1
+anchor-strong-at-least: 7
+anchor-weak-at-most: 4
+rules:
+  recruiter | PASS if score at least 7 in 2 of 2; otherwise INCONCLUSIVE
+  hiring-manager | PASS if score at least 7 in 2 of 2; otherwise INCONCLUSIVE
+fake-reader:
+  strong | score 9
+  weak | score 2
+  version | score 7

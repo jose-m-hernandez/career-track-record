@@ -487,6 +487,21 @@ class CommandLine(TableCase):
         self.assertIn("standing-answers.csv (from config ", err)
         self.assertEqual(self.counts(out), "filled 7, asked 4, left open 1, expired 0, refused 0")
 
+    def test_control_and_format_characters_in_a_cell_print_as_escapes(self):
+        code, out, err = self.check(
+            FILLED.replace("city,", "c\x1bty\u202e,", 1).replace("2027-06-01", "2026-12-01"),
+            FILLED.replace("city,", "state,", 1).replace(",all,", ",al\x1bl\u202e,"),
+            FILLED.replace("city,", "c\x1bty\u202e,", 1),
+            FILLED.replace("city,", "Café town,", 1).replace(",text,", ",te\u202ext,"))
+        self.assertEqual(code, 1, err)
+        self.assertNotIn("\x1b", out)
+        self.assertNotIn("\u202e", out)
+        for part in ('EXPIRED "c\\x1bty\\u202e": ', '"state": scope "al\\x1bl\\u202e" is not ',
+                     'key "c\\x1bty\\u202e" is already on line 2',
+                     '"Café town": answer_type "te\\u202ext" is not '):
+            self.assertIn(part, out)
+        self.assertEqual(len(out.splitlines()), 5)
+
     def test_it_writes_nothing(self):
         path = self.table(FILLED)
         before = sorted(os.listdir(self.tmp.name))

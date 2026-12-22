@@ -1,0 +1,9 @@
+READ: l1/6
+PRIOR: nothing
+SCORE: 7
+STRENGTHS: none
+DOUBTS: none
+UNDERSOLD: none
+OVEREXPLAINED: none
+OWNED: none
+FLAG-FIXES: none

@@ -1,0 +1,4 @@
+$ track-record drafts check drafts/resume.txt
+OK    drafts/resume.txt: versions 2, parents resolved 2, results 0, run folders found 0, send entries 1; send copy v2; no earlier copy given
+why   drafts/resume.txt: why entries 3, reasons not stated 0, corrections 1
+exit status: 0

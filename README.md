@@ -10,6 +10,8 @@ Your career record: yours to own, and to present as well as you can. It lives in
 
 Nineteen checks for the career copy you send, six tools for gathering evidence, a change page for a draft, a PDF builder, and a setup command. Open the repository in your own AI agent and ask in plain words. To try one now, go to [First run](#first-run). Use [`track-record try`](docs/guides/try.md) to prepare a redacted reader test for a saved posting.
 
+To see what it produces before installing anything, read [one invented application, start to finish](docs/showcase.md): the sources, both versions of the résumé, why each line changed, and what the checks printed.
+
 To go from your old résumés and a job posting to a checked draft, paste this sentence into your AI app with the repository open:
 
     Follow docs/guides/change-page.md in career-track-record: use my old résumés in sources/ and the posting I saved in postings/, have me approve each proposed sentence, write the draft from my approved sentences, and give me the change page.

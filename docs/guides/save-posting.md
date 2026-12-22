@@ -5,7 +5,7 @@ You saved a job posting as a `.txt` file. `save-posting` writes the file beside 
     track-record save-posting postings/care-manager.txt
     track-record save-posting postings/support-lead.txt --url "https://example.com/jobs/support-lead?utm_source=newsletter" --fetched-at 2026-12-19T09:30:00Z
 
-It writes `postings/care-manager.txt.meta.json`, which holds `format`, `source_url`, `bytes` and `sha256`; `keywords demand --postings postings --terms terms.tsv` then runs on it. Without `--url` the source is recorded as `pasted`. With `--url` the sidecar also holds `fetched_at`: the time you give, or the time of the write when you give none. It is the time you saved the posting, not when the employer published it. `keywords` ignores `fetched_at`.
+It writes `postings/care-manager.txt.meta.json`, which holds `format`, `source_url`, `bytes` and `sha256`; `keywords demand --postings postings --terms terms.tsv` then runs on it. Without `--url` the source is recorded as `pasted`. With `--url` the sidecar also holds `fetched_at`: the time you give, or the time of the write when you give none. Give `--fetched-at` with the time you saved the posting; without it the sidecar records when `save-posting` ran. Neither is when the employer published it. `keywords` ignores `fetched_at`.
 
 ## What it never does
 
@@ -21,7 +21,7 @@ The path, the query string and the fragment are dropped, and standard error says
 
 `--keep-path` stores the path of the address, and a path can name a person. The command prints one warning, "This address path may name a person." Everything from a `;` to the end of each path segment is dropped (`/jobs;jsessionid=...` is stored as `/jobs`), and standard error gives only the count: `dropped path parameters: 1`.
 
-The refusals on a kept path look for tokens and do not detect names. A path that holds an `@`, a segment shaped like a UUID, or a long hexadecimal or base64 segment is refused. A path like `/people/alex-rivera` passes them and can still name a person, so read the stored address before you share the file.
+The refusals on a kept path look for tokens and do not detect names. A path that holds an `@`, a segment shaped like a UUID, or a long hexadecimal or base64 segment is refused. A path like `/people/alex-rivera` passes them and can still name a person, so open the `.meta.json` file and read the stored address before you share it.
 
 A kept path segment of 20 or more characters made only of letters, digits, `+`, `=`, `-` and `_`, with at least one letter and one digit, such as a slug with a year, is refused; the refusal names the rule and never prints the segment, so drop that segment or keep the host only. There is no flag to override it. A segment with a dot in it, such as `senior-care-manager-2026.html`, is not refused by this rule.
 
@@ -35,7 +35,7 @@ It exits `2` with one line on standard error and writes nothing when:
 
 - `FILE` is missing, is not a regular file (a symbolic link is not), does not end in `.txt`, is larger than 1,048,576 bytes, is not valid UTF-8, holds only whitespace, or already begins with `source_url:` (a headed posting needs no sidecar).
 - Anything, a folder or a symbolic link included, is already at `FILE.meta.json`.
-- `--url` does not use `https`, is longer than 2048 characters, has a name or password before the host (it is refused, never cleaned), has a backslash, a host in brackets, an encoded character in the host or a host that is not valid, a port that is not valid (a port with a leading zero included), or holds a space, control, invisible or direction-changing character.
+- `--url` does not use `https`, is longer than 2048 characters, has a name or password before the host (it is refused, never cleaned), has a backslash, a host in brackets, an encoded character in the host or a host that is not valid, a port that is not valid (a port with a leading zero included), or holds a character Unicode classes as a control, format, private-use, unassigned or space character (category C or Z), which covers zero-width spaces and direction overrides. Some characters that show nothing, such as U+3164, are not in those classes and are accepted.
 - `--keep-path`, `--keep-query` or `--fetched-at` is given without `--url`, `--keep-query` is given without `--keep-path`, or `--fetched-at` is not a real `YYYY-MM-DDTHH:MM:SSZ` time in UTC.
 - The folder cannot hold a hard link. The command does not fall back to a rename, because a rename could replace a file placed there a moment before.
 

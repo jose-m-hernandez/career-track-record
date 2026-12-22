@@ -13,6 +13,7 @@ of a finished Markdown file as a new version and runs the claim check on it agai
 Nothing here sends anything anywhere. Every file is written through a new file and a rename.
 """
 
+import functools
 import hashlib
 import io
 import json
@@ -21,6 +22,7 @@ import re
 import shlex
 import tempfile
 import unicodedata
+from dataclasses import dataclass
 from pathlib import Path
 
 from career_track_record import (barred, build, claims, config, docx_text, pdf_read, pdf_text,
@@ -53,6 +55,8 @@ _STOP = frozenset("""a an and or the of to in for with on at by from as is are b
 we our this that it its their they who what into using use able work working years year
 experience strong including such other must should can plus etc job role team new skills
 skill ability knowledge across within about more than one two three""".split())
+# A first-look word: it starts with a letter of any alphabet and may hold digits and + # .
+_WORD = re.compile(r"[^\W\d_](?:(?:[^\W_]|[+#.])*(?:[^\W_]|[+#]))?")
 _SALUTATION = re.compile(r"(?:Dear|Hello|Hi)\b(?P<to>[^,]*),|To whom it may concern,|"
                          r"To the\b(?P<group>[^,]*) (?:team|committee|manager|panel),")
 # The words a greeting may hold besides capitalised ones.
@@ -166,7 +170,41 @@ _ITEM = (r"(?:(?i:contact|e-?mail|phone|tel|telephone|mobile|cell|web|website|po
 _CONTACT_LINE = re.compile(r"%s(?: ?[|·•◦,] ?%s)*" % (_ITEM, _ITEM))
 _CONTACT_LABEL = re.compile(r"\Acontact\s*:\s*", re.I)
 _BULLET = re.compile(r"[•\-*–·▪►◦]\s*")
-_UNSUPPORTED = re.compile(r"[\[\]`*\\|<>_~]")
+# One of _BULLET's marks standing alone, not glued to the text after it like the "-" of "-5%".
+_LONE_BULLET = re.compile(r"[•\-*–·▪►◦](?:\s|\Z)")
+_UNSUPPORTED = re.compile(r"[\[\]`*\\|_]")
+# v1 keeps < > and ~ ("Moved > 40" is a comparison) where build accepts the line with them, and
+# where build refuses it with or without them, such as "1. Moved > 40": dropping a sign there
+# gains nothing. Otherwise every one on that line becomes a space, so no line that would have
+# built is refused for a sign that was kept. The cost: one refused sign, such as a tag's, takes
+# the others on its line with it. Revisit if a person needs one kept beside a tag or a "~~".
+_SIGNS = re.compile(r"[<>~]")
+# A line that opens with < or > keeps none, even where build would take it ("< 2%"), and start
+# notes the loss (leading_sign_notes). The note looks behind "~" marks too, and skips a closed
+# tag or address, whose bracket is not a comparison sign.
+_OPENS_WITH_BRACKET = re.compile(r"(?:- )?[<>]")
+_OPENING_BRACKET = re.compile(r"(?:- )?[~\s]*([<>])")
+_CLOSED_TAG = re.compile(r"<(?:[A-Za-z/!?]|[^<>\s]+@)[^<>]*>")
+# The starts that make build read a line as a heading or a contact line. A sign kept in front of
+# one would turn it into body text, and a later "Contact:" line would then be out of place.
+_PAGE_MARKERS = ("## ", "Contact: ")
+# _UNSUPPORTED without "_": "R&D" and "snake_case" are words, and v1 keeps their & and _ where
+# build takes the line with them (_keep).
+_OTHER_UNSUPPORTED = re.compile(r"[\[\]`*\\|]")
+# A pair of bold, italic or code marks at word edges. v1 holds a line as if it had been typed
+# without them, so no space is left where a mark stood ("**Acme**, 2020"). Such a line says
+# what it said, so start counts it instead of listing it: a résumé full of bold would bury the
+# lines whose meaning changed. An unpaired mark ("5* hotel") or one inside a word is a real
+# change. A web address or path with a part such as "/_a_" or "__init__.py" holds a pair by this
+# pattern, and taking it off names another page or file, so such a line is listed, not counted
+# (_takes_from_address).
+_PAIRED = re.compile(
+    r"(?<![\w*_])(?:(\*\*|__|\*|_)(?=\S)(.+?)(?<=\S)\1|`([^`]+)`)(?![\w*_])")
+# What makes a run of non-space characters look like a web address or a path: a "/", or a "."
+# with a letter or digit straight after it, which the "." that ends a sentence does not have.
+# It reads the run as written at that step, so "self.__init__", whose "." has a mark after it,
+# is not matched; revisit if a person loses a name that way.
+_ADDRESS = re.compile(r"/|\.[^\W_]")
 
 
 def is_contact_line(line):
@@ -174,10 +212,230 @@ def is_contact_line(line):
     return bool(_CONTACT_LINE.fullmatch(" ".join(line.split()).strip(" |·")))
 
 
-def _clean(line):
+def _collapse(line):
     line = _UNSUPPORTED.sub(" ", line)
     line = re.sub(r"&", "and", line)
     return re.sub(r"\s+", " ", line).strip()
+
+
+def _without_signs(line):
+    # The line with every < > ~ as a space. It decides what kind of line this is (a section word,
+    # a page marker); _clean decides what the page shows.
+    return _collapse(_SIGNS.sub(" ", line))
+
+
+def _builds(text):
+    # build's own check of one page line, so this cannot drift from what the parser refuses. It
+    # reads a marker such as "- " or "Contact: " the way the page will.
+    try:
+        build._source_line(0, text)
+    except build.BuildError:
+        return False
+    return True
+
+
+def _refused_anyway(plain):
+    # Checked twice because the page may write this text behind a marker. Bare, "Contact: +1" is
+    # read as a contact line and refused; as the bullet "- Contact: +1" build takes it.
+    return not _builds(plain) and not _builds("- " + plain)
+
+
+def _normalise(line):
+    """(the text of one line with & read as "and" and "_" as a space, the < or > lost from its
+    start or None). v1 holds this text unless _keep can put the & and _ back."""
+    kept = _collapse(line)
+    plain = _without_signs(line)
+    hides_marker = plain.startswith(_PAGE_MARKERS) and not kept.startswith(_PAGE_MARKERS)
+    # A line of signs only stays empty, so it makes no bullet and takes no wrapped line.
+    may_keep = plain and not hides_marker and not _OPENS_WITH_BRACKET.match(kept)
+    if may_keep and (_builds(kept) or _refused_anyway(plain)):
+        return kept, None
+    opening = _OPENING_BRACKET.match(kept)
+    if opening and not _CLOSED_TAG.match(kept, opening.start(1)):
+        return plain, opening.group(1)
+    return plain, None
+
+
+def _keep(raw, plain):
+    """``plain`` (_normalise's text of ``raw``) with raw's & and _ as written, where build takes
+    that line; else ``plain`` itself. A candidate may differ from ``plain`` only in & and _, so
+    this never adds or drops any other character. It is tried with raw's < > ~ and then without
+    them, so a sign the page refuses does not cost the line its "R&D". An empty line stays
+    empty."""
+    if not plain:
+        return plain
+    for signs in (raw, _SIGNS.sub(" ", raw)):
+        written = re.sub(r"\s+", " ", _OTHER_UNSUPPORTED.sub(" ", signs)).strip()
+        # The same line with a "," where each mark was. In "_**Led**_" the spaces left by "**"
+        # would hide from build that the underscores are italic marks, and leave "_ Led _".
+        marked = re.sub(r"\s+", " ", _OTHER_UNSUPPORTED.sub(",", signs)).strip()
+        # A kept "_" must not change what kind of line it is: "_## Notes" stays the heading
+        # that ``plain`` makes of it, or a later line can be out of place on the page, and "##"
+        # followed by "__" does not become a heading.
+        same_kind = written.startswith(_PAGE_MARKERS) == plain.startswith(_PAGE_MARKERS)
+        if (_collapse(written) == plain and same_kind
+                and _builds(written) and _builds(marked)):
+            return written
+    return plain
+
+
+def _clean(line):
+    return _keep(line, _normalise(line)[0])
+
+
+def _page_kind(line):
+    """What build reads this page line as, or None where it refuses it."""
+    try:
+        return build._source_line(0, line).kind
+    except build.BuildError:
+        return None
+
+
+def _or_today(marker, spaced, unmarked):
+    """``unmarked``, a line's text as typed without its paired marks, unless that changes what
+    build reads the page line as, or makes build refuse it, where ``spaced`` (the text with a
+    space for each mark) is taken. "`Contact`: led the team" must not become a contact line,
+    nor "`1`. Led" a numbered list."""
+    kind = _page_kind(marker + spaced)
+    return unmarked if kind is None or _page_kind(marker + unmarked) == kind else spaced
+
+
+def _held(marker, said, unmarked):
+    """v1's text for a line that is not a bullet. ``said`` is the person's text for it and
+    ``unmarked`` the same without paired marks; they are equal when the line has none."""
+    return _or_today(marker, _clean(said), _clean(unmarked))
+
+
+def _item(first, text):
+    """The words of the bullet that opens on the résumé line ``first``, from ``text``, which is
+    that bullet with or without its paired marks. A line such as "**Acme**, 2020" is read as a
+    bullet because of its first "*". With the pair gone, what it opens with is the person's
+    text, so only a mark standing alone is taken off it ("**-** x", not "**-5%**")."""
+    if text[:1] != first[:1] and not _LONE_BULLET.match(text):
+        return text
+    return _unbulleted(text)
+
+
+def _bullet_text(parts):
+    """v1's text for the bullet written on the résumé lines ``parts``."""
+    first = parts[0]
+
+    def read(lines):
+        item = _item(first, lines[0])
+        if len(lines) == 1:
+            return _clean(item)
+        # A wrapped bullet: the & and _ come back from the lines as written, while ``plain``
+        # carries on from the bullet's cleaned text, as _normalise reads it.
+        plain = _normalise(item)[0]
+        for line in lines[1:]:
+            plain = _normalise(plain + " " + line)[0]
+        return _keep(_item(first, " ".join(lines)), plain)
+
+    # The joined bullet is the line that holds the pairs. Where taking them off line by line
+    # gives another text (a pair that closes on a later line), the joined one is read whole.
+    unmarked = [_without_pairs(part) for part in parts]
+    whole = _without_pairs(" ".join(parts))
+    if " ".join(unmarked) != whole:
+        unmarked = [whole]
+    return _or_today("- ", read(parts), read(unmarked))
+
+
+def leading_sign_notes(text):
+    """A note for each résumé line that loses a < or > from its start (after any bullet mark
+    or marks such as "**"): v1 drops that sign, so start tells the person what v1 reads and
+    which words to add for "less than" or "more than" in a version."""
+    notes = []
+    for line in _page(text)[1]:
+        sign, read = _lost_sign(line.first)
+        if sign is None:
+            continue
+        # A wrapped bullet is quoted whole, as v1 holds it, not by its first line.
+        if line.held.startswith("- "):
+            read = line.held[2:]
+        words = "less than" if sign == "<" else "more than"
+        notes.append('note: a line of your résumé began with "%s", which a page line cannot '
+                     'start with, so v1 reads "%s"; if you meant "%s", add those words with '
+                     '"track-record version".' % (sign, read, words))
+    return notes
+
+
+def _lost_sign(line):
+    """(the < or > that v1 drops from the start of this résumé line, what v1 reads of the line),
+    with None for the sign when there is nothing to note."""
+    unmarked = _without_pairs(line)
+    if _BULLET.match(line):
+        unmarked = _item(line, unmarked)
+    sign, read = _normalise(unmarked)[1], _clean(unmarked)
+    return (sign if read else None), read
+
+
+def _inside(pair):
+    return pair.group(2) or pair.group(3)
+
+
+def _without_pairs(line):
+    # Repeated, so that "***x***" and "**_x_**" come apart.
+    found = True
+    while found:
+        line, found = _PAIRED.subn(_inside, line)
+    return line
+
+
+def _takes_from_address(line):
+    """Whether _without_pairs takes a "_" or "__" mark out of a run that _ADDRESS matches. It
+    walks the same steps, so a pair that shows only once backticks or "**" are off is seen."""
+    while _PAIRED.search(line):
+        runs = [run.span() for run in re.finditer(r"\S+", line) if _ADDRESS.search(run.group())]
+        for pair in _PAIRED.finditer(line):
+            if pair.group(1) in ("_", "__") and any(
+                    start <= mark < end for start, end in runs
+                    for mark in (pair.start(), pair.end() - 1)):
+                return True
+        line = _PAIRED.sub(_inside, line)
+    return False
+
+
+def change_notes(text):
+    """start's note for the résumé lines that v1 holds differently from the person's text: each
+    is named once, except those that hold the line as typed without its paired marks, which
+    are counted unless a "_" or "__" pair came out of a web address or path. Bullet and "#"
+    marks, a heading's capitals and final ":", a "Contact:" label, "|" between contact details
+    and runs of spaces or tabs are not changes. A no-break space counts as a space: Word and
+    PDF text is full of them, and a listed line would look the same as the person's."""
+    listed, counted = [], 0
+    for line in _page(text)[1]:
+        held = line.held[len(line.mark):]
+
+        def reads_as(said):
+            said, stored = re.sub(r"\s+", " ", said).strip(), held
+            if line.mark == "## ":
+                said, stored = (part.rstrip(": ").casefold() for part in (said, stored))
+            return said == stored
+
+        if reads_as(line.strip(line.raw)):
+            continue
+        plain = line.strip(_without_pairs(line.raw))
+        # Only the leading sign is gone, and leading_sign_notes has already said so.
+        if _lost_sign(line.first)[0] and reads_as(re.sub(r"\A[<>]+", "", plain)):
+            continue
+        # A line with nothing left is never counted: "***" looks like a pair around "*".
+        if line.held and reads_as(plain) and not _takes_from_address(line.raw):
+            counted += 1
+        elif line.held:
+            # "- " is the only marker taken off the quote: the rest is what v1 holds.
+            quoted = line.held[2:] if line.held.startswith("- ") else line.held
+            listed.append('  v1 reads "%s"' % barred.printed_path(quoted))
+        else:
+            listed.append('  nothing is left of "%s"' % barred.printed_path(line.raw))
+    lines = "1 %sline" if counted == 1 else "%d %%slines" % counted
+    if listed:
+        more = ["  and %s lost only bold, italic or code marks." % (lines % "more ")]
+        return ['note: a page line cannot hold some characters, so v1 changed these lines of '
+                'your résumé; if the meaning changed, correct them with "track-record version":'
+                ] + listed + (more if counted else [])
+    if counted:
+        return ["note: %s of your résumé lost only bold, italic or code marks." % (lines % "")]
+    return []
 
 
 # The contact line v1 holds when no line after the name is a contact line under the contact
@@ -201,11 +459,46 @@ def _placeholder_line(path, ident):
     return None
 
 
+@dataclass
+class _Line:
+    """One résumé line and what v1 holds for it, so that start can name what it changed."""
+
+    first: str      # the line as the person wrote it
+    raw: str        # the same, or a wrapped bullet's lines joined
+    held: str       # v1's line, or "" when nothing is left
+    mark: str       # the page marker v1 put in front of the text
+    strip: object   # takes off the person's text what is not a change
+
+
+def _unhashed(line):
+    return line.lstrip("#").strip()
+
+
+def _contact_text(line):
+    """A contact line's details as v1 reads them, before cleaning."""
+    # A contact line that already starts "Contact:" keeps one label, not two.
+    line = _CONTACT_LABEL.sub("", line.lstrip("-").strip(), count=1)
+    return _PIPE.sub(" · ", line).strip(" ·")
+
+
+def _contact_said(line):
+    line = _CONTACT_LABEL.sub("", line.lstrip("-").strip(), count=1)
+    return re.sub(r"\s*\|\s*", " · ", line).strip(" ·")
+
+
 def to_build_markdown(text):
     """Best-effort Markdown in build's form from a résumé's plain text: the first line is the
     name, contact lines follow, known section names become headings and marked lines bullets.
-    Another line in capitals is kept as written, so it needs a yes like any line. The
-    result is a first draft for the person and their AI app to correct, not a finished page."""
+    Another line in capitals is kept as written, so it needs a yes like any line. Paired
+    bold, italic and code marks are taken out; what kind a line is, and whether it joins the
+    bullet above, is still read with them in. The result is a first draft for the person and
+    their AI app to correct, not a finished page."""
+    return _page(text)[0]
+
+
+def _page(text):
+    """(``to_build_markdown``'s page, a _Line for each résumé line in order). One walk makes
+    both, so the notes cannot quote a line the page does not hold."""
     stripped = [line.strip() for line in text.split("\n")]
     lines = [line for line in stripped if line != ""]
     # The raw lines that follow a blank line: a wrapped bullet's continuation never does.
@@ -218,51 +511,74 @@ def to_build_markdown(text):
         if gap and count:
             after_blank.add(count)
         count, gap = count + 1, False
-    out = []
+    out, said = [], []
     if not lines:
-        return ""
-    first = _clean(lines[0].lstrip("#").strip())
+        return "", said
+    # What kind each line is comes from the line as written; its text, from the line without
+    # its paired marks (_held, _bullet_text).
+    first = _held("# ", lines[0].lstrip("#").strip(),
+                  _without_pairs(lines[0]).lstrip("#").strip())
     out.append("# " + (first or "Your Name"))
+    said.append(_Line(lines[0], lines[0], "# " + first if first else "", "# ", _unhashed))
     rest = lines[1:]
     contacts = []
     while rest and is_contact_line(rest[0].lstrip("-")):
-        # A contact line that already starts "Contact:" keeps one label, not two.
-        contact = _CONTACT_LABEL.sub("", rest.pop(0).lstrip("-").strip(), count=1)
-        contacts.append(_clean(_PIPE.sub(" · ", contact).strip(" ·")))
+        line = rest.pop(0)
+        contact = _held("Contact: ", _contact_text(line), _contact_text(_without_pairs(line)))
+        contacts.append(contact)
+        said.append(_Line(line, line, "Contact: " + contact if contact else "", "Contact: ",
+                          _contact_said))
     out.extend("Contact: " + contact for contact in contacts if contact)
     if not contacts:
         out.append(CONTACT_PLACEHOLDER)
     offset = len(lines) - len(rest)
     wrapping = False
+    bullets = []  # (its index in out, its _Line, the résumé lines it is written on)
     for number, raw in enumerate(rest, offset):
         heading = raw.lstrip("#").strip()
-        plain = _clean(heading).rstrip(":")
-        if raw.startswith("#") or plain.lower() in _SECTION_WORDS:
+        words = _without_signs(heading).rstrip(":")
+        known = words.lower() in _SECTION_WORDS
+        if raw.startswith("#") or known:
             wrapping = False
             out.append("")
-            out.append("## " + plain.title())
+            # A known section name is written without signs, so "Experience ~" is that heading.
+            unmarked = _without_pairs(raw).lstrip("#").strip()
+            if known:
+                heading, unmarked = _SIGNS.sub(" ", heading), _SIGNS.sub(" ", unmarked)
+            title = _held("## ", heading, unmarked).rstrip(":").title()
+            out.append("## " + title)
+            said.append(_Line(raw, raw, "## " + title if title else "", "## ", _unhashed))
             continue
         if wrapping and number not in after_blank and raw[:1].islower():
             # A wrapped bullet: the next line, with no blank line between, starts in lower
             # case. It joins the bullet with one space (new text only; a stored version
             # is never rewritten).
-            out[-1] = "- " + _clean(out[-1][2:] + " " + raw)
+            said[-1].raw += " " + raw
+            bullets[-1][2].append(raw)
             continue
         wrapping = False
         if _BULLET.match(raw):
-            item = _clean(_BULLET.sub("", raw, count=1))
+            item = _bullet_text([raw])
+            said.append(_Line(raw, raw, "- " + item if item else "", "- ",
+                              functools.partial(_item, raw)))
             if item:
+                bullets.append((len(out), said[-1], [raw]))
                 out.append("- " + item)
                 wrapping = True
             continue
         out.append("")
-        out.append(_clean(raw))
+        out.append(_held("", raw, _without_pairs(raw)))
+        said.append(_Line(raw, raw, out[-1], "", str))
+    # A wrapped bullet's text is made once, from all its lines together.
+    for index, line, parts in bullets:
+        if len(parts) > 1:
+            out[index] = line.held = "- " + _bullet_text(parts)
     if not any(line.startswith("## ") for line in out):
         out.insert(len(contacts) + 1 if contacts else 2, "")
         out.insert(len(contacts) + 2 if contacts else 3, "## Experience")
     text = "\n".join(out)
     text = re.sub(r"\n{3,}", "\n\n", text)
-    return text.strip() + "\n"
+    return text.strip() + "\n", said
 
 
 # ------------------------------------------------------------------ the record folder
@@ -537,9 +853,11 @@ def _plain_duty_lines(text, notices):
 # A notice says who may apply, or what kind of employer is hiring. The phrases "recent
 # graduates" and "equal opportunity" alone do not make one: a duty can hold either, so each
 # is matched only in the form a notice takes, on the line without its bullet. A line that
-# opens with an instruction to check something is a duty even when it quotes a notice.
+# opens with an instruction to check something is a duty even when it quotes a notice. Emphasis
+# marks before the word are skipped (** and __ would otherwise hide it), and the word must not be
+# followed by a letter or digit: "_" is a word character, so \b would miss "__Ensure__".
 _ELIGIBILITY_NOTICE = re.compile(
-    r"^(?!(?:ensure|make sure|check|confirm|verify)\b).*?(?:"
+    r"^(?![*_]*(?:ensure|make\s+sure|check|confirm|verify)(?![^\W_])).*?(?:"
     r"\bstudents? (?:are|is) (?:welcome|encouraged)\b|\bwe encourage .* to apply\b"
     # "Welcome to apply" counts only when who may apply opens the line or a sentence in it.
     r"|(?:^|(?<=[.!?] ))(?:all|everyone|anyone"
@@ -592,21 +910,25 @@ def _requirement_lines_and_notices(text):
 
 
 def _words(text):
-    """The words that count, each cut to its first five letters so that "trained" meets
-    "training"."""
-    return set(word[:5] for word in re.findall(r"[a-z][a-z0-9+#.]*[a-z0-9+#]|[a-z]",
-                                               text.lower())
-               if word not in _STOP and len(word) > 2)
+    """The words that count, as {first five letters: the first whole word with them}. Words are
+    matched on those five letters so that "trained" meets "training", and shown whole. A letter
+    is any Unicode letter, composed first so that an accent typed apart stays in its word."""
+    found = {}
+    for word in _WORD.findall(unicodedata.normalize("NFC", text).lower()):
+        if word not in _STOP and len(word) > 2:
+            found.setdefault(word[:5], word)
+    return found
 
 
 def first_look(posting, resume):
-    """Rows (posting line, words your résumé shares, share) for a quick first look. It counts
-    shared words only; it says nothing about whether you meet the requirement."""
+    """Rows (posting line, words your résumé shares, share) for a quick first look. The words
+    are the posting line's own. It counts shared words only; it says nothing about whether you
+    meet the requirement."""
     have = _words(resume)
     rows = []
     for line in requirement_lines(posting)[:20]:
         wanted = _words(line)
-        shared = sorted(wanted & have)
+        shared = sorted(wanted[stem] for stem in wanted.keys() & have.keys())
         rows.append((line, shared, "%d of %d" % (len(shared), len(wanted)) if wanted else "-"))
     return rows
 
@@ -616,12 +938,13 @@ def _posting_text_shown(line):
     return barred.printed_path(line.replace("\t", " "))
 
 
-def table_text(header, rows, widths=None):
-    """A Markdown table that also reads as aligned text where tables do not render."""
+def table_text(header, rows, widths=None, whole=()):
+    """A Markdown table that also reads as aligned text where tables do not render. A cell
+    over 60 characters is cut, except in the columns numbered in ``whole``."""
     rows = [[str(cell).replace("|", "/") for cell in row] for row in rows]
     widths = widths or [max([len(header[i])] + [len(row[i]) for row in rows])
                         for i in range(len(header))]
-    widths = [min(width, 60) for width in widths]
+    widths = [width if i in whole else min(width, 60) for i, width in enumerate(widths)]
 
     def cut(cell, width):
         return cell if len(cell) <= width else cell[:width - 1] + "…"
@@ -755,6 +1078,8 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
                        "placeholder to replace with your own contact details: \"%s\" at "
                        "%s line %d." % (CONTACT_PLACEHOLDER, os.path.relpath(versions, chosen),
                                         line))
+    out.extend(leading_sign_notes(resume_text))
+    out.extend(change_notes(resume_text))
     offer = approval_offer(chosen, app, "resume", first, draft)
     if offer:
         out.append("Every line of the résumé needs your yes before finish, job lines (title, "
@@ -768,9 +1093,13 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
                    "shares with each. This counts words only; it does not say whether you "
                    "meet a requirement.")
         out.append("")
+        # The words column is not cut: a cut would end it in part of a word.
         out.append(table_text(["Posting asks", "Words your résumé shares", "Shared"],
                               [(_posting_text_shown(line), ", ".join(shared) or "none", share)
-                               for line, shared, share in rows]).rstrip("\n"))
+                               for line, shared, share in rows], whole=(1,)).rstrip("\n"))
+        total = len(requirement_lines(posting_text))
+        if total > 20:
+            out.append("First look shows the first 20 of %d lines in the posting." % total)
     else:
         out.append("First look: the posting has no bulleted lines to compare; your AI app "
                    "can read it with you instead.")

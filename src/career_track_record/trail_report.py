@@ -17,6 +17,10 @@ import os
 from career_track_record import application, drafts_journey, storage, trail
 
 FILE = "report.html"
+OUT_EXISTS = "--out names a path that already exists"
+LINKED_REPORT = "report.html in the application folder is a link, so it is not written"
+# What an evidence cell shows when the page cannot tell that it is safe to show.
+NOT_SHOWN = "evidence is not a file inside this record folder; see trail.csv"
 # The one line that says the trail is not complete (owner's ruling: approve and build are
 # not wired yet).
 NOT_RECORDED = ("approve and build are not recorded yet: they add no row, so this trail is "
@@ -117,10 +121,46 @@ WITHHELD = ("what", "why", "refs")
 _HELD = '<span class="quiet">(words withheld until confirmed)</span>'
 
 
+def _file_inside(value, record, app):
+    """The path from the application folder of the file inside the record folder that
+    value names, or None when it names no such file."""
+    try:
+        path = os.path.join(app, os.path.expanduser(value))
+        real = os.path.realpath(path)
+        root = os.path.realpath(record)
+        if not (os.path.isfile(path) and real.startswith(root + os.sep)):
+            return None
+        # From where the application sits in the record, not from where its real path leads:
+        # a linked application folder would otherwise spell out the way back to the record.
+        start = os.path.join(root, os.path.relpath(app, record))
+        return os.path.relpath(real, start).replace(os.sep, "/")
+    except (OSError, ValueError):
+        return None
+
+
+def _shown_evidence(value, record, app):
+    """An evidence cell as the page shows it. A page is something a person may send to
+    someone, so it shows a cell only when it can tell the cell is safe; trail.csv and trail
+    show keep the cell as written. In order, on the whole cell with nothing stripped:
+
+    1. A cell that names an existing regular file inside the record folder, links followed,
+       shows as that file's path from the application folder.
+    2. Any other cell that holds none of / \\ ~ $ shows as written.
+    3. Everything else, sentences and web addresses included, shows as NOT_SHOWN."""
+    inside = _file_inside(value, record, app)
+    if inside is not None:
+        return inside
+    if not any(mark in value for mark in "/\\~$"):
+        return value
+    return NOT_SHOWN
+
+
 class _View(object):
     """What the page needs to know about the trail to show any one row's cells."""
 
-    def __init__(self, rows):
+    def __init__(self, rows, record, app):
+        self.record = record
+        self.app = app
         self.state = trail.states(rows)
         self.confirmed_by = trail.confirmed_by(rows)
         self.corrected_by = trail.corrected_by(rows)
@@ -134,6 +174,8 @@ def _cell(row, column, view):
     row's what is shown only when it equals the confirmed text; otherwise it points to the
     confirming row."""
     value = row[column]
+    if column == "evidence":
+        value = _shown_evidence(value, view.record, view.app)
     if column in WITHHELD and view.state[row["id"]] == "pending-confirm":
         return _HELD
     if column == "what" and row["confirmed"] == "pending-confirm":
@@ -240,11 +282,14 @@ def _pair_html(old, new, same_version):
 
 def _versions(app, document):
     """The section comparing any two versions of one document."""
+    name = document + ".md"
+    path = os.path.join(app, name)
     try:
-        found = storage.versions(os.path.join(app, document + ".md"))
+        found = storage.versions(path)
     except storage.StorageError as error:
-        return '<p class="quiet">%s cannot be read: %s</p>' % (escape(document + ".md"),
-                                                                escape(error))
+        # The message holds the whole path, and a page names no folder outside the record.
+        return '<p class="quiet">%s cannot be read: %s</p>' % (
+            escape(name), escape(str(error).replace(path, name)))
     if len(found) < 2:
         return ('<p class="quiet">%s has %s; two are needed to compare.</p>'
                 % (escape(TITLE[document]), "no version" if not found else "one version"))
@@ -277,7 +322,7 @@ def page(record, app, clock=None):
     if not rows:
         raise trail.TrailError("%s has no rows yet, so there is nothing to report"
                                % trail.FILE)
-    view = _View(rows)
+    view = _View(rows, record, app)
     info, board, _warnings = application.status_board(record, app)
     made = trail.when_text((clock or trail._now)())
     name = os.path.basename(os.path.normpath(app))
@@ -304,9 +349,35 @@ def page(record, app, clock=None):
     return "\n".join(parts) + "\n"
 
 
+def _is_own_report(target, app):
+    """Whether ``target`` names the application's own report.html, however it is spelled. The
+    folder is compared as a folder; the name is not followed, so a link somewhere else that
+    points at the report is its own path."""
+    folder = os.path.dirname(target) or os.curdir
+    return (os.path.basename(target) == FILE and os.path.isdir(folder)
+            and os.path.samefile(folder, app))
+
+
+def linked_report(target, app):
+    """Whether ``target`` is the application's own report.html and is a link, live or
+    dangling: write() never writes it."""
+    return _is_own_report(target, app) and os.path.islink(target)
+
+
 def write(record, app, out=None, clock=None):
     """Write the report at ``out`` (default: report.html in the application folder) and
-    return its path."""
+    return its path. The default is a copy this command made, so it is rewritten; any other
+    path is the person's, so one that already exists raises storage.StorageError, and so does
+    a link where the default goes, which the command did not make. The page is built first,
+    so a refused trail is refused whatever ``out`` names."""
     target = out or os.path.join(app, FILE)
-    storage.write_new_or_replace(target, page(record, app, clock).encode("utf-8"))
+    data = page(record, app, clock).encode("utf-8")
+    own = _is_own_report(target, app)
+    # A rewrite would swap the person's link for a file.
+    if linked_report(target, app):
+        raise storage.StorageError(LINKED_REPORT)
+    # lexists, so a link that leads nowhere counts; new_only holds against one made between.
+    if not own and os.path.lexists(target):
+        raise storage.StorageError(OUT_EXISTS)
+    storage.write_new_or_replace(target, data, new_only=not own)
     return target

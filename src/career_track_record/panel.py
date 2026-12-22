@@ -1145,8 +1145,7 @@ def _check_inputs(plan_path, plan):
 def check(plan_path, names, control_name, live, emit, disclose, *, require_unknown=False):
     return harness.check(plan_path, names, control_name, live, emit, disclose, parse,
                          _check_inputs, (READ_POSTING, READ_LENS, READ_DOCUMENT),
-                         _inputs, _freeze_problems, require_unknown=require_unknown,
-                         unprobed_ok=True)
+                         _inputs, _freeze_problems, require_unknown=require_unknown)
 
 
 def freeze(plan_path):

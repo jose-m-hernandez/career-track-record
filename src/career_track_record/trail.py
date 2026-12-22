@@ -24,6 +24,7 @@ import re
 import sys
 
 from career_track_record import __version__, storage, tables
+from career_track_record.barred import printed_path
 
 FILE = "trail.csv"
 COLUMNS = ("id", "when", "actor", "kind", "what", "why", "evidence", "sha256", "from", "to",
@@ -136,20 +137,25 @@ def _real_time(text):
 
 
 def _row_problem(row, position, seen):
+    # A refused cell is by definition not what was expected, so it is printed with its control
+    # and format characters escaped: the refusal must not move or reorder the terminal.
     if row["id"] != ident(position):
-        return "the id is %s where %s comes next" % (row["id"] or "empty", ident(position))
+        return "the id is %s where %s comes next" % (printed_path(row["id"]) or "empty",
+                                                     ident(position))
     if not _real_time(row["when"]):
         return "the time is not an ISO 8601 UTC time"
     if not _ACTOR.fullmatch(row["actor"]):
         return "the actor is not person, agent or a track-record tool"
     if row["kind"] not in KINDS:
-        return "the kind %s is not one of %s" % (row["kind"] or "(empty)", ", ".join(KINDS))
+        return "the kind %s is not one of %s" % (printed_path(row["kind"]) or "(empty)",
+                                                 ", ".join(KINDS))
     if not row["what"].strip():
         return "the what cell is empty"
     if row["confirmed"] not in CONFIRMED:
-        return "confirmed is %s, not yes or pending-confirm" % (row["confirmed"] or "empty")
+        return ("confirmed is %s, not yes or pending-confirm"
+                % (printed_path(row["confirmed"]) or "empty"))
     if row["corrects"] and row["corrects"] not in seen:
-        return "it corrects %s, which is not an earlier row" % row["corrects"]
+        return "it corrects %s, which is not an earlier row" % printed_path(row["corrects"])
     if row["corrects"] and row["kind"] != "correction":
         return "it names a row in corrects but its kind is not correction"
     if any(_BREAK.search(cell) for cell in row.values()):
@@ -308,7 +314,9 @@ def show(folder):
             parts.append("(confirmed in %s)" % confirmed[row["id"]])
         if row["id"] in corrected:
             parts.append("(corrected in %s)" % ", ".join(corrected[row["id"]]))
-        out.append(" ".join(parts))
+        # Escaped on the finished line, not cell by cell, so no cell can be missed: the only
+        # other text in it is the plain words above. The newline between rows is added after.
+        out.append(printed_path(" ".join(parts)))
     return "\n".join(out) + "\n"
 
 

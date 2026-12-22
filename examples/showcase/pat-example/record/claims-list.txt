@@ -1,0 +1,11 @@
+# Invented claims list for Pat Example-000, written by hand. No person approved anything.
+approved	Indexed sample maps and corrected duplicate labels.	sources/resume.txt
+quote	Indexed sample maps and corrected duplicate labels
+approved	Shelved and retrieved map sheets for the reading room.	sources/resume-2022.txt
+quote	Shelved and retrieved map sheets for the reading room
+approved	Typed catalogue cards for about 300 map sheets.	sources/resume-2022.txt
+quote	Typed catalogue cards for about 300 map sheets
+approved	Wrote a labelling guide for new volunteers.	sources/resume-2024.txt
+quote	Wrote a labelling guide for new volunteers
+approved	Helped move the society's survey maps into flat storage.	sources/resume-2024.txt
+quote	Helped move the society's survey maps into flat storage

@@ -119,11 +119,13 @@ def _refusal(cells, today):
 
 def _shown(value):
     """A cell as printed in a line of output: quoted, cut at 40 characters, on one line, so a
-    key or cell holding a line break or a long text never breaks the line it is printed in."""
+    key or cell holding a line break or a long text never breaks the line it is printed in.
+    Control and format characters are printed as escapes, so a cell cannot move or reorder
+    the terminal. Escaped after the cut, which counts the cell's own characters and can then
+    never split an escape in half."""
     one_line = " ".join(value.split())
-    if len(one_line) > 40:
-        one_line = one_line[:40] + "..."
-    return '"%s"' % one_line
+    cut = "..." if len(one_line) > 40 else ""
+    return '"%s%s"' % (printed_path(one_line[:40]), cut)
 
 
 def judge(cells, today, company=None):

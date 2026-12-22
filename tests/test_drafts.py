@@ -709,6 +709,27 @@ class JourneyTest(DraftsCase):
                                 if on_a_removed_line(selector)]
         self.assertEqual(decorations, [("del.u", "line-through")])
 
+    def test_the_count_line_counts_each_reason_once_and_each_bare_block(self):
+        # Three blocks: the moved line is a removal in one and an addition in another, so its
+        # one why entry is shown beside both; the reworded line's block has no why entry.
+        folder = self.work()
+        why = entry("why", "v2", "2026-01-02",
+                    "by: person\nsource: person\nline: Moved line.\n"
+                    "reason: it reads better later\ncaught-by: person\n")
+        folder.put("moved.txt", "\n".join([
+            version("v1", text="- Moved line.\n- Stays one.\n- Stays two.\n"
+                               "- Stays three.\n- Old wording.\n"),
+            version("v2", parent="v1", date="2026-01-02", change="second",
+                    text="- Stays one.\n- Stays two.\n- Moved line.\n"
+                         "- Stays three.\n- New wording.\n"),
+            why]))
+        code, _out, _err = self.journey("moved.txt", "--out", "page.html")
+        self.assertTrue(code == 0, "the page was not written")
+        shown = html.unescape(base.read(folder.path("page.html")))
+        self.assertTrue("2 versions and 2 changes: 1 with a reason, 1 with the reason not "
+                        "stated. 1 why entry marks a correction" in shown,
+                        "the count line does not count each reason once")
+
     def test_journey_writes_no_page_over_a_path_or_from_a_broken_file(self):
         folder = self.why_work()
         folder.put("page.html", "keep me")

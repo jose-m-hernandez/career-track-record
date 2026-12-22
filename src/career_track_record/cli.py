@@ -712,7 +712,7 @@ Report reader program hashes from the freeze without checking the programs.
 exit: 0 it completed, 1 a read failed or the run was cut, 2 it cannot run
 """
 
-_PANEL_HELPS = {"panel": _PANEL_HELP, "check": _CHECK_HELP.format(command="panel", exit_line="0 no findings (without --live, readers are not probed), 1 findings,\n      2 it cannot run"),
+_PANEL_HELPS = {"panel": _PANEL_HELP, "check": _CHECK_HELP.format(command="panel", exit_line="0 no findings, 1 findings, 2 it cannot run or live readers were not probed"),
                 "freeze": _PANEL_FREEZE_HELP, "run": _PANEL_RUN_HELP, "score": _PANEL_SCORE_HELP}
 
 _PACKET_HELPS = {"packet": """\
@@ -1141,7 +1141,7 @@ on purpose, remove the old sidecar first.
                    when you saved the posting, YYYY-MM-DDTHH:MM:SSZ in UTC.
                    Needs --url. Without it the time of the write is used.
 
-Exit 0 means the sidecar was written; 2 means nothing was written.
+Without --help, exit 0 means the sidecar was written; 2 means nothing was written.
 """
 
 
@@ -1317,7 +1317,8 @@ Check a table of standing answers (record/standing-answers.csv) and count what
 it would fill: one REFUSED line for each row that breaks a rule, one EXPIRED
 line for each approved row whose expires_on day has come, then one count line:
 filled, asked, left open, expired and refused. Expired rows are among the asked
-rows; left open rows are counted apart.
+rows; left open rows are counted apart. Control and format characters in a cell
+are printed as escapes.
 
 FILE is the table; without it, record/standing-answers.csv in the record
 folder that setup chose is read.
@@ -2423,7 +2424,8 @@ row it corrects. Nothing is sent anywhere.
                    correction or extra-step
   --what TEXT      what was done or decided, in one line
   --why TEXT       why, in your own words (optional)
-  --evidence PATH  a file that backs the row; its sha256 is kept when it exists
+  --evidence PATH  a file that backs the row; its sha256 is kept when it exists.
+                   An address, such as https://... or file:..., is refused
   --refs TEXT      ids of your own to keep with the row, such as fact ids
   --corrects ID    the row this correction corrects (with --kind correction)
   --quote          the what holds someone's own words: the row waits for them
@@ -2441,7 +2443,11 @@ usage: track-record trail show APP
 
 Show an application's decision trail, one row a line, newest last, or confirm
 the exact words of a row written with --quote. Confirming adds a new row; the
-quoted row stays as written.
+quoted row stays as written. show prints control and format characters in a
+cell as escapes.
+
+Anyone who can use the folder, an AI app included, can run trail confirm, so a
+confirmed row does not prove that a person typed it.
 
   APP          the application folder or name, as status lists it
   ID           the row to confirm, such as T0003
@@ -2454,6 +2460,9 @@ exit: 0 done, 1 refused, 2 it cannot run
 _NOTE_VALUE_OPTIONS = ("--kind", "--what", "--why", "--evidence", "--refs", "--corrects",
                        "--actor")
 _NOTE_FLAGS = ("--quote",)
+# An address is not a file's path: kept as one it becomes a path under the current folder
+# that names a home folder, so note refuses it. A colon inside a file name is not a scheme.
+_ADDRESS = re.compile(r"\s*(?:[a-z][a-z0-9+.-]*://|file:)", re.IGNORECASE)
 
 
 def _parse_small(args, value_options, flags):
@@ -2529,6 +2538,8 @@ def _main_note(args, environ):
                 raise _OptionError("note needs --%s" % name)
         if "actor" in found and found["actor"] not in (trail.PERSON, trail.AGENT):
             raise _OptionError("--actor is person or agent")
+        if _ADDRESS.match(found.get("evidence", "")):
+            raise _OptionError("--evidence takes the path of a file, not an address")
     except _OptionError as exc:
         _err("cannot run: %s\n" % exc)
         return 2
@@ -2614,8 +2625,18 @@ opened from the disk. Words still waiting for confirmation are withheld.
 
   APP         the application folder or name, as status lists it
   --html      write the page as HTML (the only form)
-  --out FILE  where to write it (default: report.html in the application folder)
+  --out FILE  where to write it (default: report.html in the application folder).
+              A path that already exists is refused and nothing is written; only
+              the default report.html is rewritten. If that report.html is a
+              link, nothing is written and the command exits 2
   -h, --help  show this summary and exit
+
+The Evidence cell shows a file inside the record folder as its path from the
+application folder. Text with no /, \\, ~ or $ shows as written. Anything else,
+a sentence or a web address included, shows as "evidence is not a file inside
+this record folder; see trail.csv". The other columns show as typed.
+Known limit: an APP folder that is not at its real place in your record (a
+link, copy or move of it) can show folder names outside your record.
 
 exit: 0 written, 1 refused (the trail has no rows, is damaged or cannot be
 read; no page is written), 2 it cannot run
@@ -2641,9 +2662,13 @@ def _main_report(args, environ):
         return 2
     record, app = places
     target = found.get("out") or os.path.join(app, trail_report.FILE)
-    refused = _write_refused([target], environ)
-    if refused is not None:
-        return refused
+    # write() never writes a linked report.html, wherever it leads, and says why. The
+    # containment check is not asked first, since it would answer for a link that leaves the
+    # record. Revisit if write() ever writes through a link.
+    if not trail_report.linked_report(target, app):
+        refused = _write_refused([target], environ)
+        if refused is not None:
+            return refused
     try:
         written = trail_report.write(record, app, target)
     except trail.TrailError as exc:

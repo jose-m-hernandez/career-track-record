@@ -63,8 +63,16 @@ def _source_line(number, raw):
             break
     else:
         kind, value = "paragraph", raw
-    if (not value or _INLINE.search(value) or _BLOCK.match(value)
-            or ("|" in value and kind != "role") or raw == "Contact:"):
+    # A "|" is named as the cause, because the bare "unsupported" message gave no reason a person
+    # could act on. Only the bar is named (the line itself is never quoted): a line can hold a bar
+    # and another refused character, and this message wins there. Revisit if that reads wrong.
+    if "|" in value and kind != "role":
+        if kind == "contact":
+            raise BuildError("line %d: unsupported Markdown syntax: a Contact: line cannot hold "
+                             "\"|\"; put each detail on its own Contact: line" % number)
+        raise BuildError("line %d: unsupported Markdown syntax: \"|\" is only allowed in a ### "
+                         "role line" % number)
+    if not value or _INLINE.search(value) or _BLOCK.match(value) or raw == "Contact:":
         raise BuildError("line %d: unsupported Markdown syntax" % number)
     if kind in ("name", "section", "role") and _CLOSING_HEADING.search(value):
         raise BuildError("line %d: omit closing # markers" % number)
@@ -281,6 +289,13 @@ def _check_claims(lines, defaults):
     report = ["claims: FAIL, source lines without approval"]
     for number, reason, text in findings:
         report.append("  line %d: %s: %s" % (number, reason, text))
+    # The one next step for an unapproved line. approve takes a proposals file, and a line
+    # under three words can never be proposed (docs/guides/approve.md), so it is reworded or
+    # dropped. Keep the wording in step with finish's Next line in application.py.
+    report.append("Next: approve a line with track-record approve --proposals FILE, which lists "
+                  "it, then the same command with --shown and --yes (docs/guides/approve.md); "
+                  "a line under three words cannot be proposed, so reword it into a longer line "
+                  "or drop it.")
     return 1, "\n".join(report) + "\n"
 
 
