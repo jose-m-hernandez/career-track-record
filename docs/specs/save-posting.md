@@ -270,7 +270,7 @@ Closed on 2026-12-20 by the product reader, no longer asked (numbers not reused)
 
 3. **Security reader:** the size cap of 1 MiB on `FILE` (section 4, case 11). keyword-scan.md names no cap to copy, so the number is proposed here and is the security reader's to confirm.
 4. **`fetched_at` key.** keyword-scan.md section 4.3 lists four fields and says nothing about extra keys; the reader today reads four and ignores others. A fifth key is a decision about a signed format. Alternative: no fetch time is written.
-5. **cli.md command count.** The command list (twenty-seven commands) and help text need a new revision of cli.md; this spec does not edit it.
+5. **cli.md command list.** `save-posting` is not in the command list of cli.md; adding it there, with its help text, needs a new revision of cli.md, which this spec does not edit.
 6. **Command name.** `save-posting` follows the ticket; the exact name is not settled.
 7. **Time source.** Whether the default time is the tool's clock (this draft) or required from the person.
 

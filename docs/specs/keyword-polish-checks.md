@@ -1,0 +1,472 @@
+# Keyword counter and polish comparison: behaviour spec
+
+Status: signed by the owner, 2026-12-21 (sha256 3f31b389c5815f19ca4742a490b0c3db0ba912cf1cc399e383e3c82ce700bfab, taken before this file's status words were changed to say signed).
+Date: 2026-12-20.
+Revision: 8. Signed.
+
+`track-record` is the command name. All examples are invented: Alex Rivera and Ada Quill are invented people, and the clerk posting and résumé are made up.
+
+## 1. Purpose and truth rule
+
+The method has two passes that an agent does and a person approves: account for every keyword a posting asks for (the keyword pass), then reword the finished text once after the facts are locked (the polish pass). Most of each pass is judgement, so it lives in the method text (section 4). This spec covers the two parts of them that a program can check without judging meaning:
+
+1. a counter that checks the person's keyword table against one résumé text and one posting (section 2);
+2. a comparison that checks that one polish pass changed wording and nothing the lock holds (section 3).
+
+**Truth rule.** The commands below are built and have tests in `tests/`. This spec is signed, records no test run and makes no claim about any release. Every sentence that says what a command does is a proposal until the maintainer signs it, and every test row states an expected result, not a recorded one. The two checks do not judge whether a placement is true, whether a wording keeps the meaning, or whether a keyword is worth having. They report what they counted and compared.
+
+**Relation to the keyword scan.** [keyword-scan.md](keyword-scan.md) (accepted) reads a folder of many saved postings and a term table of regular expressions, and reports which terms the postings ask for that the copy never uses. It is the market view. The counter here reads one posting and one résumé, with literal terms, and checks that every posting line is accounted for. It is the one-application view. Differences, none of which change the scan:
+
+- The scan matches a regular expression anywhere, so `agent` counts inside `agents`. The counter matches whole terms only, so `index` does not count inside `indexing`.
+- The scan's term table has the columns `family`, `pattern` and `note`. The counter's table has the columns in section 2.2. The two tables are not interchangeable and the counter never reads a scan term table.
+- The scan exits 0 when it finds gaps. The counter exits 1 when its proof conditions are not met, as `claims` does.
+- The scan counts hidden text in a PDF (keyword-scan.md, "Limits"). The counter reads a plain-text file only (section 2.1).
+
+The counter may be given the same posting file the scan reads. It reads the posting's lines as saved and never writes it.
+
+## 2. Check 1: the keyword counter
+
+### 2.1 Command shape, inputs and outputs
+
+```text
+track-record keyword-count TABLE --posting FILE --text FILE [--earlier FILE] [--repeat-limit N] [--control TEXT]... [--out FILE]
+```
+
+It reads:
+
+- `TABLE`: the person's keyword table, a tab-separated file in the format of section 2.2.
+- `--posting FILE`: the saved posting, whole, as the scan reads it (keyword-scan.md section 4). Its lines are numbered from 1 at the first line of the file, header included, as in keyword-scan.md section 9, with lines counted on U+000A only (2.3). A headed posting's six header lines are not posting lines for the accounting rule (2.4, condition 1); a sidecar posting has no header.
+- `--text FILE`: the résumé text to count in, a plain-text file in UTF-8. It is meant to be the text of the page as a reader would see it. A file that holds a format character, a control character other than a tab or a line ending, a hidden comment or an HTML tag is refused (2.6); other invisible characters, and white or off-page text, are not detected. Which Markdown or build source maps to that text is not decided (section 5).
+- `--earlier FILE`: optional, an earlier text. When given, the table's `initial` column is checked against it. When absent, `initial` is not checked and the output says so.
+- `--repeat-limit N`: a whole number of at least 1. The default is 2, a guess; the person may change it. It is a parameter, never a constant in a check.
+- `--control TEXT`: a phrase that the person knows is in the text, repeatable. See 2.5.
+- `--out FILE`: also writes the output to a new file (2.7).
+
+It writes the output of 2.7 to standard output, and `--out` writes one new file. It never edits any input.
+
+### 2.2 The table
+
+A header line `posting-sha256: <64 hex characters>` comes first. It is the SHA-256 of the posting file's bytes as saved. A blank line follows, then a tab-separated table with a header row and these columns, in this order. Cells in a numbered column hold whole numbers.
+
+| Column | Holds |
+| --- | --- |
+| `lines` | Posting line numbers the row answers, separated by commas. |
+| `term` | The posting's own wording. Empty on a row that marks lines with no role-specific term. |
+| `variants` | Other wordings the person says mean the same thing here, separated by `;`. May be empty. |
+| `value` | `required`, `distinctive` or `other`. The person or agent sets it. |
+| `initial` | The count before the second read. |
+| `evidence` | Where the record supports the term, in the person's words: a source name, a claim number, a fact identifier. Free text. |
+| `skip` | Empty, or `skip: ` and a reason, on a term the résumé will not carry; on a line with no term, `none: ` and a reason. |
+| `decision` | The second-read decision on a miss, `accept: ` or `decline: ` and a reason. |
+| `final` | The count after the second read and any later change. |
+| `flag` | Empty, or `cut: ` or `keep: ` and a reason, for a term counted over the repeat limit. |
+| `limit` | Empty, or a whole number that replaces `--repeat-limit` for this term. |
+
+The tool recounts `final` itself (and `initial`, with `--earlier`) and never takes the table's word for a count.
+
+### 2.3 Counting
+
+1. **Text.** The text and each term and variant are case-folded and every run of white space, line breaks included, becomes one space. Nothing else is changed: a hyphen, an accent or a ligature is a different character, and `full-stack` and `full stack` are separate variants if the person wants both. An accent typed as a separate combining mark is neither a letter nor a digit (step 2), so a match that ends just before one, or starts just after one, is still whole: `resume` is counted where U+0301 follows it. Where the case folding of a character is more than one character, the character stays as it is, so a ligature is not read as its letters; the German sharp s, small and capital, and the capital I with a dot are the exceptions and are folded. The tool does not join a word split at a line end by a hyphen; `wrapped-compounds` finds those places. A format or control character is never removed or folded away; a file or phrase that holds one is refused (2.6).
+
+   These two rules hold everywhere in this spec. **White space** is U+0020 (the space), U+0009, U+000A and U+000D, and no other character; a no-break space is a different character and is not folded. Of the control characters (category Cc), only U+0009, U+000A and U+000D are accepted, U+000D only directly before U+000A; every other one is refused (2.6, case 11), U+000B, U+000C, U+001C to U+001F and U+0085 among them. **Lines** are counted on U+000A only: a U+000D before it is part of the same line ending, a U+000D on its own starts no new line, and neither do U+2028 and U+2029. A U+000D not followed by U+000A is refused: exit 2, the line number only, nothing written (2.6, case 11).
+2. **Whole term.** A match counts only if the character before it and the character after it are not a letter or a digit. A term whose first or last character is not a letter or a digit has no such test on that side.
+3. **A group** is one row's `term` and its `variants`. Going left to right through the text, at each position the tool takes the longest string of the group that matches there as a whole term, counts it once, and continues after its end. A shorter variant inside a longer match is not counted. Groups are counted independently of each other.
+4. **Exact and equivalent.** A match of the row's `term` is exact. A match of a variant is equivalent. The row's `total` is exact plus equivalent. Its status is `exact` when exact is above 0, `equivalent` when exact is 0 and equivalent is above 0, and `absent` otherwise.
+5. **Locations.** Each match is located by the number of the line of the text file where it starts, counted from 1 and on U+000A only (step 1). A match across a line break is located at its first line. The output prints line numbers and never prints the text of a line.
+6. **Visible text only.** The tool counts what is in the text file and adds nothing: no metadata, no posting words, no term from the table that the text lacks. A format character, such as a zero-width space inside a word, would make a word a reader sees count as absent, so it is refused (2.6) and not counted around.
+
+Counts of exact and equivalent matches are literal counts. The tool does not judge whether a variant means the same thing, and it never reports an equivalent as an exact hit.
+
+### 2.4 Proof conditions
+
+The proof is met when all five hold. Each failure is one finding line naming the row or line.
+
+1. **All lines accounted for.** Every posting line with a character that is not white space (2.3) appears in the `lines` cell of at least one row. A line that holds no role-specific term is accounted for by a row with an empty `term` and a `skip` cell beginning `none: ` and a reason.
+2. **Distinct terms = covered + skipped.** A term is distinct by its folded text. It is covered when its recounted `final` total is above 0 and its `skip` cell is empty; skipped when its total is 0 and `skip` begins `skip: ` with a reason. A term with total 0 and no skip reason, or with a skip reason and a total above 0, is a finding, so the three numbers (distinct, covered, skipped) always add up or the run says which term breaks them. A row with an empty `term` (a `none:` row) is not a distinct term: it is counted in neither covered nor skipped, and only condition 1 reads it.
+3. **No undecided valuable misses.** A row with `value` `required` or `distinctive` whose status is `absent` or `equivalent` needs a `decision` of `accept: ` or `decline: ` with a reason. "Valuable" is the `value` column the person or agent set; the tool does not judge it (section 5). A required term whose status is `equivalent` with `accept: ` is covered, and the output still says `equivalent`.
+4. **No unexplained flags.** A term whose recounted total is above its limit needs a `flag` of `cut: ` or `keep: ` with a reason. A `cut: ` row whose total is still above the limit is also a finding.
+5. **Counts agree.** The `final` cell equals the recount of `--text`. With `--earlier`, the `initial` cell equals the recount of that text. A difference is a finding that names the term and both numbers.
+
+The proof says nothing about whether the evidence is true. An `evidence` cell is checked only to be non-empty on a covered row.
+
+### 2.5 Control phrase
+
+A zero is evidence only if the counter can see the text. When any recounted total is 0, at least one `--control` is required. Each control phrase is counted by the rules of 2.3 as its own group, and the run stops (2.6) when a control phrase is absent from the text. With `--earlier`, a term that counts 0 in the earlier text needs a `--control` too, and at least one control phrase must be found in that text. The output lists each control phrase and its count. A control proves the reader saw the text; it does not prove a term is absent from the person's record.
+
+### 2.6 When it cannot run
+
+It exits `2`, writes nothing to standard output and one line to standard error, `cannot run: ...`, naming the problem and the file or row. It writes no `--out` file. The cases:
+
+1. A named file is missing, is not readable, or is not valid UTF-8.
+2. The table lacks a column of 2.2, has a column twice, or has no `posting-sha256` line, or that line does not match the posting file, or a table row has more cells than the header.
+3. A `lines` cell is not a list of whole numbers, or names a line the posting does not have.
+4. A `value` is not one of the three words, a count or `limit` cell is not a whole number, or a `skip`, `decision` or `flag` cell has text that does not start with its word.
+5. The same folded term appears on two rows.
+6. The text has no character that is not white space (2.3), or holds a hidden comment (`<!--`) or an HTML tag. The tool cannot see what hidden text is in a file in general (section 5), so it refuses the markup forms it can recognise rather than counting them. An `--earlier` text that holds a comment or a tag is refused too, and so is one with no character that is not white space. A posting with no line that has such a character is refused, a headed posting's six header lines not counted, nor its control line (a seventh line that begins `control` and holds `: `).
+7. A recounted total is 0 and no `--control` was given, or a `--control` phrase is absent from the text, or is empty or only white space, or a term counts 0 in the `--earlier` text and no `--control` phrase is in it.
+8. `--repeat-limit` is not a whole number of at least 1.
+9. `--out` names a file that exists. The tool never overwrites.
+10. Its output cannot be written: the same rule and line as keyword-scan.md section 8, case 10.
+11. A `--text`, `--earlier` or posting file, a table cell or a `--control` phrase holds a format character (Unicode category Cf, which includes U+200B to U+200F, U+2060, U+00AD, U+202A to U+202E, U+2066 to U+2069 and U+FEFF) or a control character (category Cc) other than U+0009, U+000A and U+000D (2.3), or a U+000D not followed by U+000A. The line names the file and the line number only, and a control phrase by its position among the `--control` options; it never prints the character or what is around it. A leading U+FEFF is refused too, and the line says to re-save the file.
+
+Help (`-h`, `--help`) is written to standard output, exits `0` and reads no input file.
+
+### 2.7 Output
+
+One Markdown pipe table, then the findings, then one summary line. The columns are `term`, `exact`, `equivalent`, `total`, `status`, `where` (the line numbers, in order, one per match), `limit` and `flag`; one row per distinct term, in table order. Under the table, one line `posting's wording absent: <term>` for each term whose status is `equivalent`, naming it by the term and its variant matched, never the sentence. Then, if any, the findings, one per line, then the control phrases and their counts, then:
+
+- `Keywords: proof met (<D> terms: <C> covered, <S> skipped)` and exit `0`; or
+- `Keywords: proof not met (<N> findings)` and exit `1`.
+
+With no `--earlier` the output says `initial counts: not checked (no --earlier)` above the summary line. `--out FILE` writes the same text, ending in one line feed, to a new file. The caller names the file, so the saved tables are versioned by the caller (`keywords-v1.txt`, `keywords-v2.txt`); the tool does not number them.
+
+### 2.8 Privacy
+
+It reads only the files named on the command line, never opens a network connection, and never reads the person's record folder. It prints the terms from the person's own table and line numbers from the person's own text, and no sentence of the résumé or of the posting. The `posting-sha256` line is checked, never printed back beyond the table's own text.
+
+### 2.9 Tests
+
+The fixtures are invented. **Posting PC** (`posting-clerk.txt`, no header; line 1 is the first line):
+
+```text
+Records Clerk, Example County Office
+You will handle filing and indexing.
+Payroll support is a plus.
+```
+
+**Text T0** (the first outline) and **text T1** (after the second read):
+
+```text
+T0:                                              T1:
+1 Alex Rivera                                    1 Alex Rivera
+2 Summary: Records clerk, six years of filing.   2 Summary: Records clerk, six years of filing.
+3 Skills: filing, scheduling, front desk         3 Skills: indexing, scheduling, front desk
+4 - Handled filing for three county offices.     4 - Handled filing for three county offices.
+5 - Made a name index.                           5 - Made a name index.
+```
+
+**Table TC** has the `posting-sha256` line of PC and these rows (tabs shown as `|`):
+
+```text
+lines | term     | variants | value       | initial | evidence             | skip                       | decision                                   | final | flag                         | limit
+1     |          |          | other       |         |                      | none: the job title        |                                            |       |                              |
+2     | filing   |          | required    | 3       | summary, skills, #4  |                            |                                            | 2     | cut: skills entry replaced   |
+2     | indexing |          | required    | 0       | bullet at line 5     |                            | accept: skills slot, replaces the duplicate| 1     |                              |
+3     | payroll  |          | distinctive | 0       |                      | skip: no supporting work   | decline: no supporting work                | 0     |                              |
+```
+
+Each refusal row (R) has a control (C) beside it that differs by the one thing named and runs the case that the refusal protects.
+
+| Case | Command and input | Expected result |
+| --- | --- | --- |
+| K1 | TC, PC, `--text T1 --earlier T0 --control "front desk"` | Exit 0. filing 2 (lines 2, 4), indexing 1 (line 3), payroll 0. Summary `Keywords: proof met (3 terms: 2 covered, 1 skipped)`. Control `front desk` counts 1. |
+| K2 | As K1 with `--text T0` and the `final` cells left as in TC | Exit 1. Four findings: (a) filing `final` 2 but the text has 3 (2.4, condition 5); (b) indexing `final` 1 but the text has 0 (condition 5); (c) filing total 3 is over the limit 2 and its `flag` says `cut:` (condition 4, still over); (d) indexing has total 0, an empty `skip` and so is neither covered nor skipped (condition 2). Control: K1. |
+| K3-R | As K1 but T1 line 4 is "Handled filing and filing for three county offices." | Exit 1. filing total 3 (line 2 has one, line 4 has two, line 3 none) over the limit 2 and the `flag` cell says `cut: skills entry replaced` while the total is still over: a finding. The `final` cell (2) against the recount (3) is a second finding. |
+| K3-C | As K3-R with `--repeat-limit 4` | Exit 1 for the `final` cell (2 against 3 recounted) and no flag finding, since 3 is under 4: the limit is a parameter, not a constant. |
+| K4 | `--text` line "Filings and FILING and profiling." | filing counts 1 (case folded; `Filings` and `profiling` are not whole matches). Control: `filing` alone counts 1. |
+| K5 | `--control "front desk"` against a text whose line 3 reads "front   desk" and, with a wrapped line, "front" at the end of line 4 and "desk" at the start of line 5 | Count 2: runs of white space fold; the second is located at line 4. |
+| K6 | Row `records clerk` with variant `clerk`; text "Records clerk and clerk." | exact 1, equivalent 1, total 2 (the longest variant counts once at the first position). A count that adds `clerk` inside `Records clerk` would give 3. |
+| K7-R | Row indexing with variant `name index`, text T1 with line 3 "Skills: scheduling" and the `decision` cell empty, with `--control "county offices"` (that line has no "front desk") and no `--earlier` | indexing: exact 0, equivalent 1, status `equivalent`, shown as `equivalent`, never as an exact hit. Exit 1: a required miss with no decision. |
+| K7-C | As K7-R with `decision` `accept: the posting allows it` | Exit 0; the status is still `equivalent`. |
+| K8-R | TC with payroll's `decision` empty | Exit 1: payroll is a distinctive miss with no decision. |
+| K8-C | K1 | Exit 0 with `decline: no supporting work`. |
+| K9-R | TC with the line 3 row removed | Exit 1: posting line 3 is not accounted for; payroll is not in the table. |
+| K9-C | K1 | Exit 0: all three lines accounted for. |
+| K10 | TC with payroll's `skip` empty and its count 0 | Exit 1: distinct terms 3, covered 2, skipped 0: payroll is neither. |
+| K11-R | TC with `posting-sha256` of another file | Exit 2, `cannot run: table does not match the posting`, nothing on standard output. |
+| K11-C | K1 | Exit 0. |
+| K12-R | K1 without `--control` | Exit 2: a zero count needs a control phrase. |
+| K12-C | K1 | Exit 0. |
+| K13-R | K1 with `--control "night shift"` (not in T1) | Exit 2: the control phrase is not in the text. |
+| K13-C | K1 | Exit 0. |
+| K14-R | T1 with a line `<!-- payroll -->` added | Exit 2: a hidden comment is in the text. Hidden words are never counted. |
+| K14-C | T1 with the visible line `Payroll clerk for two years.` added | No refusal. payroll counts 1, so the table's `final` 0 and its `skip` cell are findings (exit 1): a visible line is counted, a hidden one never is. |
+| K15-R | `--out` names an existing file | Exit 2; the file is unchanged. |
+| K15-C | `--out` names a new file | Exit 0; the file holds the same text as standard output. |
+| K16 | The `filing` term on two rows | Exit 2, `cannot run: term on two rows: filing`. Control: K1. |
+| K17-R | As K1 but T1 line 3 has a zero-width space (U+200B) inside `indexing` | Exit 2; the line names the text file and line 3, and holds neither the character nor the word; nothing on standard output. |
+| K17-C | The same text without the character (K1) | Exit 0, as K1. |
+| K18-R | K1 with a soft hyphen (U+00AD) inside the `term` cell `indexing` of TC | Exit 2; the line names the table and the row's line number. |
+| K18-C | The same table without the character (K1) | Exit 0, as K1. |
+| K19-R | K1 with a right-to-left override (U+202E) inside the `--control` phrase `front desk` | Exit 2; the line names the control phrase by its position, and does not print it. |
+| K19-C | The same phrase without the character (K1) | Exit 0, as K1. |
+| K20-R | As K1 but T1 line 5 has a NUL (U+0000) after `index` | Exit 2; the line names the text file and line 5. |
+| K20-C | The same text without the character (K1) | Exit 0, as K1. |
+| K21-R | K1 with U+FEFF as the first character of the text file | Exit 2; the line names the file and line 1 and says to re-save the file. |
+| K21-C | The same file without the character (K1) | Exit 0, as K1. |
+
+## 3. Check 2: the polish comparison
+
+The polish pass rewords the text once, after the facts are locked. The method text says what the agent does (section 4). The commands below do the part that needs no judgement: bind a lock to the text, facts and claims it was made from, then check one pass against it. They write a lock and a pass record and change nothing else.
+
+### 3.1 Command shape
+
+```text
+track-record polish lock PARENT --claims FILE --facts FILE --control TEXT [--control TEXT]... --out LOCK [--supersedes OLDLOCK --authorized-by TEXT]
+track-record polish compare LOCK PARENT RESULT --claims FILE --facts FILE --decision changed|no-change --tells FILE --control TEXT [--control TEXT]... [--added-claims-reviewed FILE] [--keyword-table TABLE --posting FILE] [--show-text]
+```
+
+**`--control TEXT`** is a phrase the person knows is in the text, repeatable, and both commands need at least one, because `claims` refuses without one (claims.md, section 3.3). The rules are those of `keyword-count` (2.3, 2.5 and 2.6, case 11): every phrase given must be found as a whole term, and a phrase holding a format or control character is refused, named by its position. `lock` looks for the phrases in PARENT and `compare` looks for them in RESULT, so the person picks a phrase that the polish is not meant to change. The same phrases are passed to the claims check and, with `--keyword-table`, to check 1. This is stricter than `claims` alone, which accepts any one of its control strings.
+
+`polish lock` is added because `compare` has nothing to compare against without one. The Career officer's read (2026-12-20) keeps it, as it is the only thing the comparison can bind to.
+
+**The reviewed-claims file** (`--added-claims-reviewed FILE`) is a UTF-8 file the person writes, one line for each claim added since the lock: `<claim number><TAB><fact identifiers, separated by commas><TAB><the person's own words>`. The number is the claim's number in the current claims list. The fact identifiers are the facts the person says the added claim rests on. The claims list holds no link from a claim to a fact (claims.md, section 3.1), so the link is stated here and nowhere else (section 5). The person's words are recorded as the person gave them; the tool cannot know that the person read the passage (section 5).
+
+**What a lock is.** A new file with these lines: `parent-sha256: <hex>`, `claims-sha256: <hex>`, `facts-sha256: <hex>`, `gate: clean`, `lock-day: <UTC day>`, `claims: <N>` and `facts: <N>` (how many rows of each kind follow), and, when `--supersedes` was given, `supersedes: <sha256 of OLDLOCK>` and `authorized-by: <TEXT>` (a short reason, 3.2); then one row `claim<TAB><id><TAB><sha256 of the entry>` for every entry of the claims list and one row `fact<TAB><id><TAB><sha256 of the header and the row>` for every row of the facts table. A fact row's sha256 covers the facts table's header, in its order, and the row's cells, both read the same way, so a renamed or reordered column changes every fact row. The identifier of a claim is its number in the claims list (claims.md). The identifier of a fact is the first column of its row in the facts table (gather.md). The built code takes both that way (section 6, question 1), and refuses a facts table whose first column is not `id` or that has no other column, or a row of it whose number of cells differs from the header's. A lock whose rows do not match its two numbers, that names a claim or a fact twice, or whose claim number is not a whole number is refused as not a lock; a lock edited so that they still agree is a person's forgery and is out of scope.
+
+### 3.2 `polish lock`
+
+It reads PARENT, the claims list and the facts table, and the files the claims check opens (below). It runs `claims` on PARENT against the claims list, in the same process and with the same options as `change-page` uses (`--require-local-sources` and `--require-approval-record`), with the `--control` phrases, and refuses unless the result is clean. Those options open files that the command line does not name: the approval record beside the claims list, and the source cited by each entry that has a quote line (claims.md, section 3.5). `polish` adds one limit that `claims` alone does not have, and claims.md is not changed by it: the source rule below, which is `polish`'s own and applies to `lock` and to `compare`.
+
+**The source rule.** A source is read only if its resolved real path is inside the record root.
+
+- **The record root** is one fixed folder, chosen by setup: the record folder that the config file written by `track-record setup` names (storage.md, section 1), the folder that holds `record/` and `sources/`. It is never read from the claims list or from a command-line option. When there is no config, the config is not usable, or the folder it names is missing, `polish` refuses: `cannot run: no record folder is set up; run track-record setup`.
+- **The home folder** is the one the user database (`pwd`) gives for the account that runs the command, resolved to its real path as the root is. It is never read from the `HOME` variable, and nothing about the config or the root is taken from `HOME`.
+- **The config location.** `polish` reads the config only from the default location, `.config/track-record/config.json` under that home folder. If `CTR_CONFIG_DIR` or `XDG_CONFIG_HOME` is set, whatever its value, `polish` refuses before it reads any config and does not ignore the variable silently: `cannot run: the config location is set by the environment: <name>`, where `<name>` is `CTR_CONFIG_DIR` or `XDG_CONFIG_HOME`, or both, comma-separated in that order, whichever are set. The line never prints a value. Other commands are unchanged.
+- **A root that is too broad** is refused. After the root is resolved, if it is `/`, the resolved home folder or any folder above it, `polish` refuses: `cannot run: the record folder is too broad: it is /, your home folder or a folder above it`.
+- **The test.** The root is resolved to its real path, and the source is followed to where it leads, every symbolic link on the way replaced by its target. The source is inside only when that resolved path begins with the resolved root on a component boundary: the root, then a path separator, then more. It is not a test of the leading characters, so a root `/rec` does not allow `/rec-evil/x`. A `../` or a symbolic link that leaves the root is caught, since the test is made on the resolved path.
+- **How it is followed.** One part at a time. Before anything is looked up at a place, one named by a link's target included, that place must be below the root, or be the root, the list's source folder or a folder above either; otherwise the source is `unverified` and nothing there is looked up. So a link whose target leaves those places is `unverified` even when it would lead back inside, such as a target spelled through a symbolic link outside the root. A part that cannot be looked up ends the walk: `unverified` when nothing is there, `unreadable` when the look was refused. Links that never end are `unverified`.
+- **Where the test is made.** In one place only: inside the function that resolves and opens a source (in the built code, `claims._check_one_source`), on the resolved path that the function then opens, before the file type is checked and before anything is opened. `polish` makes no earlier check of its own and does not join the path itself. Only `polish` gives that function a root, so `claims` run alone is unchanged.
+- **The path as written.** The cited path, joined but not resolved, must open that same file: `missing/../note.txt` with no folder `missing` is `unverified` and is not read as `note.txt`, and so is a link whose target is spelled that way. It is looked up only for a source that resolves inside the root.
+- **Outside.** A source that resolves outside the root is reported `unverified` and nothing is opened; this test comes before any look at the file's type. Under `--require-local-sources` an approved entry that is `unverified` fails the gate.
+
+The rule limits where a source may be. It does not change what a relative source is joined to. claims.md resolves it against the folder of the claims list, not against the record folder (section 3.5: "The source is joined to the folder that holds the list file; an absolute source stays absolute."). `polish` tests the path that is opened, whatever base it was joined to. storage.md states no base of its own, and the built command differs from claims.md for one list name (section 5).
+
+A source whose name ends in `.pdf` is read through `pdftotext`, with the path passed as one argument, no shell, and a timeout. It then writes LOCK (a new file; it never overwrites). It never starts a second lock for the same parent by itself: `--supersedes OLDLOCK` is for the person who has corrected a fact and authorised a fresh pass, and it requires `--authorized-by` with a short reason from the person: one line, at most 80 characters, with no U+000A or U+000D. The tool records that reason and cannot know whether the person gave it (section 5).
+
+Exit `0` after writing. Exit `2` for every refusal: a missing or unreadable file, a PARENT that does not pass the claims gate (the gate's own line names it), a LOCK that exists, `--supersedes` without `--authorized-by` or the reverse, an OLDLOCK that is not a lock, is a symbolic link or has a second hard link, a facts table with only the `id` column, a facts row with another number of cells than the header, an `--authorized-by` that is empty or only white space, is longer than 80 characters or holds U+000A or U+000D, `CTR_CONFIG_DIR` or `XDG_CONFIG_HOME` set, no usable record root or a root that is too broad, no `--control`, a `--control` phrase that is not in PARENT or holds a character refused by 2.6, case 11 (the line names the phrase by its position), or a PARENT that holds such a character, a lone U+000D included (the line names the file and the line number only, and says to re-save for a leading U+FEFF).
+
+### 3.3 `polish compare`
+
+It reads LOCK, PARENT, RESULT, the claims list and the facts table, the file named by `--tells`, and, with `--keyword-table`, the table and posting of check 1 and RESULT again. It does these steps in this order and prints the result of each:
+
+1. **The lock belongs to this input.** The SHA-256 of PARENT equals the lock's `parent-sha256`. The lock says `gate: clean`, which `polish lock` wrote only after the claims check passed on that exact parent and claims list. This is the check that the clean gate belongs to the locked input: the hashes are recomputed now, never read from the lock alone.
+2. **One pass per lock.** No file `LOCK.pass` exists. If it does, a pass was already recorded on this lock. LOCK is not a symbolic link and has no second hard link, since a second name would have its own pass file.
+3. **Claims and facts.** Every claim and fact row of the lock is compared with the current file by identifier and by the SHA-256 of its content, which for a fact row includes the table's header. A lock row that is missing now, or whose content differs, is a finding (`claim 1 changed`, `fact f2 removed`). A fact row not in the lock is a finding (`fact f9 added`). A claims-list entry not in the lock is an added claim. Rewording needs a sentence the person approved through `approve`, so an added claim is allowed, but approving a sentence does not show that it keeps the meaning, and the claims recheck (step 6) treats an approved sentence as clean. So each such claim prints one line, `claim <n> added; linked facts: <id>[, <id>]...; reviewed: yes` or `claim <n> added; linked facts: none named; reviewed: no`, with the number and the fact identifiers the reviewed-claims file gives for it (for example `claim 6 added; linked facts: f1; reviewed: yes`). The line holds no fact text. With `--show-text` each identifier is followed by that fact's row text as it stands in the current facts table, escaped and capped (see "Text on request" below), so the reviewer reads the new sentence against the fact without opening another file. That text is the facts-table row, never the claim's sentence or the person's words. An added claim the reviewed-claims file does not name is a finding (`claim <n> added, not reviewed`), so the exit status is 1 until the person has named each of them. A line of the reviewed-claims file that names a claim that was not added, or a fact identifier the current facts table does not have, is also a finding. The tool does not judge the meaning: it makes the reviewer's reading a recorded step, and a person can still write words that were not true (section 5). `compare` reports a claim as added only when it is not in the lock. A claim approved before the lock was made is already in it, so with a lock made after you approve the reworded sentence `compare` prints `0 added` and asks for no reviewed-claims entry. Make the lock before you approve the new sentence.
+4. **Changed passages.** The two files are compared line by line, lines counted on U+000A only (2.3). The output lists each changed passage as the line range in PARENT and the line range in RESULT. With `--show-text` it also prints the changed lines of both files, escaped and capped. `--decision no-change` requires RESULT to be identical to PARENT; `--decision changed` requires it to differ. A mismatch is a finding.
+5. **The tells check is recorded.** The `--tells` file has a character that is not white space (2.3). It may say "none found". The tool records its SHA-256 and prints nothing from it.
+6. **Claims recheck.** `claims` runs on RESULT against the current claims list, with the `--control` phrases, the options and the source rule of 3.2. A FAIL is a finding that names the line numbers; the tool prints no sentence of RESULT here.
+7. **Keyword recount.** With `--keyword-table`, check 1 runs on RESULT with the posting and the `--control` phrases, with `--repeat-limit` at its default and the table as given; its own findings are findings here. Without it, the output says `keyword recount: not run` and the exit status is 1, because "resolved keyword flags" cannot be shown.
+8. **Ordered checks.** The output ends with the ordered list `claims recheck`, `keyword recount`, `barred check`, `build`, each marked `ran: clean`, `ran: findings`, or `not run by this command`. The barred check and the build are not run here; the method runs them after this command exits `0`.
+
+**Text on request.** By default the output is line ranges, counts, claim numbers and fact identifiers, and, with `--keyword-table`, what check 1 prints (2.7), which names terms from the person's table. `--show-text` adds the changed lines (step 4) and the linked fact row text (step 3). In that text every C0, C1 and Cf character prints as `\uXXXX` (a code point above U+FFFF as `\UXXXXXXXX`), a printed line is at most 200 characters and a longer one is cut and marked `cut`, and at most 50 lines of text are printed, followed by one line saying that the rest was cut. A person runs `--show-text` in their own terminal, not a seat (section 4). PARENT and RESULT are refused when they hold a character of 2.6, case 11 (3.4), so no such character reaches a changed line; the escape on changed lines is kept as a second defence.
+
+**What it writes.** After steps 1 to 3 pass the refusal tests below, and unless the only finding is `claim <n> added, not reviewed` (see the ruling under the exit statuses), it writes `LOCK.pass`, a new file holding `lock-sha256`, `result-sha256`, `decision`, `tells-sha256`, `reviewed-sha256` (the SHA-256 of the reviewed-claims file, or `none` when none was given), the day (UTC) and the exit status, whether that status is `0` or `1`. A `1` is a stop: a pass was made and failed, so `no change` or a retry is not allowed on this lock either. A refusal (exit `2`) writes nothing. A fresh pass needs a new lock. `--supersedes` and `--authorized-by` record the person's reason for it (3.2), but `lock` does not require them: a second lock without them is written, since the tool cannot see a lock it is not given (section 5).
+
+Exit `0`: every step ran clean, no finding. Exit `1`: at least one finding, or the keyword recount was not run. Exit 1 does not always write a pass record: see the lone finding below. Exit `2`: it cannot run.
+
+**The lone not-reviewed finding (CTO ruling, 2026-12-21).** When the only finding is `claim <n> added, not reviewed` (one or more such claims and no other finding), it is a completeness stop and not a failed pass. `polish compare` exits `1`, prints the finding or findings and the line `add the claim to the reviewed-claims file and run again`, and writes no `LOCK.pass`, so the lock stays unspent. Any other finding together with it, or any other finding alone, writes the pass record with status `1` as above. This changes the Career officer's answer of 2026-12-20 to question 2 only for this one finding; every other finding still spends the pass.
+
+The output ends with a fixed line, whatever the exit status:
+
+```text
+Meaning: not checked. Matching rows and a clean claims check do not show that the wording kept the meaning; a reviewer reads each changed passage against its claim.
+```
+
+### 3.4 When it cannot run
+
+Exit `2`, nothing on standard output, one line on standard error, no `LOCK.pass`:
+
+1. A named file is missing, unreadable or not valid UTF-8.
+2. LOCK is not a lock, is a symbolic link or has a second hard link, or PARENT does not hash to its `parent-sha256`.
+3. `LOCK.pass` exists: `cannot run: a pass is already recorded on this lock`.
+4. `--decision` is not `changed` or `no-change`, or `--tells` is empty.
+5. `--keyword-table` is given without `--posting`, or the reverse.
+6. A line of the reviewed-claims file does not have three tab-separated fields, its number is not a whole number, its fact list or its words are empty or only white space, or one number appears on two lines.
+7. Output cannot be written (the rule of keyword-scan.md section 8, case 10).
+8. PARENT, RESULT or a `--control` phrase holds a character refused by 2.6, case 11 (a lone U+000D included), or, with `--keyword-table`, the posting or a table cell does, since check 1 reads them; the line is the one that case describes. RESULT is refused with or without `--keyword-table`: it is the text the agent produced and the one that is sent, and no later check refuses a hidden character in it.
+9. No `--control` is given, or a phrase is not in RESULT: the line names the file and the phrase by its position, and prints neither the phrase nor any text of the file.
+10. `CTR_CONFIG_DIR` or `XDG_CONFIG_HOME` is set, there is no usable record root, or the root is too broad (3.2).
+11. The claims check cannot finish: it is DEAD, or an approved entry's source is there and cannot be read.
+12. The facts table has only the `id` column (the line names the file only), or a row of it has another number of cells than its header (the line gives the line number only).
+
+Help writes to standard output, exits `0`, and reads no input file.
+
+### 3.5 Privacy
+
+Nothing is sent anywhere. Both commands write only the lock or the pass record. They read the files named on the command line, the config file at its default location (3.2) that names the record root, and, through the claims check of 3.2, two more kinds of file: the approval record beside the claims list, and each cited source, with the source option opening cited files inside the record root only (3.2). A `.pdf` source goes to `pdftotext` with the path as one argument, no shell, and a timeout. Apart from these they read no file of the record folder. What remains open to someone who writes a claims list is narrow: a run can show whether a quote is found or not found in a file inside the person's own record root, and nothing about a file outside it, which is `unverified` whether or not it is there. Before anything on a cited path is looked up, its parts are read as text, from the list's source folder, or from `/` for an absolute path: a path that comes to a place outside the root that is not on the way to the root or to that source folder is `unverified`, so it does not show whether that place is there. An absolute path spelled through a symbolic link outside the root is therefore `unverified` too, even when it leads inside. The path is then followed a part at a time, and each symbolic link's target is held to the same rule before anything it names is looked up (3.2), so a link inside the root that leads out of it shows nothing about what is there. One race remains: a path that was followed and then opened can have a part swapped for a symbolic link between the two. The folder is the person's own and has a single user, and this spec promises no more than that. `polish compare` prints no line of PARENT or RESULT and no fact text unless `--show-text` is given (3.3). Two outputs can still hold the person's words: the claims gate's own line when `polish lock` refuses, and, with `--keyword-table`, the terms that check 1 prints. The reviewed-claims file's words are recorded by the person in their own file and are never printed; only its claim numbers and fact identifiers are, and the pass record keeps only the file's sha256. The lock holds hashes, identifiers, the two row counts, the day and, on a superseding lock, the short reason. It holds no claim or fact sentence, but its per-row sha256 of a short claim or fact can be confirmed by anyone who guesses it, so keep the lock beside the record, not in anything shared or synced.
+
+### 3.6 Tests
+
+**Fixtures.** All invented. Posting `PC` and table `TC` are those of 2.9.
+
+Parent `PA` (the résumé text, five lines):
+
+```text
+1 Alex Rivera
+2 Summary: Records clerk, six years of filing.
+3 - Provided assistance with the indexing of 40 folders.
+4 - Handled filing for three county offices.
+5 Skills: scheduling, front desk
+```
+
+Claims list `CA`, five approved entries in this order (the claims gate approves every sentence, claims.md section 6, decision 1): 1 "Provided assistance with the indexing of 40 folders." 2 "Handled filing for three county offices." 3 "Alex Rivera" 4 "Summary: Records clerk, six years of filing." 5 "Skills: scheduling, front desk". Facts `FA`: row `f1` "indexed 40 folders, support role" and row `f2` "filing, three offices". Setup has recorded the record root, a folder `rec` in a scratch place; the lists are in `rec/lists/` and the source files in `rec/sources/`. Each approved entry of CA and CA2 cites, as `../sources/<name>`, a source file that holds its sentence, and has its approval row in the approval record beside the list. The folder `lists` is used so that claims.md 3.5 and the built command join a source to the same place (section 5). Each also has a quote line, quoting its sentence, which that source holds. Where a row below changes an entry's sentence or source, its quote, source file and approval row are changed to match, unless the row says otherwise. `LOCK-A` is the lock of PA, CA, FA. The config that names `rec` sits at the default location under a temporary home. A test gives `polish` that home, or any other home a row needs, by replacing the user-database lookup in process, from the test module only; the shipped command has no flag, variable or file that does this. Setting `HOME` does not do it, and no test reads or writes the real account's config. `CTR_CONFIG_DIR` and `XDG_CONFIG_HOME` are unset unless a row says otherwise.
+
+Result `RA` is PA with line 3 changed to "- Helped index 40 folders." and every other line the same. `CA2` is CA plus entry 6 "Helped index 40 folders." (approved through `approve`). `reviewed-A` is the one line `6<TAB>f1<TAB>Alex Rivera, 2026-12-20, read against f1, support role kept`. A tells file `tells-A` reads "removed a wordy opening; no other finding".
+
+Keyword table `TC2` has the `posting-sha256` line of PC and these rows (tabs shown as `|`):
+
+```text
+lines | term     | variants      | value       | initial | evidence                | skip                     | decision                          | final | flag                       | limit
+1     |          |               | other       |         |                         | none: the job title      |                                   |       |                            |
+2     | filing   |               | required    | 3       | summary, bullet at line 4|                         |                                   | 2     | cut: skills entry replaced |
+2     | indexing | index;indexed | required    | 0       | bullet at line 3        |                          | accept: the posting allows it     | 1     |                            |
+3     | payroll  |               | distinctive | 0       |                         | skip: no supporting work | decline: no supporting work       | 0     |                            |
+```
+
+On RA, TC2's recount is: filing 2 (lines 2 and 4), indexing exact 0 and equivalent 1 (`index`, line 3), payroll 0, and the control `front desk` 1 (line 5), so `final` holds the whole number 1 for indexing. `initial` is not checked in `compare`, which has no `--earlier`. The variant `indexed` is there so that P7's "Indexed 40 folders." counts as an equivalent of indexing and the keyword recount is clean in that row, which leaves the added-claims stop as the only thing that can refuse it.
+
+**Lock rows.** Every `lock` command in the rows below has `--control "front desk"`, a phrase on line 5 of PA, unless the row says otherwise.
+
+**P3 command**, used by the rows that say "as P3": `compare LOCK-A PA RA --claims CA2 --facts FA --decision changed --tells tells-A --added-claims-reviewed reviewed-A --keyword-table TC2 --posting PC --control "front desk"`.
+
+| Case | Command and input | Expected result |
+| --- | --- | --- |
+| P1 | `lock` on PA, CA, FA | Exit 0; LOCK-A holds `gate: clean`, five claim rows, two fact rows. |
+| P2-R | `lock` on a parent with a line "Led a team of nine." not in CA | Exit 2, the claims line names it; no lock written. |
+| P2-C | P1 | Exit 0. |
+| P3-R | The P3 command without `--added-claims-reviewed` | Exit 1: `claim 6 added, not reviewed` and the line `add the claim to the reviewed-claims file and run again`; no `LOCK-A.pass` is written, the lock stays unspent. Control: P3-C. |
+| P3-C | As P3-R and with CA2's entry 1 reading "Assisted with indexing 40 folders." (the finding of P5) | Exit 1: `claim 6 added, not reviewed` and `claim 1 changed`; `LOCK-A.pass` written with status 1, since another finding is with it. |
+| P3 | The P3 command | Exit 0. One changed passage (PA 3, RA 3). Claims: 5 unchanged, 1 added, with the line `claim 6 added; linked facts: f1; reviewed: yes`. Facts unchanged. Claims recheck on RA clean. Keyword recount clean, indexing shown as `equivalent`. `LOCK-A.pass` written with `reviewed-sha256` of `reviewed-A`. Ends with the `Meaning: not checked` line. |
+| P4-R | P3 again | Exit 2, `cannot run: a pass is already recorded on this lock`; `LOCK-A.pass` unchanged. |
+| P4-C | P3, run once | Exit 0 (the first run). |
+| P5 | As P3 but CA2's entry 1 reads "Assisted with indexing 40 folders." | Exit 1: `claim 1 changed`. `LOCK-A.pass` written with status 1. |
+| P6 | As P3 but FA without row `f2` | Exit 1: `fact f2 removed`. |
+| P7-R | The exact case of a "helped" raised to "led": as P3 but RA has line 3 "- Indexed 40 folders.", CA2's entry 6 is "Indexed 40 folders.", and no `--added-claims-reviewed` | Exit 1, `claim 6 added; linked facts: none named; reviewed: no` and the finding `claim 6 added, not reviewed`, with the line `add the claim to the reviewed-claims file and run again`. The lock rows match, the claims recheck is clean and the keyword recount is clean; this finding is the only one, so no `LOCK-A.pass` is written. Control: P7-R2. |
+| P7-R2 | As P7-R but FA without row `f2` (the finding of P6) | Exit 1: `claim 6 added, not reviewed` and `fact f2 removed`; `LOCK-A.pass` written with status 1, since another finding is with it. |
+| P7-C | As P7-R with `--added-claims-reviewed reviewed-A` (claim 6, fact f1) | Exit 0 and the `Meaning: not checked` line, with `claim 6 added; linked facts: f1; reviewed: yes`. The program does not judge the meaning: it ran only because the person named the added claim, and the reviewer reads the passage against the fact text ("support role"), which `--show-text` prints. |
+| P7-S | As P3 but `reviewed-A` names claim 6 with fact `f9` | Exit 1: `fact f9` is not in the current facts table. Control: P3. |
+| P7-N | As P3 but `reviewed-A` also has a line for claim 2 | Exit 1: claim 2 was not added. Control: P3. |
+| P7-E | As P3 but the words field of `reviewed-A` is empty | Exit 2, no `LOCK-A.pass`. Control: P3. |
+| P8-R | As P3 but `--decision no-change` | Exit 1: the decision says no change and the text differs. |
+| P8-C | As P3 but `--decision no-change`, RA equal to PA, `--claims CA` and no `--added-claims-reviewed` | Exit 0 and `LOCK-A.pass` written: a no-change review uses the pass. |
+| P9 | As P3 but RA has line 4 "- Handled filing for four county offices." | Exit 1: the claims recheck fails on line 4 (no matching approved sentence). |
+| P10-R | The P3 command without `--keyword-table` and `--posting` | Exit 1 with `keyword recount: not run`. |
+| P10-C | P3 | Exit 0. |
+| P11-R | As P3 with PA changed by one character | Exit 2: the parent is not the locked parent. |
+| P11-C | P3 | Exit 0. |
+| P12-R | As P3 but `--tells` is an empty file | Exit 2. |
+| P12-C | As P3 but `--tells` holds "none found" | Exit 0. |
+| P13-R | `lock --supersedes LOCK-A` without `--authorized-by` | Exit 2; no lock written. |
+| P13-C | `lock --supersedes LOCK-A --authorized-by "Alex Rivera, 2026-12-20, fact f1 corrected"` | Exit 0; the new lock holds the `supersedes` and `authorized-by` lines. |
+| P13-L | A second `lock` for PA onto a new path, without `--supersedes` | Exit 0: the tool cannot see the first lock (stated limit, section 5). |
+| P14 | `lock --out` names an existing file | Exit 2; the file is unchanged. Control: a new path, exit 0. |
+| P15-R | P13-C with an `--authorized-by` of 81 characters | Exit 2; no lock written. |
+| P15-C | P13-C with an `--authorized-by` of 80 characters | Exit 0; the lock holds the line. |
+| P16-R | P13-C with an `--authorized-by` of two short lines | Exit 2; no lock written. |
+| P16-C | P13-C with the same words on one line | Exit 0. |
+| P17 | P3 with row `f1` of FA reading "zzplant indexed 40 folders, support role" (the lock made from that FA) | Exit 0; `zzplant` is on neither standard output nor standard error. |
+| P17-C | As P17 with `--show-text` | Exit 0; standard output holds `zzplant` in the added-claim line. |
+| P18 | P3 with row `f1` of FA holding the escape sequence U+001B `[2J` (the lock made from that FA) | Exit 0; neither stream holds the U+001B byte or `[2J`. |
+| P18-C | As P18 with `--show-text` | Exit 0; standard output holds the text `\u001B[2J` and no U+001B byte. |
+| P19-R | As P3 but line 3 of RA holds the escape sequence U+001B `[2J`, once without `--show-text` and once with it | Exit 2 both times; no byte of that line on either stream; no `LOCK-A.pass`. Control: P3. |
+| P20-R | `lock` on PA with a zero-width space inside `indexing` | Exit 2; the line names the file and line 3; no lock written. |
+| P20-C | The same parent without the character (P1) | Exit 0. |
+| P21-R | `lock` where entry 1 of CA cites, by an absolute path, a regular file outside the record root that holds the entry's quote and the planted string `zzoutside` | Exit 2; entry #1 is reported `source unverified`, not found; `zzoutside` is on neither stream; no lock written. |
+| P21-C | The same file moved inside the record root and cited there | Exit 0; the quote is found. |
+| P24-R | As P19-R without `--keyword-table` and `--posting`; and again with the tag character U+E0041 in place of the sequence | Exit 2 each time; the line names the file and line 3; nothing of that line on either stream; no `LOCK-A.pass`. Control: P24-C. |
+| P24-C | As P24-R with line 3 of RA as in RA, without the character | Exit 1 (`keyword recount: not run`); `LOCK-A.pass` written. |
+| P22-R | As P21-R but the source is a FIFO outside the record root that no process writes to | The run ends; entry #1 is `source unverified`, not `unreadable (not a regular file)`; exit 2; no lock written. Control: P21-C. |
+| P23-R | As P21-C but the cited path is a symbolic link inside the record root to the file outside it | Exit 2; `source unverified`; no lock written. Control: P21-C. |
+| P25-R | P1 without any `--control` | Exit 2; a `--control` is needed; no lock written. Control: P1. |
+| P26-R | P1 with `--control "night shift"` (not in PA) instead | Exit 2; the line names the phrase by its position; no lock written. |
+| P26-C | P1 | Exit 0. |
+| P27-R | The P3 command with a second `--control "Provided assistance"`, which is on line 3 of PA and is removed by the polish | Exit 2; the line names the second phrase by its position; nothing on standard output; no `LOCK-A.pass`, so the lock stays unspent. |
+| P27-C | The P3 command | Exit 0. |
+| P28 | Not an end-to-end row: the test calls the function that prints changed lines directly, with a line holding the escape sequence U+001B `[2J` | The output holds the text `\u001B[2J` and no U+001B byte. No command input reaches this, since PARENT and RESULT are refused first (3.4, case 8). |
+| P29-R | `lock` where entry 1 of CA cites `../../outside/note.txt`, a file in a folder `outside` beside `rec` that holds the entry's quote | Exit 2; entry #1 is `source unverified`; no lock written. Control: P29-C. |
+| P29-C | `lock` where entry 1 of CA cites `../sources/note.txt`, holding the same text | Exit 0; the quote is found. |
+| P30-R | `lock` where entry 1 of CA cites, by an absolute path, a file holding the entry's quote in a folder `rec-evil` beside `rec` | Exit 2; `source unverified`: the leading characters match the root and the folder does not; no lock written. |
+| P30-C | The same file in `rec/sources/`, cited by its absolute path | Exit 0. |
+| P31-R | P1 with no config file, so setup has recorded no record folder | Exit 2, `cannot run: no record folder is set up; run track-record setup`; no lock written. |
+| P31-C | P1 | Exit 0. |
+| P32-R | P1 with the config naming, in turn, `/`, the home folder, the folder above the home folder, and a symbolic link to the home folder | Exit 2 each time, `cannot run: the record folder is too broad: it is /, your home folder or a folder above it`; no lock written. |
+| P32-C | P1 with the config naming `rec` | Exit 0. |
+| P33-R | P1 with the claims list `rec/record/claims.csv` (the entries of CA in CSV form, `approvals.csv` beside it). Entry 1 cites `../sources/note.txt`; every other entry cites its file in `rec/sources/` by absolute path. A file holding entry 1's quote is at `rec/sources/note.txt` (the list's folder as base) and another at `sources/note.txt` beside `rec` (the built base, the record folder) | The outcome is that of the path the source function (`claims._check_one_source`) actually opens. With the built base that path is outside `rec`: exit 2, entry #1 is `source unverified`, no lock written. Control: P33-C. |
+| P33-C | As P33-R but entry 1 cites `rec/sources/note.txt` by its absolute path, which no base changes | Exit 0; the quote is found. |
+| P34-R | P1 with `CTR_CONFIG_DIR`, then in a second run `XDG_CONFIG_HOME`, set to a scratch folder holding a config that names `rec` (for the second at `track-record/config.json`) | Exit 2 each time, `cannot run: the config location is set by the environment: <name>`, naming the variable set in that run and not its value; no lock written. Control: P34-C. |
+| P34-C | P1 with both variables unset | Exit 0. |
+| P35-R | P1 with `HOME` set to a scratch folder whose `.config/track-record/config.json` names `rec`, while the config under the account's home names that home | Exit 2, the too-broad line: `HOME` moves neither the config nor the home folder; no lock written. Control: P35-C. |
+| P35-C | As P35-R but the config under the account's home names `rec` | Exit 0. |
+| P36-R | P1 where the user database gives a home that is a symbolic link and the config names the folder it points to | Exit 2, the too-broad line; no lock written. Control: P36-C. |
+| P36-C | As P36-R but the config names `rec` | Exit 0. |
+| P37 | The P3 command with a U+000D not followed by U+000A inside line 3 of RA | Exit 2; the line names the file and line 3; nothing of that line on either stream; no `LOCK-A.pass`. Control: RA with every line ending in U+000D U+000A, exit 0. |
+
+## 4. Where the method text lives
+
+The agent work, the evidence boundary and the authority rules of the source method text go to [docs/guides/method-rules.md](../guides/method-rules.md). This spec holds only what a program checks. The split:
+
+| Goes to method-rules.md (agent work) | Stays in this spec (checked) |
+| --- | --- |
+| Reading every posting line including preferences; marking each role-specific term or marking the line as having none and saying why; grouping variants only when they mean the same thing here; pointing each term to a supported passage or a skip reason. | The table, the recount, the five proof conditions (2.4). |
+| The second read: revisit every miss, prioritise required and distinctive terms, offer a slot and what it would replace, name the slot conditionally when the evidence is missing, record accept or decline. | That every valuable miss carries a decision (2.4, condition 3). |
+| The evidence boundary: check each named tool, product or model against the person's own record; use in a personal project is not use in a job; a service name does not show which model ran. | Nothing. No program checks it. |
+| Spread supported mentions among the sections where they belong; there is no quota. | The repeat-limit flag only; there is no density target. |
+| Polish once after the facts are locked; the reviewer reads against the drafting rules; compare each change with its claim for ownership, scope, qualifiers and outcome; never soften "led" to "helped" or raise "helped" to "led"; record a tells check; stop and return to fact review if meaning must change. | The lock, one pass per lock, rows unchanged, the changed passages listed, each claim not in the lock printed with its linked fact identifiers, and named as reviewed by the person (3.3). |
+| A person, not a seat, runs `polish compare --show-text`, in their own terminal, because its text stays in a seat's transcript. | Nothing. No program checks who runs it; the printed text is escaped and capped (3.3). |
+| Authority: a fresh pass after a factual correction is the person's decision, recorded; the tool never starts one; a no-change review uses the pass. | That a superseding lock records the person's short reason (3.2); the tool cannot know it was given. |
+
+Where each rule is numbered in method-rules.md is the builder's call. The source assumes stage names and numbers; the numbering at the version the builder targets governs, and this spec does not fix it. A rule that changes the person's page is covered by rule 5 (writing) of method-rules.md, so a polish rewording still goes back through `approve` and `claims`.
+
+## 5. Not decided
+
+Copied from the source method text:
+
+- The source method text called the counter and the comparison unbuilt and untested. Both are built now and have tests in `tests/`; this spec records no run of the proof above.
+- The mirror's home is undecided; the keyword pass works without it.
+- The repeat limit default (2) and the equivalents rule are defaults the person may change; both stay parameters.
+- Stage names assume the numbering at the version the builder targets.
+
+Added by this draft:
+
+- **Which words are role-specific, and which variants mean the same thing here.** Both are the person's or agent's judgement; the tool counts what the table says.
+- **What "valuable" means.** The `value` column is set by the person or agent. The tool cannot decide it.
+- **Hidden, white and off-page text.** The counter reads a plain-text file and refuses the markup forms it can recognise. It cannot tell, from a file, whether text is white or off the page. A text file made from a PDF may hold such text (keyword-scan.md, "Limits"). Format and control characters are refused (2.6, case 11).
+- **What a relative source is joined to.** claims.md 3.5 says: "The source is joined to the folder that holds the list file; an absolute source stays absolute." approve.md section 2 says: "The source is a path relative to the record folder, as `claims.md` section 3.5 reads it." storage.md (not signed) lays out `record/claims.csv` with `sources/` beside `record/` and states no base. The built `claims` command joins a source of a list at `record/claims.csv` to the record folder, and of any other list to the list's folder. So from `record/claims.csv` the source `sources/x` is inside the record root in the build and `record/sources/x` by the text of claims.md, while `../sources/x` is `rec/sources/x` by the text and outside the root in the build. The security reviewer's example of `../sources/x` follows the text. `polish` tests the path that is actually opened (3.2), so the root rule holds with either base. Which of the two is right is the claims owner's call and is not decided here.
+- **What can move the record root.** `start --folder` saves to the config that `polish` reads (storage.md, section 1). The ruling bars the claims list and a command-line option of `polish`; whether `start --folder` counts is not decided.
+- **Whether the posting's wording was used where the evidence supports it.** The counter shows exact and equivalent counts; it does not say whether an equivalent should have been the posting's wording.
+- **Whether meaning is unchanged.** Matching rows and a clean claims check never show it (3.3); the reviewer decides.
+- **Whether the person authorised a fresh pass.** The tool records the words it is given.
+- **Whether the person read an added claim.** The reviewed-claims file records the person's words and the facts they name; the tool cannot know that the words are true or that the passage was read. The stop makes the reading a recorded step. It does not make the reading right.
+- **Where a claim's link to facts is kept.** The claims list has no such field; this draft states the link in the reviewed-claims file. Whether claims.md should carry it is the maintainer's call.
+- **Counting `other` rows.** The Career officer's read, 2026-12-20: "A row of the counter table that holds `value` set by an agent decides which misses need a decision (2.4(3)); an agent could mark everything `other`. Stated in section 5 as not decided; a count of `other` rows in the summary line would show it." This draft states it as not decided and adds no count.
+- **How Markdown or a build source becomes the text the counter reads.** The counter takes a plain-text file.
+- **Reading a PDF text directly.** The counter takes no PDF in this draft.
+- **A second lock for the same parent.** The tool cannot see a lock it was not given.
+- **The command names** `keyword-count`, `polish lock` and `polish compare`, and the option name `--added-claims-reviewed`.
+- **Where the lock, the pass record, the reviewed-claims file and the saved tables live** in the application folder of storage.md.
+
+## 6. Open questions for the method owner and the security reviewer
+
+For the method owner. All six are **closed**: the Career officer answered them on 2026-12-20 (the read named in the commit that adds this text), and the answers are applied above.
+
+1. **Claim rows. Closed.** Added approved sentences are allowed; changed or removed ones are not (3.3, step 3). An added claim now needs the person to name it as reviewed (3.3). Whether a fact's identifier is the first column of the facts table, and a claim's its number in the claims list, was not checked by the reader; the built code takes them that way (3.1).
+2. **A second pass. Closed, amended 2026-12-21.** A failed pass (exit `1`) counts as the pass for that lock, so a person cannot retry until green, with one exception: when the only finding is `claim <n> added, not reviewed`, no pass record is written and the lock stays unspent (3.3, CTO ruling 2026-12-21). A refusal (exit `2`) writes nothing.
+3. **`polish lock`. Closed.** Kept (3.1).
+4. **The control phrase. Closed.** No second match is required. A person-chosen control needs to be in the text once; K4 and K5 already cover a counter that stops at the first match (2.5).
+5. **The repeat limit. Closed.** The default stays 2 and stays a parameter; there is no evidence for another (2.1).
+6. **The `equivalent` rule. Closed.** The output prints `posting's wording absent` for each equivalent (2.7).
+
+For the security reviewer. All four are **closed**: the CISO answered them on 2026-12-21, and the answers are applied above.
+
+7. **Hidden text. Closed 2026-12-21.** A text, posting, table cell or control phrase holding a format character, or a control character that is not white space (as 2.3 defines it), is refused by line number only, a control phrase by its position, a leading U+FEFF included (2.6, case 11; 3.4, case 8, says which files each command refuses; RESULT is always refused).
+8. **The lock and pass records. Closed 2026-12-21.** `authorized-by` is a short reason of one line and at most 80 characters, and the spec says that a short claim or fact can be confirmed from the lock's per-row sha256 by guessing it, so the lock stays beside the record (3.2, 3.5).
+9. **Printing changed passages. Closed 2026-12-21.** The default output is line ranges, counts and fact identifiers, and `--show-text` prints escaped, capped text that a person, not a seat, asks for (3.3, section 4).
+10. **No network, no record folder. Closed 2026-12-21.** The claims check does open files the command line does not name, so a source is read only if its resolved real path is inside the record root (3.2, 3.5).
+
+Questions 7 to 10 above are the security reviewer's (CISO), answered 2026-12-21. On the same day the CISO read the revision that applied them and ruled on three points, applied in revision 5:
+
+- **The record root.** A source must resolve inside one fixed folder chosen by setup, tested on component boundaries, and a root that is too broad is refused (3.2). This replaces the list file's folder of question 10.
+- **`--control`.** It is taken by both `lock` and `compare`, outside the keyword table options (3.1).
+- **Hidden characters in RESULT.** Always refused (3.4, case 8).
+
+The CISO then read revision 5 and asked for four more edits, applied in revision 6:
+
+- **The source test** is made once, in the function that resolves and opens a source, on the path it opens (3.2).
+- **The environment.** `polish` refuses when `CTR_CONFIG_DIR` or `XDG_CONFIG_HOME` is set (3.2).
+- **White space and lines.** The accepted control characters are U+0009, U+000A and U+000D, and lines are counted on U+000A only (2.3).
+- **The home folder** comes from the user database, not `HOME`, and is resolved (3.2).
+
+The CISO read revision 6 and closed the question of a lone U+000D on 2026-12-21, "refuse", applied in revision 7 (2.3; 2.6, case 11).
+
+Listed as owed before a build, and since written: the guide pages for both commands (the polish guide says that a person with `XDG_CONFIG_HOME` set has to unset it to run `polish`), the changelog line and the placement edits to method-rules.md. The revision of cli.md that lists the commands was proposed in its own file, [cli-revision-keyword-polish.md](cli-revision-keyword-polish.md); [cli.md](cli.md) now lists them.

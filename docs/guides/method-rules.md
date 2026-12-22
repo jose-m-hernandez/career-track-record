@@ -8,7 +8,7 @@ The rules hold at every step. Where a rule is marked **to test**, it is a habit 
 
 The composition rules (rule 3) and the testing rules (rule 7) come from one person's practice with model readers, and from no hiring outcomes. No employer's decision was measured. A model reader that prefers a version tells you what that model said under that plan. It does not tell you whether a person will be hired. Say this to the person whenever you report a reader result, in these words or close to them: "Model readers are not hiring outcomes."
 
-The other rules have no outcome evidence either: the claim, wording, cover letter, research and form rules (1, 2, 4, 5, 6, 8 and 9) are one person's practice too. They are kept on judgement; for claims and wording, the reason is that nothing goes on the page that the person cannot stand behind. That is the method's reason for them, not a measured result.
+The other rules have no outcome evidence either: the claim, wording, cover letter, research, form, keyword and polish rules (1, 2, 4, 5, 6, 8, 9, 10 and 11) are one person's practice too. They are kept on judgement; for claims and wording, the reason is that nothing goes on the page that the person cannot stand behind. That is the method's reason for them, not a measured result.
 
 ### Public practice, with sources
 
@@ -109,6 +109,32 @@ Label it as context, give each finding a source and the date it was read, and ne
 ## 9. Form questions
 
 An application form's questions are claims too. A required answer the person cannot certify stays open, and the person answers it. Before finishing, recheck that the posting is still live and unchanged, and read its form. `finish` prints this reminder; it does not open the posting. Before sending, read the file name the form's upload screen shows: a prefilled form can hold an old upload, so the name must be the send copy's name from `finish`.
+
+## 10. The keyword pass
+
+Account for every keyword the posting asks for, in a table that [`track-record keyword-count`](keyword-count.md) then checks. The command counts and compares. Everything in this rule is the app's work and the person's judgement.
+
+- **Read every line of the posting**, the preferences included. Mark each role-specific term, or mark the line as having none and say why.
+- **Group variants only when they mean the same thing here.** Point each term to a supported passage, or give a reason to skip it.
+- **Read a second time.** Go back to every miss, the required and distinctive terms first. Offer a slot and say what it would replace. When the evidence is missing, name the slot conditionally: "if you did this, it would go in the skills line". Record the person's accept or decline.
+- **The evidence boundary.** Check each named tool, product or model against the person's own record. Use in a personal project is not use in a job, and a service's name does not show which model ran. No program checks this.
+- **Spread supported mentions** among the sections where they belong. There is no quota and no density target.
+
+Example. Posting: "You will handle filing and indexing." Ada Quill's draft says filing three times and indexing never, though one bullet is about a name index. Offered: "Indexing could take the place of filing in your skills line, on the strength of the name index. Yes or no?" Not offered: a payroll line, because nothing on record supports one; it gets "skip: no supporting work".
+
+## 11. The polish pass
+
+Polish once, after the facts are locked. [`track-record polish`](polish.md) makes the lock and lists what the pass changed; it does not judge meaning.
+
+- **Read against the drafting rules** (rules 4 and 5), and compare each change with its claim for ownership, scope, qualifiers and outcome.
+- **Never soften "led" to "helped", or raise "helped" to "led".**
+- **Record a check for tells**, even when it finds none.
+- **If the meaning must change, stop** and go back to fact review. A reworded sentence still goes through `approve` and the claim check, as rule 5 says.
+- **The person names each added claim as reviewed**, in their own words, after reading it against the facts it rests on. The app never writes that line for them.
+- **A person, not an app, runs `polish compare --show-text`**, in their own terminal, because its text stays in an app's transcript.
+- **A fresh pass after a corrected fact is the person's decision**, and it is recorded. The tool never starts one. A review that ends in no change uses the pass.
+
+Example. Locked: "Provided assistance with the indexing of 40 folders." Offered: "Helped index 40 folders." Not offered: "Indexed 40 folders.", because the fact on record says support role.
 
 ## Tables to show the person
 

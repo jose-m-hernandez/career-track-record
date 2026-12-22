@@ -5,7 +5,7 @@ repository. This file is your instructions. It applies to every task here.
 
 ## Status
 
-Twenty-nine tools ship: `track-record barred`, `track-record keywords`,
+Thirty-two tools ship: `track-record barred`, `track-record keywords`,
 `track-record tone`, `track-record ab`, `track-record claims`,
 `track-record approve`, `track-record panel`, `track-record record`, `track-record absence`,
 `track-record drafts`, `track-record wrapped-compounds`, `track-record parse`,
@@ -14,7 +14,7 @@ Twenty-nine tools ship: `track-record barred`, `track-record keywords`,
 `track-record gather fleet`,
 `track-record packet`, `track-record build`, `track-record try`,
 `track-record answers check`, `track-record note`, `track-record trail`, `track-record report`
-and `track-record save-posting`,
+`track-record save-posting`, `track-record keyword-count`, `track-record polish lock` and `track-record polish compare`,
 and a setup command
 (see README.md). Six application commands carry one posting from start to the files to send:
 `track-record start`, `status`, `version`, `finish`, `take-back` and `upgrade`

@@ -71,6 +71,10 @@ _AUTHORSHIP = "count commits and lines by Git author address"
 _PAGE_BUDGET = "check a PDF's pages and bullet lengths against limits"
 _CHANGE_PAGE = "write one page of a draft's changes, gaps and choices"
 _BUILD = "build and check a PDF from one Markdown source"
+_KEYWORD_COUNT = "check your keyword table against one résumé and one posting"
+# argparse wraps this one onto a second line on both interpreters.
+_KEYWORD_COUNT_LINES = ("check your keyword table against one résumé and one", "posting")
+_POLISH = "lock a finished text and check one polish pass against it"
 # The application commands stand between build and setup (owner's MVP brief, 2026-12-14).
 _APPLICATION_ROWS = (
     ("start", "begin an application from your résumé and a posting"),
@@ -99,6 +103,13 @@ def _top_help(column, wrap, options):
     rows += "    change-page".ljust(column) + _CHANGE_PAGE + "\n"
     rows += "    build".ljust(column) + _BUILD + "\n"
     rows += "".join(("    " + name).ljust(column) + text + "\n" for name, text in _APPLICATION_ROWS)
+    # keyword-count and polish (cli-revision-keyword-polish.md) stand before setup.
+    rows += "    keyword-count".ljust(column) + _KEYWORD_COUNT_LINES[0] + "\n"
+    rows += " " * column + _KEYWORD_COUNT_LINES[1] + "\n"
+    if wrap:
+        rows += "    polish".ljust(column) + _POLISH + "\n"
+    else:
+        rows += "    polish".ljust(column) + _POLISH[:-len(" it")] + "\n" + " " * column + "it\n"
     rows += "    setup".ljust(column) + "choose your record folder\n"
     return (_TOP_HEAD + rows + "\n" + options + ":\n" + "  -h, --help".ljust(column) +
             "show this help message and exit\n" + "  --version".ljust(column) +
@@ -263,7 +274,7 @@ class HelpLines(unittest.TestCase):
                 self.assertEqual(help_of(command), expected)
 
     def test_s39_the_top_level_help_adds_setup_parse_and_wrapped_compounds_and_nothing_else(self):
-        """The base help gains setup, build, change-page, page-budget, gather, ready,
+        """The base help gains keyword-count, polish, setup, build, change-page, page-budget, gather, ready,
         parse and wrapped-compounds at the end; approve stands above claims. The name wrapped-compounds is longer than any other,
         so argparse widens the description column of every line and, on 3.9, wraps its own
         line: the spaces change, the words do not. The exact text is pinned per interpreter in TOP_HELP, and the
@@ -281,6 +292,8 @@ class HelpLines(unittest.TestCase):
                  "    change-page " + _CHANGE_PAGE + "\n"
                  "    build     " + _BUILD + "\n"
                  + "".join("    " + name + "  " + text + "\n" for name, text in _APPLICATION_ROWS)
+                 + "    keyword-count " + _KEYWORD_COUNT + "\n"
+                 + "    polish    " + _POLISH + "\n"
                  + "    setup     choose your record folder\n")
         # absence stands between record and drafts, the seventh and eighth lines of the base.
         absence = "    absence   " + _ABSENCE + "\n"
