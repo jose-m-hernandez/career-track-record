@@ -1,6 +1,6 @@
 # Versioned draft file: behaviour spec
 
-Status: accepted; signed by the owner on 2026-12-22 (sha256 4612d6c0866f430d083af7df3b217ab4c3b09c2594c23848d52264f5800fc209, of the file as it then read; the status words changed after are not in it).
+Status: accepted; signed by the owner on 2026-12-22 (sha256 4612d6c0866f430d083af7df3b217ab4c3b09c2594c23848d52264f5800fc209, of the file as it then read; the status words changed after are not in it). Signed by the owner on 2026-12-22 (sha256 4f09f3e0d4efbc4a05af12c3f094bd9bf42eda7b1c932ebb4a7024eb6c427d68, of the file as it then read; the status words changed after are not in it).
 Date: 2026-11-14.
 Revision: 2. Adds `--facts-only` to `extract`, in its own section after the signed text. Revision 1. The signed spec (sha256 e75158e6844427dfc19ffcbb5f6616fafb4b79454f186ef3592c13f01c374426) is reproduced below verbatim. Its owner signed it on 2026-11-14.
 
@@ -455,5 +455,25 @@ The page shows, in order:
 A removed line is struck through and marked `−`, an added line is marked `+`, so colour is never the only mark. A bullet is shown as a bullet, without its `-`, `*` or `+`, and a heading without its `#` marks. When a change holds more than one line, or has more than one note, each note shows, in quiet text, the line it is about. The page's title is `Draft journey`, and the draft file's name stands in the quiet line under it. The page follows the reader's light or dark setting and fits a phone's width.
 
 **Section 8, the exit-2 lines.** `journey` is given no `--out` (`journey needs --out PAGE`); more than one FILE is named (`journey takes one FILE, not several`); no FILE is named (`journey needs a FILE`); `PAGE` already exists (`--out names a path that already exists`). The line `drafts needs check or extract` is unchanged.
+
+Nothing else in this file changes.
+
+## Revision 4 (signed 2026-12-22)
+
+`<cli> drafts sends [APP ...]` is a further subcommand. It reads the applications of the record folder, not one draft file, and runs under drafts-sends.md. It writes nothing. The help summary of section 3.3 does not list it; `<cli> drafts sends --help` writes that summary.
+
+Nothing else in this file changes.
+
+## Revision 5 (signed 2026-12-22)
+
+Written on 2026-12-22. Only the page's own name is left out under a sign-off, so the `--facts-only` help says `your own name` where revision 2 says `the name`. It changes the help block of revision 2's section 3.3, which is left as signed.
+
+**Section 3.3, the help lines.** The block that revision 2 adds directly above the `-h, --help` line reads:
+
+```text
+  --facts-only    extract only: leave out headings, the Title: and Contact:
+                  lines, blank lines, and in a letter the date, greeting,
+                  sign-off and your own name under it
+```
 
 Nothing else in this file changes.

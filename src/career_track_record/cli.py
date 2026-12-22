@@ -9,11 +9,13 @@ import sys
 
 from career_track_record import (ab, absence, answers, application, approve, authorship, barred,
                                  build,
-                                 change_page, claims, config, drafts, drafts_journey, find_lines,
+                                 change_page, claims, config, drafts, drafts_journey, drafts_sends,
+                                 find_lines,
                                  gather_authors, gather_evidence, gather_fleet, gather_inventory,
                                  gather_mine, keyword_count, keywords, page_budget, packet,
                                  panel, parse, placement, polish, reader_harness, ready,
-                                 posting_file, record_check, save_posting, setup_cmd, storage,
+                                 posting_file, record_check,
+                                 record_ingest, save_posting, setup_cmd, storage,
                                  tables, tone, trail, trail_report, try_cmd, write_guard,
                                  wrapped_compounds)
 from career_track_record import __version__
@@ -462,13 +464,19 @@ exit: 0 every sentence approved, 1 a sentence not approved, 2 a DEAD file or can
 
 _RECORD_HELP = """\
 usage: track-record record [--report-only] DECLARATION
+       track-record record --ingest DECLARATION PROPOSALS [--add-column] [--yes]
 
 Check the tables of your record against the rules you declare.
 
   --report-only  report findings but exit 0 for them
+  --ingest       file each proposed fact whose quote is in its source;
+                 without --yes, only show what would be added
+  --add-column   with --ingest: add the quote column to the facts table
+  --yes          with --ingest: write the facts table
   -h, --help     show this summary and exit
 
-exit: 0 all checks OK, 1 a check found a problem, 2 a DEAD check or cannot run
+exit: 0 all checks OK, 1 a check found a problem, 2 a DEAD check or cannot run;
+    with --ingest, 0 every row ADD or HAVE, 1 a row refused, 2 DEAD or cannot run
 """
 
 
@@ -558,7 +566,7 @@ journey writes one page that shows each change and why it was made.
   --out OUT       the new file extract or journey writes; it must not exist
   --facts-only    extract only: leave out headings, the Title: and Contact:
                   lines, blank lines, and in a letter the date, greeting,
-                  sign-off and the name under it
+                  sign-off and your own name under it
   -h, --help      show this summary and exit
 
 exit: 0 OK, 1 a fault that check reports or extract refuses,
@@ -1693,7 +1701,63 @@ def _parse_record(args):
     return {"declaration": declarations[0], "report_only": report_only}
 
 
-def _main_record(args):
+def _parse_ingest(args):
+    """Parse the words after ``record --ingest``. Raises _OptionError on any problem."""
+    paths = []
+    flags = set()
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        i += 1
+        if arg == "--":
+            paths.extend(args[i:])
+            break
+        if not arg.startswith("-") or arg == "-":
+            paths.append(arg)
+            continue
+        name, equals, _value = arg.partition("=")
+        if name not in ("--add-column", "--yes"):
+            raise _OptionError("unknown option %s" % barred.printed_path(name))
+        if equals:
+            raise _OptionError("%s takes no value" % name)
+        if name in flags:
+            raise _OptionError("%s given twice" % name)
+        flags.add(name)
+    if len(paths) != 2:
+        raise _OptionError("record --ingest takes a DECLARATION file and a PROPOSALS file")
+    return {"declaration": paths[0], "proposals": paths[1],
+            "add_column": "--add-column" in flags, "yes": "--yes" in flags}
+
+
+def _main_ingest(args, environ):
+    try:
+        opts = _parse_ingest(args)
+    except _OptionError as exc:
+        _err("cannot run: %s\n" % exc)
+        return 2
+    try:
+        defaults = config.load_defaults(environ)
+    except config.ConfigError as exc:
+        _err(exc.line() + "\n")
+        return 2
+    if defaults is None:
+        _err("cannot run: no record folder is set up; %s\n" % config.fix_text())
+        return 2
+    result = record_ingest.run(opts["declaration"], opts["proposals"], folder=defaults.folder,
+                               add_column=opts["add_column"], yes=opts["yes"],
+                               environ=environ)
+    if not result.ran:
+        _err(result.error + "\n")
+        return result.exit_code
+    _out(result.text)
+    return result.exit_code
+
+
+def _main_record(args, environ):
+    # ``record --ingest`` only when --ingest is the first word, so it is never read as the
+    # declaration of the record check (docs/specs/record-ingest.md).
+    if args[:1] == ["--ingest"] and not _asks_for_help(args):
+        return _main_ingest(args[1:], environ)
     try:
         opts = _parse_record(args)
     except _OptionError as exc:
@@ -2261,6 +2325,20 @@ def _err_strict(text):
 
 
 def _main_drafts(args, environ):
+    # ``drafts sends [APP ...]`` runs under drafts-sends.md. It takes no option of its own:
+    # -h and --help leave the line to the parser below, which writes the drafts summary.
+    if args[:1] == ["sends"] and not _asks_for_help(args):
+        options = [arg for arg in args[1:] if arg.startswith("-")]
+        if options:
+            _err("cannot run: unknown option %s\n"
+                 % barred.printed_path(options[0].partition("=")[0]))
+            return 2
+        result = drafts_sends.run(args[1:], environ)
+        if not result.ran:
+            _err(result.error + "\n")
+            return result.exit_code
+        _out(result.text)
+        return result.exit_code
     try:
         opts = _parse_drafts(args)
     except _OptionError as exc:
@@ -2898,14 +2976,18 @@ usage: track-record polish lock PARENT --claims FILE --facts FILE
            [--supersedes OLDLOCK --authorized-by TEXT]
        track-record polish compare LOCK PARENT RESULT --claims FILE --facts FILE
            --decision changed|no-change --tells FILE
-           --control TEXT [--control TEXT]... [--added-claims-reviewed FILE]
+           --control TEXT [--control TEXT]...
            [--keyword-table TABLE --posting FILE] [--show-text]
 
 lock binds a finished text to the claims list and facts table it was made from,
 once the claims check passes on it. compare then checks one polish pass against
-that lock: what changed, that no locked claim or fact did, and that you named
-each claim not in the lock as reviewed. Neither judges whether a wording kept
-its meaning.
+that lock: it shows what changed, checks that no locked claim or fact did, and
+lists each claim not in the lock. Neither judges whether a wording kept its
+meaning.
+
+compare prints every changed line of PARENT and RESULT, whole. That is text of
+your r\u00e9sum\u00e9: it reaches this terminal, or the transcript or log of an app
+that runs the command. To keep it out of an app, run compare yourself.
 
   --claims FILE        your claims list
   --facts FILE         your facts table (its first column is id)
@@ -2916,25 +2998,22 @@ its meaning.
   --authorized-by TEXT your short reason for that, one line, at most 80 characters
   --decision WORD      changed or no-change
   --tells FILE         what your check for tells found; it may say none found
-  --added-claims-reviewed FILE
-                       one line for each added claim: its number, a tab, the fact
-                       identifiers, a tab, your own words
   --keyword-table TABLE, --posting FILE
                        recount the keywords in RESULT (see keyword-count)
-  --show-text          also print the changed lines and the linked facts; run it
-                       yourself, in your own terminal
+  --show-text          accepted and changes nothing: the changed lines are always
+                       printed
   -h, --help           show this summary and exit
 
 Unset CTR_CONFIG_DIR and XDG_CONFIG_HOME first: polish refuses when either is set.
-A finished compare writes LOCK.pass, so a lock is good for one pass; an exit 2,
-or a lone finding of added claims not yet reviewed, leaves the lock unspent.
+A finished compare writes LOCK.pass, so a lock is good for one pass; an exit 2
+leaves the lock unspent.
 
 exit: 0 clean, 1 findings or the keyword recount was not run, 2 cannot run
 """
 
 _LOCK_OPTIONS = ("--claims", "--facts", "--out", "--supersedes", "--authorized-by")
-_COMPARE_OPTIONS = ("--claims", "--facts", "--decision", "--tells", "--added-claims-reviewed",
-                    "--keyword-table", "--posting")
+_COMPARE_OPTIONS = ("--claims", "--facts", "--decision", "--tells", "--keyword-table",
+                    "--posting")
 
 
 def _main_polish(args, environ):
@@ -2966,9 +3045,8 @@ def _main_polish(args, environ):
             authorized_by=found.get("--authorized-by"), **shared))
     return _finish_written(polish.compare(
         lock_path=plain[0], parent=plain[1], result=plain[2], decision=found["--decision"],
-        tells=found["--tells"], reviewed=found.get("--added-claims-reviewed"),
-        table=found.get("--keyword-table"), posting=found.get("--posting"),
-        show_text=found.get("--show-text", False), **shared))
+        tells=found["--tells"], table=found.get("--keyword-table"),
+        posting=found.get("--posting"), **shared))
 
 
 def main(argv=None, environ=None):
@@ -2994,7 +3072,7 @@ def _main(argv, environ):
     if argv and argv[0] == "claims":
         return _main_claims(argv[1:], os.environ if environ is None else environ)
     if argv and argv[0] == "record":
-        return _main_record(argv[1:])
+        return _main_record(argv[1:], os.environ if environ is None else environ)
     if argv and argv[0] == "absence":
         return _main_absence(argv[1:], os.environ if environ is None else environ)
     if argv and argv[0] == "gather":

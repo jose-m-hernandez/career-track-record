@@ -1423,6 +1423,55 @@ class ReportEvidence(TrailCase):
             with self.subTest(written=written[-12:]):
                 self.shows(written, self.LINE)
 
+    def looked_up(self, value):
+        """What the page shows for value, and every path given to realpath, stat, lstat or
+        isfile on the way."""
+        seen = []
+
+        def recorder(real):
+            def call(path, *args, **kwargs):
+                seen.append(str(path))
+                return real(path, *args, **kwargs)
+            return call
+
+        with mock.patch.object(os.path, "realpath", recorder(os.path.realpath)), \
+                mock.patch.object(os.path, "isfile", recorder(os.path.isfile)), \
+                mock.patch.object(os, "stat", recorder(os.stat)), \
+                mock.patch.object(os, "lstat", recorder(os.lstat)):
+            shown = trail_report._shown_evidence(value, self.record, self.app)
+        return shown, seen
+
+    def test_a_network_path_is_never_looked_up(self):
+        back = "\\"
+        for written in (back * 2 + "zz-server" + back + "share" + back + "x",
+                        "//zz-server/share/x", back + "/zz-server/share/x",
+                        "/" + back + "zz-server/share/x",
+                        back * 2 + "?" + back + "UNC" + back + "zz-server" + back + "share"):
+            with self.subTest(written=written):
+                shown, seen = self.looked_up(written)
+                self.assertEqual(shown, self.LINE)
+                self.assertFalse([path for path in seen if "zz-server" in path],
+                                 "a network path was looked up")
+
+    def test_a_home_folder_on_a_network_share_is_never_looked_up(self):
+        for home in ("//zz-server/share", "\\\\zz-server\\share"):
+            with self.subTest(home=home), mock.patch.object(
+                    os.path, "expanduser",
+                    lambda p, home=home: home + p[1:] if p.startswith("~") else p):
+                shown, seen = self.looked_up("~/x")
+                self.assertEqual(shown, self.LINE)
+                self.assertFalse([path for path in seen if "zz-server" in path],
+                                 "a network path was looked up")
+
+    def test_a_local_evidence_path_is_still_looked_up_and_resolves(self):
+        for written in ("../../sources/inside.txt",
+                        os.path.join(self.record, "sources", "inside.txt")):
+            with self.subTest(written=written[-12:]):
+                shown, seen = self.looked_up(written)
+                self.assertEqual(shown, "../../sources/inside.txt")
+                self.assertTrue([path for path in seen if path.endswith("inside.txt")],
+                                "the recorder saw no lookup")
+
     def test_a_value_with_a_nul_byte_shows_the_line(self):
         # Asked of the function: a trail file with a NUL byte is not read by every Python.
         value = os.path.join(self.record, "sources", "a" + chr(0) + "b")

@@ -15,6 +15,8 @@ import stat
 import subprocess
 import sys
 import unittest
+import unittest.mock
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src")
@@ -200,12 +202,12 @@ class KnownAnswerTest(RecordCase):
 
 class HelpTest(RecordCase):
     def test_help_equals_the_spec_block(self):
-        want = fenced_after(read(SPEC), "`<cli> record --help` writes exactly this")
+        want = fenced_after(read(SPEC), "`<cli> record --help` now writes exactly this")
         self.assertEqual(self.cli(["record", "--help"]), (0, want, ""))
         self.assertEqual(self.cli(["record", "-h"]), (0, want, ""))
 
     def test_help_wins_over_every_other_argument_and_reads_no_file(self):
-        want = fenced_after(read(SPEC), "`<cli> record --help` writes exactly this")
+        want = fenced_after(read(SPEC), "`<cli> record --help` now writes exactly this")
         for args in (["a", "b", "-h"], ["--bogus", "--help"], ["--report-only=x", "-h"],
                      ["--report-only", "nothing-here.txt", "--help"]):
             with self.subTest(args):
@@ -762,6 +764,184 @@ class OutputTest(RecordCase):
         shown = "c\\x07d" + "\\" + "u200b"
         _code, lines = self.lines(declaration, {"t.tsv": tsv([["k"], [k(1)]])})
         self.assertEqual(lines[1], "DEAD  required t.%s: no column %s" % (shown, shown))
+
+
+class Revision2Test(RecordCase):
+    """Revision 2 (draft, not signed): ``repeats``, ``latest`` and ``superseded``."""
+
+    VALUES = "values:\n  t | g | A\n"
+    LATEST = "tables:\n  t | t.tsv | tsv | k\nlatest:\n  t\n"
+    SUPERSEDED = ("tables:\n  t | t.tsv | tsv | k\n  moved | moved.tsv | tsv | old\n"
+                  "values:\n  t | g | A\nsuperseded:\n  t | g | moved | old | new\n")
+
+    def table(self, rows):
+        return {"t.tsv": tsv([["k", "g"]] + rows)}
+
+    def moved(self, rows, listed):
+        files = self.table(rows)
+        files["moved.tsv"] = tsv([["old", "new"]] + listed)
+        return files
+
+    # The six known answers of section R2.7.
+
+    def test_known_answer_1_a_bad_first_row_under_latest_is_counted(self):
+        code, lines = self.lines(self.LATEST + self.VALUES,
+                                 self.table([[k(1), k(8)], [k(1), "A"]]))
+        self.assertEqual((code, lines), (0, [
+            "OK    table t: " + table_counts(2, 0, 0, 1, 1) + ", superseded-invalid: 1",
+            "OK    values t.g: whole rows 2, filled 2, outside the set 0",
+            "checks: OK 2, FAIL 0, DEAD 0"]))
+
+    def test_known_answer_2_a_bad_last_row_under_latest_fails(self):
+        code, lines = self.lines(self.LATEST + self.VALUES,
+                                 self.table([[k(1), "A"], [k(1), k(8)]]))
+        self.assertEqual((code, lines), (1, [
+            "OK    table t: " + table_counts(2, 0, 0, 1, 1) + ", superseded-invalid: 0",
+            "FAIL  values t.g: whole rows 2, filled 2, outside the set 1",
+            "t.tsv:3: outside the set",
+            "checks: OK 1, FAIL 1, DEAD 0"]))
+
+    def test_known_answer_3_a_successor_that_is_a_key_is_not_a_fault(self):
+        code, lines = self.lines(self.SUPERSEDED, self.moved(
+            [[k(1), k(8)], [k(2), "A"]], [[k(1), k(2)]]))
+        self.assertEqual(code, 0)
+        self.assertEqual(section(lines, "values t.g"),
+                         ["OK    values t.g: whole rows 2, filled 2, outside the set 0"])
+
+    def test_known_answer_4_a_successor_that_is_no_key_is_outside_the_set(self):
+        code, lines = self.lines(self.SUPERSEDED, self.moved(
+            [[k(1), k(8)], [k(2), "A"]], [[k(1), k(7)]]))
+        self.assertEqual(code, 1)
+        self.assertEqual(section(lines, "values t.g"),
+                         ["FAIL  values t.g: whole rows 2, filled 2, outside the set 1",
+                          "t.tsv:2: outside the set"])
+
+    def test_known_answer_5_a_missing_list_table_is_dead_when_it_is_needed(self):
+        code, lines = self.lines(self.SUPERSEDED, self.table([[k(1), k(8)], [k(2), "A"]]))
+        self.assertEqual(code, 2)
+        self.assertEqual(section(lines, "values t.g"),
+                         ["DEAD  values t.g: target moved: file missing"])
+
+    def test_known_answer_6_two_findings_on_one_earlier_row_count_once(self):
+        declaration = self.LATEST + "values:\n  t | g | A\n  t | h | A\n"
+        rows = tsv([["k", "g", "h"], [k(1), k(8), k(9)], [k(1), "A", "A"]])
+        code, lines = self.lines(declaration, {"t.tsv": rows})
+        self.assertEqual(code, 0)
+        self.assertEqual(lines[0], "OK    table t: " + table_counts(2, 0, 0, 1, 1)
+                         + ", superseded-invalid: 1")
+
+    def test_repeats_counts_a_repeated_key_and_checks_every_row(self):
+        declaration = "tables:\n  t | t.tsv | tsv | k\nrepeats:\n  t\n" + self.VALUES
+        code, lines = self.lines(declaration, self.table([[k(1), k(8)], [k(1), "A"]]))
+        self.assertEqual((code, lines), (1, [
+            "OK    table t: " + table_counts(2, 0, 0, 1, 1),
+            "FAIL  values t.g: whole rows 2, filled 2, outside the set 1",
+            "t.tsv:2: outside the set",
+            "checks: OK 1, FAIL 1, DEAD 0"]))
+
+    def test_an_empty_key_is_still_a_fault_and_its_row_is_still_checked(self):
+        code, lines = self.lines(self.LATEST + self.VALUES,
+                                 self.table([["", k(8)], ["", "A"]]))
+        self.assertEqual(code, 1)
+        self.assertEqual(lines[1:3], ["t.tsv:2: empty key", "t.tsv:3: empty key"])
+        self.assertIn("t.tsv:2: outside the set", lines)
+        self.assertTrue(lines[0].endswith("superseded-invalid: 0"))
+
+    def test_latest_passes_earlier_rows_in_references_required_and_dates(self):
+        declaration = ("tables:\n  t | t.tsv | tsv | k\n  s | s.tsv | tsv | id\nlatest:\n  t\n"
+                       "references:\n  t | r | s | id | single\n"
+                       "required:\n  t | n\ndates:\n  t | d\n")
+        head = ["k", "r", "n", "d"]
+        bad = [k(1), k(8), "", "soon"]
+        good = [k(1), "s1", "x", "2026-01-05"]
+        files = {"t.tsv": tsv([head, bad, good]), "s.tsv": tsv([["id"], ["s1"]])}
+        code, lines = self.lines(declaration, files)
+        self.assertEqual(code, 0)
+        self.assertEqual(lines[0], "OK    table t: " + table_counts(2, 0, 0, 1, 1)
+                         + ", superseded-invalid: 1")
+        self.assertEqual(lines[2:5], [
+            "OK    references t.r to s.id: " + counts_line(2, 0, 2, 0, 0, 0),
+            "OK    required t.n: whole rows 2, empty 0",
+            "OK    dates t.d: whole rows 2, filled 2, not a date 0"])
+        files["t.tsv"] = tsv([head, good, bad])
+        code, lines = self.lines(declaration, files)
+        self.assertEqual(code, 1)
+        self.assertEqual(lines[-1], "checks: OK 2, FAIL 3, DEAD 0")
+
+    def test_a_correction_points_at_the_current_row_only_under_latest(self):
+        rows = tsv([["k", "c", "d"], [k(1), "", "2026-01-01"], [k(1), "", "2026-01-03"],
+                    [k(2), k(1), "2026-01-02"]])
+        rest = "corrections:\n  t | c | d\n"
+        _code, lines = self.lines(self.LATEST + rest, {"t.tsv": rows})
+        self.assertEqual(section(lines, "corrections t.c")[1:],
+                         ["t.tsv:4: dated before the row it corrects, line 3"])
+        repeats = self.LATEST.replace("latest:", "repeats:")
+        _code, lines = self.lines(repeats + rest, {"t.tsv": rows})
+        self.assertEqual(section(lines, "corrections t.c")[1:],
+                         ["t.tsv:4: corrects a key that is not unique"])
+
+    def test_an_unneeded_list_table_leaves_the_values_check_alone(self):
+        # The list table is declared, so its own table check still reads it and is DEAD.
+        code, lines = self.lines(self.SUPERSEDED, self.table([[k(1), "A"]]))
+        self.assertEqual(code, 2)
+        self.assertEqual(section(lines, "values t.g"),
+                         ["OK    values t.g: whole rows 1, filled 1, outside the set 0"])
+        self.assertIn("DEAD  table moved: file missing", lines)
+
+    def test_a_list_table_that_lacks_a_column_or_a_row_is_dead(self):
+        for text, reason in (("old\tother\nx\ty\n", "no column new"),
+                             ("old\tnew\n", "no whole rows"), ("", "empty file")):
+            with self.subTest(reason):
+                files = self.table([[k(1), k(8)]])
+                files["moved.tsv"] = text
+                _code, lines = self.lines(self.SUPERSEDED, files)
+                self.assertEqual(section(lines, "values t.g"),
+                                 ["DEAD  values t.g: target moved: " + reason])
+
+    def test_the_self_test_has_a_planted_case_for_each_new_key(self):
+        original = record_check.check_table
+
+        def forgetful(table, key, may_repeat=False):
+            return original(table, key)
+        broken = [("repeats", "check_table", forgetful),
+                  ("latest", "earlier_rows", lambda table, key: set()),
+                  ("superseded", "_successors", lambda table, key, listing: (set(), None))]
+        for kind, name, replacement in broken:
+            with self.subTest(kind), unittest.mock.patch.object(record_check, name, replacement):
+                self.assertEqual(record_check._self_test(), kind)
+
+    def test_the_new_keys_are_checked_in_the_declaration(self):
+        tables = "tables:\n  t | t.tsv | tsv | k\n"
+        item = "superseded:\n  t | g | %s | old | new\n"
+        cases = [
+            (tables + "repeats:\n  t\nlatest:\n  t\n",
+             "declaration line 6: the table t is named under repeats and latest"),
+            (tables + "repeats:\n  u\n", "declaration line 4: no table named u"),
+            (tables + self.VALUES + item % "u", "declaration line 6: no table named u"),
+            (tables + item % "t", "declaration line 4: superseded needs a values item "
+                                  "for the same table and column"),
+        ]
+        for declaration, problem in cases:
+            with self.subTest(problem):
+                code, out, err = self.go(declaration, self.table([[k(1), "A"]]))
+                self.assertEqual((code, out, err), (2, "", "cannot run: %s\n" % problem))
+
+
+class UnforeseenErrorTest(RecordCase):
+    """A bug in the check is one plain line, never a traceback (spec section 7)."""
+
+    def faulty_run(self, environ):
+        with mock.patch.object(record_check, "load_table",
+                               side_effect=RuntimeError("invented failure")), \
+                support_cli.empty_environment(environ):
+            return self.go("tables:\n  t | t.tsv | tsv | k\n", {"t.tsv": tsv([["k"], [k(1)]])})
+
+    def test_an_unforeseen_error_is_one_line_and_exits_2(self):
+        self.assertEqual(self.faulty_run({}), (2, "", "cannot run: internal error\n"))
+
+    def test_an_unforeseen_error_shows_no_traceback_with_ctr_debug(self):
+        self.assertEqual(self.faulty_run({"CTR_DEBUG": "1"}),
+                         (2, "", "cannot run: internal error\n"))
 
 
 if __name__ == "__main__":

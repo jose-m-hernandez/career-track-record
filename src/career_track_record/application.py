@@ -36,7 +36,7 @@ TABLE_COLUMNS = {
     "jobs.csv": ("id", "employer", "title", "start", "end", "note"),
     "sources.csv": ("id", "path", "maker", "source-date", "kind", "note"),
     "facts.csv": ("id", "job", "statement", "fact-date", "cites", "grade", "recorded-date",
-                  "confirmed", "note", "corrects"),
+                  "confirmed", "note", "corrects", "quote"),
     "claims.csv": claims.LIST_COLUMNS,
     "approvals.csv": claims.RECORD_COLUMNS,
     "terms.csv": ("family", "pattern", "note"),
@@ -866,7 +866,8 @@ def _readme():
             "separated by spaces", "grade": "how strong the backing is", "recorded-date":
             "when it was written down", "confirmed": "yes once you have said it is right",
             "note": "anything else",
-            "corrects": "the id of the fact this row corrects, blank if none"}),
+            "corrects": "the id of the fact this row corrects, blank if none",
+            "quote": "the words in a cited file, when record --ingest filed the row"}),
         "claims.csv": ("A sentence that may go on a page, and whether you approved it.", {
             "status": "proposed, approved or refused", "sentence": "the sentence as it will "
             "appear", "source": "the file under sources/ that backs it", "quote": "the words "

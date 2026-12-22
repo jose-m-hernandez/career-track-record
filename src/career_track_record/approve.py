@@ -48,6 +48,11 @@ _NOT_A_SOURCE = "source is not a file under sources/"
 _NOT_FOUND = "quote not found"
 _CHANGED = "the proposals, your claims list or a source changed since they were shown; list " \
     "them again"
+# The refusal for a --shown value that is not this listing (spec section 5): it was copied wrong,
+# or the files changed since the listing.
+_SHOWN_WRONG = "the --shown value does not match this listing: it was copied wrong, or the " \
+    "proposals, your claims list or a source changed; list them again and copy the value on the " \
+    "shown: line"
 _NOTHING_CHANGED = "cannot write the record; nothing was changed"
 _CHECK_FILES = "cannot write the record; check %s and %s"
 
@@ -477,7 +482,7 @@ def _decide(proposals, folder, shown, yes, no, environ):
     if yes is None and no is None:
         raise _Refused("give --yes or --no with --shown")
     if shown != listing.shown:
-        raise _Refused(_CHANGED)
+        raise _Refused(_SHOWN_WRONG)
     numbers = (yes or []) + (no or [])
     # Compared as strings: no number typed by the person is ever converted.
     offered = dict((str(n), n) for n in range(1, len(listing.offered) + 1))

@@ -17,7 +17,7 @@ import threading
 import unittest
 from unittest.mock import patch
 
-from career_track_record import claims, cli, polish, tables
+from career_track_record import claims, cli, polish, record_ingest, tables
 
 PC = ("Records Clerk, Example County Office\n"
       "You will handle filing and indexing.\n"
@@ -38,7 +38,7 @@ CA2 = CA + ("Helped index 40 folders.",)
 ASSISTED = "Assisted with indexing 40 folders."
 F1 = ("f1", "indexed 40 folders, support role")
 F2 = ("f2", "filing, three offices")
-REVIEWED_A = "6\tf1\tAlex Rivera, 2026-12-20, read against f1, support role kept\n"
+REVIEWED_A = "6\tf1\tAlex Rivera, 2026-12-20, read against f1, support role kept\n"  # P3-R's file
 TELLS_A = "removed a wordy opening; no other finding\n"
 COLUMNS = ("lines", "term", "variants", "value", "initial", "evidence", "skip", "decision",
            "final", "flag", "limit")
@@ -59,7 +59,6 @@ TOO_BROAD = ("cannot run: the record folder is too broad: it is /, your home fol
              "above it\n")
 MEANING = ("Meaning: not checked. Matching rows and a clean claims check do not show that the "
            "wording kept the meaning; a reviewer reads each changed passage against its claim.")
-AGAIN = "add the claim to the reviewed-claims file and run again"
 PLANTED = "\x1b[2J"
 REASON = "Alex Rivera, 2026-12-20, fact f1 corrected"
 
@@ -163,15 +162,13 @@ class PolishCase(unittest.TestCase):
                         self.path("work/" + out), *more, environ=environ)
 
     def compare(self, result="RA", claims_list="CA2", facts="FA", decision="changed",
-                tells="tells-A", reviewed="reviewed-A", keywords=True, controls=FRONT_DESK,
-                more=(), environ=None):
+                tells="tells-A", keywords=True, controls=FRONT_DESK, more=(), environ=None,
+                lock="LOCK-A"):
         """The P3 command, but for what the row changes."""
-        args = [self.path("work/" + name) for name in ("LOCK-A", "PA", result)]
+        args = [self.path("work/" + name) for name in (lock, "PA", result)]
         args += ["--claims", self.path("rec/lists/%s.txt" % claims_list), "--facts",
                  self.path("rec/lists/%s.tsv" % facts), "--decision", decision, "--tells",
                  self.path("work/" + tells)]
-        if reviewed:
-            args += ["--added-claims-reviewed", self.path("work/" + reviewed)]
         if keywords:
             args += ["--keyword-table", self.path("work/TC2"), "--posting",
                      self.path("work/PC")]
@@ -227,11 +224,6 @@ class PolishCase(unittest.TestCase):
 
     def assertClean(self, got):
         return self.assertRan(got, 0, 0, status=0)
-
-    def with_reviewed(self, text):
-        self.write("work/reviewed-A", text)
-        return self.compare()
-
 
 class LockRows(PolishCase):
     """The rows of section 3.6 that run ``polish lock``."""
@@ -458,23 +450,21 @@ class CompareRows(PolishCase):
         self.assertLocked(self.lock())
 
     def test_p3_r(self):
-        out = self.assertRan(self.compare(reviewed=None), 1, 1)
-        self.assertIn("\nclaim 6 added, not reviewed\n", out)
-        self.assertIn("\n%s\n" % AGAIN, out)
+        got = self.compare(more=("--added-claims-reviewed", self.path("work/reviewed-A")))
+        self.assertNoPass(got, "unknown option --added-claims-reviewed")
         self.assertClean(self.compare())
 
     def test_p3_c(self):
-        self.claims("CA2", (ASSISTED,) + CA2[1:])
-        out = self.assertRan(self.compare(reviewed=None), 1, 2, status=1)
-        self.assertIn("\nclaim 6 added, not reviewed\n", out)
-        self.assertIn("\nclaim 1 changed\n", out)
-        self.assertNotIn(AGAIN, out)
+        plain = self.assertClean(self.compare())
+        os.remove(self.path("work/LOCK-A.pass"))
+        self.assertEqual(self.assertClean(self.compare(more=("--show-text",))), plain)
 
     def test_p3(self):
         out = self.assertClean(self.compare())
-        for line in ("changed passages: 1", "PARENT line 3, RESULT line 3",
-                     "claims: 5 unchanged, 1 added",
-                     "claim 6 added; linked facts: f1; reviewed: yes", "facts: 2 unchanged",
+        self.assertEqual(out.splitlines()[:5], [
+            "changed passages: 1", "PARENT line 3, RESULT line 3", "  PARENT 3: " + LINE_3,
+            "  RESULT 3: - Helped index 40 folders.", "claim 6 added"])
+        for line in ("claims: 5 unchanged, 1 added", "facts: 2 unchanged",
                      "claims recheck: clean", "keyword recount: clean",
                      "posting's wording absent: indexing (matched: index)",
                      "1. claims recheck: ran: clean", "2. keyword recount: ran: clean",
@@ -484,10 +474,11 @@ class CompareRows(PolishCase):
                 self.assertIn("\n%s\n" % line, out)
         self.assertIn("| indexing | 0 | 1 | 1 | equivalent | 3 |", out)
         lines = self.read("work/LOCK-A.pass").splitlines()
-        self.assertEqual(lines[:5], ["lock-sha256: " + sha256(self.read("work/LOCK-A")),
+        self.assertEqual(lines[:4], ["lock-sha256: " + sha256(self.read("work/LOCK-A")),
                                      "result-sha256: " + sha256(RA), "decision: changed",
-                                     "tells-sha256: " + sha256(TELLS_A),
-                                     "reviewed-sha256: " + sha256(REVIEWED_A)])
+                                     "tells-sha256: " + sha256(TELLS_A)])
+        self.assertEqual([line.split(":")[0] for line in lines[4:]],
+                         ["pass-day", "exit-status"])
 
     def test_p4_r(self):
         self.assertClean(self.compare())
@@ -512,41 +503,11 @@ class CompareRows(PolishCase):
         self.write("work/RA", PA.replace(LINE_3, "- Indexed 40 folders."))
         self.claims("CA2", CA + ("Indexed 40 folders.",))
 
-    def test_p7_r(self):
+    def test_p7(self):
         self.raise_helped_to_indexed()
-        out = self.assertRan(self.compare(reviewed=None), 1, 1)
-        self.assertIn("\nclaim 6 added; linked facts: none named; reviewed: no\n"
-                      "claim 6 added, not reviewed\n", out)
-        self.assertIn("\n%s\n" % AGAIN, out)
+        out = self.assertClean(self.compare())
+        self.assertIn("\n  RESULT 3: - Indexed 40 folders.\nclaim 6 added\n", out)
         self.assertIn("\nclaims recheck: clean\nkeyword recount: clean\n", out)
-
-    def test_p7_r2(self):
-        self.raise_helped_to_indexed()
-        self.facts(F1)
-        out = self.assertRan(self.compare(reviewed=None), 1, 2, status=1)
-        self.assertIn("\nclaim 6 added, not reviewed\n", out)
-        self.assertIn("\nfact f2 removed\n", out)
-
-    def test_p7_c(self):
-        self.raise_helped_to_indexed()
-        self.assertIn("\nclaim 6 added; linked facts: f1; reviewed: yes\n",
-                      self.assertClean(self.compare()))
-        os.remove(self.path("work/LOCK-A.pass"))
-        self.assertIn("support role", self.assertClean(self.compare(more=("--show-text",))))
-
-    def test_p7_s(self):
-        got = self.with_reviewed(REVIEWED_A.replace("\tf1\t", "\tf9\t"))
-        self.assertIn("\nfact f9 is in the reviewed-claims file and not in the facts table\n",
-                      self.assertRan(got, 1, 1, status=1))
-
-    def test_p7_n(self):
-        got = self.with_reviewed(REVIEWED_A + "2\tf2\tAlex Rivera, read\n")
-        self.assertIn("\nclaim 2 is in the reviewed-claims file and was not added\n",
-                      self.assertRan(got, 1, 1, status=1))
-
-    def test_p7_e(self):
-        self.assertNoPass(self.with_reviewed("6\tf1\t\n"), "line 1", "words")
-        self.assertClean(self.with_reviewed(REVIEWED_A))
 
     def test_p8_r(self):
         out = self.assertRan(self.compare(decision="no-change"), 1, 1, status=1)
@@ -554,16 +515,17 @@ class CompareRows(PolishCase):
 
     def test_p8_c(self):
         self.write("work/RA", PA)
-        out = self.assertClean(self.compare(decision="no-change", claims_list="CA",
-                                            reviewed=None))
-        self.assertIn("\nchanged passages: 0\n", out)
-        self.assertIn("\nreviewed-sha256: none\n", self.read("work/LOCK-A.pass"))
+        out = self.assertClean(self.compare(decision="no-change", claims_list="CA"))
+        self.assertIn("changed passages: 0\n", out)
 
     def test_p9(self):
         self.write("work/RA", RA.replace("three county", "four county"))
         out = self.assertRan(self.compare(), 1, 1, status=1)
         self.assertIn("\nclaims recheck: RESULT line 4: no approved sentence matches\n", out)
-        self.assertNotIn("county", out)
+        self.assertIn("\n  RESULT 4: - Handled filing for four county offices.\n", out)
+        self.assertEqual([line for line in out.splitlines()
+                          if "county" in line and not line.startswith(("  PARENT ",
+                                                                       "  RESULT "))], [])
 
     def test_p10_r(self):
         out = self.assertRan(self.compare(keywords=False), 1, 0, status=1)
@@ -587,31 +549,36 @@ class CompareRows(PolishCase):
         self.write("work/tells-A", "none found")
         self.assertClean(self.compare())
 
+    def assertBothWays(self):
+        """The P3 command without --show-text, then on a fresh lock with it, both clean."""
+        outs = [self.assertClean(self.compare())]
+        os.remove(self.path("work/LOCK-A.pass"))
+        self.relock()
+        outs.append(self.assertClean(self.compare(more=("--show-text",))))
+        return outs
+
     def test_p17(self):
         self.facts((F1[0], "zzplant " + F1[1]), F2)
         self.relock()
-        self.assertNotIn("zzplant", self.assertClean(self.compare()))
+        for out in self.assertBothWays():
+            self.assertNotIn("zzplant", out)
+
+    def helped(self, sentence):
+        """CA2's entry 6 and line 3 of RA both read ``sentence``."""
+        self.write("work/RA", PA.replace(LINE_3, "- " + sentence))
+        self.claims("CA2", CA + (sentence,))
 
     def test_p17_c(self):
-        self.facts((F1[0], "zzplant " + F1[1]), F2)
-        self.relock()
-        out = self.assertClean(self.compare(more=("--show-text",)))
-        self.assertIn("\nclaim 6 added; linked facts: f1 (zzplant indexed 40 folders, support "
-                      "role); reviewed: yes\n", out)
+        self.helped("Helped index 40 folders zzshown.")
+        out = self.assertClean(self.compare())
+        self.assertIn("\n  RESULT 3: - Helped index 40 folders zzshown.\n", out)
 
     def test_p18(self):
         self.facts((F1[0], PLANTED + F1[1]), F2)
         self.relock()
-        out = self.assertClean(self.compare())
-        self.assertNotIn("\x1b", out)
-        self.assertNotIn("[2J", out)
-
-    def test_p18_c(self):
-        self.facts((F1[0], PLANTED + F1[1]), F2)
-        self.relock()
-        out = self.assertClean(self.compare(more=("--show-text",)))
-        self.assertIn("\\u001B[2J", out)
-        self.assertNotIn("\x1b", out)
+        for out in self.assertBothWays():
+            self.assertNotIn("\x1b", out)
+            self.assertNotIn("[2J", out)
 
     def hide_in_line_3(self, hidden):
         self.write("work/RA", RA.replace("Helped index", "Helped %s index" % hidden))
@@ -651,15 +618,50 @@ class CompareRows(PolishCase):
         self.assertClean(self.compare())
 
     def test_p28(self):
-        out = polish.changed_text("RESULT", ["- " + PLANTED], 0, 1, polish._Budget())
+        out = polish.changed_text("RESULT", ["- " + PLANTED], 0, 1)
         self.assertEqual(out, ["  RESULT 1: - \\u001B[2J"])
 
     def test_p37(self):
         self.hide_in_line_3("\r")
         self.assertLine3Refused(self.compare())
         self.write("work/RA", RA.replace("\n", "\r\n"))
-        self.assertIn("\nchanged passages: 1\nPARENT line 3, RESULT line 3\n",
+        self.assertIn("changed passages: 1\nPARENT line 3, RESULT line 3\n",
                       self.assertClean(self.compare()))
+
+    def test_p38(self):
+        sentence = ("Helped index 40 folders " + "for the county clerk records room " * 6
+                    + "zzend.")
+        self.assertGreater(len(sentence), 200)
+        self.helped(sentence)
+        out = self.assertClean(self.compare())
+        self.assertIn("\n  RESULT 3: - %s\n" % sentence, out)
+        self.assertNotIn("(cut)", out)
+
+    def test_p39(self):
+        added = ["zzline %d" % number for number in range(6, 65)] + ["zzlast"]
+        self.assertEqual(len(added), 60)
+        self.write("work/RA", RA + "".join(line + "\n" for line in added))
+        code, out, err = self.compare()
+        self.assertEqual((code, err), (1, ""), out)
+        for number, line in enumerate(added, 6):
+            self.assertIn("\n  RESULT %d: %s\n" % (number, line), out)
+        self.assertNotIn("was cut", out)
+        self.assertIn("\nclaims recheck: FAIL\n", out)
+        self.assertTrue(self.read("work/LOCK-A.pass").endswith("\nexit-status: 1\n"))
+
+    def test_p40(self):
+        self.write("work/RA", RA.replace("three county", "four county"))
+        self.assertRan(self.compare(), 1, 1, status=1)
+        self.write("work/RA", RA)
+        self.assertLocked(self.lock(claims_list="lists/CA2.txt", out="LOCK-B",
+                                    more=("--supersedes", self.path("work/LOCK-A"),
+                                          "--authorized-by", "second pass")), "LOCK-B")
+        code, out, err = self.compare(lock="LOCK-B")
+        self.assertEqual((code, err), (0, ""), out)
+        self.assertIn("\nclaims: 6 unchanged, 0 added\n", out)
+        self.assertNotIn("claim 6 added", out)
+        self.assertIn("\n  RESULT 3: - Helped index 40 folders.\n", out)
+        self.assertTrue(self.exists("LOCK-B.pass"))
 
 
 class LockRules(PolishCase):
@@ -1230,36 +1232,6 @@ class CompareRules(PolishCase):
         os.remove(self.path("work/LINK"))
         self.assertClean(self.compare())
 
-    def test_the_whole_added_claim_line_is_capped_when_text_is_asked_for(self):
-        name = "f" * 190
-        spent = polish._Budget()
-        spent.left = 0
-        for label, names, texts, budget in (
-                ("long identifier", [name], {name: "y" * 300}, polish._Budget()),
-                ("identifier with no row", [name], {}, polish._Budget()),
-                ("no lines left", [name], {name: "y"}, spent),
-                ("many identifiers", ["f%03d" % number for number in range(80)], {},
-                 polish._Budget())):
-            with self.subTest(label):
-                line = polish._added_line("6", names, True, texts, budget)
-                self.assertEqual(len(line), 200, line)
-                self.assertTrue(line.startswith("claim 6 added; linked facts: f"), line)
-                self.assertTrue(line.endswith(" (cut); reviewed: yes"), line)
-        self.assertIn(name, polish._added_line("6", [name], True, None, polish._Budget()))
-
-    def test_show_text_caps_the_added_claim_line_with_a_long_identifier(self):
-        name = "f" * 190
-        self.facts((name, F1[1]), F2)
-        self.relock()
-        self.write("work/reviewed-A", REVIEWED_A.replace("\tf1\t", "\t%s\t" % name))
-        out = self.assertClean(self.compare(more=("--show-text",)))
-        added = [line for line in out.splitlines() if line.startswith("claim 6 added; ")]
-        self.assertEqual([len(line) for line in added], [200])
-
-    def relock(self):
-        os.remove(self.path("work/LOCK-A"))
-        self.assertLocked(self.lock())
-
     def test_the_other_refusals(self):
         self.assertNoPass(self.compare(decision="maybe"), "--decision")
         self.assertNoPass(self.compare(keywords=False, more=("--posting", "x")),
@@ -1268,12 +1240,6 @@ class CompareRules(PolishCase):
         self.assertNoPass(self.compare(environ={"CTR_CONFIG_DIR": ""}), "CTR_CONFIG_DIR")
         self.config(self.home, self.home)
         self.assertNoPass(self.compare(), "too broad")
-
-    def test_a_reviewed_claims_file_that_breaks_its_form_is_refused(self):
-        for text in ("6\tf1\n", "six\tf1\tread\n", "6\t \tread\n", "6\tf1,,f2\tread\n",
-                     "6\tf1\t \n", REVIEWED_A + REVIEWED_A, REVIEWED_A + "\n"):
-            with self.subTest(text):
-                self.assertNoPass(self.with_reviewed(text), "reviewed-claims line")
 
     def test_the_posting_and_the_table_are_refused_by_check_1s_rule(self):
         self.write("work/TC2", TC2.replace("indexing", "index\u00ading", 1))
@@ -1287,17 +1253,25 @@ class CompareRules(PolishCase):
         self.assertIn("finding: indexing: final says 2, the text has 1", out)
         self.assertIn("\n2. keyword recount: ran: findings\n", out)
 
-    def test_a_not_reviewed_claim_and_no_recount_leave_the_lock_unspent(self):
-        """Not running the recount is not a finding (section 3.3, exit statuses), so the
-        not-reviewed claim is still the only one."""
-        out = self.assertRan(self.compare(reviewed=None, keywords=False), 1, 1)
-        self.assertIn("\n%s\n" % AGAIN, out)
+    def test_an_added_claim_and_no_recount_still_spend_the_lock(self):
+        out = self.assertRan(self.compare(keywords=False), 1, 0, status=1)
+        self.assertIn("\nclaim 6 added\n", out)
+
+    def test_the_help_says_no_claim_is_named_or_reviewed(self):
+        code, out, err = self.cli("--help")
+        self.assertEqual((code, err), (0, ""))
+        words = " ".join(out.split())
+        self.assertIn("it shows what changed, checks that no locked claim or fact did, and "
+                      "lists each claim not in the lock.", words)
+        for gone in ("--added-claims-reviewed", "you named", "reviewed", "not yet"):
+            with self.subTest(gone):
+                self.assertNotIn(gone, words)
 
     def test_an_added_and_a_changed_fact_and_a_removed_claim_are_findings(self):
         self.facts(("f1", "changed"), F2, ("f9", "new"))
         self.claims("CA2", CA[:4])
         self.write("work/RA", "".join(PA.splitlines(True)[:4]))
-        out = self.assertRan(self.compare(reviewed=None, keywords=False,
+        out = self.assertRan(self.compare(keywords=False,
                                           controls=("--control", "county offices")),
                              1, 3, status=1)
         for line in ("claim 5 removed", "fact f1 changed", "fact f9 added"):
@@ -1379,43 +1353,21 @@ class CompareRules(PolishCase):
                 self.assertNotEqual(polish._claim_rows("claims.csv",
                                                        tables.data(header, [changed])), base)
 
-    def test_default_output_holds_no_line_of_either_text_and_no_fact(self):
+    def test_output_holds_no_unchanged_line_no_fact_and_not_the_tells(self):
         out = self.assertClean(self.compare())
-        for text in ("Helped", "Provided", "Handled", "Records clerk", "support role",
-                     "Alex Rivera", "wordy", "read against"):
+        for text in ("Handled", "Records clerk", "support role", "Alex Rivera", "wordy"):
             with self.subTest(text):
                 self.assertNotIn(text, out)
 
-    def test_show_text_prints_the_changed_lines_and_never_the_persons_words(self):
-        out = self.assertClean(self.compare(more=("--show-text",)))
-        self.assertIn("\nPARENT line 3, RESULT line 3\n  PARENT 3: %s\n"
-                      "  RESULT 3: - Helped index 40 folders.\n" % LINE_3, out)
-        self.assertNotIn("read against", out)
-
-    def test_shown_text_is_capped(self):
+    def test_an_identifier_is_capped_and_a_changed_line_is_not(self):
         self.assertEqual(len(polish.escaped("x" * 200)), 200)
         long = polish.escaped("x" * 201)
         self.assertEqual((len(long), long[-6:]), (200, " (cut)"))
         self.assertLessEqual(len(polish.escaped("\x1b" * 100)), 200)
-        self.assertEqual(polish.escaped("a\tb\U000e0041\u2028\x9b"),
+        self.assertEqual(polish.escaped("a\tb\U000e0041" + chr(0x2028) + "\x9b"),
                          "a\\u0009b\\U000E0041\\u2028\\u009B")
-        budget = polish._Budget()
-        shown = polish.changed_text("RESULT", ["x"] * 60, 0, 60, budget)
-        self.assertEqual((len(shown), budget.cut), (50, True))
-        line = polish._added_line("6", ["f1", "f2"], True, {"f1": "y" * 300, "f2": "z" * 300},
-                                  polish._Budget())
-        self.assertLessEqual(len(line), 200)
-        self.assertTrue(line.endswith("; reviewed: yes"))
-        self.assertEqual(line.count("(cut)"), 2)
-        budget = polish._Budget()
-        polish._added_line("6", ["f1"], True, {"f1": "y"}, budget)
-        polish._added_line("7", ["f1"], True, None, budget)
-        self.assertEqual(budget.left, 49)
-
-    def test_the_rest_of_long_text_is_said_to_be_cut(self):
-        self.write("work/RA", RA + "\n" * 60)
-        out = self.assertClean(self.compare(more=("--show-text",)))
-        self.assertIn("\nthe rest of the text was cut: at most 50 lines are printed\n", out)
+        self.assertEqual(polish.changed_text("RESULT", ["x" * 500] * 60, 0, 60)[59],
+                         "  RESULT 60: " + "x" * 500)
 
     def test_no_pass_record_is_left_when_the_output_cannot_be_written(self):
         def broken(_text):
@@ -1448,6 +1400,253 @@ class CompareRules(PolishCase):
         after = files()
         after.pop(self.path("work/LOCK-A.pass"))
         self.assertEqual(after, before)
+
+
+class LockAfterAColumnIsAdded(PolishCase):
+    """``record --ingest --add-column`` changes the header of the facts table, which is part of
+    each fact row's hash (docs/guides/record.md)."""
+
+    def test_an_old_lock_reports_every_fact_changed_and_a_new_one_does_not(self):
+        header = "id,job,statement,fact-date,cites,grade,recorded-date,confirmed\r\n"
+        facts = self.write(
+            "rec/record/facts.csv", header
+            + "f1,j1,Indexed 40 folders,2025,s1,A,2026-01-05,yes\r\n"
+            + "f2,j1,Filed for three offices,2025,s1,A,2026-01-05,yes\r\n")
+        self.write("rec/record/jobs.csv", "id\r\nj1\r\n")
+        self.write("rec/record/sources.csv", "id,path\r\ns1,sources/note.txt\r\n")
+        self.write("rec/sources/note.txt", "I indexed forty folders that year.\n")
+        declaration = self.write(
+            "rec/declaration.txt", "label: demo\nsources: record/sources.csv\n"
+            "facts: record/facts.csv\njobs: record/jobs.csv\ngrades:\n  A\n")
+        # A row the table already holds, so that the column is the only change.
+        proposals = self.write(
+            "work/proposals.csv", "id,job,statement,fact-date,source,quote,grade\r\n"
+            "f9,j1,Indexed 40 folders,2025,s1,indexed forty folders,A\r\n")
+
+        def lock(out):
+            return self.cli("lock", self.path("work/PA"), "--claims",
+                            self.path("rec/lists/CA.txt"), "--facts", facts, *FRONT_DESK,
+                            "--out", self.path("work/" + out))
+
+        def compare(name):
+            return self.cli(
+                "compare", self.path("work/" + name), self.path("work/PA"),
+                self.path("work/RA"), "--claims", self.path("rec/lists/CA2.txt"), "--facts",
+                facts, "--decision", "changed", "--tells", self.path("work/tells-A"),
+                "--keyword-table",
+                self.path("work/TC2"), "--posting", self.path("work/PC"), *FRONT_DESK)
+
+        self.assertLocked(lock("LOCK-A"))
+        added = record_ingest.run(declaration, proposals, folder=self.rec, add_column=True,
+                                  yes=True, environ={})
+        self.assertEqual(added.exit_code, 0, added.text or added.error)
+        self.assertIn("HAVE f9\n", added.text)
+        self.assertIn("added the quote column\n", added.text)
+
+        code, out, err = compare("LOCK-A")
+        self.assertEqual((code, err), (1, ""), out)
+        self.assertIn("facts: 0 unchanged\nfact f1 changed\nfact f2 changed\n", out)
+        self.assertIn("\nfindings: 2\n", out)
+
+        self.assertLocked(lock("LOCK-B"), out="LOCK-B")
+        code, out, err = compare("LOCK-B")
+        self.assertEqual((code, err), (0, ""), out)
+        self.assertIn("facts: 2 unchanged\n", out)
+
+
+class QuoteRowCase(PolishCase):
+    """A CSV claims list whose quotes may be rows of their own, ``status`` ``quote``, under the
+    claim they belong to. The list holds the six entries of CA2, ids ``c-1`` to ``c-6`` and
+    facts ``f-1`` to ``f-6``, so ``compare`` adds nothing and every finding is a changed claim."""
+
+    HEADER = ["status", "sentence", "source", "quote", "note", "id", "facts"]
+    ID, FACTS = 5, 6
+
+    def rows(self, quoted):
+        """{claim number: its row}, with a quote row under each claim in ``quoted`` keyed
+        ``(number, "quote")``. Any other claim has its quote in the ``quote`` cell."""
+        rows = {}
+        for number, sentence in enumerate(CA2, 1):
+            source = self.path("rec/sources/%s.txt" % sha256(sentence)[:8])
+            cell = "" if number in quoted else sentence
+            rows[number] = ["approved", sentence, source, cell, "", "c-%d" % number,
+                            "f-%d" % number]
+            if number in quoted:
+                rows[number, "quote"] = ["quote", sentence, "", "", "", "", ""]
+        return rows
+
+    def write_table(self, name, header, rows):
+        os.makedirs(self.path("rec/record"), exist_ok=True)
+        with open(self.path("rec/record/" + name), "wb") as handle:
+            handle.write(tables.data(header, rows))
+
+    def write_list(self, rows):
+        self.write_table("claims.csv", self.HEADER, list(rows.values()))
+
+    def lock_list(self, rows):
+        """Write the list and lock it as LOCK-A, in place of any lock already there."""
+        if self.exists("LOCK-A"):
+            os.remove(self.path("work/LOCK-A"))
+        self.write_table("approvals.csv", ["date", "decision", "key", "shown"], [
+            ["2026-12-20", "approved", claims.record_key(
+                claims.prepare(sentence), self.path("rec/sources/%s.txt" % sha256(sentence)[:8]),
+                sentence), "x"] for sentence in CA2])
+        self.write_list(rows)
+        return self.lock(claims_list="record/claims.csv")
+
+    def changed_claims(self):
+        """The numbers of the claims that ``compare`` reports as changed. The run is checked to
+        have no other finding, and its exit status and pass record to agree."""
+        got = self.cli(
+            "compare", *(self.path("work/" + name) for name in ("LOCK-A", "PA", "RA")),
+            "--claims", self.path("rec/record/claims.csv"), "--facts",
+            self.path("rec/lists/FA.tsv"), "--decision", "changed", "--tells",
+            self.path("work/tells-A"), "--keyword-table", self.path("work/TC2"), "--posting",
+            self.path("work/PC"), *FRONT_DESK)
+        found = [int(line.split()[1]) for line in got[1].splitlines()
+                 if line.startswith("claim ") and line.endswith(" changed")]
+        code = 1 if found else 0
+        out = self.assertRan(got, code, len(found), status=code)
+        self.assertIn("\nclaims: %d unchanged, 0 added\n" % (len(CA2) - len(found)), out)
+        os.remove(self.path("work/LOCK-A.pass"))
+        return found
+
+    def assertEachChangeIsReported(self, quoted, column, numbers):
+        """Lock the list, then change ``column`` of one claim at a time: ``compare`` names that
+        claim and no other, and names none when nothing changed."""
+        rows = self.rows(quoted)
+        self.assertLocked(self.lock_list(rows))
+        self.assertEqual(self.changed_claims(), [])
+        for number in numbers:
+            changed = {key: list(row) for key, row in rows.items()}
+            changed[number][column] += "x"
+            self.write_list(changed)
+            with self.subTest(claim=number):
+                self.assertEqual(self.changed_claims(), [number])
+
+
+class QuoteRows(QuoteRowCase):
+    """A claim is locked and compared with the id and facts of its own row."""
+
+    def test_facts_changed_on_a_claim_after_a_quote_row_on_a_middle_claim(self):
+        self.assertEachChangeIsReported((2,), self.FACTS, (3, 4, 5, 6))
+
+    def test_facts_changed_on_the_last_claim_with_a_quote_row_on_it(self):
+        self.assertEachChangeIsReported((6,), self.FACTS, (6,))
+
+    def test_facts_changed_on_the_last_claim_with_quote_rows_on_it_and_on_a_middle_claim(self):
+        self.assertEachChangeIsReported((2, 6), self.FACTS, (6,))
+
+    def test_id_changed_on_a_claim_after_a_quote_row(self):
+        self.assertEachChangeIsReported((2,), self.ID, (3, 4, 5, 6))
+
+    def test_control_the_same_changes_with_no_quote_row(self):
+        for column in (self.FACTS, self.ID):
+            with self.subTest(self.HEADER[column]):
+                self.assertEachChangeIsReported((), column, (3, 4, 5, 6))
+
+    def test_id_or_facts_changed_on_a_quote_row_is_a_change_to_the_claim_above_it(self):
+        for column in (self.FACTS, self.ID):
+            with self.subTest(self.HEADER[column]):
+                rows = self.rows((2, 4))
+                self.assertLocked(self.lock_list(rows))
+                rows[4, "quote"][column] = "x"
+                self.write_list(rows)
+                self.assertEqual(self.changed_claims(), [4])
+
+    def test_a_row_with_no_status_or_sentence_but_a_source_or_a_note_is_refused(self):
+        """Such a row is an entry with no status, so neither command pairs anything."""
+        for column in (self.HEADER.index("source"), self.HEADER.index("note")):
+            stray = [""] * len(self.HEADER)
+            stray[column] = "x"
+            rows = self.rows(())
+            self.assertLocked(self.lock_list(rows))
+            rows = dict(list(rows.items())[:2] + [("stray", stray)] + list(rows.items())[2:])
+            with self.subTest(self.HEADER[column]):
+                self.write_list(rows)
+                self.assertNoPass(
+                    self.cli("compare", *(self.path("work/" + name)
+                                          for name in ("LOCK-A", "PA", "RA")),
+                             "--claims", self.path("rec/record/claims.csv"), "--facts",
+                             self.path("rec/lists/FA.tsv"), "--decision", "changed", "--tells",
+                             self.path("work/tells-A"), *FRONT_DESK),
+                    "unknown status in entry #3")
+                self.assertNotLocked(self.lock_list(rows), "unknown status in entry #3")
+
+    def test_a_row_that_is_a_comment_or_blank_moves_no_pair(self):
+        for column, text in (("source", "# x"), ("note", "# x"), ("id", "x"), ("facts", "x")):
+            extra = [""] * len(self.HEADER)
+            extra[self.HEADER.index(column)] = text
+            rows = self.rows(())
+            self.assertLocked(self.lock_list(rows))
+            self.write_list(dict(list(rows.items())[:2] + [("extra", extra)]
+                                 + list(rows.items())[2:]))
+            with self.subTest(column):
+                self.assertEqual(self.changed_claims(), [])
+
+    def assertAFirstRowThatIsNoEntryMovesNoPair(self, status):
+        """Lock a list whose first data row holds only ``status``, an id and facts, then change
+        the facts of claim 3: ``compare`` names claim 3 and no other."""
+        first = [""] * len(self.HEADER)
+        first[self.HEADER.index("status")] = status
+        first[self.ID], first[self.FACTS] = "x", "x"
+        rows = {"first": first, **self.rows(())}
+        self.assertLocked(self.lock_list(rows))
+        self.assertEqual(self.changed_claims(), [])
+        rows[3][self.FACTS] += "x"
+        self.write_list(rows)
+        self.assertEqual(self.changed_claims(), [3])
+
+    def test_a_first_row_whose_status_is_only_a_byte_order_mark_moves_no_pair(self):
+        self.assertAFirstRowThatIsNoEntryMovesNoPair(chr(0xFEFF))
+
+    def test_a_first_row_whose_status_is_a_byte_order_mark_then_a_hash_moves_no_pair(self):
+        self.assertAFirstRowThatIsNoEntryMovesNoPair(chr(0xFEFF) + "#")
+
+
+class LocksFromBeforeTheQuoteRowFix(QuoteRowCase):
+    """A lock that 0.36.0 to 0.38.0 made from a CSV list with a quote row. Those versions paired
+    the claims with the id and facts of every row that was not blank or a comment, quote rows
+    included, by position."""
+
+    def old_lock(self, rows):
+        """LOCK-A as those versions wrote it: a new lock with its claim rows hashed their way."""
+        self.assertLocked(self.lock_list(rows))
+        held = []
+        for status, sentence, source, quote, note, _id, _facts in rows.values():
+            fields = [status, sentence, source] + ([note] if note else [])
+            if status == "quote":
+                held[-1].append(fields)
+            else:
+                held.append([fields] + ([["quote", quote]] if quote else []))
+        cells = [[row[self.ID], row[self.FACTS]] for row in rows.values()]
+        lines = [line for line in self.read("work/LOCK-A").splitlines()
+                 if not line.startswith("claim\t")]
+        lines[7:7] = ["claim\t%d\t%s" % (number, sha256(json.dumps(fields + [pair])))
+                      for number, (fields, pair) in enumerate(zip(held, cells), 1)]
+        self.write("work/LOCK-A", "\n".join(lines) + "\n")
+
+    def test_every_claim_after_the_quote_row_is_reported_though_none_changed(self):
+        """Claims 1 and 2 are unchanged. Claims 3 to 6, which did not change either, are each
+        reported as changed, until the lock is made again."""
+        rows = self.rows((2,))
+        self.old_lock(rows)
+        self.assertEqual(self.changed_claims(), [3, 4, 5, 6])
+        self.assertLocked(self.lock_list(rows))
+        self.assertEqual(self.changed_claims(), [])
+
+    def test_with_no_quote_row_an_old_lock_still_matches(self):
+        self.old_lock(self.rows(()))
+        self.assertEqual(self.changed_claims(), [])
+
+    # Known limit: an old lock holds the quote row's pair for the claim after it, so that claim
+    # is not reported when its own id and facts became that pair since. Make the lock again.
+    def test_an_old_lock_does_not_show_a_pair_that_became_the_quote_rows(self):
+        rows = self.rows((2,))
+        self.old_lock(rows)
+        rows[3][self.ID] = rows[3][self.FACTS] = ""
+        self.write_list(rows)
+        self.assertEqual(self.changed_claims(), [4, 5, 6])
 
 
 if __name__ == "__main__":

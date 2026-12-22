@@ -304,10 +304,10 @@ def left_out_line(section):
     """The standard-error line that ``--facts-only`` writes when it leaves out a line of the
     version's text that is not blank: how many, and their line numbers in the drafts file. None
     when it leaves out no such line."""
+    letter = _letter_lines(section.text_lines)
     numbers = [number for at, (number, line) in enumerate(zip(section.text_numbers,
                                                              section.text_lines))
-               if not is_blank(line) and (at in _letter_lines(section.text_lines)
-                                          or not is_fact_line(line))]
+               if not is_blank(line) and (at in letter or not is_fact_line(line))]
     if not numbers:
         return None
     return "--facts-only left out %d %s: %s" % (len(numbers), "line" if len(numbers) == 1

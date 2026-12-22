@@ -46,7 +46,8 @@ class Result(object):
 
 GUIDE = ("docs/guides/keywords.md, section 'A worked example', in the repository at "
          "https://github.com/jose-m-hernandez/career-track-record")
-TERMS_HINT = (" (the terms file is tab-separated with the columns family, pattern and note; see "
+TERMS_HINT = (" (the terms file has the columns family, pattern and note, tab-separated, or "
+              "comma-separated when its name ends .csv; see "
               + GUIDE + ")")
 TERMS_HELP = ("the terms file: tab-separated with the columns family, pattern and note; see "
               + GUIDE)
