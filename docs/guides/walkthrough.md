@@ -262,7 +262,7 @@ grep '^- ' draft.txt > lines.txt
 track-record claims --control "reply" --require-local-sources --require-approval-record lines.txt
 ```
 
-Your name and a short heading such as "Experience" cannot pass the strict run: `approve` offers no sentence of fewer than three words, and an entry you type by hand has no approval row. Keep such entries out of your claims list, because one there fails every strict run. Check the whole draft against a copy of the list, with your name, title and heading added by you:
+Your name and a short heading such as "Experience" cannot pass the strict run: `approve` offers no sentence of fewer than three words (except a title on a `Title:` line that a file under `sources/` holds), and an entry you type by hand has no approval row. Keep such entries out of your claims list, because one there fails every strict run. Check the whole draft against a copy of the list, with your name, title and heading added by you:
 
 ```sh
 cp record/record/claims.csv draft-list.csv

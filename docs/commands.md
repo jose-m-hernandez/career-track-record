@@ -37,6 +37,8 @@ You can ask your AI app in plain words, and it picks the command. Each question 
 
 The approved list that `claims` reads can come from your old résumés: `approve` shows each sentence it can offer beside the old text it quotes and records your yes or no, and `claims --require-local-sources --require-approval-record` then fails an approved sentence with no source, one whose quote's source is not a file, and one with no yes on record.
 
+`claims --placement` answers one more question: is each approved sentence under the heading of the job it happened in? You link your facts to jobs by hand first ([guide](guides/claims.md#is-each-sentence-under-the-right-job)).
+
 ## Aim at one posting
 
 | Tool | Question | Guide |
@@ -67,7 +69,7 @@ The approved list that `claims` reads can come from your old résumés: `approve
 | `track-record page-budget` | Is my PDF within the pages and bullet lengths I set? | [page-budget](guides/page-budget.md) |
 | `track-record ready` | Does each pre-send check on my sheet have a recorded result or a stated skip? | [ready](guides/ready.md) |
 
-[Review before you send](review.md) sets the order of these checks.
+[Review before you send](review.md) sets the order of these checks. `barred` does not check the web address behind a link in a PDF: read the addresses that `build` and `finish` print ([links](guides/build.md#links)).
 
 ## Test on readers
 

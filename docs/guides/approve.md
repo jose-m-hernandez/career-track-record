@@ -32,7 +32,7 @@ quote	Led forty engineers
 Your app must follow these duties when it writes the file. The command cannot test most of them.
 
 1. **One claim per sentence.** One piece of work under one verb. Keep the qualifiers ("helped", "co-", the team, a date range, "about") in every sentence they belong to. Do not merge sentences.
-2. **One quote.** One unbroken passage, word for word from the named source. No ellipses, no joined pieces, no paraphrase. The numbers, titles, dates and leading verb of the sentence should appear inside the quote. The command tests only that the quote is in the source. It cannot tell whether the rest of the sentence is there.
+2. **One quote.** One unbroken passage, word for word from the named source. No ellipses, no joined pieces, no paraphrase. The numbers, titles, dates and leading verb of the sentence should appear inside the quote. Before it offers a sentence, the command refuses one whose source is not a file under `sources/`, whose quote is not found in that source, that is already in the claims list, or whose sentence or quote has fewer than three words (unless both are exactly the words of a `Title:` line in that source). It does not check the rest of the sentence against the source, so it cannot tell whether that is there.
 3. **Sources are your own documents.** Earlier résumés, cover letters, profile exports, and what others wrote about you, such as a review or an offer letter. Not job postings, templates, samples, another person's résumé, or an AI draft you never sent. The command cannot tell these apart.
 
    A note you write fresh yourself, saved as a text file under `sources/`, is a valid source for letter lines. The command cannot tell a fresh note from an older document, so never paste an AI draft into it: the note must be your own words.
@@ -56,7 +56,7 @@ shown: 915cf12291d12456d2d264b34f5937c2ee5dc661d48839179ecec3277c0269f9
 ```
 
 - Each `offered` block is one proposal the command will put in front of you, numbered from 1. Read the whole block. The `line` lines are the old text around the quote, so you see what the old document says beside the sentence.
-- A `not offered` line is a proposal the command will not show you. Its source is not a file in `sources/`, or the file cannot be read, its quote is not in that file, the sentence is already on your claims list, or the sentence or the quote has fewer than three words. That line shows no sentence and no quote.
+- A `not offered` line is a proposal the command will not show you. Its source is not a file in `sources/`, or the file cannot be read, its quote is not in that file, the sentence is already on your claims list, or the sentence or the quote has fewer than three words (unless both are exactly the words of a `Title:` line in that source). That line shows no sentence and no quote. If a line of fewer than three words is your job title, keep it: start that line with `Title: ` and put it directly under your name in your version, have the same line in a plain text file under `sources/` (your résumé there if it is plain text, or a note of your own), and give that file as the source, with the title alone as the sentence and as the quote.
 - The last line, `shown:`, is a fingerprint of this listing. Your yes or no must carry it.
 
 ## Saying yes or no

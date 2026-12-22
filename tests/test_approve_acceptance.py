@@ -82,7 +82,14 @@ def not_offered(number, reason):
     return b"not offered, proposal entry #%d: %s\n" % (number, reason)
 
 
+# Spec section 4: the line before shown: when an entry was not offered.
+FIX = (b"For a line not offered, fix its entry in your proposals file and list again; "
+       b"docs/guides/approve.md says what each reason means.\n")
+
+
 def listing(hash_value, *parts):
+    if any(part.startswith(b"not offered, ") for part in parts):
+        parts += (FIX,)
     return b"".join(parts) + b"shown: " + hash_value + b"\n"
 
 
@@ -358,7 +365,9 @@ class ApprovalAcceptance(unittest.TestCase):
         ))
 
     def test_12_23(self):
-        self.refusal(b"--shown is required with --yes or --no", "--yes", "1")
+        self.refusal(b"--shown is required with --yes or --no; list the proposals, then run the "
+                     b"command again with --shown and the value the listing ends with",
+                     "--yes", "1")
 
     def test_12_24(self):
         self.claims_list.write_bytes(b"refused\tLed forty engineers.\n")

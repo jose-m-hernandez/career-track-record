@@ -1,12 +1,12 @@
 # Versioned draft file: behaviour spec
 
-Status: accepted.
+Status: accepted; signed by the owner on 2026-12-22 (sha256 4612d6c0866f430d083af7df3b217ab4c3b09c2594c23848d52264f5800fc209, of the file as it then read; the status words changed after are not in it).
 Date: 2026-11-14.
-Revision: 1. The signed spec (sha256 e75158e6844427dfc19ffcbb5f6616fafb4b79454f186ef3592c13f01c374426) is reproduced below verbatim. Its owner signed it on 2026-11-14.
+Revision: 2. Adds `--facts-only` to `extract`, in its own section after the signed text. Revision 1. The signed spec (sha256 e75158e6844427dfc19ffcbb5f6616fafb4b79454f186ef3592c13f01c374426) is reproduced below verbatim. Its owner signed it on 2026-11-14.
 
-Revision 2 (2026-12-14, on the owner's written instruction of 2026-12-13) adds the option `--facts-only` to `extract`. It is recorded in its own section after the signed text, is not signed, and changes parts of the signed text that the section names. The signed text below is unchanged.
+Revision 2 (2026-12-14, on the owner's written instruction of 2026-12-13) adds the option `--facts-only` to `extract`. It is recorded in its own section after the signed text, was signed by the owner on 2026-12-22 (the Status line has the hash), and changes parts of the signed text that the section names. The signed text below is unchanged.
 
-Revision 3 (2026-12-14, on the owner's written instruction of 2026-12-14) adds `## why` entries and the subcommand `journey`. It is recorded in its own section at the end of this file, is not signed, and changes parts of the signed text that the section names.
+Revision 3 (2026-12-14, on the owner's written instruction of 2026-12-14) adds `## why` entries and the subcommand `journey`. It is recorded in its own section at the end of this file, was signed by the owner on 2026-12-22 (the Status line has the hash), and changes parts of the signed text that the section names.
 
 ## Signed spec
 
@@ -319,7 +319,7 @@ cli.md's revision 7 adds `<cli> drafts` and its subcommands `check` and `extract
 
 Correction: "When the output cannot be written, the run follows cli.md section 4: exit `2`; after any warnings already written, one line `cannot run: cannot write output`; and no traceback."
 
-## Revision 2 (draft, not signed)
+## Revision 2 (signed 2026-12-22)
 
 Written on 2026-12-14 on the owner's written instruction of 2026-12-13. It adds the option `--facts-only` to `extract` and changes these parts of the signed text above, which is left as signed. The `Revision:` line is not edited, and becomes 2 when the owner signs this section.
 
@@ -338,12 +338,14 @@ Written on 2026-12-14 on the owner's written instruction of 2026-12-13. It adds 
 This line is added directly above the `-h, --help` line:
 
 ```text
-  --facts-only    extract only: leave out headings, the Contact: line and blank lines
+  --facts-only    extract only: leave out headings, the Title: and Contact:
+                  lines, blank lines, and in a letter the date, greeting,
+                  sign-off and the name under it
 ```
 
 **Section 7, the extract paragraph.** This paragraph is added at the end of the section:
 
-`--facts-only` (revision 2) is the one case that writes other bytes. It writes the same lines as the version's bytes, in the same order, except these, which it leaves out: a blank line; a line that is a Markdown heading (one to six `#` then a space, or `#` alone); and a line whose text starts with `Contact:` after any spaces or tabs. Every other line stays, bullets included, so a factual bullet is never left out. Each line kept ends in one line feed, and the blank lines at the end are dropped as in section 3.2. Its sha256 is therefore not the version's sha256, and the tool does not say it is. The lines left out are not checked by the tool: the person reads them by eye before the file is used.
+`--facts-only` (revision 2) is the one case that writes other bytes. It writes the same lines as the version's bytes, in the same order, except these, which it leaves out: a blank line; a line that is a Markdown heading (one to six `#` then a space, or `#` alone); a line whose text starts with `Title:` or `Contact:` after any spaces or tabs; and a letter's date, greeting, sign-off and signed name, as follows. The greeting is the first line left after the three kinds above, or the first after date-only lines, when the claim check of `version` reads it as a greeting; the date-only lines above it go with it. A sign-off is a line that the claim check reads as a sign-off, when the line above it is blank, is itself left out or ends a sentence, so a wrapped sentence keeps its last word. The signed name is the next line that is not blank under a sign-off, when every word of it is a word of the page's own name: the text of the first `# ` heading line in the same version, with case, commas and full stops ignored. A line with a word that is not in that name, a job title among them, stays. With no `# ` heading in the version, no line under a sign-off is a signed name, and each stays. Every other line stays, bullets included, so a factual bullet is never left out. Each line kept ends in one line feed, and the blank lines at the end are dropped as in section 3.2. Its sha256 is therefore not the version's sha256, and the tool does not say it is. The lines left out are not checked by the tool: the person reads them by eye before the file is used. When it leaves out any line that is not blank, it also writes one line to standard error giving how many and their line numbers in FILE: `--facts-only left out <n> lines: <numbers>` (`1 line` when there is one).
 
 **Section 8, the exit-2 lines.** The first item of the list reads:
 
@@ -355,7 +357,7 @@ And this item follows it:
 
 Nothing else in this file changes.
 
-## Revision 3 (draft, not signed)
+## Revision 3 (signed 2026-12-22)
 
 Written on 2026-12-14 on the owner's written instruction of 2026-12-14. It adds a fourth kind of section, the why entry, which records why a line changed, and rule 10, which checks it. It changes these parts of the signed text above, which is left as signed, and of revision 2. The `Revision:` line is not edited.
 

@@ -1,6 +1,6 @@
 # Proposed revision of cli.md: the keyword counter and the polish checks
 
-Status: signed by the owner, 2026-12-21.
+Status: signed by the owner, 2026-12-21 (sha256 f22ef119364ef6d1af068131652194c827612961f104d5ba969d0c18f5e519e2, taken with this line reading `Status: draft, not signed.`). The paragraph beginning "This file" and the revision number in the line naming keyword-polish-checks.md were rewritten since and are not signed.
 Date: 2026-12-21.
 
 This file proposed a change to [cli.md](cli.md), for the owner to sign. cli.md revision 24 made it: it lists twenty-nine commands, `keyword-count` and `polish` among them, and `<cli> --help` lists them.

@@ -1,6 +1,6 @@
 # Save posting: behaviour spec
 
-Status: signed by the owner, 2026-12-22 (sha256 2fba780fd13a9bc252701cb9fda8c4626f3ca521956d3a6f2bc4a271ed6a61f1, taken before this file's status words were changed to say signed). Written on 2026-12-19 from the ask in ticket DEV-20261218-24. It describes `save-posting`, which is built. Revision 4 applies four conditions of the security reader on items 4 to 6 of the product reader's rulings (2026-12-20); the privacy choice in section 5(b) was made on 2026-12-20: C (host only by default). Revision 5 applies the security reader's round 4 condition and two earlier notes, and the product reader's rulings on questions 8 to 10. Revision 6 applies the security reader's round 5 condition (host labels, a leading-zero port) and two notes (no rename fallback, the temporary name's shape). Revision 7 writes the reason lines as built, T90 to T112 as built, and the as-built rules for the order of checks, the tracking list order, the stored-host line, the case 14 decode order and the IDNA codec, for the readers to overrule; no security reader or reviewer has read revision 7.
+Status: signed by the owner on 2026-12-22 (sha256 045821de954a781594c2e47613489be558e3d6b35e311c806b7eae3e918cf053, of the file as it then read; the status words changed after are not in it). An earlier signature of 2026-12-22 (sha256 2fba780fd13a9bc252701cb9fda8c4626f3ca521956d3a6f2bc4a271ed6a61f1, taken before this file's status words were changed to say signed) came before two sentences on cli.md's command list (section 2 and section 7, question 5) were changed; the later one has them. Written on 2026-12-19 from the ask in ticket DEV-20261218-24. It describes `save-posting`, which is built. Revision 4 applies four conditions of the security reader on items 4 to 6 of the product reader's rulings (2026-12-20); the privacy choice in section 5(b) was made on 2026-12-20: C (host only by default). Revision 5 applies the security reader's round 4 condition and two earlier notes, and the product reader's rulings on questions 8 to 10. Revision 6 applies the security reader's round 5 condition (host labels, a leading-zero port) and two notes (no rename fallback, the temporary name's shape). Revision 7 writes the reason lines as built, T90 to T112 as built, and the as-built rules for the order of checks, the tracking list order, the stored-host line, the case 14 decode order and the IDNA codec, for the readers to overrule; no security reader or reviewer has read revision 7.
 Revision: 7. Signed.
 
 `<cli>` is the command name until it is settled; this release names it `track-record`, as [cli.md](cli.md) does. All examples are invented. The two example addresses use `example.com`.
@@ -24,7 +24,7 @@ track-record save-posting FILE [--url ADDRESS [--keep-path [--keep-query]]] [--f
 - `--fetched-at TIME` is when the person saved the posting, as `YYYY-MM-DDTHH:MM:SSZ` in UTC. Without it, and with `--url`, the tool records the time from its own clock at the moment it writes (section 3). It is rejected without `--url`.
 - `-h` and `--help` follow the help rule of cli.md section 4, and a failed write of help exits `2` as in keyword-scan.md section 8, case 10.
 
-cli.md section 4 lists the commands and its help text. Adding this command changes that list and its count; that change is a revision of cli.md and is not made here (section 7, question 5).
+cli.md section 4 lists the commands and its help text; from cli.md revision 26 that list includes this command (section 7, question 5).
 
 ## 3. What it writes
 
@@ -270,7 +270,7 @@ Closed on 2026-12-20 by the product reader, no longer asked (numbers not reused)
 
 3. **Security reader:** the size cap of 1 MiB on `FILE` (section 4, case 11). keyword-scan.md names no cap to copy, so the number is proposed here and is the security reader's to confirm.
 4. **`fetched_at` key.** keyword-scan.md section 4.3 lists four fields and says nothing about extra keys; the reader today reads four and ignores others. A fifth key is a decision about a signed format. Alternative: no fetch time is written.
-5. **cli.md command list.** `save-posting` is not in the command list of cli.md; adding it there, with its help text, needs a new revision of cli.md, which this spec does not edit.
+5. **cli.md command list.** Closed: from cli.md revision 26, `save-posting` is in the command list of cli.md.
 6. **Command name.** `save-posting` follows the ticket; the exact name is not settled.
 7. **Time source.** Whether the default time is the tool's clock (this draft) or required from the person.
 

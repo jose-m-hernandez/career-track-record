@@ -29,16 +29,19 @@ NEW = {
     "claims": "  --list FILE      the claims list (required unless claims-list.txt is in your "
               "record folder)\n",
 }
-# What claims.md revision 5 added to claims' help after the base was captured, as
+# What claims.md revisions 5 and 7 added to claims' help after the base was captured, as
 # (base text, text now). The base file stays as captured.
 ADDED = {
     "claims": (
         ("[--require-local-sources] FILE...\n",
-         "[--require-local-sources]\n    [--require-approval-record] FILE...\n"),
+         "[--require-local-sources]\n    [--require-approval-record] FILE...\n"
+         "       track-record claims --placement DECLARATION RESUME.md\n"),
         ("  -h, --help       show",
          "  --require-approval-record\n"
          "                   fail an approved entry with no approval record, or with its "
          "approval withdrawn\n"
+         "  --placement      with a declaration and a résumé: is each approved sentence\n"
+         "                   under its job's heading\n"
          "  -h, --help       show"),
         ("unverified\n        or an approved entry with no source\n",
          "unverified\n        or an approved entry with no source;\n"
@@ -75,6 +78,16 @@ _KEYWORD_COUNT = "check your keyword table against one résumé and one posting"
 # argparse wraps this one onto a second line on both interpreters.
 _KEYWORD_COUNT_LINES = ("check your keyword table against one résumé and one", "posting")
 _POLISH = "lock a finished text and check one polish pass against it"
+# cli.md revision 25: these five stand between polish and setup.
+_RECORD_KEEPING_ROWS = (
+    ("note", "add one row to an application's decision trail"),
+    ("trail", "show a decision trail, or confirm someone's exact words"),
+    ("report", "write one HTML page of an application's decision trail"),
+    ("answers", "check your table of standing answers"),
+)
+_SAVE_POSTING = "write the sidecar for a saved posting, so keywords can read it"
+# argparse wraps this one onto a second line on both interpreters.
+_SAVE_POSTING_LINES = ("write the sidecar for a saved posting, so keywords can", "read it")
 # The application commands stand between build and setup (owner's MVP brief, 2026-12-14).
 _APPLICATION_ROWS = (
     ("start", "begin an application from your résumé and a posting"),
@@ -110,6 +123,10 @@ def _top_help(column, wrap, options):
         rows += "    polish".ljust(column) + _POLISH + "\n"
     else:
         rows += "    polish".ljust(column) + _POLISH[:-len(" it")] + "\n" + " " * column + "it\n"
+    rows += "".join(("    " + name).ljust(column) + text + "\n"
+                    for name, text in _RECORD_KEEPING_ROWS)
+    rows += "    save-posting".ljust(column) + _SAVE_POSTING_LINES[0] + "\n"
+    rows += " " * column + _SAVE_POSTING_LINES[1] + "\n"
     rows += "    setup".ljust(column) + "choose your record folder\n"
     return (_TOP_HEAD + rows + "\n" + options + ":\n" + "  -h, --help".ljust(column) +
             "show this help message and exit\n" + "  --version".ljust(column) +
@@ -202,8 +219,9 @@ class HelpLines(unittest.TestCase):
              "one version.\njourney writes one page that shows each change and why it was made.\n"),
             ("the new file extract writes", "the new file extract or journey writes"),
             ("  -h, --help      show",
-             "  --facts-only    extract only: leave out headings, the Contact: line and blank "
-             "lines\n"
+             "  --facts-only    extract only: leave out headings, the Title: and Contact:\n"
+             "                  lines, blank lines, and in a letter the date, greeting,\n"
+             "                  sign-off and the name under it\n"
              "  -h, --help      show"),
         )
         expected = self.base["drafts"]
@@ -296,6 +314,8 @@ class HelpLines(unittest.TestCase):
                  + "".join("    " + name + "  " + text + "\n" for name, text in _APPLICATION_ROWS)
                  + "    keyword-count " + _KEYWORD_COUNT + "\n"
                  + "    polish    " + _POLISH + "\n"
+                 + "".join("    " + name + "  " + text + "\n" for name, text in _RECORD_KEEPING_ROWS)
+                 + "    save-posting " + _SAVE_POSTING + "\n"
                  + "    setup     choose your record folder\n")
         # absence stands between record and drafts, the seventh and eighth lines of the base.
         absence = "    absence   " + _ABSENCE + "\n"

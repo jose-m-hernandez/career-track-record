@@ -122,8 +122,9 @@ class NameScanTests(unittest.TestCase):
         with mock.patch.object(barred, "_name_forms", side_effect=RuntimeError("crash")):
             with self.assertRaises(RuntimeError):
                 panel.run(plan, author="Ada Quill")
-        with self.assertRaises(ValueError):
-            panel.run(plan, author="\x00\u200b")
+        result = panel.run(plan, author=chr(0) + chr(0x200B))
+        self.assertTrue((result.exit_code, result.error) == (2, "no author given"),
+                        "a name the scan reads as empty did not refuse")
         self.assertTrue(sorted(os.listdir(folder)) == before, "a denied scan wrote files")
         code = panel.run(plan, author="Ada Quill").exit_code
         self.assertEqual(code, 0, "the same plan did not pass with a usable name")

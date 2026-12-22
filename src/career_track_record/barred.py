@@ -230,6 +230,11 @@ def _name_forms(text):
             _collapse(*_keep_hyphen(folded, lines)))
 
 
+def name_needles(name):
+    """The non-empty strings the name scan looks for; none for a name it reads as empty."""
+    return {value.strip() for value, _ in _name_forms(name)} - {""}
+
+
 def first_name_line(text, names):
     """Earliest source line of any supplied substring, including wrapped names.
 
@@ -237,8 +242,8 @@ def first_name_line(text, names):
     forms = _name_forms(text)
     needles = set()
     for name in names:
-        values = {value.strip() for value, _ in _name_forms(name)}
-        if not any(values):
+        values = name_needles(name)
+        if not values:
             raise ValueError("a supplied name is empty after folding")
         needles |= values
     return min((lines[at] for value, lines in forms for needle in needles

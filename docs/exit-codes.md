@@ -31,7 +31,7 @@ What each number means for each tool, in the order of [the commands](commands.md
 ## Prove what you say
 
 - `track-record approve`: Exit 0 means the listing was shown or your answers were recorded, and 2 means it cannot run. It does not say that a sentence is true.
-- `track-record claims`: Exit 0 means every file is OK. Exit 1 means a sentence is not approved, with `--stale-check` an approved entry no file uses, with `--check-sources` an approved quote not found, with `--require-local-sources` an approved quote it could not check or an approved entry with no source, or with `--require-approval-record` an approved sentence with no approval row or with its approval withdrawn. Exit 2 means a file is DEAD, with `--check-sources` an approved entry's source cannot be read, or the gate couldn't run.
+- `track-record claims`: Exit 0 means every file is OK. Exit 1 means a sentence is not approved, with `--stale-check` an approved entry no file uses, with `--check-sources` an approved quote not found, with `--require-local-sources` an approved quote it could not check or an approved entry with no source, or with `--require-approval-record` an approved sentence with no approval row or with its approval withdrawn. Exit 2 means a file is DEAD, with `--check-sources` an approved entry's source cannot be read, or the gate couldn't run. With `--placement`, exit 0 means no sentence was found under the wrong job, 1 means at least one was, or its facts name no job, and 2 means DEAD or the check couldn't run.
 - `track-record find-lines`: Exit 0 means the search ran, whether or not a line matched, 1 means a versions file or a version could not be read, so "used in" may be incomplete, and 2 means it cannot run.
 - `track-record record`: Exit 0 means every check is OK (or, with `--report-only`, none is DEAD), 1 means a check found a problem, and 2 means a check is DEAD or the check couldn't run.
 
@@ -51,7 +51,7 @@ What each number means for each tool, in the order of [the commands](commands.md
 ## Check before you send
 
 - `track-record change-page`: Exit 0 means the page is written and every sentence in the draft is approved, 1 means the page is written and the claims check found a problem, and 2 means no page is written. 2 is not a pass.
-- `track-record barred`: Exit 0 means every file is OK, 1 means a match, and 2 means the check couldn't vouch for a file, or couldn't run.
+- `track-record barred`: Exit 0 means every file is OK, 1 means a match, and 2 means the check couldn't vouch for a file, or couldn't run. An OK does not cover the web address behind a link in a PDF, which `barred` does not check.
 - `track-record tone`: Exit 0 means no errors (warnings allowed), 1 means at least one error, and 2 means the check couldn't run.
 - `track-record absence`: Exit 0 means CLEAN, 1 means a term was found, and 2 means the search is DEAD or the command could not run. 2 is not a pass. A list entry that occurs inside one of the verdict words (`CLEAN`, `FOUND`, `DEAD`, `control found`) is refused unless it has the `word` flag and does not match there as a whole word.
 - `track-record parse`: Exit 0 means every file is OK, 1 means at least one finding and no file is DEAD, and 2 means a file is DEAD or the command could not run. 2 is not a pass.

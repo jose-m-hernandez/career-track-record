@@ -4,8 +4,11 @@ upgrade that keeps the earlier files and reads back the same claims, and a write
 interrupts. All data is invented."""
 
 import contextlib
+import hashlib
 import io
+import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -711,9 +714,9 @@ class Finished(StorageCase):
         stem = "Avery-Quintal-Letter-Example-Foods"
         changed = letter.replace("reading.", "reading!")
         # Reproduce the older instructions, which directed people to edit inside final/.
-        (final / (stem + ".md")).write_text(changed, encoding="utf-8")
-        before[stem + ".md"] = changed.encode("utf-8")
-        code, out, err = self.run_cli("take-back", app, str(final / (stem + ".md")))
+        (final / (stem + "-v1.md")).write_text(changed, encoding="utf-8")
+        before[stem + "-v1.md"] = changed.encode("utf-8")
+        code, out, err = self.run_cli("take-back", app, str(final / (stem + "-v1.md")))
         self.assertEqual(code, 0, out + err)
         code, out, err = self.run_cli("finish", app, "--letter-version", "v2")
         self.assertEqual(code, 0, out + err)
@@ -726,6 +729,199 @@ class Finished(StorageCase):
         code, out, err = self.run_cli("finish", app, "--letter-version", "v2")
         self.assertEqual(code, 0, out + err)
         self.assertEqual(len(list(final.iterdir())), 6)
+
+
+class FinalFiles(StorageCase):
+    """finish names every file with its version id and prints what to check before an
+    upload. Names, sizes and digests are read back from disk. All text is invented."""
+
+    LETTER_BODY = ["I admire Example Foods.", "Counted 900 shelves each week.",
+                   "I would count every aisle.", "Thank you for reading."]
+    RESUME_STEM = "Avery-Quintal-Resume-Example-Foods"
+    LETTER_STEM = "Avery-Quintal-Letter-Example-Foods"
+
+    def ready(self):
+        app = self.started()
+        Finished.approve_all(self, app)
+        listing = Path(self.dir, "record", "record", "claims.csv")
+        header, rows = tables.read(listing)
+        rows.extend([["approved", line, "", "", "", "", ""] for line in self.LETTER_BODY
+                     if line != self.LETTER_BODY[1]])
+        listing.write_bytes(tables.data(header, rows))
+        storage.add_version(os.path.join(app, "resume.md"), PAGE, "page form")
+        letter = PAGE.split("\n## ")[0].rstrip() + "\n\n" + "\n\n".join(self.LETTER_BODY) + "\n"
+        storage.add_version(os.path.join(app, "letter.md"), letter, "first letter")
+        return app, Path(app, "final")
+
+    def versioned(self, app):
+        names = set()
+        for document, stem in (("resume", self.RESUME_STEM), ("letter", self.LETTER_STEM)):
+            ident = storage.versions(os.path.join(app, document + ".md"))[-1][0]
+            names.update("%s-%s%s" % (stem, ident, end) for end in (".md", ".pdf"))
+        return names
+
+    def finish(self, app):
+        code, out, err = self.run_cli("finish", app)
+        self.assertEqual(code, 0, out + err)
+        return out
+
+    def assert_sizes(self, out, paths):
+        rows = [[cell.strip() for cell in line.strip("|").split("|")]
+                for line in out.split("\n") if line.startswith("| ")]
+        self.assertIn(["File", "Bytes", "KiB", "sha256"], rows)
+        found = {row[0]: row[1:] for row in rows if len(row) == 4 and re.fullmatch("[0-9a-f]{64}", row[3])}
+        want = {}
+        for path in paths:
+            data = path.read_bytes()
+            want[path.name] = [str(len(data)), "%.1f" % (len(data) / 1024),
+                               hashlib.sha256(data).hexdigest()]
+        self.assertEqual(found, want, out)
+
+    def test_the_first_finish_puts_the_version_id_in_each_name(self):
+        app, final = self.ready()
+        self.finish(app)
+        self.assertEqual(set(os.listdir(final)), self.versioned(app))
+
+    def test_finish_prints_the_size_and_sha256_of_each_file(self):
+        app, final = self.ready()
+        self.assert_sizes(self.finish(app), list(final.iterdir()))
+        # A second run makes nothing and lists the same files.
+        self.assert_sizes(self.finish(app), list(final.iterdir()))
+
+    def test_other_files_under_the_plain_name_stay_as_they_are(self):
+        app, final = self.ready()
+        final.mkdir()
+        for end in (".md", ".pdf"):
+            (final / (self.RESUME_STEM + end)).write_bytes(b"an earlier file\n")
+        out = self.finish(app)
+        for end in (".md", ".pdf"):
+            self.assertEqual((final / (self.RESUME_STEM + end)).read_bytes(),
+                             b"an earlier file\n")
+        self.assert_sizes(out, [final / name for name in self.versioned(app)])
+
+    def test_a_plain_pair_of_the_same_version_is_still_found(self):
+        app, final = self.ready()
+        self.finish(app)
+        # As an earlier release left them: the same files under the plain names.
+        for path in list(final.iterdir()):
+            stem = self.RESUME_STEM if "-Resume-" in path.name else self.LETTER_STEM
+            path.rename(final / (stem + path.suffix))
+        before = {path.name: path.read_bytes() for path in final.iterdir()}
+        out = self.finish(app)
+        self.assertEqual({path.name: path.read_bytes() for path in final.iterdir()}, before)
+        self.assert_sizes(out, list(final.iterdir()))
+
+    def test_status_and_take_back_read_plain_and_versioned_names(self):
+        app, final = self.ready()
+        self.finish(app)
+        (final / (self.RESUME_STEM + ".pdf")).write_bytes(b"an earlier file\n")
+        _info, rows, _warnings = application.status_board(os.path.join(self.dir, "record"), app)
+        detail = [row[2] for row in rows if row[0] == "files to send"][0]
+        self.assertEqual(set(detail.split(", ")), {self.RESUME_STEM + ".pdf"} | {
+            name for name in self.versioned(app) if name.endswith(".pdf")})
+        ident = storage.versions(os.path.join(app, "resume.md"))[-1][0]
+        for name in ("%s-%s.md" % (self.RESUME_STEM, ident), self.RESUME_STEM + ".md"):
+            edited = self.write(name, PAGE.replace("900", "950"))
+            code, out, err = self.run_cli("take-back", app, edited)
+            self.assertEqual(code, 0, out + err)
+            self.assertIn("resume", out)
+
+    def test_a_different_file_under_a_version_name_is_kept_and_finish_refuses(self):
+        app, final = self.ready()
+        final.mkdir()
+        ident = storage.versions(os.path.join(app, "resume.md"))[-1][0]
+        name = "%s-%s.md" % (self.RESUME_STEM, ident)
+        (final / name).write_bytes(b"an earlier file\n")
+        code, out, err = self.run_cli("finish", app)
+        self.assertNotEqual(code, 0, out + err)
+        self.assertIn("finished files are kept", out + err)
+        self.assertEqual((final / name).read_bytes(), b"an earlier file\n")
+        self.assertFalse((final / (name[:-3] + ".pdf")).exists())
+
+
+class OneClaimsList(StorageCase):
+    """Each command reads, and names, the claims list the record folder has."""
+
+    LINES = ["Mira Tern", "mira@example.invalid", "Experience", "Counted 900 shelves each week."]
+    SOURCE = ("# Mira Tern\nContact: mira@example.invalid\n\n## Experience\n\n"
+              "- Counted 900 shelves each week.\n")
+
+    def folders(self):
+        """(record folder, claims list, its bytes with every line approved) of each layout."""
+        self.started()
+        new = os.path.join(self.dir, "record")
+        rows = [["approved", line] + [""] * 5 for line in self.LINES]
+        yield new, os.path.join(new, "record", "claims.csv"), tables.data(
+            list(claims.LIST_COLUMNS), rows)
+        old = os.path.join(self.dir, "old")
+        os.makedirs(old)
+        yield old, os.path.join(old, "claims-list.txt"), "".join(
+            "approved\t%s\n" % line for line in self.LINES).encode("utf-8")
+
+    def test_build_claims_and_setup_use_the_file_the_folder_has(self):
+        source = self.write("page.md", self.SOURCE)
+        text = self.write("page.txt", "Counted 900 shelves each week.\n")
+        for folder, listing, data in self.folders():
+            with self.subTest(listing=listing):
+                with open(listing, "wb") as handle:
+                    handle.write(data)
+                self.write("config/config.json", json.dumps(
+                    {"config-version": 1, "record-folder": folder}))
+                out_path = os.path.join(self.dir, os.path.basename(folder) + ".pdf")
+                code, out, err = self.run_cli("build", source, "--out", out_path)
+                self.assertIn("claims: OK, all source lines approved", out, err)
+                code, out, err = self.run_cli("claims", "--control", "shelves", text)
+                self.assertEqual(code, 0, out + err)
+                self.assertTrue(err.startswith("using %s (from config " % listing), err)
+                code, out, err = self.run_cli("setup", "--show")
+                self.assertIn("claims --list: %s (not checked)" % listing, out, err)
+
+    def test_the_build_guide_names_both_lists(self):
+        guide = Path(__file__).resolve().parents[1] / "docs" / "guides" / "build.md"
+        words = " ".join(guide.read_text(encoding="utf-8").split())
+        self.assertIn("`record/claims.csv`, or `claims-list.txt` in an earlier folder", words)
+
+
+class TitleNeedsAYes(StorageCase):
+    """A title line is a claim line: it needs a yes with or without a figure or a first-person
+    sentence, and it is never read as a letter's greeting."""
+
+    TITLE = "Award-winning engineer who led the platform team"
+
+    def titled(self, page, title):
+        return page.replace("# Avery Quintal\n", "# Avery Quintal\nTitle: %s\n" % title)
+
+    def test_finish_refuses_a_title_line_until_it_is_approved(self):
+        app = self.started()
+        body = ["I admire Example Foods.", "Counted 900 shelves each week.",
+                "I would count every aisle.", "Thank you for reading."]
+        letter = PAGE.split("\n## ")[0].rstrip() + "\n\n" + "\n\n".join(body) + "\n"
+        listing = Path(self.dir, "record", "record", "claims.csv")
+        lines = ["Stock Lead, Example Grocers | 2020 – 2024"] + body
+        rows = [["approved", line, "", "", "", "", ""] for line in lines]
+        listing.write_bytes(tables.data(list(claims.LIST_COLUMNS), rows))
+        storage.add_version(os.path.join(app, "resume.md"), self.titled(PAGE, self.TITLE),
+                            "a title line")
+        storage.add_version(os.path.join(app, "letter.md"), letter, "first letter")
+        code, out, err = self.run_cli("finish", app)
+        self.assertEqual(code, 1, out + err)
+        self.assertIn("line 2", out + err)
+        self.assertIn(self.TITLE, out + err)
+        self.assertFalse(os.path.exists(os.path.join(app, "final")), "finish made files")
+        listing.write_bytes(tables.data(list(claims.LIST_COLUMNS),
+                                        rows + [["approved", self.TITLE, "", "", "", "", ""]]))
+        code, out, err = self.run_cli("finish", app)
+        self.assertEqual(code, 0, out + err)
+
+    def test_a_title_line_is_never_taken_as_a_letter_greeting(self):
+        for title in (self.TITLE, "Hello Team,", "Best regards,"):
+            with self.subTest(title=title):
+                letter = self.titled("# Avery Quintal\nContact: avery.quintal@example.com\n\n"
+                                     "December 14, 2026\n\nDear Team,\n\n"
+                                     "Counted 900 shelves each week.\n", title)
+                lines = build.parse_source(letter)
+                asked = [row[2] for row in application.claim_check(self.dir, lines, "letter")]
+                self.assertEqual(asked, [title, "Counted 900 shelves each week."])
 
 
 class WordSource(StorageCase):

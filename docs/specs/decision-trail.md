@@ -1,8 +1,8 @@
 # The decision trail: behaviour spec
 
-Status: revision 1 signed; revision 2 is a draft, not signed.
+Status: revision 1 signed; revision 2 signed by the owner on 2026-12-22 (sha256 0c17518498cf6e832d74eff268b9a5b194080532fb45761e834701f7fcff9a75, of the file as it then read; the status words changed after are not in it).
 Date: 2026-12-21.
-Revision: 2. The signed spec (sha256 73b0ba104f7cef7d67d6ff35a37e4b727c638353cd4551457de1dec90524744b) is reproduced below verbatim. Its owner signed it on 2026-12-20, as it stood at commit 2aee72f. Revision 2 is recorded in its own section after the signed text, is not signed, and changes the parts of the signed text that the section names. The signed text below is unchanged.
+Revision: 2. The signed spec (sha256 73b0ba104f7cef7d67d6ff35a37e4b727c638353cd4551457de1dec90524744b) is reproduced below verbatim. Its owner signed it on 2026-12-20, as it stood at commit 2aee72f. Revision 2 is recorded in its own section after the signed text, was signed by the owner on 2026-12-22 (the Status line has the hash), and changes the parts of the signed text that the section names. The signed text below is unchanged.
 
 ## Signed spec
 
@@ -99,7 +99,7 @@ Not wired, and why:
 - On a file system that keeps no locks (storage spec section 3), two commands adding a row at the same moment can each write the file with only their own new row, so one of the two rows is lost.
 <!-- signed spec ends -->
 
-## Revision 2 (draft, not signed)
+## Revision 2 (signed 2026-12-22)
 
 Written on 2026-12-20 and 2026-12-21 from the owner's build order of 2026-12-20, after a fresh read of the code at the signed commit. It changes these parts of the signed text above, which is left as signed. Each entry gives the part's whole text as revision 2 reads it.
 
@@ -158,3 +158,5 @@ Because `approve` and `build` add no row, the trail is not complete: it holds th
 - The trail is a plain file the person owns, and they can edit it by hand. CTR guards the rows it writes. When it reads the trail it refuses a line that breaks rule 8, and it shows a row it did not expect, such as a correction of a quoted row that is not a confirmation, as unconfirmed. It does not prove that a hand edit did not happen: an edit that keeps every rule of rule 8, such as new words in a `what` cell or a hand-made row shaped exactly like a confirmation, is not caught.
 
 **Section 1 and section 3 rule 9, the trail's privacy.** No command sends the trail anywhere. `report` writes a page of it, in the application folder unless `--out` names another place.
+
+From cli.md revision 26 (signed 2026-12-22), `note`, `trail` and `report` are in `cli.md` and in the top-level help list. This replaces the first sentence of section 4, and the sentence of section 6 that begins "Like the commands of section 4".

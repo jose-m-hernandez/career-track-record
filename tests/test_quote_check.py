@@ -204,6 +204,17 @@ class QuoteCase(unittest.TestCase):
     def test_dead_pdf_stand_in_exits_one(self):
         self.assertEqual(self.pdf("led a team", "exit 1\n"), (DEAD, "pdftotext failed"))
 
+    def test_dead_pdf_stand_in_exits_zero_but_writes_to_stderr(self):
+        # pdftotext can exit 0 after a page it could not read and say so only on standard error.
+        body = "printf 'She led a team of six.\\n'; echo 'Syntax Error: invented' >&2\n"
+        data = b"%PDF-1.4 invented\n"
+        path = self.write("source.pdf", data)
+        stand_in(self.bin, body)
+        with mock.patch.dict(os.environ, {"PATH": self.bin}):
+            self.assertEqual(check_quote("led a team", path, data=data), (DEAD, "pdftotext failed"))
+            self.assertEqual(
+                quote_check.places("led a team", path, data=data), (None, "pdftotext failed"))
+
     def test_pdf_stand_in_text_found_and_not_found(self):
         body = "printf 'She led a team of six.\\n'\n"
         self.assertEqual(self.pdf("led a team", body), FOUND_T)

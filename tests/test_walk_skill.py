@@ -23,8 +23,8 @@ SKILL = os.path.join(SKILL_DIR, "SKILL.md")
 LOG = os.path.join(SKILL_DIR, "example-walk-log.md")
 AGENTS = os.path.join(ROOT, "AGENTS.md")
 
-ROW = re.compile(r"^\| (\d+)\.(\d+) \| (.+) \| (checked|judged|approved) \| (.+) \|$")
-LOG_LINE = re.compile(r"^ {4}- (\d+\.\d+) \| (checked|judged|approved|not run) \| (.+?) \| (.+)$")
+ROW = re.compile(r"^\| (\d+)\.(\d+[a-z]?) \| (.+) \| (checked|judged|approved) \| (.+) \|$")
+LOG_LINE = re.compile(r"^ {4}- (\d+\.\d+[a-z]?) \| (checked|judged|approved|not run) \| (.+?) \| (.+)$")
 SUMMARY = re.compile(r"^ {4}Stage (\d): checked (\d+), judged (\d+), approved (\d+), "
                      r"not run (\d+)\.$")
 STAGE_HEADING = re.compile(r"^## Stage (\d)\. ")
@@ -57,9 +57,19 @@ def step_rows(text):
             continue
         match = ROW.match(line)
         if match:
-            found.append((stage, (int(match.group(1)), int(match.group(2))), match.group(3),
+            number = match.group(2)
+            found.append((stage, (int(match.group(1)),
+                                  int(number) if number.isdigit() else number), match.group(3),
                           match.group(4), match.group(5)))
     return found
+
+
+def following(step):
+    """The ids that may come after a step number within a stage: the next whole number, or the
+    same number with the next letter, for a step added between two others."""
+    number = int(re.match(r"\d+", step).group(0))
+    letter = step[len(str(number)):]
+    return (str(number + 1), str(number) + (chr(ord(letter) + 1) if letter else "a"))
 
 
 def log_entries(text):
@@ -200,24 +210,25 @@ class WalkSkillCase(unittest.TestCase):
     def test_every_step_row_is_numbered_in_order_and_marked(self):
         rows = step_rows(read(SKILL))
         self.assertGreaterEqual(len(rows), 50)
-        expected = {}
+        last = {}
         for stage, (row_stage, number), what, mark, command in rows:
-            self.assertEqual(stage, row_stage, "%d.%d" % (row_stage, number))
-            expected[stage] = expected.get(stage, 0) + 1
-            self.assertEqual(number, expected[stage], "%d.%d" % (row_stage, number))
+            self.assertEqual(stage, row_stage, "%d.%s" % (row_stage, number))
+            self.assertIn(str(number), following(last.get(stage, "0")),
+                          "%d.%s" % (row_stage, number))
+            last[stage] = str(number)
             if mark == "checked":
                 self.assertRegex(command, r"^`track-record [^`]+`$")
             else:
-                self.assertEqual(command, "none", "%d.%d" % (row_stage, number))
+                self.assertEqual(command, "none", "%d.%s" % (row_stage, number))
             if mark == "judged":
                 self.assertIsNone(CHECKED_WORDS.search(own_words(what)),
-                                  "%d.%d" % (row_stage, number))
-        self.assertEqual(sorted(expected), [1, 2, 3, 4, 5, 6])
+                                  "%d.%s" % (row_stage, number))
+        self.assertEqual(sorted(last), [1, 2, 3, 4, 5, 6])
         for mark in SKILL_MARKS:
             self.assertIn(mark, [row[3] for row in rows])
 
     def test_the_log_has_every_step_with_a_mark_the_skill_allows(self):
-        marks = {"%d.%d" % row[1]: row[3] for row in step_rows(read(SKILL))}
+        marks = {"%d.%s" % row[1]: row[3] for row in step_rows(read(SKILL))}
         steps, _ = log_entries(read(LOG))
         self.assertEqual(sorted(set(marks)), sorted({entry[0] for entry in steps}))
         for step, mark, _, _ in steps:
@@ -297,6 +308,12 @@ class ParserCase(unittest.TestCase):
         steps, groups = log_entries(log)
         self.assertEqual(len(steps), 2)
         self.assertEqual(groups[0][1], {"checked": 0, "judged": 0, "approved": 1, "not run": 1})
+
+    def test_a_step_added_between_two_others_takes_the_next_letter(self):
+        self.assertEqual(following("9"), ("10", "9a"))
+        self.assertEqual(following("9a"), ("10", "9b"))
+        text = "## Stage 3. Aim\n| 3.9a | Read. | judged | none |\n"
+        self.assertEqual(step_rows(text), [(3, (3, "9a"), "Read.", "judged", "none")])
 
     def test_an_unknown_command_or_flag_is_found(self):
         self.assertEqual(command_problems("track-record walk FILE"),

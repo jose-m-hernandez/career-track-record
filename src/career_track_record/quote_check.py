@@ -98,11 +98,13 @@ def _source_text(path, data=None):
 
     With ``data``, the source's bytes as the caller read them, nothing is read from ``path``:
     its name only says whether the bytes are a PDF. A PDF then goes to pdftotext on standard
-    input, so that the program cannot be given a different file under the same name."""
+    input, so that the program cannot be given a different file under the same name. Anything
+    pdftotext writes to standard error is a failure, as on the path without bytes."""
     if path.lower().endswith(".pdf"):
         if data is not None:
             try:
-                return (pdf_text.pdf_text("-", errors="replace", data=data), "")
+                # whole=True: pdftotext can exit 0 after an unread page, saying so only on stderr.
+                return (pdf_text.pdf_text("-", errors="replace", data=data, whole=True), "")
             except pdf_text.PdfTextError as error:
                 return (None, "pdftotext " + error.reason)
         try:

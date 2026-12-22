@@ -1,6 +1,6 @@
 # `track-record ready`: behaviour spec
 
-Status: accepted. The maintainer signed it on 2026-12-11.
+Status: accepted. The maintainer signed revision 1 on 2026-12-11 (sha256 3061742361c7315c60cef666d24f5ef0bcf7fb342af2948efbf5f23f864813b6, taken with this line reading `Status: draft, not signed.`) and revision 2 on 2026-12-13 (see that section). Revision 3, the last section, is not signed.
 Date: 2026-12-11.
 Revision: 2.
 

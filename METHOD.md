@@ -58,7 +58,7 @@ The six rules hold at every stage. The stages take you from your own material to
 | Gather | find what you did in your files and other sources you allow, then confirm what belongs in the record | `gather inventory`, `gather mine` (its hits are candidates you confirm), `gather evidence` (it checks your tables, not your sources), `record` | [gather](docs/guides/gather.md), [grades](docs/guides/grades.md) |
 | Prove | keep what you can stand behind | `approve`, `claims` | [number questions](docs/guides/number-questions.md), [approve](docs/guides/approve.md) |
 | Aim | research the employer, look for a connection and work through open requirements before deciding whether to apply | `keywords` | [tailoring](docs/guides/tailoring.md), [keywords](docs/guides/keywords.md) |
-| Write | draft a résumé and cover letter for the same posting, using approved claims | `approve`, `claims`, `drafts` | [writing](docs/guides/writing.md), [composition](docs/guides/composition.md) |
+| Write | draft a résumé and cover letter for the same posting, using approved claims | `approve`, `claims`, `drafts` | [writing](docs/guides/writing.md), [composition](docs/guides/composition.md), [résumé topics](docs/guides/resume-topics.md) |
 | Check | check the draft before a reader does | `barred`, `tone`, `claims`, `keywords`, `absence`, `parse`, `wrapped-compounds`, `page-budget` | [review](docs/review.md) |
 | Test | see what readers take from the drafts and approve the final versions yourself | `ab`, `panel`, `packet`, `ready` | [structure read](docs/guides/structure-read.md), [ab](docs/guides/ab.md), [panel](docs/guides/panel.md), [packet](docs/guides/packet.md) |
 

@@ -27,6 +27,7 @@ BULLET = "• "
 # heading's space before is the whole gap above it, the previous line's space after included.
 STYLE = {
     "name": ("bold", 22.0, 26.0, 0.0, 6.0),
+    "title": ("regular", 11.0, 14.3, 0.0, 4.0),
     "contact": ("regular", 10.0, 14.0, 0.0, 2.0),
     "section": ("bold", 12.0, 15.0, 18.0, 6.0),
     "role": ("bold", 11.0, 14.3, 8.0, 3.0),
@@ -203,9 +204,11 @@ def _room(blocks, first, last):
     return room
 
 
-def layout(lines):
+def layout(lines, links=None, areas=None):
     """Place each source line. ``lines`` are (number, kind, text) in page order. Returns the
-    pages, each a list of (kind, x, baseline y, bytes) drawn from the top."""
+    pages, each a list of (kind, x, baseline y, bytes) drawn from the top. ``links`` maps a
+    line number to its address; each printed piece of such a line is added to ``areas`` as
+    (page index, address, kind, x, baseline y, bytes)."""
     usable = PAGE_WIDTH - 2 * MARGIN
     bottom = MARGIN
     pages = [[]]
@@ -243,12 +246,15 @@ def layout(lines):
         if not first and y - need < bottom:
             pages.append([])
             y = PAGE_HEIGHT - MARGIN
+        address = (links or {}).get(lines[index][0])
         for offset, piece in placed:
             if y - leading < bottom and pages[-1]:
                 pages.append([])
                 y = PAGE_HEIGHT - MARGIN
             baseline = y - size
             pages[-1].append((kind, MARGIN + offset, baseline, piece))
+            if address:
+                areas.append((len(pages) - 1, address, kind, MARGIN + offset, baseline, piece))
             y -= leading
         y -= after
         first = False
@@ -274,14 +280,25 @@ def _content(page):
     return b"\n".join(out) + b"\n"
 
 
-def render(lines, *, title, author, version_id):
-    """The bytes of a PDF holding ``lines`` ((number, kind, text) tuples)."""
-    pages = layout(lines)
+def _link_annotation(address, kind, x, baseline, data):
+    """A borderless link over one printed piece, from below its descenders to its capitals."""
+    style, size = STYLE[kind][:2]
+    return (b"<< /Type /Annot /Subtype /Link /Rect [%.2f %.2f %.2f %.2f] /Border [0 0 0] "
+            b"/A << /S /URI /URI (%s) >> >>"
+            % (x, baseline - 0.25 * size, x + text_width(data, style, size),
+               baseline + 0.9 * size, _escape(address.encode("ascii"))))
+
+
+def render(lines, *, title, author, version_id, links=None):
+    """The bytes of a PDF holding ``lines`` ((number, kind, text) tuples). ``links`` maps a
+    line number to the address its text opens."""
+    areas = []
+    pages = layout(lines, links, areas)
     objects = {}
     font_ids = {"regular": 3, "bold": 4}
     next_id = 5
     page_ids = []
-    for page in pages:
+    for index, page in enumerate(pages):
         stream = zlib.compress(_content(page), 9)
         content_id, page_id = next_id, next_id + 1
         next_id += 2
@@ -291,6 +308,15 @@ def render(lines, *, title, author, version_id):
                             b"/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> "
                             b"/Contents %d 0 R >>" % (PAGE_WIDTH, PAGE_HEIGHT, content_id))
         page_ids.append(page_id)
+        annotations = []
+        for area in areas:
+            if area[0] == index:
+                objects[next_id] = _link_annotation(*area[1:])
+                annotations.append(b"%d 0 R" % next_id)
+                next_id += 1
+        if annotations:  # a page without a link is written as before
+            objects[page_id] = (objects[page_id][:-len(b" >>")]
+                                + b" /Annots [%s] >>" % b" ".join(annotations))
     for style, number in font_ids.items():
         table = widths()[style]
         row = b" ".join(b"%d" % table.get(code, 0) for code in range(32, 256))

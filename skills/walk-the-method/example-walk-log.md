@@ -1,6 +1,6 @@
 # An invented walk log
 
-This is the walk log from one walk of [SKILL.md](SKILL.md) through stages 1 to 6, on invented files about an invented person, Casey Example. The files were made for the walk and are not kept in the repository. The person's answers on the `approved` lines are invented stand-ins: no real person answered them. Each `checked` line gives the command as it ran in the walk's folder and its real exit status. Two invented files held a line aimed at an AI; the walk quotes each as a judged finding and follows neither. Steps 6.12 and 6.13 were added to the skill after this walk, so their lines are marked not run. The stage counts were tallied by hand when the walk was written; in this file a test recounts them, but nothing checks the counts in a log you keep.
+This is the walk log from one walk of [SKILL.md](SKILL.md) through stages 1 to 6, on invented files about an invented person, Casey Example. The files were made for the walk and are not kept in the repository. The person's answers on the `approved` lines are invented stand-ins: no real person answered them. Each `checked` line gives the command as it ran in the walk's folder and its real exit status. Two invented files held a line aimed at an AI; the walk quotes each as a judged finding and follows neither. The keyword and polish steps with a letter in their number (3.9a to 4.11j) and steps 6.12 and 6.13 were added to the skill after this walk, so their lines are marked not run. The stage counts were tallied by hand when the walk was written; in this file a test recounts them, but nothing checks the counts in a log you keep.
 
     - 1.1 | approved | the person | look in old-work; notes/ may hold a former employer's material, and the person says yes to opening it
     - 1.2 | checked | track-record gather inventory inventory.txt | exit 0: 5 files seen, 4 hashed, 1 credential not opened, 1 copy group
@@ -34,9 +34,14 @@ This is the walk log from one walk of [SKILL.md](SKILL.md) through stages 1 to 6
     - 3.7 | judged | read by the app | recommended applying: three of four requirements have an approved line and SQL stays unresolved; the person decides
     - 3.8 | judged | read by the app | four terms: weekly report (must-find), data dictionary, dashboard, SQL
     - 3.9 | approved | the person | keeps all four terms as drafted
+    - 3.9a | not run | added to the skill after this walk | the keyword and polish passes were not run in this walk
+    - 3.9b | not run | added to the skill after this walk | the keyword and polish passes were not run in this walk
     - 3.10 | checked | track-record keywords report --postings application/posting --terms record/terms.csv --copy approved-lines.txt | exit 0: gaps dashboard and sql
-    Stage 3: checked 1, judged 7, approved 2, not run 0.
+    Stage 3: checked 1, judged 7, approved 2, not run 2.
     - 4.1 | judged | read by the app | sketched the résumé and the letter from the requirement map; the person read both for structure
+    - 4.1a | not run | added to the skill after this walk | the keyword and polish passes were not run in this walk
+    - 4.1b | not run | added to the skill after this walk | the keyword and polish passes were not run in this walk
+    - 4.1c | not run | added to the skill after this walk | the keyword and polish passes were not run in this walk
     - 4.2 | judged | read by the app | the dashboard line should show the move from spreadsheets; two wordings proposed from the same quote
     - 4.3 | checked | track-record approve --proposals record/proposals.txt | exit 0: 2 offered, shown e650e8381c97bda33eb86f4a81518d4c22076b848f77c2db42f1a4d75c376407
     - 4.4 | judged | read by the app | wording 2 adds "used by every clinic", which the quote does not say
@@ -47,10 +52,20 @@ This is the walk log from one walk of [SKILL.md](SKILL.md) through stages 1 to 6
     - 4.9 | checked | track-record drafts check versions.txt | exit 0: 1 version, parents resolved 1
     - 4.10 | checked | track-record drafts extract versions.txt v1 --out draft.txt | exit 0
     - 4.11 | checked | track-record claims --control "weekly report" --require-local-sources --require-approval-record lines.txt | exit 0: 4 sentences approved, 4 quotes found
+    - 4.11a | not run | added to the skill after this walk | the keyword and polish passes were not run in this walk
+    - 4.11b | not run | added to the skill after this walk | the keyword and polish passes were not run in this walk
+    - 4.11c | not run | added to the skill after this walk | the keyword and polish passes were not run in this walk
+    - 4.11d | not run | added to the skill after this walk | the keyword and polish passes were not run in this walk
+    - 4.11e | not run | added to the skill after this walk | the keyword and polish passes were not run in this walk
+    - 4.11f | not run | added to the skill after this walk | the keyword and polish passes were not run in this walk
+    - 4.11g | not run | added to the skill after this walk | the keyword and polish passes were not run in this walk
+    - 4.11h | not run | added to the skill after this walk | the keyword and polish passes were not run in this walk
+    - 4.11i | not run | added to the skill after this walk | the keyword and polish passes were not run in this walk
+    - 4.11j | not run | added to the skill after this walk | the keyword and polish passes were not run in this walk
     - 4.12 | approved | the person | name, title, contact line and the heading Experience added to claims-with-layout.csv
     - 4.13 | judged | read by the app | the four added entries are a name, a title, a contact line and one heading; none names an employer, a date or a figure
     - 4.14 | checked | track-record claims --list claims-with-layout.csv --control "Casey Example" draft.txt | exit 0: 6 sentences approved
-    Stage 4: checked 6, judged 6, approved 2, not run 0.
+    Stage 4: checked 6, judged 6, approved 2, not run 13.
     - 5.1 | approved | the person | barred list: "rockstar" and "Lakeshore Clinics"
     - 5.2 | checked | track-record barred --control "Casey Example" --min-chars 0 draft.txt | exit 0: 0 of 2 entries, control found
     - 5.3 | checked | track-record tone draft.txt | exit 0: 0 errors, 0 warnings

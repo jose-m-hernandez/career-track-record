@@ -14,7 +14,8 @@ from career_track_record import (barred, chrome_print, claims, config, page_budg
 from career_track_record.gather_authors import _CREDENTIAL_WORDS
 
 
-_DATE = r"[0-9]{4}(?:-(?:0[1-9]|1[0-2]))?"
+_MONTH_NAME = r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)"
+_DATE = r"(?:[0-9]{4}(?:-(?:0[1-9]|1[0-2]))?|" + _MONTH_NAME + r" [0-9]{4})"
 _ROLE = re.compile(r"([^|]+) \| (" + _DATE + r"(?:(?: – | - )(?:" + _DATE + r"|Present))?)")
 _INLINE = re.compile(r"[\[\]`*\\]|~~|(?<!\w)_{1,2}\S.*?_{1,2}(?!\w)|"
                      r"<(?:[A-Za-z/!?]|[^<>\s]+@[^<>]*>)|&(?:\w+|#\w+);")
@@ -22,6 +23,8 @@ _BLOCK = re.compile(r"^(?:[#>+|]|[-=~]{2}|-(?:$| )|\d+[.)](?:$| )|:{2,})")
 # A "+" then a digit or "(" opens a phone number, not a list item.
 _PHONE_START = re.compile(r"\+[0-9(]")
 _CLOSING_HEADING = re.compile(r" +#+$")
+# A Contact: value that is one [label](address) and nothing else. _link_parts rules out two.
+_LINK = re.compile(r"\[([^\[\]]*)\]\((.*)\)")
 _CLAIMS_LIST = "claims-list.txt"
 # The p:has(+ ul) rule keeps a group label with its bullets, as pdf_write.layout does for the
 # built-in renderer. CSS cannot count lines, so here a longer paragraph above a list is kept
@@ -44,6 +47,10 @@ ul { padding-left: 0; list-style: none; }
 li { margin: 0 0 2.5pt 0.23in; text-indent: -0.14in; }
 @media screen { body { max-width: 7.2in; margin: 0.65in auto; padding: 0 1em; } }
 """
+# Added only for a page with a link, and a link looks as the built-in renderer draws it.
+_LINK_STYLE = "a { color: inherit; text-decoration: none; }"
+# Added only for a page with a title line, so the HTML of every other page stays as it was.
+_TITLE_STYLE = ".title { font-size: 11pt; line-height: 14.3pt; color: #222; margin-bottom: 4pt; }"
 
 
 class BuildError(Exception):
@@ -54,14 +61,45 @@ class BuildError(Exception):
 class SourceLine:
     number: int
     kind: str
-    text: str
+    text: str  # what the page shows: for a link, its label
+    link: str = ""  # a contact line's address
+
+
+def _link_parts(value):
+    """(label, address) when the whole of a Contact: value is one link, else None."""
+    found = _LINK.fullmatch(value)
+    if not found or "](" in found[2] or ") " in found[2] or found[1] != found[1].strip():
+        return None
+    return found[1], found[2]
+
+
+def _check_address(number, address):
+    if not address.startswith(("https://", "mailto:")):
+        reason = "must start https:// or mailto:"
+    elif any(ch in " []()" for ch in address):
+        reason = "cannot hold a space, bracket or parenthesis"
+    elif not all(32 < ord(ch) < 127 for ch in address):
+        reason = "must be printable ASCII"
+    else:
+        return
+    raise BuildError("line %d: a link address %s" % (number, reason))
+
+
+def contact_link(raw):
+    """The line ``build`` reads from ``raw`` when it is a Contact: line holding a link, else
+    None."""
+    try:
+        line = _source_line(0, raw)
+    except BuildError:
+        return None
+    return line if line.link else None
 
 
 def _source_line(number, raw):
     if raw != raw.strip() or any(ord(ch) < 32 or 127 <= ord(ch) <= 159 for ch in raw):
         raise BuildError("line %d: indentation, trailing space or control character" % number)
     for marker, kind in (("### ", "role"), ("## ", "section"), ("# ", "name"),
-                         ("Contact: ", "contact"), ("- ", "bullet")):
+                         ("Title: ", "title"), ("Contact: ", "contact"), ("- ", "bullet")):
         if raw.startswith(marker):
             value = raw[len(marker):]
             if value.startswith(" "):
@@ -69,26 +107,36 @@ def _source_line(number, raw):
             break
     else:
         kind, value = "paragraph", raw
+    # From here a link line is judged by its label, so every rule for a value applies to it.
+    address = ""
+    parts = _link_parts(value) if kind == "contact" else None
+    if parts:
+        value, address = parts
+        _check_address(number, address)
     # A "|" is named as the cause, because the bare "unsupported" message gave no reason a person
     # could act on. Only the bar is named (the line itself is never quoted): a line can hold a bar
     # and another refused character, and this message wins there. Revisit if that reads wrong.
-    if "|" in value and kind != "role":
+    if "|" in value and kind not in ("role", "title"):
         if kind == "contact":
             raise BuildError("line %d: unsupported Markdown syntax: a Contact: line cannot hold "
                              "\"|\"; put each detail on its own Contact: line" % number)
         raise BuildError("line %d: unsupported Markdown syntax: \"|\" is only allowed in a ### "
-                         "role line" % number)
+                         "role line or a Title: line" % number)
     phone = kind == "contact" and _PHONE_START.match(value)
     if (not value or _INLINE.search(value) or (_BLOCK.match(value) and not phone)
-            or raw == "Contact:"):
+            or raw in ("Contact:", "Title:")):
         raise BuildError("line %d: unsupported Markdown syntax" % number)
     if kind in ("name", "section", "role") and _CLOSING_HEADING.search(value):
         raise BuildError("line %d: omit closing # markers" % number)
     if kind == "role" and not _ROLE.fullmatch(value):
-        raise BuildError("line %d: use ### Role | YYYY or a date range" % number)
-    if kind in ("name", "contact") and not barred.prepare(value):
+        raise BuildError("line %d: use ### Role | YYYY, YYYY-MM, Mon YYYY or a date range"
+                         % number)
+    if kind in ("name", "title", "contact") and not barred.prepare(value):
         raise BuildError("line %d: %s needs searchable text" % (number, kind))
-    return SourceLine(number, kind, value)
+    return SourceLine(number, kind, value, address)
+
+
+_TITLE_HINT = "; a job title directly under the name starts \"Title: \""
 
 
 def parse_source(text):
@@ -107,12 +155,20 @@ def parse_source(text):
             raise BuildError("line %d: start with # Name" % number)
         if lines and kind == "name":
             raise BuildError("line %d: the name can only appear once at the start" % number)
-        if kind == "contact":
-            if lines[-1].kind not in ("name", "contact"):
-                raise BuildError("line %d: put contact lines directly after the name" % number)
+        if kind == "title":
+            if len(lines) != 1:  # lines[0] is the name
+                raise BuildError("line %d: put one Title: line directly after the name"
+                                 % number)
+        elif kind == "contact":
+            if lines[-1].kind not in ("name", "title", "contact"):
+                # A paragraph above this contact line is often a job title typed bare.
+                hint = _TITLE_HINT if any(row.kind == "paragraph" for row in lines) else ""
+                raise BuildError("line %d: put contact lines directly after the name%s"
+                                 % (number, hint))
             has_contact = True
         elif lines and not has_contact:
-            raise BuildError("line %d: add a Contact: line before the body" % number)
+            hint = _TITLE_HINT if kind == "paragraph" and len(lines) == 1 else ""
+            raise BuildError("line %d: add a Contact: line before the body%s" % (number, hint))
         if kind == "role" and not has_section:
             raise BuildError("line %d: put a ## section before a role" % number)
         if kind == previous == "paragraph":
@@ -122,7 +178,7 @@ def parse_source(text):
         previous = kind
     if not lines:
         raise BuildError("line 1: start with # Name")
-    if lines[-1].kind in ("name", "contact"):
+    if lines[-1].kind in ("name", "title", "contact"):
         raise BuildError("line %d: add %s after this line" % (
             lines[-1].number, "a body" if has_contact else "a Contact: line and a body"))
     return lines
@@ -173,9 +229,13 @@ def _role_html(text):
 
 
 def render_html(lines, stylesheet=None):
-    tags = {"name": "h1", "contact": "p", "section": "h2",
+    tags = {"name": "h1", "title": "p", "contact": "p", "section": "h2",
             "role": "h3", "bullet": "li", "paragraph": "p"}
     style = _STYLE.rstrip()
+    if any(line.kind == "title" for line in lines):
+        style += "\n" + _TITLE_STYLE
+    if any(line.link for line in lines):
+        style += "\n" + _LINK_STYLE
     if stylesheet is not None:
         style += "\n" + stylesheet
     markup = ["<!doctype html>", '<html lang="en">', '<meta charset="utf-8">',
@@ -196,7 +256,7 @@ def render_html(lines, stylesheet=None):
         tag = tags[kind]
         # The mark is text, so page-budget and other PDF readers can find each bullet.
         mark = "\u2022 " if kind == "bullet" else ""
-        attrs = ""
+        attrs = ' class="title"' if kind == "title" else ""
         text = escape(line.text)
         if stylesheet is not None:
             if kind == "section":
@@ -205,6 +265,8 @@ def render_html(lines, stylesheet=None):
                 text = _role_html(line.text)
             extra = " skills" if skills and kind in ("bullet", "paragraph") else ""
             attrs = ' class="%s%s"' % (kind, extra)
+        if line.link:
+            text = '<a href="%s">%s</a>' % (escape(line.link), text)
         markup.append("<%s%s>%s%s</%s>" % (tag, attrs, mark, text, tag))
         previous = kind
     if previous == "bullet":
@@ -298,12 +360,14 @@ def _check_claims(lines, defaults):
     for number, reason, text in findings:
         report.append("  line %d: %s: %s" % (number, reason, text))
     # The one next step for an unapproved line. approve takes a proposals file, and a line
-    # under three words can never be proposed (docs/guides/approve.md), so it is reworded or
-    # dropped. Keep the wording in step with finish's Next line in application.py.
+    # under three words cannot be proposed (docs/guides/approve.md), so it is reworded or
+    # dropped; a title line that a file under sources/ holds is the one exception. Keep the
+    # wording in step with finish's Next line in application.py.
     report.append("Next: approve a line with track-record approve --proposals FILE, which lists "
                   "it, then the same command with --shown and --yes (docs/guides/approve.md); "
-                  "a line under three words cannot be proposed, so reword it into a longer line "
-                  "or drop it.")
+                  "a line under three words cannot be proposed, except your Title: line when a "
+                  "file under sources/ holds it as a Title: line, so reword any other into a "
+                  "longer line or drop it.")
     return 1, "\n".join(report) + "\n"
 
 
@@ -313,7 +377,8 @@ def render_pdf(lines, *, version_id="", title=None):
     name = lines[0].text
     try:
         return pdf_write.render([(line.number, line.kind, line.text) for line in lines],
-                                title=title or name, author=name, version_id=version_id)
+                                title=title or name, author=name, version_id=version_id,
+                                links={line.number: line.link for line in lines if line.link})
     except pdf_write.WriteError as exc:
         raise BuildError(str(exc)) from None
 
@@ -360,6 +425,10 @@ def run(*, source, out, max_pages, force, environ, renderer="builtin", version_i
             else:
                 _publish(pdf_path, out, source, force)
                 report.append("PDF written: %s\n" % barred.printed_path(str(out)))
+                # So a person sees where each label points.
+                report.extend("link: %s -> %s\n" % (barred.printed_path(line.text),
+                                                    barred.printed_path(line.link))
+                              for line in lines if line.link)
                 if renderer == "builtin":
                     report.append(pdf_write.replacement_report(
                         (line.number, line.text) for line in lines))
