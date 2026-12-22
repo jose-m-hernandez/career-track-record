@@ -14,13 +14,34 @@ Unset both of these variables first, in the terminal you will use:
 
 You need:
 
-- the finished text, a plain UTF-8 file;
-- your claims list, with every sentence of the text approved through [`approve`](approve.md), and a source inside your record folder for each;
+- an extract of the factual lines of your finished text, in a plain UTF-8 file (the next section shows one);
+- your claims list, with every sentence of the extract approved through [`approve`](approve.md), and a source inside your record folder for each;
 - your facts table, whose first column is `id` ([gather](gather.md#gather-evidence)).
+
+Run every command on this page from your record folder, the one that holds `record/claims.csv`, and keep the files named here in it. `track-record setup --show` prints where it is.
+
+## Make the extract
+
+`approve` does not offer a line of fewer than three words, such as the name line `Alex Rivera`, so a résumé that holds its name line cannot be locked. Run the check on an extract of the factual lines, including job headings that give an employer, title or dates, and confirm your name, contact details and plain section labels yourself. An invented résumé, `resume.txt`:
+
+    Alex Rivera
+    Summary: Records clerk, six years of filing.
+    - Provided assistance with the indexing of 40 folders.
+    - Handled filing for three county offices.
+    Skills: scheduling, front desk
+
+Its extract, `claim-lines.txt`, is the same file without the name line:
+
+    Summary: Records clerk, six years of filing.
+    - Provided assistance with the indexing of 40 folders.
+    - Handled filing for three county offices.
+    Skills: scheduling, front desk
+
+Reword the extract, not the résumé, and copy the new wording back once `compare` exits `0`.
 
 ## Lock the text
 
-    track-record polish lock resume.txt --claims record/claims.csv --facts record/facts.csv \
+    track-record polish lock claim-lines.txt --claims record/claims.csv --facts record/facts.csv \
         --control "front desk" --out resume.lock
 
 It runs [`claims`](claims.md) on the text with `--require-local-sources` and `--require-approval-record`, and writes the lock only when that is clean. `--control` is a phrase you know is in the text; give one that the polish will not change. Each one you give must be there.
@@ -31,7 +52,7 @@ The lock holds hashes, the claim numbers, the fact identifiers and the day. It h
 
 ## Polish once, then compare
 
-    track-record polish compare resume.lock resume.txt resume-polished.txt \
+    track-record polish compare resume.lock claim-lines.txt claim-lines-polished.txt \
         --claims record/claims.csv --facts record/facts.csv --decision changed \
         --tells tells.txt --control "front desk" --added-claims-reviewed reviewed.txt \
         --keyword-table keywords.tsv --posting posting.txt
@@ -40,13 +61,17 @@ The lock holds hashes, the claim numbers, the fact identifiers and the day. It h
 - `--tells` is a file that says what your check for tells found. "None found" is an answer; an empty file is not.
 - `--keyword-table` and `--posting` run [`keyword-count`](keyword-count.md) on the new text. Without them the exit status is `1`, because the recount was not run.
 
+After you reword a line, your keyword table may need new `variants` or `final` values before you run `compare`. If "indexing" became "index", add `index` to that row's variants, and set `final` to the count in the reworded extract. A `required` or `distinctive` term that is now there only as a variant also needs a `decision`. A table that does not match is a finding, and a finding uses up the lock, so run `keyword-count` on the reworded extract first.
+
 It prints which claims and facts changed, which were added or removed, where the text changed, and the results of the claims check and the keyword recount. The barred check and the build are listed as not run: run them after this exits `0`.
 
 ### A new sentence needs your reading
 
 A reworded sentence goes through `approve`, so it is a new entry on your claims list. Approving it does not show that it says the same thing. For each added claim, read the new sentence against the facts it rests on, then write one line in the reviewed-claims file, with a tab between the three parts: the claim's number, the fact identifiers, and your own words.
 
-    6	f1	Alex Rivera, 2026-12-20, read against f1, support role kept
+    5	f1	Alex Rivera, 2026-12-20, read against f1, support role kept
+
+The claim's number is the entry number that `approve` printed when you said yes: `5` for `now entry #5 in your claims list`. Write the number alone. The id in `claims.csv`, such as `c5`, is not accepted, and `compare` stops without using up the lock.
 
 Write it yourself. The command records that the line is there, and cannot know that you read anything.
 
@@ -63,7 +88,7 @@ By default the output holds line numbers, claim numbers and fact identifiers, an
 
 After you correct a fact, you can allow a fresh pass with a new lock that names the old one and gives your reason, on one line of at most 80 characters:
 
-    track-record polish lock resume.txt --claims record/claims.csv --facts record/facts.csv \
+    track-record polish lock claim-lines.txt --claims record/claims.csv --facts record/facts.csv \
         --control "front desk" --out resume-2.lock \
         --supersedes resume.lock --authorized-by "Alex Rivera, 2026-12-20, fact f1 corrected"
 

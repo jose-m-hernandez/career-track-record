@@ -15,7 +15,7 @@ A text file with tabs between the cells. Its first line ties it to the posting, 
 
     lines|term|variants|value|initial|evidence|skip|decision|final|flag|limit
     1|||other|||none: the job title||||
-    2|filing||required|3|summary, skills||||2|cut: skills entry replaced|
+    2|filing||required|3|summary, skills|||2|cut: skills entry replaced|
     2|indexing||required|0|the last bullet||accept: skills slot|1||
     3|payroll||distinctive|0||skip: no supporting work|decline: no supporting work|0||
 
