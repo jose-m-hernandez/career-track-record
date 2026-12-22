@@ -704,7 +704,7 @@ def _cannot(*reasons):
     return reader_harness.Result(2, False, error="\n".join("cannot run: %s" % r for r in reasons))
 
 
-def run(declaration_path, report_only=False):
+def _run(declaration_path, report_only):
     failed = _self_test()
     if failed is not None:
         return _cannot("self-test failed: %s" % failed)
@@ -772,3 +772,12 @@ def run(declaration_path, report_only=False):
     else:
         code = 0
     return reader_harness.Result(code, True, text="\n".join(lines) + "\n")
+
+
+def run(declaration_path, report_only=False):
+    """Check the tables a declaration names. An unforeseen error is one line, exit 2."""
+    try:
+        return _run(declaration_path, report_only)
+    except Exception:
+        # No traceback here, even with CTR_DEBUG: the spec says a run never shows one.
+        return _cannot("internal error")

@@ -15,6 +15,7 @@ import stat
 import subprocess
 import sys
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src")
@@ -762,6 +763,23 @@ class OutputTest(RecordCase):
         shown = "c\\x07d" + "\\" + "u200b"
         _code, lines = self.lines(declaration, {"t.tsv": tsv([["k"], [k(1)]])})
         self.assertEqual(lines[1], "DEAD  required t.%s: no column %s" % (shown, shown))
+
+
+class UnforeseenErrorTest(RecordCase):
+    """A bug in the check is one plain line, never a traceback (spec section 7)."""
+
+    def faulty_run(self, environ):
+        with mock.patch.object(record_check, "load_table",
+                               side_effect=RuntimeError("invented failure")), \
+                support_cli.empty_environment(environ):
+            return self.go("tables:\n  t | t.tsv | tsv | k\n", {"t.tsv": tsv([["k"], [k(1)]])})
+
+    def test_an_unforeseen_error_is_one_line_and_exits_2(self):
+        self.assertEqual(self.faulty_run({}), (2, "", "cannot run: internal error\n"))
+
+    def test_an_unforeseen_error_shows_no_traceback_with_ctr_debug(self):
+        self.assertEqual(self.faulty_run({"CTR_DEBUG": "1"}),
+                         (2, "", "cannot run: internal error\n"))
 
 
 if __name__ == "__main__":

@@ -780,6 +780,22 @@ class ApiCase(ToneCase):
             self.assertNotEqual(result.error, "")
             self.assertFalse(result.error.endswith("\n"))
 
+    def faulty_run(self, environ):
+        """One run over a fixture file with an invented bug in the code that reads its text."""
+        with mock.patch.object(tone, "_Body", side_effect=RuntimeError("invented failure")):
+            return run_cli(["--rules", R1, "case-11-01.txt"], environ=environ)
+
+    def test_an_unforeseen_error_shows_its_traceback_with_ctr_debug(self):
+        code, out, err = self.faulty_run({"CTR_DEBUG": "1"})
+        self.assertEqual((code, out), (2, ""))
+        self.assertTrue(err.startswith("Traceback (most recent call last):\n"), err)
+        self.assertTrue(err.endswith("\nRuntimeError: invented failure\n"
+                                     "cannot run: the check failed unexpectedly\n"), err)
+
+    def test_an_unforeseen_error_shows_one_line_without_ctr_debug(self):
+        self.assertEqual(self.faulty_run({}),
+                         (2, "", "cannot run: the check failed unexpectedly\n"))
+
     def test_load_rules_defaults_to_the_shipped_file(self):
         self.assertEqual(tone.load_rules().data, load_json(DEFAULT_RULES))
 
