@@ -10,6 +10,9 @@ sys.path.insert(0, os.path.join(ROOT, "src"))
 from career_track_record import ab, panel  # noqa: E402
 
 README = os.path.join(ROOT, "README.md")
+COMMANDS = os.path.join(ROOT, "docs", "commands.md")
+EXIT_CODES = os.path.join(ROOT, "docs", "exit-codes.md")
+INSTALL = os.path.join(ROOT, "docs", "install.md")
 AB_GUIDE = os.path.join(ROOT, "docs", "guides", "ab.md")
 PANEL_GUIDE = os.path.join(ROOT, "docs", "guides", "panel.md")
 AB_SPEC = os.path.join(ROOT, "docs", "specs", "reader-ab.md")
@@ -77,10 +80,10 @@ def problems(text):
 
 class ReadmeTruthTest(unittest.TestCase):
     def test_reader_exit_summaries_explain_check_for_both_tools(self):
-        lines = read(README).splitlines()
+        lines = read(EXIT_CODES).splitlines()
         for tool in ("ab", "panel"):
             with self.subTest(tool=tool):
-                line = next(line for line in lines if line.startswith("- `track-record " + tool))
+                line = next(line for line in lines if line.startswith("- `track-record " + tool + "`"))
                 self.assertIn("For `check`, exit 0 means no findings", line)
                 self.assertIn("1 means a finding", line)
                 self.assertIn("2 means the check was refused or a live reader was left unprobed", line)
@@ -140,12 +143,11 @@ class ReadmeTruthTest(unittest.TestCase):
     def test_the_public_counts_agree(self):
         self.assertTrue(read(README).startswith("# "))
         self.assertIn("\nNineteen checks for the career copy you send, six tools for gathering "
-                      "evidence, a change page for a draft, a PDF builder, and a setup command.", read(README))
-        self.assertIn("The other tools are under", read(README))
-        self.assertIn("\nTo set up your record folder without being asked questions, run `track-record setup "
+                      "evidence, a change page for a draft, a PDF builder, and a setup command.", read(COMMANDS))
+        self.assertIn("| [The commands](docs/commands.md) |", read(README))
+        self.assertIn("To set up your record folder without being asked questions, run `track-record setup "
                       "--folder PATH`, with PATH replaced by the folder you keep your files in. "
-                      "In a terminal, `track-record setup` alone asks you for it.\n\n## Exit codes",
-                      read(README))
+                      "In a terminal, `track-record setup` alone asks you for it.", read(INSTALL))
         self.assertIn("\nThirty-three tools ship:", read(AGENTS))
         self.assertIn("lists the following commands, twenty-nine in all,", read(CLI_SPEC))
         self.assertIn("## Revision 19 (not signed)\n\n"

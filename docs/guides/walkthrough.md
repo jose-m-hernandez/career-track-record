@@ -24,7 +24,7 @@ The app follows the [access rule](../../skills/walk-the-method/SKILL.md#3-ask-be
 
 ## Before you start
 
-The commands below are for a macOS or Linux shell. Start in the top folder of your clone, with `track-record` installed and on your `PATH` ([Install](../../README.md#install)). Without an install, define it for this shell instead:
+The commands below are for a macOS or Linux shell. Start in the top folder of your clone, with `track-record` installed and on your `PATH` ([Install](../install.md)). Without an install, define it for this shell instead:
 
     track-record() { PYTHONPATH="$CLONE/src" python3 -m career_track_record "$@"; }
 
@@ -218,7 +218,7 @@ Follow [writing a line](writing.md), then [putting the page together](compositio
 
 **You approve:** one wording for each line, or none.
 
-**Planned:** building a résumé from one source file.
+**Planned:** nothing named for this stage. [`build`](build.md) turns a Markdown draft into a PDF.
 
 The second wording below adds "Led the team". `approve` offers it all the same, because it does not compare the verb with the quote. Jordan says no.
 

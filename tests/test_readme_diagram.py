@@ -1,7 +1,7 @@
-"""Tests that the README's diagram of how `track-record barred` reaches OK, FAIL or DEAD agrees
+"""Tests that the barred guide's diagram of how `track-record barred` reaches OK, FAIL or DEAD agrees
 with the tool. Every file used here is an invented fixture.
 
-The README holds a Mermaid block and a plain-text twin of it. The test reads both, checks that
+The guide holds a Mermaid block and a plain-text twin of it. The test reads both, checks that
 they name the same nodes, then walks the Mermaid graph for one case per verdict and compares
 the verdict and the exit code it reaches with what the command line
 (`python3 -m career_track_record barred`, run as a subprocess) gives for that case.
@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.join(ROOT, "src"))
 
 from career_track_record import barred, cli  # noqa: E402
 
-README = os.path.join(ROOT, "README.md")
+GUIDE = os.path.join(ROOT, "docs", "guides", "barred.md")
 FX = os.path.join(ROOT, "tests", "fixtures", "barred")
 LEAD = "How `track-record barred` reaches OK, FAIL or DEAD"
 TWIN_LEAD = "The same picture in plain text"
@@ -78,7 +78,7 @@ def read(path):
         return handle.read()
 
 
-def readme_drawings(text):
+def guide_drawings(text):
     start = text.index(LEAD)
     return fenced_after(text[start:], LEAD), fenced_after(text[start:], TWIN_LEAD)
 
@@ -152,7 +152,7 @@ def problems(mermaid, twin):
 
 class ReadmeDiagramTest(unittest.TestCase):
     def setUp(self):
-        self.mermaid, self.twin = readme_drawings(read(README))
+        self.mermaid, self.twin = guide_drawings(read(GUIDE))
 
     def run_barred(self, files, **kwargs):
         defaults = dict(list_path=os.path.join(FX, "list-l1.txt"), controls=["Example Corp"])
@@ -163,7 +163,7 @@ class ReadmeDiagramTest(unittest.TestCase):
         self.assertEqual(problems(self.mermaid, self.twin), [])
 
     def cli(self, *args, controls=("Example Corp",), list_path="list-l1.txt"):
-        """Run the real command line, as the README's reader would, and return the process."""
+        """Run the real command line, as the guide's reader would, and return the process."""
         command = [sys.executable, "-m", "career_track_record", "barred"]
         if list_path is not None:
             command += ["--list", os.path.join(FX, list_path)]

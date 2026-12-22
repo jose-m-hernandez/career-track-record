@@ -8,7 +8,9 @@ Every run names a control phrase, such as your own name, that must appear in eac
 
 You can leave out `--list` once `track-record setup` has named a record folder that holds `barred-list.txt`; a `$BARRED_STRINGS_PATH` in your environment is used before the record folder. The run then says on standard error which list it used, for example, with invented paths, `using /home/you/my-record/barred-list.txt (from config /home/you/.config/track-record/config.json)`. See [the setup guide](setup.md).
 
-From a clone, in the repository's own test fixtures (`tests/fixtures/barred/`), the check gives:
+## Try it on invented files
+
+The download holds invented files to try the check on (`tests/fixtures/barred/`). You do not need git to get them. From the top of the folder:
 
     cd tests/fixtures/barred
     track-record barred --list list-l1.txt --control Example\ Corp clean.txt two.txt nocontrol.txt
@@ -18,10 +20,52 @@ From a clone, in the repository's own test fixtures (`tests/fixtures/barred/`), 
     two.txt:13: entry #2 (1 x)
     DEAD  nocontrol.txt: control not found
 
-The run exits 2 because one file is DEAD: it has no control phrase, so the check cannot vouch for it.
+`clean.txt` passes. `two.txt` uses two of the five entries on the list, so it fails. `nocontrol.txt` lacks the control phrase, so the check says DEAD and does not vouch for it: a file read as blank or garbled cannot pass as clean. The run exits 2 because of that one DEAD file.
+
+If `track-record` is not found, you have not installed it as a command. Type `../../../track-record` in its place from `tests/fixtures/barred`, or on Windows `..\..\..\track-record.cmd`. The run also reads the list `list-l1.txt`; the remaining files in that folder are for the repository's own tests.
+
+Then point it at your own files: `track-record barred --list your-list.txt --control "Your Name" your-file.md`.
 
 Exit 0 means every file is OK, 1 means a match, and 2 means the check couldn't vouch for a file, or couldn't run. Spec: [docs/specs/barred.md](../specs/barred.md).
 
 ## `--min-chars`
 
 `--min-chars N` sets the minimum length of each file. The default is 500. `N` is a whole number, 0 or more, with at most 18 significant digits. The joined form of a file is its text after the tool's folding (which evens out case and ligatures and drops invisible characters), with every run of whitespace, line breaks included, turned into one space and nothing trimmed, so a final line feed counts as one space. A joined form of exactly 499 characters is DEAD, and one of exactly 500 is OK. `--min-chars -1`, `--min-chars x` and a value of 19 digits each exit 2 before any file is read. Spec: [docs/specs/barred.md](../specs/barred.md).
+
+## How a run reaches OK, FAIL or DEAD
+
+How `track-record barred` reaches OK, FAIL or DEAD, and the exit code for each. The claim gate follows the same control and DEAD rules but has no minimum length, so this picture is `barred`'s alone. The picture shows the usual route only; a bad option such as an invalid `--min-chars`, a configuration file that cannot be read, or an error inside the check itself also ends in a message on standard error and exit 2, without a verdict.
+
+```mermaid
+flowchart TD
+  start["track-record barred: a list, a control, your files"] --> pre{"A file named, a usable control, a usable list?"}
+  pre -- no --> cannot["cannot run: one line on standard error, exit 2"]
+  pre -- yes --> read{"Can the file be read?"}
+  read -- no --> dead["DEAD: the check does not vouch for the file"]
+  read -- yes --> len{"At least the minimum length? 500 characters unless you set it"}
+  len -- no --> dead
+  len -- yes --> ctl{"Is any control string found in it?"}
+  ctl -- no --> dead
+  ctl -- yes --> hit{"Does any list entry match the text or the file name?"}
+  hit -- yes --> fail["FAIL: findings name an entry by number only"]
+  hit -- no --> ok["OK: control found"]
+  dead --> x2["Any file DEAD: exit 2"]
+  fail --> x1["A FAIL and no DEAD: exit 1"]
+  ok --> x0["Every file OK: exit 0"]
+```
+
+The same picture in plain text, for a viewer that does not draw it:
+
+```text
+track-record barred: a list, a control, your files
+  no file named, no usable control or no usable list --> cannot run: one line on standard error, exit 2
+  each file, in this order:
+    cannot be read                                   --> DEAD: the check does not vouch for the file
+    shorter than the minimum (500 unless you set it) --> DEAD
+    no control string found in it                    --> DEAD
+    a list entry matches its text or its file name   --> FAIL: findings name an entry by number only
+    none of these                                    --> OK: control found
+  any file DEAD        --> exit 2
+  a FAIL and no DEAD   --> exit 1
+  every file OK        --> exit 0
+```

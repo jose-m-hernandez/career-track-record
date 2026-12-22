@@ -2,6 +2,8 @@
 
 Date: 2026-12-17
 
+Updated 2026-12-22: the six numbered stages this review read now stand in [METHOD.md](../METHOD.md), under "What the commands do at each stage", word for word.
+
 Rule: a public README may not show a stage as built when it is not.
 
 Scope: the six numbered stages of README.md § "Six stages", as they stood on `main` at commit 27a087d. Each sentence that says or implies that a command works is checked against three things: the command exists in `src/career_track_record/cli.py`, it has a guide in `docs/guides/`, and it has a test in `tests/`. Sentences that name no command, such as a step your AI app or you take, are listed too, so that none is left unread; their verdict says that no command is claimed.

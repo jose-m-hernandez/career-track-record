@@ -11,7 +11,7 @@ from tests import test_drafts as d
 from tests.test_record_check import ROOT, fenced_after, read
 
 GUIDE = os.path.join(ROOT, "docs", "guides", "drafts.md")
-README = os.path.join(ROOT, "README.md")
+COMMANDS = os.path.join(ROOT, "docs", "commands.md")
 HEADING = "# `track-record drafts`"
 PREFIX = "    track-record drafts "
 
@@ -72,9 +72,9 @@ class DocsTest(d.DraftsCase):
                          read(os.path.join(ROOT, "tests", "fixtures", "drafts", "letter.txt")))
 
     def test_the_section_comes_after_the_record_section(self):
-        text = read(README)
-        self.assertLess(text.index("(docs/guides/record.md)"), text.index("(docs/guides/drafts.md)"))
-        self.assertLess(text.index("(docs/guides/drafts.md)"), text.index("(docs/guides/panel.md)"))
+        text = read(COMMANDS)
+        self.assertLess(text.index("(guides/record.md)"), text.index("(guides/drafts.md)"))
+        self.assertLess(text.index("(guides/drafts.md)"), text.index("(guides/panel.md)"))
 
 
 if __name__ == "__main__":

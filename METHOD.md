@@ -62,6 +62,21 @@ The six rules hold at every stage. The stages take you from your own material to
 | Check | check the draft before a reader does | `barred`, `tone`, `claims`, `keywords`, `absence`, `parse`, `wrapped-compounds`, `page-budget` | [review](docs/review.md) |
 | Test | see what readers take from the drafts and approve the final versions yourself | `ab`, `panel`, `packet`, `ready` | [structure read](docs/guides/structure-read.md), [ab](docs/guides/ab.md), [panel](docs/guides/panel.md), [packet](docs/guides/packet.md) |
 
+### What the commands do at each stage
+
+For a résumé and cover letter for one job, ask your AI app to follow [the walking skill](skills/walk-the-method/SKILL.md). Your app judges what it finds in the sources you allow, looks for possible introductions and asks about each open requirement before recommending whether to apply. You decide whether to proceed, approve the final documents and send them yourself.
+
+1. **Gather** your history. Partly built. `gather inventory` lists the files in folders you name and shows which are identical copies and which it did not open. `gather mine` says which of them hold your name or address; these are candidates, and you confirm which words are yours ([guide](docs/guides/gather.md)). `gather evidence` checks the jobs, sources and facts tables you write and says where they break; it reads no source. You or your AI app copy the files you confirm into `sources/`; no command does. `start` saves the résumé you give it and, for Word, saves a text file you can cite. `approve` checks quotes against text files. Commands that find what you wrote and build the evidence list are planned.
+2. **Prove** what you say. Your AI app proposes sentences from your old documents; `approve` shows each one beside the old text it quotes and saves your yes or no. `claims` fails a sentence your claims list hasn't approved. `record` checks that the tables of your record still point at each other. No command can tell whether a sentence is true: you judge that.
+3. **Aim** at a role. Your AI app researches the employer and maps your approved claims to the saved posting. `keywords` shows which of the terms you list your saved postings ask for and your copy never uses. You save the postings and choose the terms.
+4. **Write** the résumé and cover letter. You or your AI app draft both for the same posting. Keep a versions file for each. `drafts` checks each file and copies out the version you name. Use `build` to turn an editable Markdown draft into a PDF and check the result.
+5. **Check** the draft. `barred` finds wording you ruled out, `tone` flags hype, `claims` finds sentences you haven't approved, and `absence` searches every file you list for a term you ruled out. For a PDF, `parse` and `wrapped-compounds` check the text a program gets from it. `page-budget` checks a PDF against the page and bullet-length limits you set. `ready` checks that each required check on your review sheet has a recorded result or a stated skip, not that it was done well. `change-page` puts on one page the draft's unapproved sentences, the searched terms from your saved postings that it doesn't say, and some choices made for you. [The review method](docs/review.md) sets the order. Judging the draft's structure is still yours.
+6. **Test** it on readers. `ab` compares two versions, `panel` reads one, and `packet` reads the documents you send together for one posting. Each runs a plan you freeze first, and `panel` and `packet` read through lenses you write. `try` prepares the panel and optional A/B plans and offers a shipped model reader. Live readers run only with `--live`. A result is what those readers said. An employer may read it differently.
+
+![Your agent drafts from an invented résumé and job posting; one line she never approved is flagged for her to approve or cut, then two versions are read side by side.](docs/readme-visual.svg)
+
+### What stays yours
+
 A command covers only part of a stage. The rest is judged by you or your AI app, and a judged step should never be reported as checked. [The walking skill](skills/walk-the-method/SKILL.md) is one instruction file your AI app can follow through all six stages; it marks each step as checked, judged, approved or not run.
 
 ## What this method doesn't do

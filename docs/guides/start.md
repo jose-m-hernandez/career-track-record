@@ -2,6 +2,10 @@
 
 This is the one path through the tool for one job posting. Your AI app does most of the steps with you, following the [walk-the-method skill](../../skills/walk-the-method/SKILL.md); these are the commands it runs and what each gives you. The examples use invented people and employers.
 
+To have your app do it, open the downloaded folder in the app, put your résumé and the posting there, and paste this with your own file names:
+
+    Follow skills/walk-the-method/SKILL.md in this folder. Start with my old résumé my-old-resume.docx and the job posting posting.txt, ask me to approve each line, and make the résumé and cover letter.
+
 ## 1. Start
 
 Save the posting's text in a file (copy it from the page into a `.txt` file, or save the page). Then, from the downloaded folder:
