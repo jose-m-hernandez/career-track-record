@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
 
-from career_track_record import build, chrome_print, claims, cli  # noqa: E402
+from career_track_record import build, chrome_print, claims, cli, pdf_read  # noqa: E402
 
 
 SOURCE = """\
@@ -92,6 +92,24 @@ class BuildOutputTest(unittest.TestCase):
     def run_build(self, force=False):
         return build.run(source=self.source, out=self.out, max_pages="1", force=force,
                          environ=self.child_env, renderer="chrome")
+
+    ARROW_SOURCE = "# Alex Example\nContact: alex@example.com\n- Cut load time from 8s → 3s\n"
+
+    def test_builtin_prints_arrow_as_ascii(self):
+        pdf = build.render_pdf(build.parse_source(self.ARROW_SOURCE))
+        self.assertIn("Cut load time from 8s -> 3s", pdf_read.text(pdf))
+
+    def test_builtin_names_unsupported_snowman(self):
+        lines = build.parse_source(self.ARROW_SOURCE.replace("→", "☃"))
+        with self.assertRaisesRegex(build.BuildError, "☃"):
+            build.render_pdf(lines)
+
+    def test_builtin_reports_arrow_replacement(self):
+        self.source.write_text(self.ARROW_SOURCE, encoding="utf-8")
+        result = build.run(source=self.source, out=self.out, max_pages=None, force=False,
+                           environ=self.child_env)
+        self.assertIn('replaced 1 arrow with "->" on line 3', result.text.splitlines(),
+                      result.error)
 
     def test_styled_build_still_checks_the_pdf(self):
         css = ".date { color: navy; }"

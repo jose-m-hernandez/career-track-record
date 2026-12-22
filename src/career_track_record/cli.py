@@ -13,8 +13,8 @@ from career_track_record import (ab, absence, answers, application, approve, aut
                                  gather_authors, gather_evidence, gather_fleet, gather_inventory,
                                  gather_mine, keywords, page_budget, packet,
                                  panel, parse, reader_harness, ready, posting_file, record_check,
-                                 setup_cmd, storage, tables, tone, trail, trail_report,
-                                 try_cmd, write_guard, wrapped_compounds)
+                                 save_posting, setup_cmd, storage, tables, tone, trail,
+                                 trail_report, try_cmd, write_guard, wrapped_compounds)
 from career_track_record import __version__
 
 
@@ -1108,6 +1108,100 @@ def _main_page_budget(args):
     return result.exit_code
 
 
+_SAVE_POSTING_VALUE_OPTIONS = ("--url", "--fetched-at")
+_SAVE_POSTING_FLAGS = ("--keep-path", "--keep-query")
+
+_SAVE_POSTING_HELP = """\
+usage: track-record save-posting FILE [--url ADDRESS [--keep-path [--keep-query]]]
+    [--fetched-at TIME]
+
+Writes FILE.meta.json beside a saved posting FILE, so that keywords can read
+it with no hand-made hash. FILE is one existing plain-text file whose name
+ends in .txt, no larger than 1 MiB. It makes no network call, never changes
+FILE, and never replaces a sidecar that is already there: to accept an edit
+on purpose, remove the old sidecar first.
+
+  --url ADDRESS    the https address you got the posting from. By default only
+                   the scheme and host are stored (and the port, when it is
+                   not 443): the path, the query string and the fragment are
+                   dropped, and the output says so by count. Without --url
+                   the source is recorded as pasted.
+  --keep-path      store the path too. A path can name a person; the checks
+                   on a kept path look for tokens and do not detect names.
+                   Needs --url.
+  --keep-query     keep the query string and the fragment as given; prints
+                   one warning. Needs --keep-path.
+  --fetched-at TIME
+                   when you saved the posting, YYYY-MM-DDTHH:MM:SSZ in UTC.
+                   Needs --url. Without it the time of the write is used.
+
+Exit 0 means the sidecar was written; 2 means nothing was written.
+"""
+
+
+def _parse_save_posting(args):
+    """Parse the command line of ``save-posting``; raises _OptionError on any problem. An
+    argument is never put in a message: ``--url`` can hold a secret."""
+    if _asks_for_help(args, _SAVE_POSTING_VALUE_OPTIONS, _SAVE_POSTING_VALUE_OPTIONS):
+        return {"help": True}
+    found = {"files": [], "url": None, "fetched_at": None, "keep_path": False,
+             "keep_query": False}
+    seen = set()
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        i += 1
+        if arg == "--":
+            found["files"].extend(args[i:])
+            break
+        if not arg.startswith("-") or arg == "-":
+            found["files"].append(arg)
+            continue
+        name, equals, value = arg.partition("=")
+        if name in _SAVE_POSTING_FLAGS:
+            if equals:
+                raise _OptionError("%s takes no value" % name)
+            if name in seen:
+                raise _OptionError("%s given twice" % name)
+            seen.add(name)
+            found[name[2:].replace("-", "_")] = True
+            continue
+        if name not in _SAVE_POSTING_VALUE_OPTIONS:
+            raise _OptionError("unknown option")
+        if not equals:
+            if i >= len(args) or args[i] in _SAVE_POSTING_VALUE_OPTIONS:
+                raise _OptionError("%s needs a value" % name)
+            value = args[i]
+            i += 1
+        if name in seen:
+            raise _OptionError("%s given twice" % name)
+        seen.add(name)
+        found[name[2:].replace("-", "_")] = value
+    if len(found["files"]) != 1:
+        raise _OptionError("save-posting takes one FILE")
+    return found
+
+
+def _main_save_posting(args):
+    """No configuration is read: the only inputs are the arguments and the posting file."""
+    try:
+        opts = _parse_save_posting(args)
+    except _OptionError as exc:
+        _err("cannot run: %s\n" % exc)
+        return 2
+    if opts.get("help"):
+        _out(_SAVE_POSTING_HELP)
+        return 0
+    result = save_posting.run(opts["files"][0], url=opts["url"], keep_path=opts["keep_path"],
+                              keep_query=opts["keep_query"], fetched_at=opts["fetched_at"])
+    if result.error is not None:
+        _err(result.error + "\n")
+        return result.exit_code
+    for notice in result.notices:
+        _err(notice + "\n")
+    return result.exit_code
+
+
 def _main_build(args, environ):
     parser = _Parser(prog="track-record build", allow_abbrev=False,
                      description=("Build and check a PDF from one Markdown source. build makes a "
@@ -1215,9 +1309,9 @@ usage: track-record answers check [--today YYYY-MM-DD] [--company NAME] [FILE]
 
 Check a table of standing answers (record/standing-answers.csv) and count what
 it would fill: one REFUSED line for each row that breaks a rule, one EXPIRED
-line for each row past its expires_on day, then one count line:
-filled, asked, left open, expired and refused. Left open and expired rows are
-among the asked rows.
+line for each approved row whose expires_on day has come, then one count line:
+filled, asked, left open, expired and refused. Expired rows are among the asked
+rows; left open rows are counted apart.
 
 FILE is the table; without it, record/standing-answers.csv in the record
 folder that setup chose is read.
@@ -1443,8 +1537,7 @@ def _main_approve(args, environ):
         _err(exc.line() + "\n")
         return 2
     if defaults is None:
-        _err("cannot run: no record folder is set up; run track-record setup "
-             "--folder <folder>\n")
+        _err("cannot run: no record folder is set up; %s\n" % config.fix_text())
         return 2
     if opts["withdraw"] is not None:
         result = approve.withdraw(folder=defaults.folder, number=opts["withdraw"],
@@ -1981,6 +2074,8 @@ def _main_gather(args, environ):
     if not result.ran:
         _err(result.error + "\n")
         return result.exit_code
+    if command == "authors":
+        _err(gather_authors.NOTICE + "\n")
     _out(result.text)
     return result.exit_code
 
@@ -2594,6 +2689,10 @@ def _main(argv, environ):
         return _main_authorship(argv[1:])
     if argv and argv[0] == "page-budget":
         return _main_page_budget(argv[1:])
+    # Not in the top-level --help list: that list is docs/specs/cli.md section 4, which this
+    # command's spec leaves for its own revision (save-posting.md sections 2 and 7).
+    if argv and argv[0] == "save-posting":
+        return _main_save_posting(argv[1:])
     if argv and argv[0] == "change-page":
         return _main_change_page(argv[1:], os.environ if environ is None else environ)
     if argv and argv[0] == "try":

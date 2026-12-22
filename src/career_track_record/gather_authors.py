@@ -82,6 +82,9 @@ def _summary(dates):
     return len(dates), len(dated), min(dated, default="-"), max(dated, default="-")
 
 
+NOTICE = ("Note: these names were typed by other people into file headers. "
+          "Read the output before you share it.")
+
 _LIMITS = """Limits
 A header shows who created a file, not who led, directed, reviewed or later rewrote it.
 A file with no header is not evidence of anything. A header can be copied from a template.

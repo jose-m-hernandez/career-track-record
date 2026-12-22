@@ -1,14 +1,14 @@
 # The decision trail
 
-Each application keeps a decision trail: `trail.csv` in the application's own folder. A row says what was done or decided, when, by whom, why and on what evidence. Rows are only added, never changed, so the trail shows how an application got where it is. It stays in your folder: nothing exports it or sends it anywhere.
+Each application keeps a decision trail: `trail.csv` in the application's own folder. A row says what was done or decided, when, by whom, why and on what evidence. Rows are only added, never changed, so the trail shows how an application got where it is. No command sends it anywhere. `report` writes a page of it, in the same folder unless you name another place with `--out`; words still waiting for confirmation are withheld.
 
 The behaviour is in [the decision trail spec](../specs/decision-trail.md). Its revision 1 is signed (sha256 beginning `73b0ba104f7c`), and the Revision 2 section appended after it is the unsigned part. These commands are not in the top-level help list; each has its own `--help`.
 
 ## What adds a row
 
-**`approve` and `build` are not recorded yet: they add no row, so the trail is not complete.** The report page says so in a line of its own.
+**`approve` and `build` are not recorded yet: they add no row, so the trail is not complete.** The report page says so in a line of its own. `take-back` adds no row either, though it can add a version.
 
-- `start`, `version` and `finish` add one row each, once they have succeeded, written by the tool itself. A run that stops adds none, and what they print does not change.
+- `start`, `version` and `finish` add one row each, once they have succeeded (`version` only when it adds a version), written by the tool itself. A run that stops adds none, and what they print does not change.
 - `track-record note` adds a row you or your AI app write.
 - `track-record trail confirm` adds the row that confirms someone's own words.
 
@@ -35,7 +35,7 @@ Without `--why`, a row's why reads `not stated`; track-record never makes up a r
 
 `track-record trail show applications/2026-12-20-example-corp-office-manager` prints one row a line, newest last (your times will differ):
 
-    T0001 2026-12-20T16:10:02Z tool track-record 0.34.2 source: saved the posting for Office Manager at Example Corp from posting.txt because: not stated evidence: posting.md sha256 52ae3a10105fbb0768b42598fcb542f855c01fb74746b2a2ab7e4ba679a90745
+    T0001 2026-12-20T16:10:02Z tool track-record 0.35.0 source: saved the posting for Office Manager at Example Corp from posting.txt because: not stated evidence: posting.md sha256 52ae3a10105fbb0768b42598fcb542f855c01fb74746b2a2ab7e4ba679a90745
     T0002 2026-12-20T16:10:02Z person decision: Apply to the Office Manager role because: close to home in Springfield
     T0003 2026-12-20T16:10:02Z agent fact-given: I ran the supply room on my own for two years because: not stated (confirmed in T0004)
     T0004 2026-12-20T16:10:02Z person correction: I ran the supply room on my own for two years [corrects T0003] because: the person confirmed the exact words

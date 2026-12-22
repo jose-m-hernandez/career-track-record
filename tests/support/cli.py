@@ -10,7 +10,7 @@ fixed UTF-8 locale, and PYTHONDONTWRITEBYTECODE. No other variable of the
 machine that runs the test reaches the child.
 """
 
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from io import StringIO
 import os
 from pathlib import Path
@@ -44,6 +44,33 @@ def run_cli(args, cwd=None, stdin=None):
             if cwd is not None:
                 os.chdir(previous)
     return (0 if code is None else code), out.getvalue(), err.getvalue()
+
+
+@contextmanager
+def empty_home(environ=None):
+    """Make "~" a fresh empty folder for the run, unless `environ` sets HOME itself.
+
+    Clearing os.environ alone is not enough: with HOME gone, os.path.expanduser asks the
+    account database and finds this machine's real home, so a run would read whatever
+    config lives there. With this around the run, an empty environment means no config,
+    as the tests intend. Yields the folder."""
+    real_expanduser = os.path.expanduser
+    keeps_home = "HOME" in (environ or {})
+    with tempfile.TemporaryDirectory() as home:
+        def expanduser(path):
+            if not keeps_home and isinstance(path, str) and (path == "~" or path.startswith("~/")):
+                return home + path[1:]
+            return real_expanduser(path)
+
+        with patch("os.path.expanduser", expanduser):
+            yield home
+
+
+@contextmanager
+def empty_environment(environ=None):
+    """Run with exactly `environ` (default: nothing) and a fresh empty home (see empty_home)."""
+    with empty_home(environ) as home, patch.dict(os.environ, environ or {}, clear=True):
+        yield home
 
 
 def child_environment(home):

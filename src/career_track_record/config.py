@@ -6,6 +6,8 @@ atomic write. It reads and writes nothing else."""
 
 import json
 import os
+import re
+import shlex
 import tempfile
 
 from career_track_record.barred import printed_path
@@ -14,6 +16,33 @@ CONFIG_VERSION = 1
 KEYS = ("config-version", "record-folder")
 MAX_BYTES = 1 << 20
 _FIX = "run track-record setup --folder <folder>"
+_LAYOUT_LINE = re.compile(r"record folder layout [0-9]+\Z")
+
+
+def _start_made(folder):
+    """Whether ``folder`` is a record folder that start (or setup) made: a layout.txt whose
+    first line says so, and an applications/ folder."""
+    try:
+        with open(os.path.join(folder, "layout.txt"), encoding="utf-8") as handle:
+            first = handle.readline(200).rstrip("\n")
+    except (OSError, UnicodeDecodeError):
+        return False
+    return bool(_LAYOUT_LINE.match(first)) and os.path.isdir(os.path.join(folder,
+                                                                         "applications"))
+
+
+def fix_text(near=None):
+    """The fix for a missing or unusable config: the placeholder line, or, when ``near`` (the
+    current folder when not given) is inside a record folder start made, the same line with that
+    folder filled in. Nothing is written."""
+    here = os.path.abspath(near if near is not None else os.getcwd())
+    while True:
+        if _start_made(here) and not re.search(r"[\x00-\x1f\x7f]", here):
+            return "run track-record setup --folder %s" % shlex.quote(here)
+        above = os.path.dirname(here)
+        if above == here:
+            return _FIX
+        here = above
 
 
 class ConfigError(Exception):
@@ -24,10 +53,9 @@ class ConfigError(Exception):
         self.reason = reason
 
     def line(self):
-        """The whole 'cannot run' line for a command other than setup (the closing
-        ``<folder>`` is eight literal characters, never a path)."""
+        """The whole 'cannot run' line, ending with fix_text(): a placeholder, or the folder."""
         return "cannot run: the track-record config is not usable (%s); %s" % (
-            self.reason, _FIX)
+            self.reason, fix_text())
 
 
 class ConfigWriteError(Exception):

@@ -9,7 +9,7 @@ Application forms ask the same questions again and again. Keep the answers you h
 
 Without a file, it reads `record/standing-answers.csv` in the record folder that `track-record setup` chose. `--today` checks the table as it would read on another day, to see what expires next. `--company` names the company you are applying to, so a `per_company` answer for that company can be offered again; without it, every `per_company` row is asked.
 
-The full rules are in [the spec](../specs/standing-answers.md): revision 2, which you signed, and revision 3 after it, a draft not yet signed.
+The full rules are in [the spec](../specs/standing-answers.md): revision 2, signed by its owner, and revision 3 after it, a draft not yet signed.
 
 ## The table
 
@@ -52,6 +52,7 @@ Filled, asked, left open and refused add up to the rows in the table: 7, 4, 1 an
 Run on 11 January 2027 (`--today 2027-01-11`), the example prints:
 
       EXPIRED "prior_employee_of_company": expires_on 2027-01-10 has come; it reads as CONFIRM again and is asked, not filled
+      answers tests/fixtures/standing-answers-example.csv: filled 7, asked 4, left open 1, expired 1, refused 0
 
 Look at that answer again, and if it still holds, approve it with a new `approved_on` and `expires_on`.
 

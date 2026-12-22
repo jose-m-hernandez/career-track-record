@@ -2,6 +2,8 @@
 
 For the Write stage. Each rule below is something to test on your own drafts, not a proven rule. No command writes a wording, and none checks a wording against these rules ([`tone`](tone.md) flags some phrasings, which is a narrower thing).
 
+For a message to a person rather than a line on a page, see [writing to a person you have not met](outreach.md).
+
 ## What goes in
 
 - The posting.

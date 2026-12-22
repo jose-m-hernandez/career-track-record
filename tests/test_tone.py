@@ -38,7 +38,7 @@ def run_cli(args, cwd=FX, environ=None):
     is given, the run sees that environment and nothing else."""
     if environ is None:
         return support_cli.run_cli(["tone"] + list(args), cwd=cwd)
-    with mock.patch.dict(os.environ, environ, clear=True):
+    with mock.patch.dict(os.environ, environ, clear=True), support_cli.empty_home(environ):
         return support_cli.run_cli(["tone"] + list(args), cwd=cwd)
 
 

@@ -43,7 +43,7 @@ The files below are in `examples/keywords/`, invented, and the commands run gree
     python3 -c "import os,sys;print(os.path.getsize(sys.argv[1]))" examples/keywords/postings/care-manager.txt
     python3 -c "import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" examples/keywords/postings/care-manager.txt
 
-On Windows use `python` if that is the command you have. `shasum -a 256 FILE` on macOS and Linux, or `certutil -hashfile FILE SHA256` on Windows, print the same hash; the Windows one was not run for this guide. The tool has no command of its own that writes the hash for you.
+On Windows use `python` if that is the command you have. `shasum -a 256 FILE` on macOS and Linux, or `certutil -hashfile FILE SHA256` on Windows, print the same hash; the Windows one was not run for this guide. [`track-record save-posting`](save-posting.md) writes the sidecar, hash included, for you.
 
 **The other form is a header.** `examples/keywords/postings/support-lead.txt` starts with six header lines and then the job text. This is the form a fetch tool writes; it is harder by hand, because its `sha256` is the hash of the text after the header, with no line break added at the end, and many editors add one:
 

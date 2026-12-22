@@ -555,6 +555,56 @@ class ContactPlaceholder(FirstRun):
         lines = Path(self.dir, "record", versions).read_text(encoding="utf-8").split("\n")
         self.assertEqual(lines[6:8], ["# Avery Quintal", "Contact: your email and phone"])
 
+    REPLACE = "replace \"Contact: your email and phone\" with your own contact details"
+
+    def test_the_placeholder_is_never_offered_for_approval(self):
+        # A source that holds the same words, so that the line could be quoted.
+        self.write("record/sources/note.txt", "your email and phone\n")
+        out, versions = self.start_output(self.NO_CONTACT)
+        self.assertIn("line 2 is the contact placeholder, not a claim: " + self.REPLACE, out)
+        self.assertNotIn("line 2: your email and phone", out)
+        app = os.path.dirname(os.path.join(self.dir, "record", versions))
+        for proposals in Path(app).glob("*-proposals*.txt"):
+            self.assertNotIn("your email and phone", proposals.read_text(encoding="utf-8"))
+
+    def test_finish_says_to_replace_the_placeholder(self):
+        app = self.started(self.NO_CONTACT)
+        code, out, err = self.run_cli("finish", app)
+        self.assertEqual(code, 1, out + err)
+        self.assertIn("- resume v1 line 2 is the contact placeholder: " + self.REPLACE, out)
+        self.assertIn("track-record version", out)
+        self.assertNotIn("line 2 is not approved", out)
+
+    def test_finish_fails_on_the_placeholder_even_when_it_was_approved(self):
+        app = self.started(self.NO_CONTACT)
+        self.approve("your email and phone", "Springfield",
+                     *[line[2:] for line in Path(app, "resume.md").read_text("utf-8").split("\n")
+                       if line.startswith("- ")])
+        code, out, err = self.run_cli("finish", app)
+        self.assertEqual(code, 1, out + err)
+        self.assertIn("resume v1 line 2 is the contact placeholder", out)
+        self.assertFalse(os.path.isdir(os.path.join(app, "final")))
+
+    def versioned(self, app):
+        page = "# Avery Quintal\nContact: your email and phone\n\n## Skills\n\n- Excel and SQL\n"
+        code, out, err = self.run_cli("version", app, "resume", "--from",
+                                      self.write("edited.md", page), "--change", "x")
+        self.assertEqual(code, 0, out + err)
+        return out
+
+    def test_version_does_not_list_the_placeholder_as_an_unapproved_claim(self):
+        out = self.versioned(self.started(self.NO_CONTACT))
+        self.assertNotIn("(unlisted): your email and phone", out)
+        self.assertIn("line 2: the contact placeholder, not a claim", out)
+        self.assertIn(self.REPLACE, out)
+
+    def test_version_says_to_replace_an_approved_placeholder(self):
+        app = self.started(self.NO_CONTACT)
+        self.approve("your email and phone", "Excel and SQL")
+        out = self.versioned(app)
+        self.assertIn("claim check: every line is approved", out)
+        self.assertIn("line 2 is the contact placeholder, not a claim: " + self.REPLACE, out)
+
     def test_a_resume_with_a_contact_line_gets_no_note(self):
         out, versions = self.start_output(RESUME)
         self.assertNotIn("no contact line was found", out)
@@ -681,6 +731,40 @@ class JobLines(FirstRun):
         self.assertIn("Stock Lead, Example Grocers", text)
         self.assertIn("1 line is not offered", out)
 
+    def test_the_refusal_quotes_each_letter_line_that_is_in_no_source(self):
+        app = self.started()
+        record = os.path.join(self.dir, "record")
+        letter = LETTER.replace("Thank you for reading.", "Sincerely,")
+        out = "\n".join(application.approval_offer(record, app, "letter", "v1", letter))
+        self.assertIn("2 lines are not offered", out)
+        self.assertIn("line 6: I admire Example Foods.", out)
+        self.assertIn("line 10: I would count every aisle.", out)
+        long = ("I would count every aisle " + "and every shelf " * 8).strip()
+        out = "\n".join(application.approval_offer(
+            record, app, "letter", "v1", letter.replace("I would count every aisle.", long + ".")))
+        self.assertIn("line 10: " + long[:80] + "...", out)
+        self.assertNotIn(long[:81], out)
+
+    def test_the_refusal_points_to_a_note_of_your_own_and_the_guide_says_so(self):
+        app = self.started()
+        out = "\n".join(application.approval_offer(
+            os.path.join(self.dir, "record"), app, "letter", "v1", LETTER))
+        self.assertIn("or write a note of your own under sources/; see docs/guides/approve.md",
+                      out)
+        guide = Path(HERE).parent.joinpath("docs", "guides", "approve.md").read_text("utf-8")
+        self.assertIn("A note you write fresh yourself, saved as a text file under `sources/`, "
+                      "is a valid source for letter lines.", guide)
+        self.assertIn("never paste an AI draft into it", guide)
+
+    def test_the_refusal_names_ten_lines_then_counts_the_rest(self):
+        app = self.started()
+        extra = "".join("Invented note number %d here.\n\n" % n for n in range(12))
+        out = "\n".join(application.approval_offer(
+            os.path.join(self.dir, "record"), app, "letter", "v1",
+            LETTER.replace("I would count every aisle.\n\n", extra)))
+        self.assertEqual(out.count("\n    line "), 10)
+        self.assertIn("    and 4 more", out)
+
     def test_finish_does_not_write_over_a_proposals_file_you_edited(self):
         app = self.started(self.RESUME)
         edited = b"My revised proposals\n"
@@ -718,11 +802,109 @@ class JobLines(FirstRun):
         self.assertIn("v1: every line approved", self.run_cli("status", app)[1])
 
 
+class SetupLineNamesTheFolder(FirstRun):
+    """With no config, the refusal that says to run setup names the exact folder start made
+    when the current folder is inside it, and stays as it was anywhere else."""
+
+    def refusal(self, where):
+        self.env = {"CTR_CONFIG_DIR": os.path.join(self.dir, "no-config")}
+        before = os.getcwd()
+        os.chdir(where)
+        self.addCleanup(os.chdir, before)
+        err = self.run_cli("approve", "--proposals", "x.txt")[2]
+        os.chdir(before)
+        return err
+
+    def test_inside_a_folder_start_made_the_setup_line_has_the_folder(self):
+        app = self.started()
+        record = os.path.realpath(os.path.join(self.dir, "record"))
+        want = "run track-record setup --folder %s\n" % record
+        for where in (record, app, os.path.join(record, "sources")):
+            err = self.refusal(where)
+            self.assertTrue(err.endswith(want), err)
+            self.assertNotIn("<folder>", err)
+        self.assertFalse(os.path.exists(os.path.join(self.dir, "no-config")))
+
+    def test_elsewhere_the_setup_line_is_as_before(self):
+        self.started()
+        err = self.refusal(self.dir)
+        self.assertEqual(err, "cannot run: no record folder is set up; run track-record "
+                              "setup --folder <folder>\n")
+
+
 class CapitalLines(FirstRun):
     """Only a known section name becomes a heading; another line in capitals stays as it is
     written, and needs a yes like any other line."""
 
     # Known limit: a heading of your own in capitals becomes an ordinary line; under three words it cannot be proposed until you put "## " in front.
+
+    def test_plain_duties_skip_recent_graduate_notice(self):
+        posting = ("What you will do\nCount stock each week\nKeep the storeroom tidy\n"
+                   "Recent graduates are welcome to apply")
+        self.assertEqual(application.requirement_lines(posting),
+                         ["Count stock each week", "Keep the storeroom tidy"])
+
+    def test_bullets_skip_recent_graduate_notice(self):
+        posting = ("What you will do\n- Count stock each week\n- Keep the storeroom tidy\n"
+                   "- Recent graduates are welcome to apply")
+        self.assertEqual(application.requirement_lines(posting),
+                         ["Count stock each week", "Keep the storeroom tidy"])
+
+    DUTIES = ("Run equal opportunity training for managers",
+              "Mentor recent graduates on the team",
+              "Hire new grads into the support rota",
+              "Manage equal opportunity employer reporting",
+              "Equal opportunity employer filings for the region",
+              "Recent graduates hired this year need a mentor",
+              "We value equal opportunity training",
+              "Ensure the company is an equal opportunity employer",
+              "Make sure every colleague is welcome to apply",
+              "Check that students are encouraged",
+              "Own our equal opportunity compliance reporting",
+              "Coach recent graduates in the records team",
+              "Make every visitor feel welcome to apply for the volunteer program")
+
+    NOTICES = ("Recent graduates are welcome to apply",
+               "Recent graduates within 12 months of graduation are eligible to apply",
+               "Veterans are welcome to apply",
+               "Applicants from all backgrounds are welcome to apply",
+               "All are welcome to apply",
+               "Career changers welcome to apply",
+               "Even without every item above, you're welcome to apply",
+               "Recent graduates encouraged to apply",
+               "New grads welcome!",
+               "We also welcome applications from recent graduates",
+               "Students are encouraged to get in touch",
+               "We are an equal opportunity employer",
+               "Example Foods is an Equal Opportunity Employer and values every applicant.",
+               "Example Foods is proud to be an equal-opportunity and affirmative action employer",
+               "Equal Opportunity Employer",
+               "Equal Opportunity/Affirmative Action Employer M/F",
+               "We are committed to equal opportunity for all applicants",
+               "An equal opportunity employer",
+               "EEO: Equal Opportunity Employer",
+               "Example Foods, an equal opportunity employer, is hiring",
+               "We value equal opportunity for everyone")
+
+    def test_a_duty_that_names_a_notice_phrase_stays_a_requirement(self):
+        for duty in self.DUTIES:
+            for mark in ("- ", "• ", ""):
+                with self.subTest(duty=duty, mark=mark):
+                    self.assertEqual(application.requirement_lines(
+                        "What you will do\n%sCount stock each week\n%s%s" % (mark, mark, duty)),
+                        ["Count stock each week", duty])
+
+    def test_an_eligibility_notice_is_not_a_requirement(self):
+        for notice in self.NOTICES:
+            for mark in ("- ", "• ", ""):
+                with self.subTest(notice=notice, mark=mark):
+                    self.assertEqual(application.requirement_lines(
+                        "What you will do\n%sCount stock each week\n%s%s" % (mark, mark, notice)),
+                        ["Count stock each week"])
+
+    def test_graduate_degree_stays_a_requirement(self):
+        degree = "Graduate degree in logistics"
+        self.assertEqual(application.requirement_lines("What you will do\n" + degree), [degree])
 
     def test_a_skills_line_in_capitals_is_not_a_heading(self):
         app = self.started(RESUME + "\nSKILLS\nSQL PYTHON EXCEL\n")
@@ -797,6 +979,54 @@ class FirstLookPlainLines(FirstRun):
                                 ("Label 900 pallets", [], "0 of 2")])
         self.assertEqual(application.first_look(POSTING, RESUME),
                          [("Count stock each week", ["count", "each", "stock", "week"], "4 of 4")])
+
+
+NOTICE = ("We encourage people from every background and every kind of work history to "
+          "apply | remote")
+LEFT_OUT = "Left out as eligibility notices. If one is a duty, add it to "
+
+
+class FirstLookLeftOutNotices(FirstRun):
+    """A line left out as an eligibility notice is printed, whole, so a duty is not lost."""
+
+    look = FirstLookPlainLines.look
+
+    def test_a_notice_is_printed_under_the_heading_and_not_in_the_table(self):
+        out = self.look("Inventory Clerk at Example Foods\n- Count stock each week\n- %s\n"
+                        % NOTICE)
+        self.assertEqual(out.count(LEFT_OUT), 1, out)
+        self.assertIn("requirement-map.md:\n  %s\n" % NOTICE, out)
+        self.assertNotIn("| We encourage", out)
+
+    def test_no_notice_prints_no_heading(self):
+        out = self.look(POSTING)
+        self.assertNotIn("eligibility notices", out)
+
+    def test_a_plain_posting_prints_its_notice(self):
+        out = self.look(PLAIN_POSTING.replace("Label incoming pallets",
+                                              "All students are welcome to apply"))
+        self.assertIn("requirement-map.md:\n  All students are welcome to apply\n", out)
+        self.assertNotIn("| All students", out)
+
+    def test_a_posting_of_only_notices_prints_each_once(self):
+        out = self.look("Inventory Clerk at Example Foods\n- All students are welcome to "
+                        "apply\n- We encourage veterans to apply\n")
+        self.assertIn("requirement-map.md:\n  All students are welcome to apply\n"
+                      "  We encourage veterans to apply\n\n", out)
+
+    def test_a_line_the_plain_reading_lists_is_not_called_left_out(self):
+        out = self.look("Inventory Clerk at Example Foods\n"
+                        "- Recent graduates are eligible to apply\n")
+        self.assertIn("| - Recent graduates are eligible to apply", out)
+        self.assertNotIn("eligibility notices", out)
+
+    def test_control_characters_are_not_printed_raw(self):
+        out = self.look("Inventory Clerk at Example Foods\n- Count\x1b[2J stock\x9b each week\n"
+                        "- All students are welcome to apply\x1b]0;x\x07 now\n")
+        for raw in ("\x1b", "\x07", "\x9b"):
+            self.assertNotIn(raw, out)
+        self.assertIn("| Count\\x1b[2J stock\\x9b each week", out)
+        self.assertIn("\n  All students are welcome to apply\\x1b]0;x\\x07 now\n", out)
 
 
 WRAPPED = """Alex Example

@@ -45,8 +45,9 @@ class Authors(unittest.TestCase):
     def test_default(self):
         code, out, err = self.command()
         self.assertEqual(code, 0, "the default tree should produce a report")
-        self.assertTrue(not err and out.startswith("7 files with an @author header under "),
-                        "wrong header total")
+        self.assertTrue(err == gather_authors.NOTICE + "\n"
+                        and out.startswith("7 files with an @author header under "),
+                        "wrong header total or stderr")
         self.assertTrue("3 files with a listed extension had no header; 0 could not be read" in out,
                         "the exclusions do not reconcile")
         self.assertTrue([line for line in out.splitlines() if "\t" in line][1:] == [
@@ -57,6 +58,20 @@ class Authors(unittest.TestCase):
             "wrong rows, first spelling, dates or tie order")
         self.assertTrue(all(s in out for s in ("later rewrote", "template", "file times",
                                                "group totals can overlap")), "missing limits")
+
+    def test_notice_on_stderr_once_and_stdout_unchanged(self):
+        with tempfile.TemporaryDirectory() as name:
+            planted = Path(name).resolve()
+            (planted / "a.js").write_text("/** @author Ada Quill */", encoding="utf-8")
+            (planted / "b.js").write_text("/** @author Alex Rivera */", encoding="utf-8")
+            code, out, err = self.command(folder=planted)
+            control = gather_authors.run(str(planted))
+        self.assertEqual(code, 0, "planted tree refused")
+        self.assertEqual(err, gather_authors.NOTICE + "\n", "stderr is not the one notice line")
+        self.assertEqual(err.count(gather_authors.NOTICE), 1, "notice not exactly once")
+        self.assertTrue(gather_authors.NOTICE not in out, "notice leaked to stdout")
+        self.assertEqual(out, control.text, "stdout differs from the report itself")
+        self.assertTrue("Ada Quill" in out and "Alex Rivera" in out, "control tree not read")
 
     def test_groups(self):
         code, out, _ = self.command("--group", "sample", "--group", "PAT")

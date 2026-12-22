@@ -67,8 +67,31 @@ def widths():
     return _WIDTHS
 
 
+_FALLBACKS = {"→": "->", "←": "<-", "↔": "<->", "⇒": "=>", "✓": "v"}
+_TRANSLATION = str.maketrans(_FALLBACKS)
+
+
+def printed(text):
+    """``text`` as the built-in fonts print it: the five substitutions and no other change."""
+    return text.translate(_TRANSLATION)
+
+
+def replacement_report(lines):
+    """Summarize all built-in font substitutions on one line."""
+    changes = []
+    for number, text in lines:
+        for char, replacement in _FALLBACKS.items():
+            count = text.count(char)
+            if count:
+                name = "check mark" if char == "✓" else "arrow"
+                changes.append('%d %s%s with "%s" on line %d' %
+                               (count, name, "" if count == 1 else "s", replacement, number))
+    return "replaced " + ", ".join(changes) + "\n" if changes else ""
+
+
 def encode(text, number):
-    """The WinAnsi bytes of ``text``, or WriteError naming the first character that has none."""
+    """Encode after the five substitutions, naming the first unsupported character."""
+    text = printed(text)
     try:
         data = text.encode("cp1252")
     except UnicodeEncodeError as exc:

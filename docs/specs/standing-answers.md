@@ -1,6 +1,6 @@
 # Standing answers table and `<cli> answers check`: spec
 
-Status: accepted.
+Status: revision 2 signed; revision 3 is a draft, not signed.
 Date: 2026-12-21.
 Revision: 3. Revision 2's signed spec (sha256 5a75dff494238d98e129b966b2d0e5ca25fe29d08f47cc080aa4365db7d27ed5) is reproduced below verbatim. Its owner signed it on 2026-12-20, as it stood at commit d6b49409 of branch standing-answers-table. Its own Status line says "draft, not signed" because it is the text as it was signed; the signature is recorded here. Revision 3, in its own section after the signed text, is a draft, not signed: it adds rule J (a `per_company` row is filled only for the company named with `--company`).
 

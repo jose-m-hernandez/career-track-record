@@ -34,6 +34,8 @@ Your app must follow these duties when it writes the file. The command cannot te
 1. **One claim per sentence.** One piece of work under one verb. Keep the qualifiers ("helped", "co-", the team, a date range, "about") in every sentence they belong to. Do not merge sentences.
 2. **One quote.** One unbroken passage, word for word from the named source. No ellipses, no joined pieces, no paraphrase. The numbers, titles, dates and leading verb of the sentence should appear inside the quote. The command tests only that the quote is in the source. It cannot tell whether the rest of the sentence is there.
 3. **Sources are your own documents.** Earlier résumés, cover letters, profile exports, and what others wrote about you, such as a review or an offer letter. Not job postings, templates, samples, another person's résumé, or an AI draft you never sent. The command cannot tell these apart.
+
+   A note you write fresh yourself, saved as a text file under `sources/`, is a valid source for letter lines. The command cannot tell a fresh note from an older document, so never paste an AI draft into it: the note must be your own words.
 4. **An old document is an earlier statement, not proof.** Do not describe a proposal as proven by its source.
 5. **No grade.** A proposal carries no grade, in a field or in the sentence text.
 6. **Show the whole listing.** Show the whole listing, and give no yes or no the person did not give.

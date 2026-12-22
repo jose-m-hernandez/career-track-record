@@ -156,3 +156,5 @@ Because `approve` and `build` add no row, the trail is not complete: it holds th
 **Section 7, the first bullet.** It reads:
 
 - The trail is a plain file the person owns, and they can edit it by hand. CTR guards the rows it writes. When it reads the trail it refuses a line that breaks rule 8, and it shows a row it did not expect, such as a correction of a quoted row that is not a confirmation, as unconfirmed. It does not prove that a hand edit did not happen: an edit that keeps every rule of rule 8, such as new words in a `what` cell or a hand-made row shaped exactly like a confirmation, is not caught.
+
+**Section 1 and section 3 rule 9, the trail's privacy.** No command sends the trail anywhere. `report` writes a page of it, in the application folder unless `--out` names another place.

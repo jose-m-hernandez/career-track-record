@@ -835,3 +835,9 @@ This is the output of `ab check plan.txt --name "Robin Example" --control-name "
 
 - To confirm: the forms of the name to probe, a control name, and whether sending both to each provider in use is acceptable. None of them goes into this repository.
 - The command-line spec (a new subcommand and its fixed help text), tests with local stub scripts, the reader guide and the changelog line.
+
+## Reader check revision 2 (draft, not signed)
+
+Written on 2026-12-21 from the owner's ruling of 2026-12-20. It replaces point 5 of the Reader check revision: A reply counts as `nothing` only when the whole reply, with whitespace removed from both ends and letter case ignored, is exactly `KNOWS: nothing`.
+
+Point 6: the control also fails when its one `KNOWS` field is exactly `nothing` beside other text. Point 7: the `knows name` state may end `(reply for name N not exactly KNOWS: nothing)`.
