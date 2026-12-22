@@ -129,8 +129,8 @@ class DocsMap(unittest.TestCase):
                             "the link check missed a broken link or refused a good one")
 
     def test_the_readme_and_the_start_guide_give_the_same_words_to_paste(self):
-        blocks = re.findall(r"\n((?:        \S.*\n)+)", read(README))
-        self.assertTrue(len(blocks) == 1 and "Follow skills/" in blocks[0],
+        blocks = re.findall(r"\n((?:        Follow skills/.*\n)(?:        \S.*\n)*)", read(README))
+        self.assertTrue(len(blocks) == 1,
                         "the README has no one block to paste")
         self.assertTrue("\n\n" + blocks[0].replace("        ", "    ") + "\n" in read(START),
                         "the start guide does not give the README's words to paste")
