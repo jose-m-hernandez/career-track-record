@@ -1,10 +1,10 @@
 # Standing answers table and `<cli> answers check`: spec
 
-Status: revision 2 signed; revision 3 is a draft, not signed.
+Status: revision 2 signed; revision 3 signed by the owner on 2026-12-22 (sha256 789153dcdeabfa6641f470ed616a66f08670abdf55d5e2d14be54c12e5abc5ac, of the file as it then read; the status words changed after are not in it).
 Date: 2026-12-21.
-Revision: 3. Revision 2's signed spec (sha256 5a75dff494238d98e129b966b2d0e5ca25fe29d08f47cc080aa4365db7d27ed5) is reproduced below verbatim. Its owner signed it on 2026-12-20, as it stood at commit d6b49409 of branch standing-answers-table. Its own Status line says "draft, not signed" because it is the text as it was signed; the signature is recorded here. Revision 3, in its own section after the signed text, is a draft, not signed: it adds rule J (a `per_company` row is filled only for the company named with `--company`).
+Revision: 3. Revision 2's signed spec (sha256 5a75dff494238d98e129b966b2d0e5ca25fe29d08f47cc080aa4365db7d27ed5) is reproduced below verbatim. Its owner signed it on 2026-12-20, as it stood at commit d6b49409 of branch standing-answers-table. Its own Status line says "draft, not signed" because it is the text as it was signed; the signature is recorded here. Revision 3, in its own section after the signed text, was signed by the owner on 2026-12-22 (the Status line has the hash): it adds rule J (a `per_company` row is filled only for the company named with `--company`).
 
-Changes after the signed text go in their own sections after it, headed "Revision N (draft, not signed)". They are not signed and do not edit the signed text.
+A change after the signed text goes in its own section after it, headed "Revision N (draft, not signed)" until the owner signs it, and does not edit the signed text.
 
 ## Signed spec
 
@@ -100,7 +100,7 @@ The owner took the Career officer's five recommendations on 2026-12-20. Against 
 - Keys are printed quoted on one line (section 4).
 <!-- signed spec ends -->
 
-## Revision 3 (draft, not signed)
+## Revision 3 (signed 2026-12-22)
 
 Written on 2026-12-21 from the owner's rulings of 2026-12-20. It changes the parts of the signed text named below and no others; the signed text above is unchanged.
 
@@ -116,3 +116,5 @@ In the signed text nothing branches on `per_company`, so an approved, in-date `p
 Section 4 changes to match. The command line is `<cli> answers check [--today YYYY-MM-DD] [--company NAME] [FILE]`. Filled is `APPROVED`, in date, not a row rule 5 names, and, for a `per_company` row, keyed to the application's company by rule J. The help says that without `--company` every `per_company` row is asked. `--company` reads no file and writes nothing.
 
 The invented example, `tests/fixtures/standing-answers-example.csv`, keeps its `per_company` row `prior_employee_of_company`, whose key names no company. On 2026-12-20 the example now counts `filled 7, asked 4, left open 1, expired 0, refused 0`, with `--company` or without it; on 2027-01-11 it counts `filled 7, asked 4, left open 1, expired 1, refused 0`.
+
+From cli.md revision 26 (signed 2026-12-22), `answers` is in `cli.md` and in the top-level help list. This replaces the last point of section 5.

@@ -147,7 +147,7 @@ class ReadmeTruthTest(unittest.TestCase):
                       "In a terminal, `track-record setup` alone asks you for it.\n\n## Exit codes",
                       read(README))
         self.assertIn("\nThirty-three tools ship:", read(AGENTS))
-        self.assertIn("lists the following commands, twenty-nine in all,", read(CLI_SPEC))
+        self.assertIn("lists the following commands, thirty-four in all,", read(CLI_SPEC))
         self.assertIn("## Revision 19 (not signed)\n\n"
                       "This lists `<cli> packet`",
                       read(CLI_SPEC))

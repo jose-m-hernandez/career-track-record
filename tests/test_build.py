@@ -12,7 +12,8 @@ from unittest.mock import patch
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
 
-from career_track_record import build, chrome_print, claims, cli, pdf_read, pdf_write  # noqa: E402
+from career_track_record import (application, build, chrome_print, claims, cli,  # noqa: E402
+                                 config, pdf_read, pdf_write)
 
 
 SOURCE = """\
@@ -89,7 +90,8 @@ class BuildSourceTest(unittest.TestCase):
              'line 2: unsupported Markdown syntax: a Contact: line cannot hold "|"; put each '
              'detail on its own Contact: line'),
             (SOURCE.replace("Organizes tools & supplies.", "Organizes tools | supplies."),
-             'line 6: unsupported Markdown syntax: "|" is only allowed in a ### role line'),
+             'line 6: unsupported Markdown syntax: "|" is only allowed in a ### role line or '
+             'a Title: line'),
         )
         for text, message in cases:
             with self.subTest(message=message):
@@ -109,6 +111,127 @@ class BuildSourceTest(unittest.TestCase):
             findings = claims.check_source_lines(approved, lines)
         self.assertEqual([(number, reason) for number, reason, _ in findings],
                          [(5, "unlisted"), (8, "proposed, entry #2")])
+
+
+TITLED = SOURCE.replace("# Mira Tern\n", "# Mira Tern\nTitle: Fen Monitor | Records\n")
+
+
+class TitleLineTest(unittest.TestCase):
+    def test_title_with_a_pipe_builds_and_reads_back_above_the_contacts(self):
+        lines = build.parse_source(TITLED)
+        self.assertEqual([line.kind for line in lines][:3], ["name", "title", "contact"])
+        self.assertEqual(lines[1].text, "Fen Monitor | Records")
+        page = pdf_read.text(build.render_pdf(lines))
+        self.assertLess(page.index("Mira Tern"), page.index("Fen Monitor | Records"))
+        self.assertLess(page.index("Fen Monitor | Records"), page.index("mira@example.invalid"))
+        markup = build.render_html(lines)
+        self.assertLess(markup.index("<header>"), markup.index('<p class="title">Fen Monitor'))
+        self.assertLess(markup.index('<p class="title">'), markup.index("<p>mira@"))
+        self.assertLess(markup.index("<p>mira@"), markup.index("</header>"))
+        self.assertIn(".title {", markup)
+        self.assertNotIn(".title", build.render_html(build.parse_source(SOURCE)))
+
+    def test_a_person_stylesheet_comes_after_the_title_rule(self):
+        css = ".title { color: navy; }"
+        markup = build.render_html(build.parse_source(TITLED), stylesheet=css)
+        self.assertIn('<p class="title">Fen Monitor | Records</p>', markup)
+        self.assertLess(markup.index(".title { font-size"), markup.index(css))
+
+    def test_a_title_line_is_only_allowed_once_directly_after_the_name(self):
+        second = TITLED.replace("Records\n", "Records\nTitle: Second\n")
+        after_contact = SOURCE.replace("example.invalid\n", "example.invalid\nTitle: Late\n")
+        in_body = SOURCE.replace("Writes the weekly schedule.", "Title: Late")
+        for text, number in ((second, 3), (after_contact, 3), (in_body, 8)):
+            with self.subTest(number=number):
+                with self.assertRaisesRegex(build.BuildError, "line %d: put one Title: line "
+                                            "directly after the name" % number) as caught:
+                    build.parse_source(text)
+                self.assertNotIn("Late", str(caught.exception))
+                self.assertNotIn("Second", str(caught.exception))
+
+    def test_a_bare_line_above_a_contact_line_says_how_a_job_title_starts(self):
+        hint = "; a job title directly under the name starts \"Title: \""
+        mail = "Contact: mira@example.invalid\n"
+        for text, message in (
+                ("# Mira Tern\nMonitor\n" + mail, "line 2: add a Contact: line before the body"),
+                ("# Mira Tern\n" + mail + "\nMonitor\n\n" + mail,
+                 "line 6: put contact lines directly after the name")):
+            with self.subTest(message=message):
+                with self.assertRaises(build.BuildError) as caught:
+                    build.parse_source(text)
+                self.assertEqual(str(caught.exception), message + hint)
+        with self.assertRaises(build.BuildError) as caught:
+            build.parse_source("# Mira Tern\n" + mail + "\n## Experience\n\n" + mail)
+        self.assertNotIn("Title:", str(caught.exception))
+
+    def test_a_title_line_follows_the_other_text_rules(self):
+        for value in ("**Monitor**", "[Monitor](https://example.invalid)", "# Monitor"):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(build.BuildError, "line 2: unsupported"):
+                    build.parse_source(TITLED.replace("Fen Monitor | Records", value))
+        with self.assertRaisesRegex(build.BuildError, "line 2: add a Contact:"):
+            build.parse_source("# Mira Tern\nTitle: Monitor\n")
+        with self.assertRaisesRegex(build.BuildError, "line 1: start with # Name"):
+            build.parse_source("Title: Monitor\n# Mira Tern\n")
+
+    def test_build_reports_a_title_line_the_claims_list_has_not_approved(self):
+        with tempfile.TemporaryDirectory() as folder:
+            record, settings = Path(folder) / "record", {"CTR_CONFIG_DIR": folder + "/settings"}
+            record.mkdir()
+            config.write_config(str(record), settings)
+            (record / "claims-list.txt").write_text(
+                "approved\torganizes tools & supplies\n", encoding="utf-8")
+            source = Path(folder) / "page.md"
+            source.write_text(TITLED, encoding="utf-8")
+            result = build.run(source=source, out=Path(folder) / "page.pdf", max_pages="1",
+                               force=False, environ=settings)
+        self.assertIn("line 2: unlisted: Fen Monitor | Records", result.text, result.error)
+
+    def test_the_claim_check_reads_every_title_line(self):
+        with tempfile.TemporaryDirectory() as record:
+            def asked(text, document):
+                lines = build.parse_source(text)
+                return [row[0] for row in application.claim_check(record, lines, document)]
+
+            self.assertEqual(asked(TITLED, "resume"), [2, 6, 7, 9])
+            figure = TITLED.replace("Fen Monitor | Records", "Monitor with 12 fens")
+            self.assertEqual(asked(figure, "resume"), [2, 6, 7, 9])
+            letter = ("# Mira Tern\nTitle: Fen Monitor | Records\n"
+                      "Contact: mira@example.invalid\n\nDecember 14, 2026\n\nDear Team,\n\n"
+                      "I keep the fen records.\n")
+            self.assertEqual(asked(letter, "letter"), [2, 9])
+
+    def test_finish_checks_pass_on_a_pdf_with_a_title_line(self):
+        lines = build.parse_source(TITLED)
+        with tempfile.TemporaryDirectory() as folder:
+            pdf = os.path.join(folder, "page.pdf")
+            Path(pdf).write_bytes(build.render_pdf(lines, version_id="v1-abc"))
+            checks = application._check_final(pdf, lines, "v1-abc", 1)
+        self.assertEqual([name for name, ok, _detail in checks if not ok], [], checks)
+
+
+class MonthNameDateTest(unittest.TestCase):
+    def role(self, dates):
+        return SOURCE.replace("2022-01 – Present", dates)
+
+    def test_a_role_date_takes_a_three_letter_month_name(self):
+        for dates in ("Mar 2011 – Apr 2014", "Mar 2011 – Present", "Mar 2011", "Mar 2011 - 2014",
+                      "2011 – Dec 2014", "2011-03 – Jan 2014"):
+            with self.subTest(dates=dates):
+                lines = build.parse_source(self.role(dates))
+                self.assertEqual(lines[3].text, "Monitor, Fen Library | " + dates)
+                self.assertIn(dates, pdf_read.text(build.render_pdf(lines)))
+        for month in "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split():
+            with self.subTest(month=month):
+                build.parse_source(self.role(month + " 2011"))
+
+    def test_other_month_spellings_are_refused_without_the_text(self):
+        for dates in ("March 2011", "mar 2011", "MAR 2011", "Sept 2011", "Mar. 2011",
+                      "Mar 11", "Mar  2011", "Mar 2011 – april 2014", "Present"):
+            with self.subTest(dates=dates):
+                with self.assertRaisesRegex(build.BuildError, "line 5: use ### Role") as caught:
+                    build.parse_source(self.role(dates))
+                self.assertNotIn("Fen Library", str(caught.exception))
 
 
 class LabelStaysWithItsBulletsTest(unittest.TestCase):
@@ -232,7 +355,8 @@ class BuildOutputTest(unittest.TestCase):
         next_step = ("Next: approve a line with track-record approve --proposals FILE, which "
                      "lists it, then the same command with --shown and --yes "
                      "(docs/guides/approve.md); a line under three words cannot be proposed, "
-                     "so reword it into a longer line or drop it.")
+                     "except your Title: line when a file under sources/ holds it as a Title: "
+                     "line, so reword any other into a longer line or drop it.")
         result = build.run(source=self.source, out=self.out, max_pages=None, force=False,
                            environ=self.child_env)
         self.assertEqual(result.exit_code, 1, result.error)

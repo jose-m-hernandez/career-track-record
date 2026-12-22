@@ -1,8 +1,8 @@
 # `track-record approve`: behaviour spec
 
-Status: accepted. The maintainer signed it on 2026-12-11 (sha256 6fb6f68b2016cd143ce49618a150b8ed84a3eee4027f0e96b5c9446f96da285a, taken with this line reading `Status: draft, not signed.`).
+Status: accepted. The maintainer signed it on 2026-12-11 (sha256 6fb6f68b2016cd143ce49618a150b8ed84a3eee4027f0e96b5c9446f96da285a, taken with this line reading `Status: draft, not signed.`) and twice on 2026-12-22: first sha256 25c0044496fc5b8240be5a647dd0b49e5c42ce9dbd126d9972fe5f1be36d59df, of the file as it then read, and later sha256 bf2c7015a4ebb2dd0130ada6e2a2f2a7c3aeb76cdb986903942ead312dbde33e, of the file as it then read; the status words changed after are not in it. He signed the wording of the sentences for a line not offered (sections 4 and 12) on 2026-12-22. He signed the wording of the two refusals that say what to do next (`--yes` or `--no` without `--shown`, and a proposals file that cannot be read; sections 2, 5, 9 and 12) on 2026-12-22 and it was applied after, so it is in no file hash.
 Date: 2026-12-11.
-Revision: 2. Adds the file names and CSV form of the claims list and approval record in a record folder with the new layout, and the claim ids `approve` assigns (the last section). Revision 1 was signed on 2026-12-11.
+Revision: 3. A title line, as section 3 defines it, is offered at any length (sections 3 and 11, rows 12.44 to 12.47). Revision 2. Adds the file names and CSV form of the claims list and approval record in a record folder with the new layout, and the claim ids `approve` assigns (the last section). Revision 1 was signed on 2026-12-11.
 
 `approve` is a working name until the owner settles it. So are the file names `proposals.txt` and `approvals.tsv`, and the option `--shown`. `track-record` is the command name this release uses.
 
@@ -34,7 +34,7 @@ quote<TAB>Led forty engineers
 - The **sentence** is how the claim would read on a résumé. The **source** is a path relative to the record folder, as `claims.md` section 3.5 reads it. The **quote** is what the old résumé says, word for word.
 - An entry line has at most three fields. A quote line has at most two: `quote`, then the quote.
 
-**The place of the file.** The proposals file must resolve inside the record folder, by the same test as sources (section 3, condition 1): `os.path.realpath`, then `write_guard.inside` against the record folder. Otherwise the run is refused with `cannot run: the proposals file is not inside the record folder`, exit `2`, nothing written, and nothing of the file is read. A missing file whose path is inside the record folder gets the reader's message, as section 9 says. This check comes before the reader, so a file outside is refused whatever its content.
+**The place of the file.** The proposals file must resolve inside the record folder, by the same test as sources (section 3, condition 1): `os.path.realpath`, then `write_guard.inside` against the record folder. Otherwise the run is refused with `cannot run: the proposals file is not inside the record folder`, exit `2`, nothing written, and nothing of the file is read. A missing file whose path is inside the record folder gets the reader's message, as section 9 says. For the proposals file that line is `cannot run: the proposals file cannot be read; check the path after --proposals, then run the command again`. This check comes before the reader, so a file outside is refused whatever its content.
 
 `approve` refuses the whole file, exit `2`, and writes nothing. Each refusal prints one line, `cannot run: <reason>`, on standard error (section 9). The checks run in two stages:
 
@@ -65,7 +65,7 @@ Whatever writes `proposals.txt` (the person's app, or the person) must follow th
 
 A file in which two entries have one prepared sentence is refused as a whole (section 2), so no entry of such a file is offered.
 
-For each entry, in file order, `approve` checks the five conditions below in this order, and **offers** the entry when all five hold. An entry that fails one gives the reason of the first it fails, and the conditions after it are not run for that entry:
+For each entry, in file order, `approve` checks the five conditions below in this order, and **offers** the entry when all five hold (conditions 4 and 5 do not apply to a title line, below). An entry that fails one gives the reason of the first it fails, and the conditions after it are not run for that entry:
 
 1. the source resolves, after following links, to a regular file inside the record folder's `sources/` folder. The check uses `os.path.realpath` and `write_guard.inside`, and runs before any file is opened. The record folder's `sources/` folder **itself** must also resolve, after following links, inside the record folder, by the same test and before any file is opened; if it does not, every entry fails with the reason `source is not a file under sources/`. An absolute path, a `..` that leaves `sources/`, a link that leads out of it, or a path that does not exist fails. Reason: `source is not a file under sources/`.
 2. the quote is found in the source, by the quote check of `claims.md` section 3.5. Reason: `quote not found`, or `source unreadable (<r>)`, where `<r>` is the reason of `claims.md` section 3.5.
@@ -73,7 +73,7 @@ For each entry, in file order, `approve` checks the five conditions below in thi
 4. the prepared sentence has at least three words. The words are counted after `claims.prepare`, split on whitespace. Reason: `fewer than three words`.
 5. the **quote** has at least three words, counted after `claims.prepare`, split on whitespace. Reason: `quote fewer than three words`.
 
-The two three-word conditions, 4 and 5, are a floor only: three words can match by chance.
+The two three-word conditions, 4 and 5, are a floor only: three words can match by chance. They do not apply to a title line. An entry is a **title line** when a line of the named source, its surrounding space and its paired bold and italic marks taken off, starts `Title:`, what follows that label, prepared by `claims.prepare`, is exactly the prepared sentence, and the prepared quote is exactly the prepared sentence too. A title line is offered at any length when conditions 1 to 3 hold, and the person decides it like any offered entry.
 
 A not-offered entry prints one line and nothing else about the entry: `not offered, proposal entry #<M>: <reason>`, where `<M>` is its entry number in the proposals file. It prints no sentence, source or quote.
 
@@ -81,7 +81,7 @@ An entry not offered is not read further than its reason needs. In particular, c
 
 ## 4. The listing and the shown hash
 
-`approve --proposals FILE` writes nothing. It prints the offered entries first, in file order, then one `not offered` line for each entry not offered, in file order, then the last line. It exits `0`.
+`approve --proposals FILE` writes nothing. It prints the offered entries first, in file order, then one `not offered` line for each entry not offered, in file order, then, when at least one entry was not offered, the line `For a line not offered, fix its entry in your proposals file and list again; docs/guides/approve.md says what each reason means.`, then the last line. It exits `0`.
 
 Offered entries are numbered from 1 in file order. That **offered number** is the number that `--yes`, `--no` and the shown hash use. Each offered entry is printed as a block:
 
@@ -122,7 +122,7 @@ Write mode is `approve --proposals FILE --shown H --yes LIST --no LIST`. `--show
 
 The command reads the proposals file and builds the offered list again, computes H from it, and refuses the whole run, exit `2`, with nothing written, in this order. Each refusal is `cannot run: <reason>`:
 
-- `--yes` or `--no` is given without `--shown`: `--shown is required with --yes or --no`;
+- `--yes` or `--no` is given without `--shown`: `--shown is required with --yes or --no; list the proposals, then run the command again with --shown and the value the listing ends with`;
 - `--shown` is given without `--yes` or `--no`: `give --yes or --no with --shown`;
 - H does not match `--shown`: `the proposals, your claims list or a source changed since they were shown; list them again`;
 - a number is not an offered entry: `<n> is not an offered entry`;
@@ -181,7 +181,7 @@ Every refusal is one line on standard error, `cannot run: <reason>`, with nothin
 
 1. usage: an unknown option, a missing `--proposals`, a list value that is not allowed by section 5, and `--withdraw` with an `N` not allowed by section 6 or with `--proposals`, `--shown`, `--yes` or `--no` (each is a usage error, as `cli.md` section 3 says; the wording of its reason is not promised, as `cli.md` section 5 says of usage messages);
 2. no record folder (section 7);
-3. with `--proposals`: the proposals file's place (section 2), then the reader's refusals on it, then section 2's checks entry by entry; a missing or unreadable file is refused with the reader's own message;
+3. with `--proposals`: the proposals file's place (section 2), then the reader's refusals on it, then section 2's checks entry by entry; a missing or unreadable file is refused with the reader's own message, which for the proposals file is the line `cannot run: the proposals file cannot be read; check the path after --proposals, then run the command again`;
 4. the claims list: the reader's refusals (section 6); a missing claims list counts as empty;
 5. `--shown`: the checks of section 5, in the order that section gives;
 6. the numbers: the checks of section 5 for `--yes` and `--no`.
@@ -218,6 +218,7 @@ These are the limits of the design, stated as they stand. Where a limit cites a 
 | Her app runs `approve --yes` without asking her | **Not closable by a local tool** while her app runs commands for her: the tool cannot tell her keystrokes from the app's. What it can do: each decision leaves a dated row in `approvals.tsv`; a wrong one is withdrawn with `--withdraw`. Requiring a real terminal would close it, but it would shut out the person the tool is for. The decision is made: her app carries her yes. `--shown` matches the files to a listing; it does not show that anyone saw it. |
 | A qualifier further from the quote than the lines shown (section 4) is not shown, so the person does not see it | **Limit:** the lines shown are each run and its nearest non-blank neighbours, so a qualifier two non-blank lines above the quote's line is not shown (12.42). The person sees the lines shown and decides |
 | A record row forged by hand or by the app | **Limit:** the flag cannot tell a forged row from a real one (`claims.md` R5.6). |
+| An approved title line of one or two words is a claims-list entry like any other | **Limit:** the claim check takes those words wherever they stand as their own sentence, not only under the name, and short entries can together cover a longer line (`claims.md` revision 4, decision 12). The person decides each one |
 
 ## 12. Known answers
 
@@ -247,7 +248,7 @@ Invented data throughout. The example proposals file of section 2, with its sour
 | 12.20 | a file in `sources/` changed so that its quote no longer matches, after 12.11 | `claims --require-local-sources` fails the entry; `approve` is not run again |
 | 12.21 | three proposals in this order: `Led forty engineers.` with quote `Led forty engineers`; `Led fifty engineers.` with quote `Led fifty engineers`; `Led forty engineers at Example Corp.` with quote `Led forty engineers at Example Corp`; the source holds `Led forty engineers at Example Corp.` | listing C below: the offered numbers 1 and 2 are proposal entries 1 and 3; the not-offered line names proposal entry #2; exit 0 |
 | 12.22 | the section 2 file with the sentence `Led` followed by a zero-width space (U+200B), then ` forty engineers.` | listing D below: the sentence is shown as `Led\u200b forty engineers.`; the key is the same as 12.1's (the prepared sentence drops the character); exit 0 |
-| 12.23 | `--yes 1` with no `--shown`, on the section 2 file | `cannot run: --shown is required with --yes or --no`; exit 2; nothing written |
+| 12.23 | `--yes 1` with no `--shown`, on the section 2 file | `cannot run: --shown is required with --yes or --no; list the proposals, then run the command again with --shown and the value the listing ends with`; exit 2; nothing written |
 | 12.24 | `--withdraw 1` on a claims list holding entry 1 as `refused` | `cannot run: entry #1 is not an approved entry`; exit 2; the claims list and `approvals.tsv` byte-identical |
 | 12.25 | the section 2 file with the source field removed from the entry line, so the entry has a quote line and no source | `cannot run: entry #1 has a quote but no source`; exit 2; nothing written. The reader's refusal of section 2, stage 1 |
 | 12.26 | a proposals file holding one line, `proposed<TAB>Led forty engineers.`, with no quote line and no source | `cannot run: entry #1 has no source`; exit 2; nothing written |
@@ -268,6 +269,10 @@ Invented data throughout. The example proposals file of section 2, with its sour
 | 12.41 | a source `sources/resume-2019.txt` of six lines: `Example Corp, 2018 to 2019.`, a blank line, `Led forty`, `engineers at Example Corp.`, a blank line, `Shipped the Example importer in 2021.`, so the quote is wrapped over lines 3 and 4; the section 2 file | listing H below: lines 1, 3, 4 and 6 shown, the blank lines 2 and 5 skipped; exit 0 |
 | 12.42 | a source `sources/resume-2019.txt` of three lines: `Helped with the Example importer.`, `Team of five at Example Corp.`, `Led forty engineers at Example Corp.`; the section 2 file | listing I below: lines 2 and 3 shown; line 1 is two non-blank lines above the quote's line and is not shown (the limit in section 11); exit 0 |
 | 12.43 | a claims list of two lines, `refused<TAB>Increased revenue tenfold.` and `refused<TAB>Wrote the Example style guide.`, each ending in a line feed; the section 2 file with the source of 12.1, listed (listing F below, `shown: 051dbf8b…2312e8`), then `--shown` of that listing with `--yes 1` | `approved, offered #1, now entry #3 in your claims list`; exit 0 |
+| 12.44 | a source of the lines `Alex Rivera` and `Title: Warehouse Lead`; an entry whose sentence and quote are `Warehouse Lead` | offered |
+| 12.45 | the same entry; the source's second line is `Warehouse Lead`, with no label | not offered, `fewer than three words` |
+| 12.46 | the source of 12.44; an entry whose sentence and quote are `Warehouse` | not offered, `fewer than three words` |
+| 12.47 | the entry of 12.44; the source's second line is `**Title:** Warehouse Lead` | offered |
 
 **Listing A (12.1).** Exact output, every line:
 
@@ -284,6 +289,7 @@ shown: 915cf12291d12456d2d264b34f5937c2ee5dc661d48839179ecec3277c0269f9
 
 ```text
 not offered, proposal entry #1: quote not found
+For a line not offered, fix its entry in your proposals file and list again; docs/guides/approve.md says what each reason means.
 shown: c94df387f478bd729cf7e6057f02fff81cf7001be623620b1e8ff913d5779cb1
 ```
 
@@ -301,6 +307,7 @@ offered #2
     quote: Led forty engineers at Example Corp
     line 1: Led forty engineers at Example Corp.
 not offered, proposal entry #2: quote not found
+For a line not offered, fix its entry in your proposals file and list again; docs/guides/approve.md says what each reason means.
 shown: cfab6dd7c027a0e757d27b6413394a57cd7a130cc4d20f829ba0d674c66c7b07
 ```
 
@@ -409,9 +416,9 @@ Show proposed claims with the old text they quote, and record your yes or no.
 exit: 0 listed or recorded, 2 cannot run
 ```
 
-## Revision 2 (draft, not signed)
+## Revision 2 (signed 2026-12-22)
 
-Written on 2026-12-19 from the shipped code (`approve.py`, `claims.py`, `storage.py`), not from a new decision. Nothing above is edited; the signed text keeps the names `claims-list.txt` and `approvals.tsv`. Where this section and sections 1 to 8 disagree, this section governs.
+Written on 2026-12-19 from the shipped code (`approve.py`, `claims.py`, `storage.py`), not from a new decision. This section edits nothing above; the signed text keeps the names `claims-list.txt` and `approvals.tsv`. Where this section and sections 1 to 8 disagree, this section governs.
 
 **R2.1 The two layouts.** `approve` works on one of two layouts of the record folder. In a record folder with `layout.txt`, or one that holds `record/claims.csv` (storage.md sections 2 and 7), the claims list is `record/claims.csv` and the approval record is `record/approvals.csv`. In an earlier folder without either, they are `claims-list.txt` and `approvals.tsv` at its top, as sections 1, 7 and 8 say. Every rule above that names `claims-list.txt` or `approvals.tsv` holds for the earlier layout; for the new layout read `record/claims.csv` and `record/approvals.csv` in their place.
 

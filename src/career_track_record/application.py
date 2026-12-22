@@ -429,9 +429,10 @@ def change_notes(text):
     """start's note for the résumé lines that v1 holds differently from the person's text: each
     is named once, except those that hold the line as typed without its paired marks, which
     are counted unless a "_" or "__" pair came out of a web address or path. Bullet and "#"
-    marks, a heading's capitals and final ":", a "Contact:" label, "|" between contact details
-    and runs of spaces or tabs are not changes. A no-break space counts as a space: Word and
-    PDF text is full of them, and a listed line would look the same as the person's."""
+    marks, a heading's capitals and final ":", a "Contact:" or "Title:" label, "|" between
+    contact details and runs of spaces or tabs are not changes. A no-break space counts as a
+    space: Word and PDF text is full of them, and a listed line would look the same as the
+    person's."""
     listed, counted = [], 0
     for line in _page(text)[1]:
         held = line.held[len(line.mark):]
@@ -482,16 +483,140 @@ def struck_notes(text):
             for struck in _STRUCK.findall(line.raw)]
 
 
-# The contact line v1 holds when no line after the name is a contact line under the contact
-# rule, nor the person's own "Contact:" line (_own_contact)
+# The contact line v1 holds when no line under the name, or under its title line, is a contact
+# line under the contact rule, nor the person's own "Contact:" line (_own_contact)
 # (docs/decisions/2026-12-15-a-plain-letter-needs-a-contact-line.md).
 CONTACT_PLACEHOLDER = "Contact: your email and phone"
+
+# Stands in for a title line's "|" while the line is cleaned: the cleaning reads "|" as a mark
+# to drop, and build takes it in a title line. It is a Unicode noncharacter, which no text is
+# meant to hold. Revisit if the cleaning learns which marks each kind of line takes.
+_BAR = "\ufdd0"
+
+
+def _title_text(line):
+    """``line``, which starts "Title:", with one space after the label and its bars stood in
+    for."""
+    return "Title: " + line[len("Title:"):].strip().replace("|", _BAR)
+
+
+def _title_line(line):
+    """v1's title line for ``line``, the résumé line directly after the name, or None where it
+    is not one: it must start "Title:" once its paired marks are off, and build must take the
+    cleaned line. The whole line is cleaned, not the words alone, so that a "<" which opens the
+    words is not read as opening a line. Code marks round the label make it a word the person
+    quotes, not a label."""
+    unmarked = _without_pairs(line)
+    if "`" in line.partition(":")[0] or not unmarked.startswith("Title:"):
+        return None
+    said = line if line.startswith("Title:") else unmarked
+    held = _held("", _title_text(said), _title_text(unmarked)).replace(_BAR, "|")
+    return held if _page_kind(held) == "title" else None
+
+
+# Stands in for a code mark while a source line's paired marks come off, so that only the bold and
+# italic ones do (approve.md section 3). Another noncharacter, as _BAR.
+_TICK = "\ufdd1"
+
+
+def source_holds_title(prepared, path, data=None):
+    """Whether a line of the source at ``path`` is a title line for the prepared sentence
+    ``prepared``: with its paired bold and italic marks off it starts "Title:", and what follows,
+    prepared, is exactly ``prepared`` (docs/specs/approve.md section 3). The line is read from
+    the text the quote check reads (``data`` as quote_check takes it), without the space round it,
+    as start reads a résumé line. approve and start's offer both ask here, so that they cannot
+    disagree. A source that cannot be read holds none."""
+    text = quote_check._source_text(path, data)[0]
+    if text is None:
+        return False
+    for line in claims._LINE_BREAK.split(text):
+        # A pair is only taken off at word edges, so none can put "Title" together: skipping
+        # every other line keeps the pattern off most of a long source.
+        if "Title" not in line:
+            continue
+        bare = _without_pairs(line.replace("`", _TICK)).replace(_TICK, "`").strip()
+        if bare.startswith("Title:") and claims.prepare(bare[len("Title:"):]) == prepared:
+            return True
+    return False
+
+
+def _title_said(line):
+    return line[len("Title:"):] if line.startswith("Title:") else line
+
+
+def _after_title(lines, at):
+    """``at``, or the next index when the page line at ``at``, directly under the name, is the
+    title line."""
+    if at < len(lines) and lines[at].startswith("Title: "):
+        return at + 1
+    return at
+
+
+def _untitled_title(text):
+    """For a résumé with one line, not labelled "Title:", between the name and the contact
+    lines: (the title line that line would make, the contact lines under it, the v1 lines that
+    hold them all now). None otherwise, and when v1 already reads the line as a contact line, a
+    heading or a bullet."""
+    own = [line.strip() for line in text.split("\n") if line.strip()]
+    if len(own) < 3:
+        return None
+    under = _typed(own[1])
+    if (under.startswith("#") or _without_signs(under).rstrip(":").lower() in _SECTION_WORDS
+            or _BULLET.match(_without_pairs(under)) or _title_line(under)
+            or is_contact_line(under.lstrip("-")) or _own_contact(under)):
+        return None
+    page = to_build_markdown("\n".join(
+        [own[0], "Title: " + _without_pairs(under)] + own[2:])).split("\n")
+    if not page[1].startswith("Title: "):
+        return None
+    contacts = []
+    for line in page[2:]:
+        if not line.startswith("Contact: ") or line == CONTACT_PLACEHOLDER:
+            break
+        contacts.append(line)
+    if not contacts:
+        return None
+    said = _page(text)[1]
+    # A line v1 joined to the one above has no line of its own, so it is not named twice.
+    theirs = own[1:2 + len(contacts)]
+    return page[1], contacts, [line.held for line in said[1:1 + len(theirs)] if line.first in theirs]
+
+
+def _title_advice(found, chosen, app, ident):
+    """start's note for _untitled_title's ``found``: the steps that give v1 its title line."""
+    title, contacts, held = found
+    versions = os.path.join(_command_path(app), "resume.md")
+    page = "%s-%s.md" % (os.path.splitext(versions)[0], ident)
+    words = title[len("Title: "):]
+    out = ["note: your résumé has \"%s\" between your name and your contact details. If it is "
+           "your job title, do this:" % barred.printed_path(words),
+           "  1. write %s out as a page: %s"
+           % (ident, storage.extract_command(versions, ident)),
+           "  2. in %s:" % barred.printed_path(page)]
+    out.extend("      delete the line: %s" % barred.printed_path(line)
+               for line in [CONTACT_PLACEHOLDER] + held)
+    out.append("      then put these lines directly under your name:")
+    out.extend("        %s" % barred.printed_path(line) for line in [title] + contacts)
+    step = 3
+    # approve takes a shorter line only as a title line that a file under sources/ holds.
+    if len(claims.prepare(words).split()) < 3:
+        out.append("  3. save a new plain text file in %s that holds the line: %s"
+                   % (barred.printed_path(_command_path(os.path.join(chosen, "sources"))),
+                      barred.printed_path(title)))
+        step = 4
+    out.append("  %d. add the page as a new version: track-record version %s resume --from %s "
+               "--change \"job title\"" % (step, shlex.quote(_command_path(app)),
+                                            shlex.quote(page)))
+    out.append("If it is not your job title, make the same edit with your contact lines "
+               "directly under your name and that line below them, and add the page as above.")
+    out.append("Either edit also takes out the contact placeholder.")
+    return out
 
 
 def _placeholder_line(path, ident):
     """The line number, from 1, of version ``ident``'s contact placeholder in the versions
-    file at ``path``: the line after its name line. None when that line is not the
-    placeholder."""
+    file at ``path``: the line after its name line, or after the title line under that. None
+    when that line is not the placeholder."""
     with open(path, "r", encoding="utf-8-sig", newline="") as handle:
         lines = handle.read().replace("\r\n", "\n").split("\n")
     inside = False
@@ -499,8 +624,8 @@ def _placeholder_line(path, ident):
         if line.startswith("## "):
             inside = line == "## " + ident
         elif inside and line.startswith("# "):
-            following = lines[number] if number < len(lines) else ""
-            return number + 1 if following == CONTACT_PLACEHOLDER else None
+            at = _after_title(lines, number)
+            return at + 1 if lines[at:at + 1] == [CONTACT_PLACEHOLDER] else None
     return None
 
 
@@ -538,9 +663,44 @@ def _contact_said(line):
     return re.sub(r"\s*\|\s*", " · ", line).strip(" ·")
 
 
+def _link_labels(rows):
+    """(``rows`` with each Contact: line that holds a link written with its label alone, and
+    for each row the line as written if it holds a link, else None). Every rule here reads the
+    label, as the claim check does. A link stays with its own row, by position: it is never
+    found again by its label, which another line can share."""
+    said, written = [], []
+    for row in rows:
+        link = build.contact_link(row)
+        said.append("Contact: " + link.text if link else row)
+        written.append(row if link else None)
+    return said, written
+
+
+def _with_link(number, held, written):
+    """``held``, v1's page line for résumé line ``number``, with the address of the link that
+    line was written with, or unchanged when ``written`` is None. Refuses a line that cannot
+    hold the link."""
+    if written is None:
+        return held
+    link = build.contact_link(written)
+    marker = "Contact: "
+    if held.startswith(marker):
+        label = held[len(marker):]
+        if label.split() == link.text.split():
+            return written
+        whole = "%s[%s](%s)" % (marker, label, link.link)
+        kept = build.contact_link(whole)
+        if kept and kept.link == link.link:
+            return whole
+    raise ApplicationError(
+        "line %d of the résumé holds a link that cannot be kept on that line; write it as a "
+        "\"Contact:\" line under your name, or take the link out, then run start again" % number)
+
+
 def to_build_markdown(text):
     """Best-effort Markdown in build's form from a résumé's plain text: the first line is the
-    name, contact lines follow, known section names become headings and marked lines bullets.
+    name, a "Title:" line directly after it stays there, contact lines follow, known section
+    names become headings and marked lines bullets.
     Another line in capitals is kept as written, so it needs a yes like any line. Paired
     bold, italic and code marks are taken out; what kind a line is, and whether it joins the
     bullet above, is still read with them in. The result is a first draft for the person and
@@ -551,8 +711,11 @@ def to_build_markdown(text):
 def _page(text):
     """(``to_build_markdown``'s page, a _Line for each résumé line in order). One walk makes
     both, so the notes cannot quote a line the page does not hold."""
-    stripped = [line.strip() for line in text.split("\n")]
+    stripped, written = _link_labels([line.strip() for line in text.split("\n")])
     own = [line for line in stripped if line != ""]
+    # (file line number, the line as written if it holds a link) for each line of ``own``.
+    links = [(number, link) for number, (line, link) in enumerate(zip(stripped, written), 1)
+             if line != ""]
     # v1 is made from ``lines``; a _Line keeps the person's ``own``, so the notes name the line.
     lines = [_typed(line) for line in own]
     # The raw lines that follow a blank line: a wrapped bullet's continuation never does.
@@ -572,9 +735,14 @@ def _page(text):
     # its paired marks (_held, _bullet_text).
     first = _held("# ", lines[0].lstrip("#").strip(),
                   _without_pairs(lines[0]).lstrip("#").strip())
-    out.append("# " + (first or "Your Name"))
+    out.append(_with_link(links[0][0], "# " + (first or "Your Name"), links[0][1]))
     said.append(_Line(own[0], own[0], "# " + first if first else "", "# ", _unhashed))
     rest = lines[1:]
+    title = _title_line(rest[0]) if rest else None
+    if title:
+        rest.pop(0)
+        out.append(title)
+        said.append(_Line(own[1], own[1], title, "Title: ", _title_said))
     contacts = []
     while rest and (is_contact_line(rest[0].lstrip("-"))
                     or (not contacts and _own_contact(rest[0]))):
@@ -584,10 +752,11 @@ def _page(text):
         hidden = _own_contact(line) and not _CONTACT_LABEL.match(_without_mark(line))
         said_text = unmarked if hidden else _contact_text(line)
         contact = _held("Contact: ", said_text, unmarked)
-        contacts.append(contact)
+        number, link = links[len(said)]
+        contacts.append(_with_link(number, "Contact: " + contact if contact else "", link))
         said.append(_Line(own[len(said)], own[len(said)],
                           "Contact: " + contact if contact else "", "Contact: ", _contact_said))
-    out.extend("Contact: " + contact for contact in contacts if contact)
+    out.extend(contact for contact in contacts if contact)
     if not contacts:
         out.append(CONTACT_PLACEHOLDER)
     offset = len(lines) - len(rest)
@@ -630,13 +799,16 @@ def _page(text):
         out.append("")
         out.append(_held("", raw, _without_pairs(raw)))
         said.append(_Line(own[number], own[number], out[-1], "", str))
+        out[-1] = _with_link(links[number][0], out[-1], links[number][1])
     # A wrapped bullet's text is made once, from all its lines together.
     for index, line, parts in bullets:
         if len(parts) > 1:
             out[index] = line.held = "- " + _bullet_text(parts)
     if not any(line.startswith("## ") for line in out):
-        out.insert(len(contacts) + 1 if contacts else 2, "")
-        out.insert(len(contacts) + 2 if contacts else 3, "## Experience")
+        # Under the name, the title line if any, and the contact lines or the placeholder.
+        at = (2 if title else 1) + (len(contacts) or 1)
+        out.insert(at, "")
+        out.insert(at + 1, "## Experience")
     text = "\n".join(out)
     text = re.sub(r"\n{3,}", "\n\n", text)
     return text.strip() + "\n", said
@@ -1058,6 +1230,8 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
                " ".join(part for part in (
                    '--company "Company Name"' if not company else "",
                    '--role "Job Title"' if not role else "") if part)))
+    # Made before anything is written: it refuses a link it cannot keep.
+    draft = to_build_markdown(resume_text)
     out.extend(ensure_folder(chosen, environ))
     try:
         current = config.load_defaults(environ)
@@ -1075,7 +1249,7 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
                    "\"track-record setup --folder %s\" to make it the usual one."
                    % (current.folder, chosen, chosen))
     kept, new = _keep_source(chosen, os.path.basename(resume), resume_data)
-    person = name or to_build_markdown(resume_text).split("\n")[0][2:]
+    person = name or draft.split("\n")[0][2:]
     _add_source_row(chosen, kept, person, "resume")
     out.append(("kept your résumé unchanged as %s" if new else "your résumé is already kept "
                 "as %s") % kept)
@@ -1117,7 +1291,6 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
         header = "Kind: %s\nMade from: none\nMade: %s\n---\n\n" % (kind, made)
         storage.write_new_or_replace(os.path.join(app, file_name),
                                      (header + text).encode("utf-8"), new_only=True)
-    draft = to_build_markdown(resume_text)
     first = storage.add_version(os.path.join(app, "resume.md"), draft,
                                 "your résumé as it was, turned into Markdown by track-record "
                                 "start", event="start", record=chosen)
@@ -1126,6 +1299,10 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
         shape = "it already follows the page format"
     except build.BuildError as error:
         shape = "it needs work before it can become a PDF (%s)" % error
+    untitled = _untitled_title(resume_text)
+    hint = 'a job title directly under the name starts "Title: "'
+    if untitled and hint not in shape:
+        shape += "; " + hint
     out.append("saved the posting in %s" % os.path.relpath(app, chosen))
     if number > 1:
         out.append("note: a folder for this application already exists, %s, so this start "
@@ -1135,7 +1312,11 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
                        "a second" if number == 2 else "another",
                        os.path.join("applications", folder_name)))
     out.append("made résumé version v1 from your résumé; %s" % shape)
-    if draft.split("\n")[1:2] == [CONTACT_PLACEHOLDER]:
+    page = draft.split("\n")
+    at = _after_title(page, 1)
+    if untitled:
+        out.extend(_title_advice(untitled, chosen, app, first))
+    if page[at:at + 1] == [CONTACT_PLACEHOLDER]:
         versions = os.path.join(app, "resume.md")
         line = _placeholder_line(versions, first)
         if line is not None:
@@ -1143,7 +1324,8 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
             # wrong: the note says what that line lacks instead. Not when any labelled line
             # holds any contact detail anywhere in it, alone or among other words: the note
             # would be false. A false match only gives the plain note, which is the safe side.
-            labelled = [row for row in (text.strip() for text in resume_text.split("\n"))
+            rows = _link_labels([row.strip() for row in resume_text.split("\n")])[0]
+            labelled = [row for row in rows
                         if _CONTACT_LABEL.match(_without_mark(row))]
             why = "no contact line was found in your résumé"
             # Runs of spaces and tabs are one space, as is_contact_line reads a line.
@@ -1321,13 +1503,14 @@ def _claim_lines(lines, document):
     """The lines a claim check reads: everything but a sign-off, the name signed under it, a
     letter's greeting, which is its first body line and nowhere else (a date-only line above it
     is set aside too), the name and section headings that hold no figure and no first-person
-    sentence, and contact lines made wholly of contact items."""
+    sentence, and contact lines made wholly of contact items. A title line is always read."""
     lines = list(lines)
-    body = [line for line in lines if line.kind not in ("name", "contact", "section")]
+    header = ("name", "contact", "section")
+    body = [line for line in lines if line.kind not in header + ("title",)]
     dated, greeting = _above_greeting(body) if document == "letter" else ([], None)
     dated = {line.number for line in dated}
     for line in lines:
-        if line.kind in ("name", "contact", "section"):
+        if line.kind in header:
             if holds_claim(line):
                 yield line
             continue
@@ -1446,6 +1629,14 @@ def status(app_path, environ):
     out = ["%s, %s (%s)" % (info.get("role", "?"), info.get("company", "?"),
                             os.path.basename(app)), "",
            table_text(["Step", "State", "Detail"], rows).rstrip("\n")]
+    # A document whose cell says every line it reads is approved also gets the lines not read.
+    not_read = ["%s: %s" % (document, _PASSED_LETTER if document == "letter" else _PASSED_RESUME)
+                for document in DOCUMENTS
+                if any(step == "%s lines approved" % TITLE[document].lower() and state == "done"
+                       for step, state, _detail in rows)]
+    if not_read:
+        out.append("")
+        out.extend(not_read)
     if warnings:
         out.append("")
         out.extend(warnings)
@@ -1454,37 +1645,51 @@ def status(app_path, environ):
 
 def _step_text(app, name):
     """One of the files the steps before a draft are read from. A file that is not UTF-8
-    text raises with its name on the error, for the notice to give."""
+    text is refused, with its name on the error for the notice to give."""
+    path = os.path.join(app, name)
     try:
-        with open(os.path.join(app, name), encoding="utf-8") as handle:
+        with open(path, encoding="utf-8") as handle:
             return handle.read()
-    except UnicodeDecodeError as error:
+    except UnicodeDecodeError:
+        error = ApplicationError("%s is not UTF-8 text; save it as UTF-8, then run the same "
+                                 "command again" % _command_path(path))
         error.step_file = name
-        raise
+        raise error
 
 
-def _steps_before_a_draft(app):
+def _steps_before_a_draft(app, unreadable_ok=False):
     """[(step, state, detail)] of the steps that come before a draft. status and the notice
-    both take them from here, so they cannot disagree; it raises where status stops."""
-    def filled(name, template_lines):
+    both take them from here, so they cannot disagree; it raises where status stops. With
+    ``unreadable_ok``, a step whose file is not UTF-8 text is left and says so, by the file's
+    name only."""
+    def step(label, name, template_lines):
         try:
             text = _step_text(app, name)
         except OSError:
-            return False
-        return len([line for line in text.split("\n") if line.startswith("| ")
-                    and not line.startswith("| ---")]) > template_lines
+            return (label, "left", name)
+        except ApplicationError:
+            if not unreadable_ok:
+                raise
+            return (label, "left", "%s cannot be read" % name)
+        count = len([line for line in text.split("\n") if line.startswith("| ")
+                     and not line.startswith("| ---")])
+        return (label, "done" if count > template_lines else "left", name)
 
-    rows = [("employer research", "done" if filled("research.md", 1) else "left",
-             "research.md"),
-            ("requirement map", "done" if filled("requirement-map.md", 1) else "left",
-             "requirement-map.md")]
+    rows = [step("employer research", "research.md", 1),
+            step("requirement map", "requirement-map.md", 1)]
     asks = os.path.join(app, "requirement-map.md")
     if not os.path.lexists(asks):
         raise ApplicationError(
             "%s is missing; put the file back (a copy from a backup works) or make an empty file "
             "with that name, then run the same command again" % _command_path(asks))
-    verdict = [line for line in _step_text(app, "requirement-map.md").split("\n")
-               if line.startswith("Verdict:")]
+    try:
+        text = _step_text(app, "requirement-map.md")
+    except ApplicationError:
+        if not unreadable_ok:
+            raise
+        rows.append(("apply-or-drop verdict", "left", "requirement-map.md cannot be read"))
+        return rows
+    verdict = [line for line in text.split("\n") if line.startswith("Verdict:")]
     decided = verdict and "not decided" not in verdict[-1]
     rows.append(("apply-or-drop verdict", "done" if decided else "left",
                  verdict[-1][len("Verdict:"):].strip() if verdict else "requirement-map.md"))
@@ -1496,7 +1701,7 @@ def _steps_notice(app):
     only, and never raises where status would stop."""
     try:
         left = [step for step, state, _detail in _steps_before_a_draft(app) if state == "left"]
-    except (ApplicationError, OSError, UnicodeDecodeError) as error:
+    except (ApplicationError, OSError) as error:
         return ["steps before a draft not checked: %s cannot be read"
                 % getattr(error, "step_file", "requirement-map.md")]
     if not left:
@@ -1509,11 +1714,12 @@ def _steps_notice(app):
 def status_board(record, app, unreadable_ok=False):
     """(posting header, [(step, state, detail)], warnings) of one application: what
     ``status`` shows for it, and what the trail report's step board shows. A versions file
-    that cannot be read raises StorageError, unless ``unreadable_ok``: then its step is left
-    and says so, by the file's name only."""
+    that cannot be read raises StorageError, and research.md or requirement-map.md that is not
+    UTF-8 text raises ApplicationError, unless ``unreadable_ok``: then its step is left and
+    says so, by the file's name only."""
     info = meta(app)
     rows = [("posting saved", "done", info.get("saved", ""))]
-    rows.extend(_steps_before_a_draft(app))
+    rows.extend(_steps_before_a_draft(app, unreadable_ok))
     for document in DOCUMENTS:
         try:
             ident, text = latest(app, document)
@@ -1534,7 +1740,7 @@ def status_board(record, app, unreadable_ok=False):
         count = unapproved_line_count(unapproved)
         rows.append(("%s lines approved" % TITLE[document].lower(),
                      "done" if not unapproved else "left",
-                     "%s: %s" % (ident, "every line approved" if not unapproved else
+                     "%s: %s" % (ident, _ALL_READ if not unapproved else
                                  "%d line%s not approved" % (count, "" if count == 1
                                                              else "s"))))
         if document == "letter":
@@ -1700,9 +1906,11 @@ def plain_letter(text):
         return text, None
     head = runs[0]
     name = head[0][2:] if head[0].startswith("# ") else head[0]
-    contacts = [_PIPE.sub(" · ", _CONTACT_LABEL.sub("", line, count=1)).strip(" ·")
-                for line in head[1:]]
-    if not name or not all(is_contact_line(line) for line in head[1:]):
+    said, written = _link_labels(head[1:])
+    contacts = [_CONTACT_LABEL.sub("", link, count=1) if link
+                else _PIPE.sub(" · ", _CONTACT_LABEL.sub("", line, count=1)).strip(" ·")
+                for line, link in zip(said, written)]
+    if not name or not all(is_contact_line(line) for line in said):
         return text, None
     lines = ["# " + name] + ["Contact: " + contact for contact in contacts]
     for run in runs[1:]:
@@ -1742,6 +1950,7 @@ def _page_format(document, text, source):
 
 # What the claim check says when it has read nothing unapproved. It names the lines it does not
 # read, so a reader does not take a passed check for a whole page approved.
+_ALL_READ = "every line it reads is approved"
 _PASSED_RESUME = ("claim check: every line it reads is approved (not read: sign-off, your name "
                   "where it repeats, contact-only lines, and your name or section headings with "
                   "no figure other than a year, \"I\" or \"we\")")
@@ -1853,7 +2062,9 @@ def approval_offer(record, app, document, ident, text):
     proposal per line with the line as its own quote, and the approve commands to list it and
     decide. A line is offered whole, as it stands on the page; nothing is shortened or split.
     The person still reads each line in the listing and gives the yes. A line under three
-    words, or one already in the claims list, cannot be offered (approve.md), and is counted.
+    words, or one already in the claims list, cannot be offered (approve.md), and is counted;
+    the one exception is the page's title line, offered at any length when a file under
+    sources/ holds it as a title line (source_holds_title).
     A line repeated on the page is proposed once, because approve refuses a file that holds a
     sentence twice. A proposals file the person edited is never written over.
     Nothing is offered, and nothing is written, when every line is approved."""
@@ -1884,10 +2095,15 @@ def approval_offer(record, app, document, ident, text):
             elsewhere += 1
             named.append((line.number, line.text))
             continue
-        if len(prepared.split()) < 3:
+        brief = len(prepared.split()) < 3
+        if brief and line.kind != "title":
             short += 1
             continue
         for shown, full in sources:
+            # A short title is quoted from a source that approve will take it from: one that
+            # holds it as a title line, not merely its words.
+            if brief and not source_holds_title(prepared, full):
+                continue
             if full not in texts:
                 texts[full] = quote_check.searchable(full)
             if quote_check.found_in(line.text, texts[full]):
@@ -1896,6 +2112,9 @@ def approval_offer(record, app, document, ident, text):
                 offered_lines += 1
                 break
         else:
+            if brief:
+                short += 1
+                continue
             elsewhere += 1
             named.append((line.number, line.text))
     out = []
@@ -1934,9 +2153,15 @@ def approval_offer(record, app, document, ident, text):
         out.append("  line %d is the contact placeholder, not a claim: %s, then add the version "
                    "again." % (number, _REPLACE_PLACEHOLDER))
     if short:
+        # The second sentence is for a title typed with no "Title:" label, which would otherwise
+        # be reworded away: it says how to reach the exception that approve.md section 3 makes.
         out.append("  %d line%s under three words cannot be proposed, because approve takes "
                    "three words or more: reword such a line or join it to another, then add "
-                   "the version again." % (short, "" if short == 1 else "s"))
+                   "the version again. If one is your job title, keep it: start that line with "
+                   "\"Title: \" and put it directly under your name in the version, have the "
+                   "same line in a plain text file under sources/ (your résumé there if it is "
+                   "plain text, or a note of your own), then add the version again."
+                   % (short, "" if short == 1 else "s"))
     if elsewhere:
         out.append("  %d line%s %s not offered: %s not word for word in a file under "
                    "sources/, or %s already in the claims list. Propose %s with a quote as "
@@ -1957,30 +2182,39 @@ def approval_offer(record, app, document, ident, text):
 # ------------------------------------------------------------------ finish
 
 def _final_name(app, document, person, company, ident, text, identity):
-    """(markdown path, pdf path, already made) for a version's files in final/. The first files
-    of a document take the plain name; a later version adds its id, and nothing is reused."""
+    """(markdown path, pdf path, already made) for a version's files in final/. A file takes
+    the version id in its name and nothing is reused. A pair of this version already under
+    the plain name is found too, and left as it is."""
     final = os.path.join(app, "final")
     base = "%s-%s-%s" % (storage.file_word(person), TITLE[document],
                          storage.file_word(company))
     plain = os.path.join(final, base + ".md")
     named = os.path.join(final, "%s-%s.md" % (base, ident))
-    available = []
-    for markdown in (plain, named):
+    for markdown in (named, plain):
         pdf = markdown[:-3] + ".pdf"
-        if not os.path.lexists(markdown) and not os.path.lexists(pdf):
-            available.append((markdown, pdf, False))
-        elif os.path.isfile(markdown) and os.path.isfile(pdf):
-            if Path(markdown).read_bytes() == text.encode("utf-8"):
-                try:
-                    version = pdf_read.info(Path(pdf).read_bytes()).get("CTRVersionId")
-                except pdf_read.ReadError:
-                    continue
-                if version == identity:
-                    return markdown, pdf, True
-    if available:
-        return available[0]
+        if (os.path.isfile(markdown) and os.path.isfile(pdf)
+                and Path(markdown).read_bytes() == text.encode("utf-8")):
+            try:
+                version = pdf_read.info(Path(pdf).read_bytes()).get("CTRVersionId")
+            except pdf_read.ReadError:
+                continue
+            if version == identity:
+                return markdown, pdf, True
+    pdf = named[:-3] + ".pdf"
+    if not os.path.lexists(named) and not os.path.lexists(pdf):
+        return named, pdf, False
     raise ApplicationError("%s or its PDF is already there; finished files are kept. "
                            "Check the files in final/." % os.path.basename(named))
+
+
+def _size_rows(paths):
+    """[(name, bytes, KiB, sha256)] of the files to upload, each read back from disk."""
+    rows = []
+    for path in paths:
+        data = Path(path).read_bytes()
+        rows.append((os.path.basename(path), len(data), "%.1f" % (len(data) / 1024),
+                     hashlib.sha256(data).hexdigest()))
+    return rows
 
 
 def _make_final(markdown, pdf, text, lines, identity, title, max_pages):
@@ -2065,12 +2299,15 @@ def finish(app_path, *, versions, max_pages, environ):
         next_step = []
         if held:
             # The one next step for a line not approved: approve takes a proposals file, and
-            # a line under three words can never be proposed (approve.md), so it is changed.
+            # a line under three words cannot be proposed (approve.md), so it is changed; a
+            # title line that a file under sources/ holds is the one exception.
             next_step.append(
                 "Next: approve a line with track-record approve --proposals FILE, which lists "
                 "it, then the same command with --shown and --yes (docs/guides/approve.md); "
-                "a line under three words cannot be proposed, so reword it into a longer line "
-                "or drop it, then add the edited file with: track-record version %s %s --from "
+                "a line under three words cannot be proposed, except your Title: line when a "
+                "file under sources/ holds it as a Title: line, so reword any other into a "
+                "longer line or drop it, then add the edited file with: track-record version "
+                "%s %s --from "
                 "FILE --change \"what changed\"%s" % (
                     shlex.quote(_command_path(app)), held[0],
                     "" if len(held) == 1 else " (letter in place of resume for the letter)"))
@@ -2079,6 +2316,8 @@ def finish(app_path, *, versions, max_pages, environ):
                    + "".join("%s\n" % line for line in next_step + offers))
     _check_inside(os.path.join(app, "final"), record)
     rows = []
+    upload = []
+    links = []  # so a person sees where each label of a listed PDF points
     code = 0
     saved = False
     for document, ident, text, lines in ready:
@@ -2095,10 +2334,22 @@ def finish(app_path, *, versions, max_pages, environ):
                 _add_pdf_row(record, app, document, ident, text, pdf)
                 saved = True
         code = max(code, 0 if all(ok for _name, ok, _detail in checks) else 1)
+        # A new pair that failed a check was not saved, so it has no file to list.
+        upload.extend(path for path in (markdown, pdf) if os.path.isfile(path))
+        if os.path.isfile(pdf):
+            links.extend("%s link: %s -> %s" % (document, barred.printed_path(line.text),
+                                                barred.printed_path(line.link))
+                         for line in lines if line.link)
         for name, ok, detail in checks:
             rows.append((os.path.basename(pdf), name, "OK" if ok else "FAIL", detail))
     out.append(table_text(["File", "Check", "Result", "Detail"], rows).rstrip("\n"))
     out.append("")
+    if upload:
+        out.append(table_text(["File", "Bytes", "KiB", "sha256"], _size_rows(upload),
+                              whole=(0, 3)).rstrip("\n"))
+        out.append("")
+    if links:
+        out.extend(links + [""])
     if code == 0:
         out.append("Each Markdown file matches its PDF. To make an edit, copy the Markdown "
                    "file out of final/, edit the copy, then run: track-record take-back %s FILE"

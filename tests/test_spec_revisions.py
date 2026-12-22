@@ -13,13 +13,14 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXEMPT = "EXEMPT"
 SPEC_REVISIONS = {
     "absence.md": "3",
-    "approve.md": "2",
-    "barred.md": "9",
-    "claims.md": "6",
+    "approve.md": "3",
+    "barred.md": "10",
+    "claims.md": "7",
+    "claims-placement.md": "1",
     "decision-trail.md": "2",
     "cli-revision-keyword-polish.md": EXEMPT,
-    "cli.md": "25",
-    "drafts.md": "1",
+    "cli.md": "26",
+    "drafts.md": "2",
     "find-lines.md": "1",
     "keyword-polish-checks.md": "8",
     "keyword-scan.md": EXEMPT,
@@ -37,6 +38,7 @@ SPEC_REVISIONS = {
     "storage.md": "2",
     "tone-and-tells.md": "7",
     "version-metadata-gap-report.md": EXEMPT,
+    "work-search-fields.md": "2",
     "wrapped-compounds.md": "7",
 }
 

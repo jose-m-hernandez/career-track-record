@@ -603,6 +603,52 @@ def _check_text(text, by_sentence, longest, most_stops):
     return result
 
 
+def approved_spans(text, entries):
+    """(start, end, entry number) in ``text`` for each place an approved entry covers, in file
+    order. Sentences, runs and line pieces are matched as ``_check_text`` matches them, so a
+    place counted here is one ``claims`` accepts. ``placement`` needs the positions."""
+    by_sentence, longest, most_stops = _match_index(entries)
+    work, spans = _working(text)
+    joined, joined_spans = _keep_hyphen(work, spans)
+    runs = []
+    for block_start, block_end in _blocks(joined):
+        sentences = _sentences(joined, block_start, block_end)
+        covering = []
+        i = 0
+        while i < len(sentences):
+            stop = min(len(sentences), i + most_stops + 1)
+            covered = _longest_run(text, joined_spans, sentences, i, stop, by_sentence, longest)
+            j, entry = covered if covered is not None else (i, None)
+            covering.append((i, j, entry))
+            i = j + 1
+        for unlisted, group in itertools.groupby(covering, lambda item: item[2] is None):
+            group = list(group)
+            if not unlisted:
+                runs.extend((sentences[i][0], sentences[j][1], number, status)
+                            for i, j, (number, status) in group)
+                continue
+            runs.extend(_cover_lines(text, joined, joined_spans, sentences[group[0][0]][0],
+                                     sentences[group[-1][1]][1], by_sentence, longest) or [])
+    return [(joined_spans[start][0], joined_spans[end - 1][1], number)
+            for start, end, number, status in runs if status == "approved"]
+
+
+def entry_links(data):
+    """{entry number: (name, facts cell)} of a ``claims.csv`` already read. The name is the
+    ``id`` cell, or the row number where the list has no ``id`` column or the cell is blank."""
+    found = {}
+    number = 0
+    for row_number, row in enumerate(_csv_cells(data, LIST_COLUMNS, "claims.csv"), 1):
+        # The rows ``_parse_list`` passes over take no entry number.
+        stripped = "\t".join((row["status"], row["sentence"], row["source"],
+                              row["note"])).strip()
+        if stripped == "" or stripped[0] == "#" or row["status"].strip().lower() == "quote":
+            continue
+        number += 1
+        found[number] = (row["id"].strip() or str(row_number), row["facts"])
+    return found
+
+
 def _match_index(entries):
     by_sentence = dict((prepared, (number, status)) for number, status, prepared in entries)
     longest = max([len(prepared) for _n, _s, prepared in entries] or [0])

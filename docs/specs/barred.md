@@ -1,8 +1,8 @@
 # Barred-wording check: behaviour spec
 
-Status: accepted.
+Status: accepted; signed by the owner on 2026-12-22 (sha256 e2091d06fe542b0b5eeed345d4721683a9473644f8df0439baf3076f7ba4ea51, of the file as it then read; the status words changed after are not in it).
 Date: 2026-11-14.
-Revision: 9. Adds the pdftotext fallback sentence (the last section). Revision 8. The signed spec (sha256 fa6f8d817514531bedb877e3d9913a31ef43e540120be7eecd4d850b0cc2a685) is reproduced below verbatim. Its owner signed it on 2026-11-14. It revises revision 7.1's signed text (sha256 db67afaad259587d96873c90207655a6c385f7a50ce7da5d5454b38de017c262) and adds the soft-hyphen rule: every input file that is not a PDF, and every file name, is also compared after a line-end soft hyphen that follows a word character becomes a hyphen.
+Revision: 10. Adds the addresses of a PDF's links to the check (the last section). Revision 9. Adds the pdftotext fallback sentence (the section before the last). Revision 8. The signed spec (sha256 fa6f8d817514531bedb877e3d9913a31ef43e540120be7eecd4d850b0cc2a685) is reproduced below verbatim. Its owner signed it on 2026-11-14. It revises revision 7.1's signed text (sha256 db67afaad259587d96873c90207655a6c385f7a50ce7da5d5454b38de017c262) and adds the soft-hyphen rule: every input file that is not a PDF, and every file name, is also compared after a line-end soft hyphen that follows a word character becomes a hyphen.
 
 ## Signed spec
 
@@ -503,8 +503,214 @@ Unchanged: `soft.txt` (10.1, a soft hyphen inside a line) still matches entry 1 
 A file named `syn`, a soft hyphen, a line feed, then `ergy.txt`, holding `clean.txt`'s content, run against a list whose only entry is `synergy`: file names get the rule, so the rejoined form of the name after the rule holds `synergy`. It prints `FAIL  file #1: 1 entries`, then `file #1:0: entry #1 (file name)`. Exit 1.
 <!-- signed spec ends -->
 
-## Revision 9 (draft, not signed): the pdftotext fallback
+## Revision 9 (signed 2026-12-22): the pdftotext fallback
 
 Written on 2026-12-19 from the shipped code (`pdf_text.py`), not from a new decision. Nothing above is edited. For the project's own PDFs `pdf_text` falls back to `pdf_read` when `pdftotext` is missing; the exit 2 applies to any other PDF.
 
 This sentence qualifies section 7, case 6 (first words: "it cannot be read, or it").
+
+## Revision 10 (signed 2026-12-22): PDF link addresses
+
+Drafted on 2026-12-22 for the owner's signature. It adds the addresses of a PDF's links to the check. It changes these parts of the signed text above, which is left as signed. It is on top of revision 9 and changes nothing in that section. **This changes an answer:** a PDF where the check matches a listed word only in a link address was OK and now FAILs; a PDF whose links cannot be read was OK, or FAIL, and is now DEAD.
+
+### R10.1 Section 2, scope
+
+After this line:
+
+```existing
+- each input file's name, which is checked as well as its text;
+```
+
+add:
+
+> - the address of each link in a PDF (section 3.5);
+
+### R10.2 Section 3.2, input files
+
+After this sentence:
+
+```existing
+Both reads happen before the length and control checks.
+```
+
+add:
+
+> A PDF's link addresses are then read, as section 3.5 says, also before those checks.
+
+Replace this:
+
+```existing
+The check uses no option added after that release.
+```
+
+with:
+
+> The two text reads use no option added after that release. The link read of section 3.5 uses `pdfinfo -url`, which poppler added in release 21.11.0.
+
+### R10.3 New section 3.5
+
+Add directly before this line:
+
+```existing
+## 4. Folding and matching
+```
+
+> ### 3.5 Link addresses in a PDF
+>
+> - **What is read.** For each input file whose name ends in `.pdf` (any case), after its two `pdftotext` reads, the check runs `pdfinfo -url` once, naming the file as they do (a path that starts with `-` is passed as `./` followed by the path; bytes already read are passed on standard input, with `-` as the name). Neither `-f` nor `-l` is given, and every page is listed.
+> - **A link address** is an address that `pdfinfo -url` lists: the web-address (URI) action of a link on a page. Every kind of address counts, whatever its scheme (`https:`, `mailto:`, `file:`, `javascript:`, `data:`) or with none. A relative address is listed joined to the document's base address when it has one.
+> - **The output.** Standard output is the line `Page  Type          URL`, then one line for each address: any spaces, the page number, two spaces, a type of one word, one or more spaces, and the address. Only a line feed ends a line.
+> - **Bytes to text.** An address that starts with the bytes FE FF is read as UTF-16BE, and one that starts with FF FE as UTF-16LE, without those two bytes. Any other is read as UTF-8 when all of it is valid UTF-8, and as Latin-1 otherwise.
+> - **Two readings.** Each address is compared **as written** and **percent-decoded**. The percent-decoded reading takes the address as written, replaces each `%` that two hexadecimal digits follow with that byte, once, and reads the result by the rule above. A `%` without two such digits stays. A `+` is not turned into a space. Each of the two is also read as UTF-8 with every byte that is not valid UTF-8 replaced by U+FFFD, so a stray byte elsewhere in the address does not hide a listed word. An entry matches an address when it matches any of these readings. In an address that starts with FE FF or FF FE, the `%` escapes are looked for in its text and, separately, in its bytes; the bytes with their escapes replaced are read only as UTF-8 with replacements.
+> - **Matching.** Each reading is matched as a file name is (section 6): folded as section 4 says, in its three forms and in the three forms after the soft-hyphen rule, with the `word` flag honoured. An entry matches an address when it matches any reading. Addresses are never joined to each other or to the page text.
+> - **Length and control** are not changed: link addresses add nothing to a file's length, and a control is not looked for in them.
+> - **Links that cannot be read.** The file is DEAD (section 7, case 6), with one of these reasons, and is never OK: `pdfinfo not found`, when the program cannot be found (except as the next point says); `pdfinfo failed`, when it cannot start, runs longer than 60 seconds or exits with a status other than 0; `links not all read`, when it writes anything to standard error, or its standard output does not have the shape above. The last is needed because, for some damage, `pdfinfo` exits 0, lists no address and says so only on standard error. Nothing that `pdfinfo` writes is printed.
+> - **A PDF this tool wrote, without poppler.** When `pdftotext` cannot be found, the check reads the text of a PDF that this tool wrote with the tool's own reader, so section 7, case 6 does not apply to that read. When `pdfinfo` cannot be found, such a PDF (one that carries this tool's `/Producer` mark) has no link addresses if its bytes hold none of `/Annot`, `/URI`, `/ObjStm` and `/Encrypt`. Any other PDF is DEAD, `pdfinfo not found`. The four names are looked for as written: a file changed by hand so that it spells one with a `#` escape (`/Ann#6Fts`) is not noticed.
+> - **Known limit: what is not read.** `pdfinfo -url` leaves these out and says nothing, so a listed word in one of them does not fail the file: the address on a form button or on any annotation that is not a link; an action run when the document or a page is opened, or on a mouse event; a bookmark; every action after the first in a chain of actions; a link's previous-address (`/PA`) action; and a link that opens another file, starts a program, runs a script, sends a form or jumps within the document (also when that link carries a web address as well), even where its target is written as a web address. The check also does not read the document's properties, the text of comments, bookmark titles or attached files.
+> - **Known limit: what is not matched.** A listed word is missed when the address holds a line break inside a listed word or between two of its words (`pdfinfo` writes `?` for a line break), a tab inside a word, or a control character such as byte 01 inside a word or between two, encodes it twice, writes one of its letters in Latin-1, as a byte or as a `%` escape, in an address that starts with FE FF or FF FE, carries it in an `xn--` domain name, carries it in another encoding, such as base64 in a `data:` address, splits it over two links, or writes `-`, `_` or `+` where the entry has a space. In a UTF-16 address, a character whose code holds the byte 0A or 0D is garbled, and when the document has a base address the whole of a UTF-16 address is. The known limits, this one and the one above, give examples of what is missed; they are not a complete list.
+> - **Versions.** Measured on poppler 26.07.0. A `pdfinfo` without `-url`, or one whose output has another shape, makes the file DEAD, never OK.
+
+### R10.4 Section 6, output
+
+Replace this:
+
+```existing
+`<k>` is the number of distinct entries matched in the file's name or text.
+```
+
+with:
+
+> `<k>` is the number of distinct entries matched in the file's name, text or link addresses.
+
+Replace this:
+
+```existing
+An entry matched in both appears once in each group;
+```
+
+with:
+
+> Last, for a PDF, one line per entry matched in a link address, in entry order: `<label>:0: entry #<N> (link address, page <p>)`, where `<p>` is the lowest page that has a matching address. Neither the entry nor the address is printed. An entry matched in more than one of the three appears once in each of those groups;
+
+After this sentence:
+
+```existing
+The output never contains a list entry, a note, a matching path, the list file's path, or text quoted from the input.
+```
+
+add:
+
+> A link address, and anything `pdfinfo` writes, is text from the input.
+
+### R10.5 Section 7, when it cannot run
+
+After this sentence:
+
+```existing
+6. it cannot be read, or it is a PDF and `pdftotext` is missing or fails on either of its two reads (section 3.2).
+```
+
+add:
+
+> A PDF is also DEAD under this case when its link addresses cannot be read (section 3.5).
+
+The exit statuses of section 6 are unchanged. A link match alone is a FAIL, so exit 1. Links that cannot be read make the file DEAD, so exit 2, and a DEAD file gets no finding lines, even when its text or name matches.
+
+### R10.6 Section 8, rules
+
+After this line:
+
+```existing
+- It never reports a file clean that it did not read in full.
+```
+
+add:
+
+> - For a PDF's links, "in full" means the addresses section 3.5 reads. A place it lists as not read can hold a listed word in a file reported OK.
+
+### R10.7 Section 9, decisions
+
+After this sentence, the end of decision 4:
+
+```existing
+A PDF's default text does not get the rule, so 10.11 and its test are unchanged.
+```
+
+add:
+
+> 5. **Link addresses** (revision 10). A link's address goes out with the file, and neither text read holds it, so the check reads the addresses too. It uses `pdfinfo`, which comes with poppler as `pdftotext` does. **This changes an answer,** as section 3.5 says.
+
+### R10.8 Section 10, known answers
+
+Replace this line of 10.5:
+
+```existing
+- A PDF with `pdftotext` absent from `PATH`: DEAD. Exit 2.
+```
+
+with:
+
+> - A PDF that this tool did not write, with `pdftotext` absent from `PATH`: DEAD. Exit 2.
+
+Replace this, in 10.8:
+
+```existing
+Every run in 10.1 to 10.7, 10.9, 10.11 and 10.12 is captured.
+```
+
+with:
+
+> Every run in 10.1 to 10.7, 10.9 and 10.11 to 10.13 is captured.
+
+In 10.11, after this sentence:
+
+```existing
+Below, a block in brackets stands for the padding, the block's lines, then the padding, each line ending in a line feed, so the block's first line is line 13.
+```
+
+add:
+
+> Since revision 10 every run against a stand-in `pdftotext` also has a stand-in `pdfinfo` beside it, which writes the header line of section 3.5 and nothing else, and exits 0.
+
+Add at the end of section 10:
+
+> ### 10.13 PDF link addresses
+>
+> Each PDF is invented and written by the generator as in 10.11: one page unless stated, holding the padding, the line `see the page`, then the padding, with each address below on a link annotation. Every run uses `--control "Example Corp"`.
+>
+> | File | Link addresses (and any other content) | List | Result |
+> |---|---|---|---|
+> | `link.pdf` | `https://example.invalid/moonshot` | L1 | `FAIL  link.pdf: 1 entries`, then `link.pdf:0: entry #4 (link address, page 1)`. Exit 1 |
+> | `linkpct.pdf` | `https://example.invalid/turnkey%20synergy` | L1 | FAIL, entry 1, page 1. Exit 1 |
+> | `linkmail.pdf` | `mailto:someone@example.invalid?subject=rockstar%20ninja` | L1 | FAIL, entry 2, page 1. Exit 1 |
+> | `linkpage.pdf` | three pages; `https://example.invalid/moonshot` on page 3 | L1 | FAIL, entry 4, page 3. Exit 1 |
+> | `linktwice.pdf` | two pages; on page 2, `https://example.invalid/about` and `https://example.invalid/moonshot` | L1 | FAIL, entry 4, page 2. Exit 1 |
+> | `linktext.pdf` | the test line is `we saw a moonshot`; `https://example.invalid/moonshot` | L1 | `FAIL  linktext.pdf: 1 entries`, then `linktext.pdf:13: entry #4 (1 x)` and `linktext.pdf:0: entry #4 (link address, page 1)`. Exit 1 |
+> | `linkutf16.pdf` | `https://example.invalid/Großweg`, written as UTF-16BE | L2 | FAIL, entry 2, page 1. Exit 1 |
+> | `linklatin1.pdf` | `https://example.invalid/café`, the `é` as the one byte E9 | L2 | FAIL, entry 5, page 1. Exit 1 |
+> | `linkpctcafe.pdf` | `https://example.invalid/caf%C3%A9` | L2 | FAIL, entry 5, page 1. Exit 1 |
+> | `linkword2.pdf` | `https://example.invalid/a%20fix` | L2 | FAIL, entry 4, page 1: the `word` flag holds in the percent-decoded reading. Exit 1 |
+> | `linkword.pdf` | `https://example.invalid/prefix` | L2 | OK. Exit 0 |
+> | `cleanlink.pdf` | `https://example.invalid/about`, `mailto:someone@example.invalid` | L1 | `OK    cleanlink.pdf: 0 of 5 entries (control found; <c> chars)`. Exit 0 |
+> | `linkbaduri.pdf` | a link whose address is the number 7 | L1 | `DEAD  linkbaduri.pdf: pdftotext failed`: `pdftotext` warns about the link too and is read first. Exit 2 |
+> | `linkbadtext.pdf` | `https://example.invalid/about`, and a link whose address is the number 7 | L1 | DEAD, `pdftotext failed`, as above. Exit 2 |
+> | `linkbadlist.pdf` | the page's annotation list is a dictionary, not an array | L1 | DEAD, `pdftotext failed`: `pdftotext` complains about the annotation list and is read first. Exit 2 |
+> | `linkdash.pdf` | `https://example.invalid/turnkey-synergy` | L1 | OK: the known limit for spaces. Exit 0 |
+> | `linkdouble.pdf` | `https://example.invalid/moon%2573hot` | L1 | OK: decoded once. Exit 0 |
+> | `linknl.pdf` | `https://example.invalid/moon`, a line feed, `shot` | L1 | OK: the known limit for line breaks. Exit 0 |
+> | `linkbutton.pdf` | `https://example.invalid/moonshot` on a form button, not on a link | L1 | OK: the known limit for what is not read. Exit 0 |
+>
+> **Stand-ins.** For a file `x.pdf`, against L1, with a stand-in `pdftotext` whose two reads both give [`nothing listed`] unless stated:
+>
+> | Stand-in `pdfinfo` | Result |
+> |---|---|
+> | writes a usage message to standard error and exits 99 (a `pdfinfo` without `-url`) | `DEAD  x.pdf: pdfinfo failed`. Exit 2 |
+> | absent: `PATH` holds only the `pdftotext` stand-in | `DEAD  x.pdf: pdfinfo not found`. Exit 2 |
+> | writes the header line, one line to standard error, and exits 0 | `DEAD  x.pdf: links not all read`, and the output does not hold that line. Exit 2 |
+> | writes the header line and then a line of another shape | `DEAD  x.pdf: links not all read`. Exit 2 |
+> | writes nothing and exits 0 | `DEAD  x.pdf: links not all read`. Exit 2 |
+> | exits 1, while both text reads give [`a turnkey synergy here`] | `DEAD  x.pdf: pdfinfo failed`, and no finding line. Exit 2 |
+>
+> A run for a file named `-x.pdf`, given after `--`, logging the stand-in `pdfinfo`'s arguments, shows exactly one call: `-url ./-x.pdf`.
+>
+> **A PDF this tool wrote, with neither program on `PATH`,** runs with `--min-chars 0` and a control its text holds. `own.pdf`, made by `build`, holding nothing listed: OK, exit 0. The same with a listed word in its text: FAIL, exit 1. `own.pdf` with the line `% /Annot` added at its end: `DEAD  own_annot.pdf: pdfinfo not found` (the file is saved as `own_annot.pdf`). Exit 2.

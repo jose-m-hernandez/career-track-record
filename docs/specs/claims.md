@@ -1,8 +1,8 @@
 # Claim gate: behaviour spec
 
-Status: accepted.
+Status: accepted; signed by the owner on 2026-12-22 (sha256 8c93e821212448239900ba1a3d94291d6560540af0e353e815959ec41688f8e7, of the file as it then read; the status words changed after are not in it).
 Date: 2026-12-11.
-Revision: 6. Adds the CSV claims list `record/claims.csv` and the approval record `approvals.csv` (the last section). Revision 5. The signed spec (sha256 2bf488738fc0aaa18836905498feedb6ff079535e4c585f3e5be48162ad91a6a) is reproduced below verbatim. The maintainer signed it on 2026-12-10. It is revision 3's signed text (sha256 501ba425adf6270ac0578ab7ff625a87ff2dce6115cf7cd96f1842aa13b54837) with the changes its own Revision line lists. On 2026-12-10 the maintainer also signed the addition of `--control "build"` to row 9.51; the previous signed hash of revision 4 was 718bcc7be098ed39c85c6b501f69010cfac5ff3efb6eace873de4ac0826ce2b7. The whole of this file before this revision has sha256 8cf1bbc15a4b68501538fb27fe2e270819fb87ff11b97b879a7f6069cdf24691. The build readings of revision 1 follow the signed spec and still apply.
+Revision: 7. Says that `claims --placement` runs under claims-placement.md (the last section). Revision 6. Adds the CSV claims list `record/claims.csv` and the approval record `approvals.csv` (the section before the last). Revision 5. The signed spec (sha256 2bf488738fc0aaa18836905498feedb6ff079535e4c585f3e5be48162ad91a6a) is reproduced below verbatim. The maintainer signed it on 2026-12-10. It is revision 3's signed text (sha256 501ba425adf6270ac0578ab7ff625a87ff2dce6115cf7cd96f1842aa13b54837) with the changes its own Revision line lists. On 2026-12-10 the maintainer also signed the addition of `--control "build"` to row 9.51; the previous signed hash of revision 4 was 718bcc7be098ed39c85c6b501f69010cfac5ff3efb6eace873de4ac0826ce2b7. The whole of this file before this revision has sha256 8cf1bbc15a4b68501538fb27fe2e270819fb87ff11b97b879a7f6069cdf24691. The build readings of revision 1 follow the signed spec and still apply.
 
 ## Signed spec
 
@@ -443,7 +443,7 @@ A `refused` row is ignored: it neither makes an approval fail nor undoes one. So
 
 **R5.6 Limit.** The flag reads `approvals.tsv`, which the owner's own app can write. A row forged by hand or by the app passes. This is the limit stated in approve.md section 11, and it is stated beside R5.5 as well.
 
-## Revision 6 (draft, not signed)
+## Revision 6 (signed 2026-12-22)
 
 Written on 2026-12-19 from the shipped code (`claims.py`, `storage.py`, `cli.py`), not from a new decision. Nothing above is edited; the signed text keeps the names `claims-list.txt` and `approvals.tsv`. Where this section and the sections above disagree, this section governs.
 
@@ -454,3 +454,12 @@ Written on 2026-12-19 from the shipped code (`claims.py`, `storage.py`, `cli.py`
 **R6.3 The approval record.** Under `--require-approval-record` the record is `approvals.csv` beside a CSV list, and `approvals.tsv` beside any other list. `approvals.csv` has the header columns `date`, `decision`, `key` and `shown`; each row must have a decision of `approved`, `refused` or `withdrawn` and a key, as R5.3 says of the earlier file. An `approvals.csv` that cannot be read gives `cannot run: cannot read approvals.csv`, as R5.3 gives `cannot read approvals.tsv` for the earlier file. R5.4 and its known answers hold for either file.
 
 **R6.4 The pdftotext fallback.** For the project's own PDFs `pdf_text` falls back to `pdf_read` when `pdftotext` is missing; the exit 2 applies to any other PDF. This qualifies the sentence of section 3.3 that begins "An approved source that is unreadable makes it `2`", and the reasons `pdftotext not found` and `pdftotext failed` in the same section.
+
+## Revision (placement): the job a sentence sits under
+
+`<cli> claims --placement DECLARATION RESUME.md`, with `--placement` as the first argument after `claims` and exactly two file names after it, runs under claims-placement.md and not under this spec. Every other command line is read as before, and `-h` or `--help` alongside any arguments still prints the summary of section 3.4.
+
+The help summary of section 3.4, as revision 5 gives it, changes only as follows. Below the line `    [--require-approval-record] FILE...` comes the line `       track-record claims --placement DECLARATION RESUME.md`. Above the line `  -h, --help       show this summary and exit` come the two lines:
+
+      --placement      with a declaration and a résumé: is each approved sentence
+                       under its job's heading

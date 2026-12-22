@@ -7,7 +7,8 @@ spec's sections 10.1 to 10.9 named in LAYOUT_ROWS below. They are written by
 tests/fixtures/barred/make_fixtures.py, whose one_page_pdf also builds the PDFs that
 section B writes at run time. Tests that need the real pdftotext go through one gate:
 they run where it is installed, fail in CI where it is not, and skip elsewhere. Sections C
-and E put a stand-in pdftotext first on PATH instead. No test reads a real list:
+and E put a stand-in pdftotext first on PATH instead, with a stand-in pdfinfo that lists no
+link beside it. No test reads a real list:
 BARRED_STRINGS_PATH and BARRED_STRINGS are removed from every environment passed.
 """
 
@@ -324,10 +325,14 @@ class StandInCase(unittest.TestCase):
             handle.write(b"not really a pdf\n")
 
     def stand_in(self, body):
-        path = os.path.join(self.bin, "pdftotext")
-        with open(path, "w", encoding="utf-8") as handle:
-            handle.write("#!/bin/sh\n" + body)
-        os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR | stat.S_IRUSR)
+        """Write the stand-in pdftotext, and beside it a stand-in pdfinfo that lists no link
+        (spec section 10.11): the real one could not read these files."""
+        for name, script in (("pdftotext", body),
+                             ("pdfinfo", "echo 'Page  Type          URL'\n")):
+            path = os.path.join(self.bin, name)
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write("#!/bin/sh\n" + script)
+            os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR | stat.S_IRUSR)
 
     def run_with(self, default, layout):
         """default and layout are each a text to print or an int exit status."""

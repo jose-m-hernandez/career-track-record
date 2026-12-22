@@ -448,9 +448,9 @@ Date: 2026-12-11
 
 The optional `prompt: <file>` key resolves like `posting`. The file's bytes become `PROMPT.txt` for every read. Without the key the built-in prompt still applies. Freeze exits 2 and names the plan line if the file is missing, empty, invalid UTF-8 or omits a mention of a required reply field. The prompt must mention `READ` and the score fields required by every lens. Ask for `SCORE` for each lens without criteria and `CRITERION-<name>` for each named criterion. It can ask for `READ: none` because the read's folder identifies it. Freeze records the file's SHA-256, which the result prints. `run` and `score` refuse the file if it changes or goes missing. Prompt checks for extensions and amendments compare hashes. A replicate checks the prompt file's hash as a frozen input. Scoring and verdict rules are unchanged.
 
-## Reader program revision (signed 2026-12-11)
+## Reader program revision (draft signed 2026-12-11; changed since)
 
-The maintainer signed this section on 2026-12-11: sha256 d5dbb2f19be0f3e005c05a392526d6d9abf8a207704a73a10f1d0df1b32b19d7 of this file at commit `ae2d279`, where the heading reads `## Reader program revision (draft, not signed)` and this paragraph is absent. The maintainer took the recommended answer to each open question; those answers were written into the text after that commit.
+The maintainer signed the draft of this section on 2026-12-11: sha256 d5dbb2f19be0f3e005c05a392526d6d9abf8a207704a73a10f1d0df1b32b19d7 of this file at commit `ae2d279`, where the heading reads `## Reader program revision (draft, not signed)` and this paragraph is absent. The maintainer took the recommended answer to each open question; those answers were written into the text after that commit, and the section as it reads now is not signed.
 
 Date: 2026-12-12
 
@@ -484,9 +484,9 @@ With `reader-2 | /opt/example/my-reader.sh --model small | cost 3`, the freeze r
 
 The same as in reader-ab.md, with a panel test for each of rules 1, 6 and 7.
 
-## Reader check revision (signed 2026-12-11)
+## Reader check revision (draft signed 2026-12-11; changed since)
 
-The maintainer signed this section on 2026-12-11: sha256 d5dbb2f19be0f3e005c05a392526d6d9abf8a207704a73a10f1d0df1b32b19d7 of this file at commit `ae2d279`, where the heading reads `## Reader check revision (draft, not signed)` and this paragraph is absent. The maintainer took the recommended answer to each open question; those answers were written into the text after that commit.
+The maintainer signed the draft of this section on 2026-12-11: sha256 d5dbb2f19be0f3e005c05a392526d6d9abf8a207704a73a10f1d0df1b32b19d7 of this file at commit `ae2d279`, where the heading reads `## Reader check revision (draft, not signed)` and this paragraph is absent. The maintainer took the recommended answer to each open question; those answers were written into the text after that commit, and the section as it reads now is not signed.
 
 Date: 2026-12-12
 

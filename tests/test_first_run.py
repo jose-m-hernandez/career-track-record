@@ -7,6 +7,7 @@ import io
 import os
 import random
 import re
+import shlex
 import shutil
 import sys
 import tempfile
@@ -73,6 +74,15 @@ class FirstRun(unittest.TestCase):
         apps = os.path.join(self.dir, "record", "applications")
         return os.path.join(apps, os.listdir(apps)[0])
 
+    def start_output(self, resume):
+        """(what start printed, the versions file's path inside the record folder)."""
+        code, out, err = self.run_cli("start", "--resume", self.write("cv.txt", resume),
+                                      "--posting", self.write("posting.txt", POSTING),
+                                      "--folder", os.path.join(self.dir, "record"))
+        self.assertEqual(code, 0, out + err)
+        apps = os.path.join(self.dir, "record", "applications")
+        return out, os.path.join("applications", os.listdir(apps)[0], "resume.md")
+
     def approve(self, *sentences):
         listing = Path(self.dir, "record", "record", "claims.csv")
         header, rows = tables.read(listing)
@@ -110,7 +120,7 @@ class ContactLabel(FirstRun):
         code, out, err = self.run_cli("finish", app)
         self.assertEqual(code, 0, out + err)
         final = Path(app, "final")
-        markdown = final / "Avery-Quintal-Resume-Example-Foods.md"
+        markdown = final / "Avery-Quintal-Resume-Example-Foods-v1.md"
         self.assertNotIn("Contact: Contact:", markdown.read_text(encoding="utf-8"))
         words = pdf_text.pdf_text(str(markdown.with_suffix(".pdf")))
         self.assertNotIn("Contact", words)
@@ -543,14 +553,6 @@ class ContactPlaceholder(FirstRun):
     NO_CONTACT = RESUME.replace("Contact: avery.quintal@example.com | +1 555 0142\n",
                                 "Springfield\n")
 
-    def start_output(self, resume):
-        code, out, err = self.run_cli("start", "--resume", self.write("cv.txt", resume),
-                                      "--posting", self.write("posting.txt", POSTING),
-                                      "--folder", os.path.join(self.dir, "record"))
-        self.assertEqual(code, 0, out + err)
-        apps = os.path.join(self.dir, "record", "applications")
-        return out, os.path.join("applications", os.listdir(apps)[0], "resume.md")
-
     def test_start_names_the_placeholder_and_its_line(self):
         out, versions = self.start_output(self.NO_CONTACT)
         self.assertIn("note: no contact line was found in your résumé, so v1 holds a "
@@ -882,7 +884,7 @@ class JobLines(FirstRun):
         status = self.run_cli("status", app)[1]
         self.assertIn("v1: 1 line not approved", status)
         self.approve("Excel, SQL")
-        self.assertIn("v1: every line approved", self.run_cli("status", app)[1])
+        self.assertIn("v1: every line it reads is approved", self.run_cli("status", app)[1])
 
     def test_start_and_status_count_the_same_lines_not_approved(self):
         # The rule: start, status, version and finish print one count of lines not approved,
@@ -912,9 +914,10 @@ class JobLines(FirstRun):
         self.assertIn("Next: approve a line with track-record approve --proposals FILE, which "
                       "lists it, then the same command with --shown and --yes "
                       "(docs/guides/approve.md); a line under three words cannot be proposed, "
-                      "so reword it into a longer line or drop it, then add the edited file "
-                      "with: track-record version %s resume --from FILE --change \"what "
-                      "changed\"\n" % app, out)
+                      "except your Title: line when a file under sources/ holds it as a Title: "
+                      "line, so reword any other into a longer line or drop it, then add the "
+                      "edited file with: track-record version %s resume --from FILE --change "
+                      "\"what changed\"\n" % app, out)
 
     def test_the_proposals_file_is_written_again_when_the_offer_changes(self):
         app = self.started(self.RESUME)
@@ -1026,7 +1029,7 @@ class JobLines(FirstRun):
                                       "--yes", "1,2,3")
         self.assertEqual(code, 0, out + err)
         self.approve("Excel, SQL")
-        self.assertIn("v1: every line approved", self.run_cli("status", app)[1])
+        self.assertIn("v1: every line it reads is approved", self.run_cli("status", app)[1])
 
 
 class SetupLineNamesTheFolder(FirstRun):
@@ -1926,6 +1929,209 @@ class ClaimCheckNotRead(FirstRun):
             "--change", "a dated letter")
         self.assertEqual(code, 0, out + err)
         self.assertIn(self.LETTER_CHECK, out)
+
+
+class TitleLine(FirstRun):
+    """start keeps a "Title:" line directly after the name, where the page format puts it; the
+    contact lines, or the placeholder, go under it."""
+
+    CONTACT = "Contact: ada@example.invalid\n"
+    BODY = "\nEXPERIENCE\n- Counted stock each week.\n"
+    PAGE_BODY = "\n\n## Experience\n- Counted stock each week.\n"
+
+    def page(self, versions):
+        app = os.path.dirname(os.path.join(self.dir, "record", versions))
+        return application.latest(app, "resume")[1]
+
+    def test_v1_keeps_the_name_title_and_contact_lines(self):
+        out, versions = self.start_output(
+            "# Ada Example\nTitle: Warehouse Lead\n" + self.CONTACT + self.BODY)
+        page = self.page(versions)
+        self.assertEqual(page, "# Ada Example\nTitle: Warehouse Lead\n"
+                         "Contact: ada@example.invalid" + self.PAGE_BODY)
+        build.parse_source(page)
+        self.assertIn("it already follows the page format", out)
+        self.assertNotIn("placeholder", out)
+        self.assertNotIn("v1 reads", out)
+
+    def test_a_resume_with_no_title_line_is_as_before(self):
+        out, versions = self.start_output("# Ada Example\n" + self.CONTACT + self.BODY)
+        self.assertEqual(self.page(versions),
+                         "# Ada Example\nContact: ada@example.invalid" + self.PAGE_BODY)
+        self.assertNotIn("placeholder", out)
+
+    def test_with_no_contact_line_the_placeholder_goes_under_the_title(self):
+        # No section heading either, so that the added one must go under the placeholder.
+        out, versions = self.start_output(
+            "Ada Example\nTitle: Warehouse Lead\n- Counted stock each week.\n")
+        self.assertEqual(self.page(versions), "# Ada Example\nTitle: Warehouse Lead\n"
+                         "Contact: your email and phone" + self.PAGE_BODY)
+        self.assertIn("note: no contact line was found in your résumé, so v1 holds a "
+                      "placeholder to replace with your own contact details: \"Contact: your "
+                      "email and phone\" at %s line 9.\n" % versions, out)
+        lines = Path(self.dir, "record", versions).read_text(encoding="utf-8").split("\n")
+        self.assertEqual(lines[8], "Contact: your email and phone")
+
+    def test_a_title_keeps_its_bar_and_is_offered_for_approval(self):
+        title = "Warehouse Lead | Inventory Control"
+        for label in ("Title:", "**Title:**"):
+            with self.subTest(label=label):
+                shutil.rmtree(os.path.join(self.dir, "record"), True)
+                out, versions = self.start_output(
+                    "Ada Example\n%s %s\n%s%s" % (label, title, self.CONTACT, self.BODY))
+                page = self.page(versions)
+                self.assertEqual(page, "# Ada Example\nTitle: %s\nContact: ada@example.invalid"
+                                 % title + self.PAGE_BODY)
+                build.parse_source(page)
+                self.assertNotIn("v1 reads", out)
+                app = Path(self.dir, "record", versions).parent
+                proposals = "".join(path.read_text(encoding="utf-8")
+                                    for path in app.glob("*proposals*.txt"))
+                self.assertIn("proposed\t%s\t" % title, proposals)
+
+
+class ShortTitle(FirstRun):
+    """A title of one or two words is offered on its "Title:" line when a file under sources/
+    holds it that way (docs/specs/approve.md section 3); every other short line is counted."""
+
+    CONTACT = "Contact: ada@example.invalid\n"
+    BODY = "\nEXPERIENCE\n- Counted stock each week.\n"
+    LETTER = ("# Ada Example\nContact: ada@example.invalid\n\nDear hiring team,\n\n"
+              "I admire Example Foods.\n\nCounted stock each week.\n\n"
+              "I would count every aisle.\n\nThank you for reading.\n")
+
+    def add_letter(self, app):
+        self.approve("I admire Example Foods.", "I would count every aisle.",
+                     "Thank you for reading.")
+        storage.add_version(os.path.join(app, "letter.md"), self.LETTER, "first letter")
+
+    def approve_offered(self, proposals):
+        """List ``proposals`` and say yes to every entry offered."""
+        code, listing, err = self.run_cli("approve", "--proposals", proposals)
+        self.assertEqual(code, 0, listing + err)
+        numbers = ",".join(re.findall(r"^offered #(\d+)$", listing, re.M))
+        code, out, err = self.run_cli("approve", "--proposals", proposals, "--shown",
+                                      listing.split("shown: ")[1].strip(), "--yes", numbers)
+        self.assertEqual(code, 0, out + err)
+
+    def offered(self, app, version_text):
+        """(what approval_offer says of ``version_text``, everything it proposes)."""
+        record = os.path.join(self.dir, "record")
+        out = "\n".join(application.approval_offer(record, app, "resume", "v9", version_text))
+        return out, "".join(path.read_text(encoding="utf-8")
+                            for path in Path(app).glob("resume-v9-proposals*.txt"))
+
+    def test_a_two_word_title_is_approved_and_finishes(self):
+        app = self.started("Ada Example\nTitle: Warehouse Lead\n" + self.CONTACT + self.BODY)
+        proposals = Path(app, "resume-v1-proposals.txt")
+        self.assertIn("proposed\tWarehouse Lead\tsources/cv.txt\nquote\tWarehouse Lead\n",
+                      proposals.read_text(encoding="utf-8"))
+        self.approve_offered(str(proposals))
+        self.add_letter(app)
+        code, out, err = self.run_cli("finish", app)
+        self.assertEqual(code, 0, out + err)
+
+    def test_the_message_about_short_lines_gets_an_unlabelled_title_finished(self):
+        # Known limit: with the title above the contact line, v1 fails the page format, so the
+        # message is printed only once that is put right.
+        resume = "Ada Example\n" + self.CONTACT + "Warehouse Lead\n" + self.BODY
+        for where in ("cv.txt", "note.txt"):
+            with self.subTest(the_line_is_written_in=where):
+                shutil.rmtree(os.path.join(self.dir, "record"), True)
+                code, out, err = self.run_cli(
+                    "start", "--resume", self.write("cv.txt", resume), "--posting",
+                    self.write("posting.txt", POSTING), "--folder",
+                    os.path.join(self.dir, "record"))
+                self.assertEqual(code, 0, out + err)
+                self.assertIn("If one is your job title, keep it: start that line with "
+                              "\"Title: \" and put it directly under your name in the version, "
+                              "have the same line in a plain text file under sources/ (your "
+                              "résumé there if it is plain text, or a note of your own), then "
+                              "add the version again.", out)
+                apps = Path(self.dir, "record", "applications")
+                app = str(apps / os.listdir(apps)[0])
+                # As told: the label and the place in the version, the same line in sources/.
+                held = resume.replace("\nWarehouse Lead\n", "\nTitle: Warehouse Lead\n") \
+                    if where == "cv.txt" else "Title: Warehouse Lead\n"
+                self.write("record/sources/" + where, held)
+                version = application.latest(app, "resume")[1].replace("\n\nWarehouse Lead", "")
+                version = version.replace("# Ada Example\n",
+                                          "# Ada Example\nTitle: Warehouse Lead\n")
+                code, out, err = self.run_cli("version", app, "resume", "--from",
+                                              self.write("edit.md", version), "--change", "title")
+                self.assertEqual(code, 0, out + err)
+                self.approve_offered(str(Path(app, "resume-v2-proposals.txt")))
+                self.add_letter(app)
+                code, out, err = self.run_cli("finish", app)
+                self.assertEqual(code, 0, out + err)
+
+    def followed(self, resume):
+        """Run start on ``resume`` and then do what the output says, and only that, up to a
+        finish that exits 0."""
+        out, _path = self.start_output(resume)
+        first = next(line for line in out.split("\n") if line.startswith("made résumé version"))
+        self.assertIn('a job title directly under the name starts "Title: "', first)
+        self.assertIn("If it is your job title", out)
+        commands = [shlex.split(found)[1:] for found in
+                    re.findall(r"^ +(?:\d\. .*?: )?(track-record .+)$", out, re.M)]
+        extract, version = commands
+        code, said, err = self.run_cli(*extract)
+        self.assertEqual(code, 0, said + err)
+        page = Path(extract[extract.index("--out") + 1])
+        delete = re.findall(r"^ +delete the line: (.+)$", out, re.M)
+        put = re.findall(r"^ {8}((?:Title|Contact): .+)$", out, re.M)
+        lines = page.read_text(encoding="utf-8").split("\n")
+        for line in delete:
+            lines.remove(line)
+        lines[1:1] = put
+        page.write_text("\n".join(lines), encoding="utf-8")
+        source = re.search(r"new plain text file in (.+?) that holds the line: (.+)$", out, re.M)
+        if source:
+            self.write(os.path.join(source.group(1), "job-title.txt"), source.group(2) + "\n")
+        code, said, err = self.run_cli(*version)
+        self.assertEqual(code, 0, said + err)
+        apps = Path(self.dir, "record", "applications")
+        app = str(apps / os.listdir(apps)[0])
+        self.approve_offered(str(Path(app, "resume-v2-proposals.txt")))
+        self.add_letter(app)
+        code, said, err = self.run_cli("finish", app)
+        self.assertEqual(code, 0, said + err)
+        return out, application.latest(app, "resume")[1]
+
+    def test_an_unlabelled_title_above_the_contact_line_is_told_how_from_the_start(self):
+        for title, contact, short in (
+                ("Warehouse Lead", self.CONTACT, True),
+                ("**Warehouse Lead**", "ada@example.invalid | 503-555-0142\n", True),
+                ("Senior Warehouse Operations Lead", self.CONTACT, False)):
+            with self.subTest(title=title):
+                shutil.rmtree(os.path.join(self.dir, "record"), True)
+                out, page = self.followed("Ada Example\n%s\n%s%s" % (title, contact, self.BODY))
+                self.assertEqual("that holds the line:" in out, short)
+                self.assertTrue(page.startswith(
+                    "# Ada Example\nTitle: %s\nContact: ada@example.invalid" % title.strip("*")),
+                    page)
+
+    def test_a_line_that_is_not_a_title_above_the_contact_line_gets_no_title_advice(self):
+        for under_name in ("SUMMARY", "- Counted stock each week."):
+            with self.subTest(under_name=under_name):
+                shutil.rmtree(os.path.join(self.dir, "record"), True)
+                out, _path = self.start_output(
+                    "Ada Example\n%s\n%s%s" % (under_name, self.CONTACT, self.BODY))
+                self.assertNotIn("If it is your job title", out)
+
+    def test_a_title_no_source_holds_as_a_title_line_is_counted(self):
+        app = self.started("Ada Example\n" + self.CONTACT + "Dock Lead\n" + self.BODY)
+        out, proposals = self.offered(app, "# Ada Example\nTitle: Dock Lead\n" + self.CONTACT
+                                      + "\n## Experience\n- Counted stock each week.\n")
+        self.assertIn("1 line under three words cannot be proposed", out)
+        self.assertNotIn("Dock Lead", proposals)
+
+    def test_only_the_title_line_of_the_page_is_proposed_under_three_words(self):
+        app = self.started("Ada Example\nTitle: Warehouse Lead\n" + self.CONTACT + self.BODY)
+        out, proposals = self.offered(app, "# Ada Example\n" + self.CONTACT
+                                      + "\n## Experience\n\nWarehouse Lead\n")
+        self.assertIn("1 line under three words cannot be proposed", out)
+        self.assertNotIn("Warehouse Lead", proposals)
 
 
 class OwnContactLine(unittest.TestCase):

@@ -36,6 +36,13 @@ H_B = "c94df387f478bd729cf7e6057f02fff81cf7001be623620b1e8ff913d5779cb1"
 H_8 = "a08cef4d6df1eb1e0c06e739d446cffc636038ba964b85415cdc548d015c9d04"
 
 NOT_A_SOURCE = "not offered, proposal entry #%d: source is not a file under sources/\n"
+# The refusal for a proposals file that cannot be read (spec section 2). A claims list that
+# cannot be read keeps the reader's own message, UNREAD below.
+PROPOSALS_UNREAD = ("the proposals file cannot be read; check the path after --proposals, then "
+                    "run the command again")
+# The line a listing ends with, before shown:, when an entry was not offered (spec section 4).
+FIX = ("For a line not offered, fix its entry in your proposals file and list again; "
+       "docs/guides/approve.md says what each reason means.\n")
 
 
 def entry(sentence=SENTENCE, source=SOURCE, quote=QUOTE):
@@ -135,27 +142,27 @@ class Listings(Case):
         with open(self.path("record", "proposals.txt"), "rb") as handle:
             first = "%s none\n" % hashlib.sha256(handle.read()).hexdigest()
         self.assertTrue(
-            self.listing() == "not offered, proposal entry #1: %s\nshown: %s\n"
-            % (reason, hashlib.sha256(first.encode("ascii")).hexdigest()),
+            self.listing() == "not offered, proposal entry #1: %s\n%sshown: %s\n"
+            % (reason, FIX, hashlib.sha256(first.encode("ascii")).hexdigest()),
             "not the listing expected")
 
     def test_12_1_listing_a(self):
         self.check(LISTING_A)
 
     def test_12_6_listing_b_quote_not_found(self):
-        self.check("not offered, proposal entry #1: quote not found\nshown: %s\n" % H_B,
+        self.check("not offered, proposal entry #1: quote not found\n%sshown: %s\n" % (FIX, H_B),
                    proposals=entry(quote="Led fifty engineers at Example Corp"))
 
     def test_12_8_already_in_the_claims_list(self):
         self.check("not offered, proposal entry #1: already in the claims list\n"
-                   "shown: %s\n" % H_8, claims_list="refused\t%s\n" % SENTENCE)
+                   "%sshown: %s\n" % (FIX, H_8), claims_list="refused\t%s\n" % SENTENCE)
 
     def test_12_21_listing_c_offered_numbers_skip_the_entry_not_offered(self):
         long_sentence = "Led forty engineers at Example Corp."
         long_quote = "Led forty engineers at Example Corp"
         self.check(
             block(1, LINE_1) + block(2, LINE_1, sentence=long_sentence, quote=long_quote)
-            + "not offered, proposal entry #2: quote not found\n"
+            + "not offered, proposal entry #2: quote not found\n" + FIX +
             "shown: cfab6dd7c027a0e757d27b6413394a57cd7a130cc4d20f829ba0d674c66c7b07\n",
             proposals=entry() + entry("Led fifty engineers.", quote="Led fifty engineers")
             + entry(long_sentence, quote=long_quote))
@@ -221,6 +228,39 @@ class Listings(Case):
             claims_list="refused\tIncreased revenue tenfold.\n"
             "refused\tWrote the Example style guide.\n")
 
+    def check_title_offered(self, source_line):
+        """The two-word entry is offered beside a source whose second line is ``source_line``."""
+        self.record_files(proposals=entry("Warehouse Lead", quote="Warehouse Lead"),
+                          resume="Alex Rivera\n%s\n" % source_line)
+        self.assertTrue(
+            self.listing().startswith(
+                block(1, "line 1: Alex Rivera", "line 2: %s" % source_line,
+                      sentence="Warehouse Lead", quote="Warehouse Lead") + "shown: "),
+            "the title line was not offered")
+
+    def test_12_44_a_title_line_of_two_words(self):
+        self.check_title_offered("Title: Warehouse Lead")
+
+    def test_12_45_the_same_two_words_with_no_label(self):
+        self.check_nothing_offered("fewer than three words",
+                                   proposals=entry("Warehouse Lead", quote="Warehouse Lead"),
+                                   resume="Alex Rivera\nWarehouse Lead\n")
+
+    def test_12_46_one_word_of_a_title_line(self):
+        self.check_nothing_offered("fewer than three words",
+                                   proposals=entry("Warehouse", quote="Warehouse"),
+                                   resume="Alex Rivera\nTitle: Warehouse Lead\n")
+
+    def test_12_47_a_title_label_in_bold(self):
+        self.check_title_offered("**Title:** Warehouse Lead")
+
+    def test_a_title_line_needs_its_quote_to_be_the_sentence(self):
+        """Section 3: a longer quote of the title line leaves the floor in place."""
+        self.check_nothing_offered("fewer than three words",
+                                   proposals=entry("Warehouse Lead",
+                                                   quote="Title: Warehouse Lead"),
+                                   resume="Alex Rivera\nTitle: Warehouse Lead\n")
+
     def test_line_ends_form_feeds_and_a_byte_order_mark(self):
         self.record_files(resume=chr(0xFEFF)
                           + "Example Corp\r\n\x0cLed forty\x0c engineers\r\f\rLeft")
@@ -277,8 +317,8 @@ class Refusals(Case):
         for path in (outside, link):
             self.refused("the proposals file is not inside the record folder", path)
 
-    def test_a_missing_proposals_file_inside_gets_the_readers_message(self):
-        self.refused("the list file cannot be read")
+    def test_a_missing_proposals_file_inside_says_what_to_check(self):
+        self.refused(PROPOSALS_UNREAD)
 
     def test_no_record_folder(self):
         self.record_files()
@@ -378,7 +418,7 @@ class Sources(Case):
         os.symlink(self.path("outside"), self.path("record", "sources"))
         self.write("record/proposals.txt", entry())
         out, outside, _seen = self.opened()
-        self.assertTrue(out.startswith(NOT_A_SOURCE % 1 + "shown: ") and out.count("\n") == 2,
+        self.assertTrue(out.startswith(NOT_A_SOURCE % 1 + FIX + "shown: ") and out.count("\n") == 3,
                         "not the listing expected")
         self.assertTrue(outside == [], "an outside file was opened")
 
@@ -406,7 +446,7 @@ class Sources(Case):
         os.symlink("private.txt", self.path("record", "sources"))
         self.write("record/proposals.txt", entry(source="sources"))
         out, refused, _seen = self.opened()
-        self.assertTrue(out.startswith(NOT_A_SOURCE % 1 + "shown: "), "the file was offered")
+        self.assertTrue(out.startswith(NOT_A_SOURCE % 1 + FIX + "shown: "), "the file was offered")
         self.assertFalse("Marker" in out, "the file was printed")
         self.assertTrue(refused == [], "the file was opened")
 
@@ -454,7 +494,7 @@ class Sources(Case):
             code, out, err = self.approve("--proposals", self.path("record", "proposals.txt"))
         self.assertFalse("Marker" in out + err, "a line from outside was printed")
         self.assertEqual(code, 0, "the listing did not exit 0")
-        self.assertTrue(out.startswith(NOT_A_SOURCE % 1 + "shown: "), "the source was offered")
+        self.assertTrue(out.startswith(NOT_A_SOURCE % 1 + FIX + "shown: "), "the source was offered")
 
     def test_a_source_swapped_for_a_link_as_it_is_opened(self):
         self.record_files()
@@ -490,7 +530,7 @@ class Sources(Case):
         with self.swapped(("proposals.txt",), swap):
             result = self.approve("--proposals", path)
         self.assertFalse("Marker" in result[1] + result[2], "the outside file was printed")
-        self.assertTrue(result == (2, "", "cannot run: the list file cannot be read\n"),
+        self.assertTrue(result == (2, "", "cannot run: %s\n" % PROPOSALS_UNREAD),
                         "not the refusal expected")
 
     def test_a_pdf_source_is_read_through_standard_input(self):
@@ -904,7 +944,9 @@ class Deciding(Writing):
         self.record_files()
         path = self.path("record", "proposals.txt")
         for option in ("--yes", "--no"):
-            self.refused_unwritten("--shown is required with --yes or --no",
+            self.refused_unwritten("--shown is required with --yes or --no; list the proposals, "
+                                   "then run the command again with --shown and the value the "
+                                   "listing ends with",
                                    lambda: self.approve("--proposals", path, option, "1"))
         self.refused_unwritten("give --yes or --no with --shown",
                                lambda: self.approve("--proposals", path, "--shown", H_A))

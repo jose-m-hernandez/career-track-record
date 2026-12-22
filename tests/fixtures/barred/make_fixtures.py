@@ -288,6 +288,104 @@ def parse_empty_pdf():
     return pages_pdf([[[""]]])
 
 
+def link_pdf(annots, text="see the page", annots_value=None, catalog=b""):
+    """A PDF for spec section 10.13: one page per item of ``annots``, each holding the
+    padding, the line ``text``, then the padding. An item is the page's list of annotation
+    dictionaries (bytes). ``annots_value``, if given, is page 1's /Annots value in place of
+    the array, with ``%s`` standing for the reference to its first annotation. ``catalog``
+    is added to the document catalog. Everything is written in ASCII, so an address with
+    other characters goes in as PDF escapes."""
+    lines = [PAD_LINE] * 12 + [text] + [PAD_LINE] * 12
+    stream = "BT\n/F1 11 Tf\n13 TL\n40 770 Td\n"
+    stream += "".join("(%s) '\n" % line for line in lines)
+    stream = (stream + "ET\n").encode("ascii")
+    pages = len(annots)
+    content = 3 + pages + 1  # catalog, page tree, the pages and the font come first
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R " + catalog + b">>",
+        ("<< /Type /Pages /Kids [%s] /Count %d >>"
+         % (" ".join("%d 0 R" % (3 + i) for i in range(pages)), pages)).encode("ascii"),
+    ]
+    number = content + 1
+    found = []
+    for index, items in enumerate(annots):
+        refs = b" ".join(b"%d 0 R" % (number + i) for i in range(len(items)))
+        value = b"[" + refs + b"]"
+        if index == 0 and annots_value is not None:
+            value = annots_value % refs
+        objects.append(
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font "
+            b"<< /F1 %d 0 R >> >> /Contents %d 0 R /Annots " % (3 + pages, content)
+            + value + b" >>")
+        number += len(items)
+        found.extend(items)
+    objects.append(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+    objects.append(b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"endstream")
+    objects.extend(found)
+    out = b"%PDF-1.4\n"
+    offsets = []
+    for number, body in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n" % number + body + b"\nendobj\n"
+    start = len(out)
+    out += b"xref\n0 %d\n" % (len(objects) + 1)
+    out += b"0000000000 65535 f \n"
+    for offset in offsets:
+        out += b"%010d 00000 n \n" % offset
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (
+        len(objects) + 1, start)
+    return out
+
+
+def link(value):
+    """A link annotation whose web-address action holds ``value``, a PDF object."""
+    return (b"<< /Type /Annot /Subtype /Link /Rect [40 40 200 60] /Border [0 0 0] "
+            b"/A << /S /URI /URI " + value + b" >> >>")
+
+
+def button(value):
+    """A form button, not a link, with the same kind of action."""
+    return (b"<< /Type /Annot /Subtype /Widget /FT /Btn /Ff 65536 /T (go) "
+            b"/Rect [40 40 200 60] /A << /S /URI /URI " + value + b" >> >>")
+
+
+def literal(address):
+    """An address as a PDF literal string. ASCII, without parentheses or backslashes."""
+    return b"(" + address.encode("ascii") + b")"
+
+
+def link_fixtures():
+    """The PDFs of spec section 10.13, by file name."""
+    about = link(literal("https://example.invalid/about"))
+    moonshot = link(literal("https://example.invalid/moonshot"))
+    number = link(b"7")
+    utf16 = "https://example.invalid/Gro\u00dfweg".encode("utf-16-be")
+    one = {
+        "link.pdf": [moonshot],
+        "linkpct.pdf": [link(literal("https://example.invalid/turnkey%20synergy"))],
+        "linkmail.pdf": [link(literal(
+            "mailto:someone@example.invalid?subject=rockstar%20ninja"))],
+        "linkutf16.pdf": [link(b"<FEFF" + utf16.hex().upper().encode("ascii") + b">")],
+        "linklatin1.pdf": [link(b"(https://example.invalid/caf\\351)")],
+        "linkpctcafe.pdf": [link(literal("https://example.invalid/caf%C3%A9"))],
+        "linkword2.pdf": [link(literal("https://example.invalid/a%20fix"))],
+        "linkword.pdf": [link(literal("https://example.invalid/prefix"))],
+        "cleanlink.pdf": [about, link(literal("mailto:someone@example.invalid"))],
+        "linkbaduri.pdf": [number],
+        "linkbadtext.pdf": [about, number],
+        "linkdash.pdf": [link(literal("https://example.invalid/turnkey-synergy"))],
+        "linkdouble.pdf": [link(literal("https://example.invalid/moon%2573hot"))],
+        "linknl.pdf": [link(b"(https://example.invalid/moon\\nshot)")],
+        "linkbutton.pdf": [button(literal("https://example.invalid/moonshot"))],
+    }
+    files = dict((name, link_pdf([items])) for name, items in one.items())
+    files["linkpage.pdf"] = link_pdf([[], [], [moonshot]])
+    files["linktwice.pdf"] = link_pdf([[], [about, moonshot]])
+    files["linktext.pdf"] = link_pdf([[moonshot]], text="we saw a moonshot")
+    files["linkbadlist.pdf"] = link_pdf([[about]], annots_value=b"<< /A %s >>")
+    return files
+
+
 def main(argv):
     if len(argv) != 2:
         sys.stderr.write("usage: make_fixtures.py OUTDIR\n")
@@ -305,6 +403,7 @@ def main(argv):
     files["softhyph.pdf"] = softhyph_pdf()
     files["pagewrap.pdf"] = pagewrap_pdf()
     files["page3wrap.pdf"] = page3wrap_pdf()
+    files.update(link_fixtures())
     for name in sorted(files):
         with open(os.path.join(outdir, name), "wb") as handle:
             handle.write(files[name])

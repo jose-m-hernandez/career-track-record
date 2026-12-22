@@ -29,9 +29,11 @@ Everyone and everything here is invented. `python3 scripts/make_showcase.py` bui
 folder, and [docs/showcase.md](../../../docs/showcase.md) says what to look at.
 
 - [posting.txt](posting.txt): a posting from an employer that does not exist.
-- `record/`: the source résumés, the proposals, the claims list and its approval rows. The
-  approval rows are written by hand: no person said yes, and `approve` was not run.
-- `drafts/`: two versions of the résumé with the reason for each change, and the journey page.
+- `record/`: the source résumés, the suggested sentences (proposals), the claims list and the
+  record of approvals (approval rows). The approval rows are written by hand: no person said
+  yes, and `approve` was not run.
+- `drafts/`: two versions of the résumé with the reason for each change, and
+  [the journey page](drafts/journey.html) (download it and open it in a browser).
 - `claim-check/`: what `claims` printed for each version:
   [claim-check/v1.txt](claim-check/v1.txt), then [claim-check/v2.txt](claim-check/v2.txt).
 - `pdf/`: the page, [pdf/resume.md](pdf/resume.md), what `build` printed about its PDF, and
@@ -50,8 +52,8 @@ No model read anything. The verdicts in `result-1.txt` test the plan's rules and
 about the résumé.
 
 `NOT COUNTED` is this case study's label, not the program's. In `result-1.txt`,
-`lens l1: counted` means only that the lens passed its anchor check, the two sample documents
-scored as the plan told the fake readers to score them. Both rules are INCONCLUSIVE for the
+`lens l1: counted` means only that the lens passed its anchor check: the two sample documents,
+one strong and one weak, got the scores the plan told the fake readers to give. Both rules are INCONCLUSIVE for the
 reason the file prints: 2 valid strong-anchor reads, at least 3 needed. Its `validity` line
 speaks of models; no model read anything in this run.
 """

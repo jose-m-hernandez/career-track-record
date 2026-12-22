@@ -22,7 +22,7 @@ Run every command on this page from your record folder, the one that holds `reco
 
 ## Make the extract
 
-`approve` does not offer a line of fewer than three words, such as the name line `Alex Rivera`, so through `approve` a résumé that holds such a line cannot be locked. A two-word entry you add to the claims list by hand, with an approval row, is not refused. Run the check on an extract of the factual lines, including job headings that give an employer, title or dates, and confirm your name, contact details and plain section labels yourself. An invented résumé, `resume.txt`:
+`approve` does not offer a line of fewer than three words, such as the name line `Alex Rivera` (the exception is a `Title:` line that a file under `sources/` holds), so through `approve` a résumé that holds such a line cannot be locked. A two-word entry you add to the claims list by hand, with an approval row, is not refused. Run the check on an extract of the factual lines, including job headings that give an employer, title or dates, and confirm your name, contact details and plain section labels yourself. An invented résumé, `resume.txt`:
 
     Alex Rivera
     Summary: Records clerk, six years of filing.
