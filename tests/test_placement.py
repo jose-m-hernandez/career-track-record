@@ -274,6 +274,16 @@ class Behaviour(PlacementCase):
         _code, out, _err = self.run_on(CASES["swapped"])
         self.assertTrue("claim 2: under J1, belongs to J2" in out, "the row number is not used")
 
+    def test_a_bom_first_row_the_list_skips_shifts_no_facts(self):
+        line = self.line_of(CASES["swapped"], C2)
+        for status in ("\ufeff", "\ufeff# x"):
+            with self.subTest(status=ascii(status)):
+                self.claims([("c0", "", "F1"), ("c1", C1, "F1"), ("c2", C2, "F2")],
+                            statuses={"c0": status})
+                self.expect(self.run_on(CASES["swapped"]), 1,
+                            "MISPLACED  resume.md:%d: claim c2: under J1, belongs to J2\n" % line
+                            + summary(2, 1, misplaced=1))
+
     def test_an_unknown_fact_id_cannot_run(self):
         self.claims([("c1", C1, "F1"), ("c2", C2, "F9")])
         self.expect(self.run_on(CASES["swapped"]), 2, "",

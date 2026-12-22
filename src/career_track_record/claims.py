@@ -640,8 +640,10 @@ def entry_links(data):
     number = 0
     for row_number, row in enumerate(_csv_cells(data, LIST_COLUMNS, "claims.csv"), 1):
         # The rows ``_parse_list`` passes over take no entry number.
-        stripped = "\t".join((row["status"], row["sentence"], row["source"],
-                              row["note"])).strip()
+        line = "\t".join((row["status"], row["sentence"], row["source"], row["note"]))
+        if row_number == 1 and line.startswith("\ufeff"):
+            line = line[1:]  # the one BOM ``_parse_list`` drops: the listed text's first
+        stripped = line.strip()
         if stripped == "" or stripped[0] == "#" or row["status"].strip().lower() == "quote":
             continue
         number += 1
