@@ -82,7 +82,7 @@ Write it yourself. The command records that the line is there, and cannot know t
 
 - `--decision` is `changed`, or `no-change` when the pass left the text as it was.
 - `--tells` is a file that says what your check for tells found. "None found" is an answer; an empty file is not.
-- `--keyword-table` and `--posting` run [`keyword-count`](keyword-count.md) on the new text. Without them the exit status is `1`, because the recount was not run.
+- `--keyword-table` and `--posting` run [`keyword-count`](keyword-count.md) on the new text. Without them the exit status is `1`, because the recount was not run, and such a run also uses up the lock. The one exception is a run whose only finding is an added claim you have not named as reviewed, which leaves the lock unspent.
 
 After you reword a line, your keyword table may need new `variants` or `final` values before you run `compare`. If "indexing" became "index", add `index` to that row's variants, and set `final` to the count in the reworded extract. A `required` or `distinctive` term that is now there only as a variant also needs a `decision`. A wrong count or a missing decision in the table is a finding, and a finding uses up the lock, so run `keyword-count` on the reworded extract first.
 
@@ -118,10 +118,12 @@ It stops with `2` when a file is missing, when the text you give is not the one 
 
 ## What it does not do
 
-It does not judge meaning, approve anything, change your text, or send anything. It also has three limits:
+It does not judge meaning, approve anything, change your text, or send anything. It also has five limits:
 
 - A lock that you rename or copy after its pass is not seen as spent.
 - A file that is changed and put back while `compare` runs is not noticed.
 - A cited path, and the `--claims` path it starts from, must spell your record folder and the folders above it in the letter case `track-record setup --show` prints, even on a disk that ignores case.
+- `lock` refuses when any entry marked `approved` on your claims list has no approval row, even an entry the text does not use.
+- While your facts table has no rows, `compare` cannot pass a reworded sentence that you approved after making the lock, because its reviewed-claims line has to name a fact in that table.
 
 The full rules are in [the spec](../specs/keyword-polish-checks.md), section 3.

@@ -12,18 +12,19 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 EXEMPT = "EXEMPT"
 SPEC_REVISIONS = {
-    "absence.md": "2",
-    "approve.md": "1",
-    "barred.md": "8",
-    "claims.md": "5",
+    "absence.md": "3",
+    "approve.md": "2",
+    "barred.md": "9",
+    "claims.md": "6",
     "decision-trail.md": "2",
     "cli-revision-keyword-polish.md": EXEMPT,
-    "cli.md": "24",
+    "cli.md": "25",
     "drafts.md": "1",
+    "find-lines.md": "1",
     "keyword-polish-checks.md": "8",
     "keyword-scan.md": EXEMPT,
     "packet.md": "3",
-    "parse.md": "5",
+    "parse.md": "6",
     "reader-ab-aa-band.md": "1",
     "reader-ab.md": "4",
     "reader-panel.md": "4",
@@ -33,10 +34,10 @@ SPEC_REVISIONS = {
     "save-posting.md": "7",
     "series.md": "2",
     "standing-answers.md": "3",
-    "storage.md": "1",
-    "tone-and-tells.md": "6",
+    "storage.md": "2",
+    "tone-and-tells.md": "7",
     "version-metadata-gap-report.md": EXEMPT,
-    "wrapped-compounds.md": "6",
+    "wrapped-compounds.md": "7",
 }
 
 REVISION_LINE = re.compile(r"^Revision: (\d+(?:\.\d+)*)\.( |$)")

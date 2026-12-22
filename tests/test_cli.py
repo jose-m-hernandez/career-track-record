@@ -6,6 +6,7 @@ root, except the runs whose standard output is a broken pipe, which need a real 
 
 import os
 import re
+import shlex
 import subprocess
 import sys
 import unittest
@@ -317,6 +318,65 @@ class CannotRunCli(CliBase):
                              "plain.txt", "header is malformed", "six-line header",
                              ".meta.json sidecar",
                              "docs/guides/keywords.md, section 'A worked example'")
+
+    def test_no_sidecar_names_save_posting_with_the_quoted_path(self):
+        folder = self.path("p")
+        os.mkdir(folder)
+        posting = os.path.join(folder, "my posting.txt")
+        with open(posting, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write("Just the job text, no header and no sidecar.\n")
+        self.assertCannotRun(["keywords", "demand", "--postings", folder, "--terms", T1],
+                             "track-record save-posting " + shlex.quote(posting)
+                             + " writes the sidecar")
+
+    def test_source_url_file_with_a_bad_header_does_not_name_save_posting(self):
+        folder = self.path("p")
+        os.mkdir(folder)
+        with open(os.path.join(folder, "bad.txt"), "w", encoding="utf-8", newline="\n") as handle:
+            handle.write("source_url: https://example.com/\nfetched_at: 2026-12-21\n")
+        err = self.assertCannotRun(["keywords", "demand", "--postings", folder, "--terms", T1],
+                                   "header is malformed")
+        self.assertNotIn("save-posting", err)
+
+    def _posting_with_sidecar(self, name, body):
+        folder = self.path("p")
+        os.makedirs(folder, exist_ok=True)
+        posting = os.path.join(folder, name)
+        data = body.encode("utf-8")
+        with open(posting, "wb") as handle:
+            handle.write(data)
+        with open(posting + ".meta.json", "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(posting_file.sidecar_text(data, "pasted"))
+        return folder, posting
+
+    def test_a_longer_edit_names_the_remedy_for_the_bytes(self):
+        folder, posting = self._posting_with_sidecar("edit.txt", "Invented posting one.\n")
+        with open(posting, "wb") as handle:
+            handle.write(b"Invented posting one, now longer.\n")
+        err = self.assertCannotRun(
+            ["keywords", "demand", "--postings", folder, "--terms", T1],
+            "does not match the bytes in its sidecar",
+            "(to keep the edit, remove " + shlex.quote(posting + ".meta.json")
+            + " and run track-record save-posting " + shlex.quote(posting) + " again, ")
+        self.assertIn("giving --url again if the posting had an address)", err)
+
+    def test_a_same_length_edit_names_the_remedy_for_the_sha256(self):
+        folder, posting = self._posting_with_sidecar("same.txt", "Invented posting two.\n")
+        with open(posting, "wb") as handle:
+            handle.write(b"Invented posting six.\n")
+        self.assertCannotRun(
+            ["keywords", "demand", "--postings", folder, "--terms", T1],
+            "does not match the sha256 in its sidecar",
+            "(to keep the edit, remove " + shlex.quote(posting + ".meta.json")
+            + " and run track-record save-posting " + shlex.quote(posting) + " again, ")
+
+    def test_a_sidecar_that_is_not_json_does_not_name_save_posting(self):
+        folder, posting = self._posting_with_sidecar("junk.txt", "Invented posting three.\n")
+        with open(posting + ".meta.json", "w", encoding="utf-8", newline="\n") as handle:
+            handle.write("{not json\n")
+        err = self.assertCannotRun(["keywords", "demand", "--postings", folder, "--terms", T1],
+                                   "is not valid JSON")
+        self.assertNotIn("save-posting", err)
 
     def test_case_6_copy_missing(self):
         self.assertCannotRun(["keywords", "report", "--postings",

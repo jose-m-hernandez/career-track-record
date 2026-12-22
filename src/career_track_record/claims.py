@@ -334,7 +334,12 @@ def _latest_decisions(list_path):
 def current_entries(list_path):
     """``load_list``, with the status ``withdrawn`` for an ``approved`` entry whose approval
     the record says was withdrawn. An entry with no record keeps the list's status."""
-    entries, quotes, _unsourced, _sentences, sources = _read_list_and_sources(list_path)
+    return current_entries_and_sentences(list_path)[0]
+
+
+def current_entries_and_sentences(list_path):
+    """(``current_entries``, {entry number: its sentence as written}), from one read."""
+    entries, quotes, _unsourced, sentences, sources = _read_list_and_sources(list_path)
     latest = _latest_decisions(list_path)
     quoted = dict((number, quote) for number, _status, _source, quote in quotes)
     found = []
@@ -343,7 +348,7 @@ def current_entries(list_path):
         if status == "approved" and latest.get(key) == "withdrawn":
             status = "withdrawn"
         found.append((number, status, prepared))
-    return found
+    return found, sentences
 
 
 def _unrecorded(list_path, entries, quotes, sources):
@@ -609,11 +614,19 @@ def _match_index(entries):
 def check_source_lines(list_path, numbered_lines):
     """Return claims findings for each visible source line, keeping its source number. A
     withdrawn approval does not count."""
-    by_sentence, longest, most_stops = _match_index(current_entries(list_path))
-    findings = []
+    return [finding
+            for _number, findings, _used in check_lines(current_entries(list_path),
+                                                        numbered_lines)
+            for finding in findings]
+
+
+def check_lines(entries, numbered_lines):
+    """For each source line: (its number, its claims findings, the numbers of the approved
+    entries that covered something on it). A line passes when it has no finding."""
+    by_sentence, longest, most_stops = _match_index(entries)
     for number, text in numbered_lines:
         result = _check_text(text, by_sentence, longest, most_stops)
-        findings.extend((number, reason, shown) for _, reason, shown in result.findings)
+        findings = [(number, reason, shown) for _, reason, shown in result.findings]
         if result.checked == 0:
             key = prepare(text)
             entry = by_sentence.get(key)
@@ -622,7 +635,7 @@ def check_source_lines(list_path, numbered_lines):
             elif entry[1] != "approved":
                 findings.append((number, "%s, entry #%d" % (entry[1], entry[0]),
                                  printed_path(text)))
-    return findings
+        yield number, findings, result.used
 
 
 # ---------------------------------------------------------------- the closest approved sentence

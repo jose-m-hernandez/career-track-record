@@ -18,6 +18,7 @@ import os
 import re
 from fractions import Fraction
 
+from career_track_record import barred
 from career_track_record import reader_harness as harness
 from career_track_record import series
 from career_track_record import stats
@@ -1503,6 +1504,57 @@ def _first_run_problems(plan_path, plan):
     return problems
 
 
+_NO_AUTHOR_NOTE = ("note: a run with --live needs --author NAME; add it to this command to have the "
+                   "name checked now: the run stops if a file holds the name, such as a résumé's "
+                   "own name line.")
+_NAME_NOTE = ("note: a run with --live will stop: %s line %d holds the author name or a variant; "
+              "take that line out of a copy of the file and freeze the plan in a new folder "
+              "(a folder holds one freeze).")
+
+
+def _texts_to_read(plan, folder, recorded):
+    """The texts a live run hands to its readers, checked against the freeze: the versions by
+    name, the posting, the prompt, and the (label, text) sources the name scan takes."""
+    texts = dict((name, harness.verified_text_of(folder, path, recorded))
+                 for name, path in plan.versions)
+    posting_text = harness.verified_text_of(folder, plan.posting, recorded)
+    prompt_text = (harness.frozen_prompt_bytes(folder, plan.prompt, recorded)
+                   if plan.prompt is not None else render_prompt(plan.document))
+    sources = [(plan.posting, posting_text)]
+    sources.extend((path, texts[name]) for name, path in plan.versions)
+    sources.append((plan.prompt or PROMPT_LABEL, prompt_text))
+    return texts, posting_text, prompt_text, sources
+
+
+def _can_be_scanned(name):
+    """False for a blank name and for one the name scan folds to nothing."""
+    try:
+        barred.first_name_line("", (name,))
+    except ValueError:
+        return False
+    return True
+
+
+def _preview_notes(plan, folder, recorded, author, variants):
+    """What a run with --live would refuse for the author's name. A file is named by its
+    place alone, so that nothing printed here can hold the name."""
+    if author is None or not _can_be_scanned(author):
+        return [_NO_AUTHOR_NOTE]
+    names = [author] + [variant for variant in variants if _can_be_scanned(variant)]
+    sources = _texts_to_read(plan, folder, recorded)[3]
+    places = (["the posting"]
+              + ["version %d" % number for number in range(1, len(plan.versions) + 1)]
+              + ["the prompt"])
+    notes = []
+    for place, (_label, text) in zip(places, sources):
+        if isinstance(text, bytes):
+            text = text.decode("utf-8")
+        number = barred.first_name_line(text, names)
+        if number is not None:
+            notes.append(_NAME_NOTE % (place, number))
+    return notes
+
+
 def _run(plan_path, live, now=None, environ=None, author=None, author_variants=()):
     folder = harness.folder_of(plan_path)
     plan, problems, recorded, freeze_hash, programs = _verify(plan_path, with_prompt=True)
@@ -1529,20 +1581,12 @@ def _run(plan_path, live, now=None, environ=None, author=None, author_variants=(
         return Result(2, False, error="\n".join(problems))
     planned = _planned_reads(plan)
     if plan.live_readers() and not live:
-        return Result(0, True, text=harness.live_preview(plan.readers, plan.spend_ceiling,
-                                                         planned))
-    texts = dict((name, harness.verified_text_of(folder, path, recorded))
-                 for name, path in plan.versions)
-    posting_text = harness.verified_text_of(folder, plan.posting, recorded)
+        preview = harness.live_preview(plan.readers, plan.spend_ceiling, planned)
+        notes = _preview_notes(plan, folder, recorded, author, author_variants)
+        return Result(0, True, text=preview + "".join("%s\n" % note for note in notes))
+    texts, posting_text, prompt_text, sources = _texts_to_read(plan, folder, recorded)
     key_text = "".join("%s\t%s\t%s\t%s\n" % (r.id, r.reader, r.slot_a, r.slot_b)
                        for r in planned)
-
-    prompt_text = (harness.frozen_prompt_bytes(folder, plan.prompt, recorded)
-                   if plan.prompt is not None else render_prompt(plan.document))
-
-    sources = [(plan.posting, posting_text)]
-    sources.extend((path, texts[name]) for name, path in plan.versions)
-    sources.append((plan.prompt or PROMPT_LABEL, prompt_text))
     checked = harness.preflight(plan_path, plan, author, author_variants, sources,
                                 (READ_POSTING, READ_A, READ_B), programs, comparison=True)
 

@@ -78,10 +78,13 @@ Example cut order: "1. the 2016 internship line; 2. the second tools line; 3. th
 
 - Offer two or three wordings inside fixed facts; the person picks one.
 - Say what was done. No caveats, no record talk ("as confirmed by…") inside a sentence.
+- **To test: nothing that shows the looking-up.** Cut wording that tells the reader you searched your files or did research to find a line, such as "going back through my files" or "the clearest example I can find". The reader wants what you did, and the source stays with the claim ([approve](approve.md)). Where writing a record or doing research was the work itself, say so: "Wrote the stock-count instructions for two new clerks."
 - A rewrite never says more than its source.
 - Every rewrite, including one a reviewer or reader suggests, goes back through the claim check (`approve`, then `version`, which runs the claim check).
 - The person approves each new sentence, then the whole document.
 - **Employer and AI.** Before drafting, check whether the posting or the employer's application page restricts AI drafting. If it does, the person writes the lines, and the tools only order, cut and check them.
+- **To test: where AI helped, you are still the one acting.** Write "I wrote the reorder report with an AI coding assistant", not "An AI assistant produced the reorder report". The sentence still says only what you did: if you checked a draft and did not write it, say you checked it.
+- **To test: a "which tools" field gets a list.** Give the names and nothing else, such as "Python, a shared spreadsheet, an AI coding assistant", unless the field asks how you used them.
 - **To test: keep off the page** internal tool names, a family member's name, health details, and other applications still in progress.
 
 Example. Source: "Helped move the stock counts from paper to a shared sheet." Wordings: "Helped move weekly stock counts from paper to a shared spreadsheet." / "Helped replace paper stock counts with a shared spreadsheet." Not offered: "Led the digital transformation of inventory", which says more than the source.
@@ -101,6 +104,7 @@ Example close: "I would welcome a conversation about the forecasting work at Qui
 - Keep the default test small, so it does not use up the person's plan.
 - Say in every result: model readers are not hiring outcomes.
 - Run the lenses on a finalist: run the funnel lenses and the machine reader and the skeptic on the finalist version, report each lens separately, never average them; run the coach lens on drafts during editing. Generic invented lenses to start from are in [examples/lenses/](../../examples/lenses/): the funnel runs screener, recruiter, hiring manager, peer engineer, then product or executive; the machine reader runs first or beside the screener; the skeptic runs last; the coach runs before the funnel, and its to-do list goes to the author only.
+- **To test: two lenses for a page on your own site,** not a résumé. The site lens reads it cold, as a visitor. The crawler lens reads it as an AI search agent would before answering a question about you. Both read the page's text only, so neither checks the sitemap, robots file, markup or layout.
 
 ## 8. Employer research
 

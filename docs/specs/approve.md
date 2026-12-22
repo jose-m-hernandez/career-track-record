@@ -2,7 +2,7 @@
 
 Status: accepted. The maintainer signed it on 2026-12-11 (sha256 6fb6f68b2016cd143ce49618a150b8ed84a3eee4027f0e96b5c9446f96da285a, taken with this line reading `Status: draft, not signed.`).
 Date: 2026-12-11.
-Revision: 1.
+Revision: 2. Adds the file names and CSV form of the claims list and approval record in a record folder with the new layout, and the claim ids `approve` assigns (the last section). Revision 1 was signed on 2026-12-11.
 
 `approve` is a working name until the owner settles it. So are the file names `proposals.txt` and `approvals.tsv`, and the option `--shown`. `track-record` is the command name this release uses.
 
@@ -408,3 +408,13 @@ Show proposed claims with the old text they quote, and record your yes or no.
 
 exit: 0 listed or recorded, 2 cannot run
 ```
+
+## Revision 2 (draft, not signed)
+
+Written on 2026-12-19 from the shipped code (`approve.py`, `claims.py`, `storage.py`), not from a new decision. Nothing above is edited; the signed text keeps the names `claims-list.txt` and `approvals.tsv`. Where this section and sections 1 to 8 disagree, this section governs.
+
+**R2.1 The two layouts.** `approve` works on one of two layouts of the record folder. In a record folder with `layout.txt`, or one that holds `record/claims.csv` (storage.md sections 2 and 7), the claims list is `record/claims.csv` and the approval record is `record/approvals.csv`. In an earlier folder without either, they are `claims-list.txt` and `approvals.tsv` at its top, as sections 1, 7 and 8 say. Every rule above that names `claims-list.txt` or `approvals.tsv` holds for the earlier layout; for the new layout read `record/claims.csv` and `record/approvals.csv` in their place.
+
+**R2.2 What a run writes in the new layout.** Both files are CSV, appended in the same order and with the same rollback as section 7. An approved entry is one row, not the two lines `approved` and `quote`: its `status`, `sentence`, `source` and `quote` cells are filled and `note` and `facts` are blank. A refused entry is one row with `status` and `sentence`, and with `id` as R2.3 says; `source`, `quote`, `note` and `facts` are blank. A decision row of `approvals.csv` has the columns `date`, `decision`, `key` and `shown`, with the same values as section 8, and a `--withdraw` row has `none` in `shown`. A file that is missing is created with a byte order mark and its header row first. An empty file is not a missing one: for an empty `claims.csv` the run exits 2 and writes nothing, with `cannot run: claims.csv cannot be read: empty file`; an empty `approvals.csv` is accepted, and the first row written to it comes after a byte order mark and its header row; a file that is there keeps its header, each new row is written in that header's column order, and a column the header lacks is left out only when the value to write is blank. If a value has no column the run is refused with `cannot run: cannot write the record; nothing was changed` and nothing is written. The two files are read back as `claims.md` revision 6 says.
+
+**R2.3 Claim ids.** In `record/claims.csv` each row `approve` adds gets an `id` cell `c<N>`: `N` is one more than the largest `c` followed by digits already in the `id` column (1 when the file is missing or holds none), and the rows added in one run take the next numbers in order, approved and refused alike. Gaps are left as they are, and no existing row changes. When the file's header has no `id` column, no id is written. An id is not the entry number. `--withdraw N` and the output use the entry number of `claims.md` revision 6, which does not count blank, `#` or quote rows, so it is not the line number in the file. `approve` prints that number when it adds an entry (`now entry #N in your claims list`), `claims` prints it in the report lines that name an entry, and `change-page` writes a page that lists your entries with their numbers and sentences. Example, `tests/test_approve.py` lines 818 to 826: a file whose largest id is `c8` gains `c9` and `c10`.

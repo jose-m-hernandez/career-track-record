@@ -21,8 +21,8 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
 
-from career_track_record import (__version__, application, claims, cli, storage, tables, trail,  # noqa: E402
-                                 trail_report)
+from career_track_record import (__version__, application, claims, cli, config, storage,  # noqa: E402
+                                 tables, trail, trail_report)
 
 RESUME = """Alex Rivera
 alex.rivera@example.com · Springfield, IL
@@ -1070,6 +1070,50 @@ class VersionsError(TrailCase):
                       "resume.md&quot;")
 
 
+class ReportUnreadableVersions(TrailCase):
+    """report --html still writes the page when a versions file cannot be read: it names the
+    file, compares nothing and names no folder (decision-trail spec)."""
+
+    def setUp(self):
+        super().setUp()
+        self.app = self.started()
+        self.path = os.path.join(self.app, "resume.md")
+
+    def page(self):
+        code, _out, err = self.run_cli("report", self.app, "--html")
+        self.assertTrue((code, err) == (0, ""), "the report was not written")
+        return Path(self.app, trail_report.FILE).read_text(encoding="utf-8")
+
+    def check(self, why):
+        page = self.page()
+        self.assertTrue("resume.md cannot be read: %s" % why in page, "the file is not named")
+        self.assertFalse(self.dir in page, "the page names a folder")
+        self.assertFalse('data-doc="resume"' in page, "an unreadable file was compared")
+        code, _out, _err = self.run_cli("status", self.app)
+        self.assertEqual(code, 2, "status changed")
+
+    def test_a_file_that_is_not_utf_8(self):
+        Path(self.path).write_bytes(b"\xff\xfe")
+        self.check("resume.md is not UTF-8 text")
+
+    def test_a_folder_in_the_file_s_place(self):
+        os.remove(self.path)
+        os.mkdir(self.path)
+        self.check("cannot read resume.md")
+
+    def test_a_letter_that_is_not_utf_8(self):
+        Path(self.app, "letter.md").write_bytes(b"\xff\xfe")
+        page = self.page()
+        self.assertTrue("letter.md cannot be read: letter.md is not UTF-8 text" in page,
+                        "the file is not named")
+        self.assertFalse(self.dir in page, "the page names a folder")
+
+    def test_a_readable_file_is_reported_as_before(self):
+        page = self.page()
+        self.assertFalse("cannot be read" in page, "a readable file was called unreadable")
+        self.assertTrue("has one version" in page, "the versions section is missing")
+
+
 class ReportEvidence(TrailCase):
     """An evidence cell shows a file inside the record folder from the application folder,
     text with no / \\ ~ or $ as written, and otherwise one fixed line, so the report names no
@@ -1160,8 +1204,136 @@ class ReportEvidence(TrailCase):
         moved = os.path.join(self.private, "moved-app")
         os.rename(self.app, moved)
         os.symlink(moved, self.app)
-        self.shows(os.path.join(self.record, "sources", "inside.txt"),
-                   "../../sources/inside.txt")
+        self.shows(os.path.join(self.record, "sources", "inside.txt"), self.LINE)
+        self.shows("posting.md", "posting.md")
+
+    def reported(self, app, stored):
+        """The evidence cells that `report APP --html` writes for each stored value, after
+        asserting that neither the page nor the screen names the private folder."""
+        idents = [trail.append(app, "check", "Read it", evidence=value, clock=fixed_clock)
+                  for value in stored]
+        code, out, err = self.run_cli("report", app, "--html")
+        self.assertEqual(code, 0, err)
+        text = Path(app, trail_report.FILE).read_text(encoding="utf-8")
+        self.assertFalse("zz-private" in text + out + err,
+                         "report names a folder outside the record folder")
+        self.assertTrue(out.startswith("wrote ") and not err, "report printed something else")
+        timeline = text.split("<h2>Checks</h2>", 1)[0]
+        return [timeline.split("<td>%s</td>" % ident, 1)[1].split("</tr>", 1)[0]
+                .split("<td>")[-3].split("</td>")[0].split("<br>")[0] for ident in idents]
+
+    def values(self):
+        """An outside file, a file in the record folder by two spellings, and a bare name."""
+        return [self.offer(), os.path.join(self.record, "sources", "inside.txt"),
+                "../../sources/inside.txt", "posting.md"]
+
+    INSIDE = [LINE, "../../sources/inside.txt", "../../sources/inside.txt", "posting.md"]
+
+    def test_report_through_a_linked_application_folder_shows_the_line(self):
+        link = os.path.join(self.home, "Desktop", "job")
+        os.makedirs(os.path.dirname(link))
+        os.symlink(self.app, link)
+        cells = self.reported(link, self.values())
+        self.assertEqual(cells, [self.LINE, self.LINE, self.LINE, "posting.md"])
+        self.assertFalse(self.HOME_NAME in Path(link, trail_report.FILE).read_text("utf-8"),
+                         "the page names the home folder")
+
+    def test_report_through_a_linked_record_folder_shows_relative_paths(self):
+        kept = os.path.join(self.home, "kept")
+        os.symlink(self.record, kept)
+        app = os.path.join(kept, "applications", os.path.basename(self.app))
+        stored = self.values() + [os.path.join(kept, "sources", "inside.txt")]
+        self.assertEqual(self.reported(app, stored), self.INSIDE + ["../../sources/inside.txt"])
+
+    def test_report_with_no_link_shows_relative_paths(self):
+        self.assertEqual(self.reported(self.app, self.values()), self.INSIDE)
+
+    def job(self, *parts):
+        """A place for an application folder that does not exist yet, its parent made."""
+        path = os.path.join(*parts)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        return path
+
+    def proves_nothing(self, app):
+        """report on app shows the line for the outside file and the record's files alike."""
+        cells = self.reported(app, self.values())
+        self.assertEqual(cells, [self.LINE, self.LINE, self.LINE, "posting.md"])
+        self.assertFalse(self.HOME_NAME in Path(app, trail_report.FILE).read_text("utf-8"),
+                         "the page names the home folder")
+
+    def test_report_on_a_copy_outside_the_record_shows_the_line(self):
+        copy = self.job(self.home, "Desktop", "job")
+        shutil.copytree(self.app, copy)
+        self.proves_nothing(copy)
+
+    def test_report_on_a_moved_application_folder_shows_the_line(self):
+        moved = self.job(self.home, "Desktop", "job")
+        os.rename(self.app, moved)
+        self.proves_nothing(moved)
+
+    def test_report_under_applications_with_no_layout_file_shows_the_line(self):
+        copy = self.job(self.home, "applications", "job")
+        shutil.copytree(self.app, copy)
+        self.proves_nothing(copy)
+
+    def test_report_in_a_record_folder_but_not_under_applications_shows_the_line(self):
+        copy = self.job(self.record, "drafts", "job")
+        shutil.copytree(self.app, copy)
+        self.proves_nothing(copy)
+
+    def test_report_with_the_layout_file_removed_shows_the_line(self):
+        os.remove(os.path.join(self.record, storage.LAYOUT_FILE))
+        self.proves_nothing(self.app)
+
+    def test_a_layout_file_that_cannot_be_read_proves_nothing(self):
+        # Asked of the function: report does not run for such a record folder.
+        Path(self.record, storage.LAYOUT_FILE).write_text("not a layout", encoding="utf-8")
+        value = os.path.join(self.record, "sources", "inside.txt")
+        self.assertTrue(trail_report._shown_evidence(value, self.record, self.app) == self.LINE,
+                        "a layout file that cannot be read proved the record folder")
+
+    def second_record(self):
+        """A second record folder, under the home folder, with one file of its own."""
+        second = os.path.join(self.home, "second")
+        os.makedirs(os.path.join(second, "sources"))
+        os.makedirs(os.path.join(second, "applications"))
+        shutil.copy(os.path.join(self.record, storage.LAYOUT_FILE), second)
+        Path(second, "sources", "own.txt").write_text("invented", encoding="utf-8")
+        return second
+
+    def test_report_on_a_copy_in_a_second_record_folder_shows_only_its_files(self):
+        second = self.second_record()
+        copy = os.path.join(second, "applications", "job")
+        shutil.copytree(self.app, copy)
+        stored = self.values() + [os.path.join(second, "sources", "own.txt")]
+        self.assertEqual(self.reported(copy, stored),
+                         [self.LINE, self.LINE, self.LINE, "posting.md", "../../sources/own.txt"])
+
+    def test_report_through_a_link_in_a_second_record_folder_shows_the_line(self):
+        second = self.second_record()
+        link = os.path.join(second, "applications", "job")
+        os.symlink(self.app, link)
+        stored = self.values() + [os.path.join(second, "sources", "own.txt")]
+        self.assertEqual(self.reported(link, stored),
+                         [self.LINE, self.LINE, self.LINE, "posting.md", self.LINE])
+
+    def test_report_on_a_copy_under_the_records_applications_shows_relative_paths(self):
+        copy = os.path.join(self.record, "applications", "job")
+        shutil.copytree(self.app, copy)
+        self.assertEqual(self.reported(copy, self.values()), self.INSIDE)
+
+    def test_report_by_name_shows_relative_paths(self):
+        config.write_config(self.record, self.env)
+        name = os.path.basename(self.app)
+        self.assertEqual(application.application(name, self.env, folder=self.record),
+                         (self.record, self.app))
+        for stored in self.values():
+            trail.append(self.app, "check", "Read it", evidence=stored, clock=fixed_clock)
+        code, _out, err = self.run_cli("report", name, "--html")
+        self.assertEqual(code, 0, err)
+        text = Path(self.app, trail_report.FILE).read_text(encoding="utf-8")
+        self.assertTrue("<td>../../sources/inside.txt<br>" in text and "zz-private" not in text,
+                        "report by name does not show a record file's path")
 
     def test_a_file_address_outside_shows_the_line(self):
         offer = self.offer()

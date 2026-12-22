@@ -31,7 +31,7 @@ Confirming adds a new row, written as `person` whoever types the command; the qu
 
     track-record note applications/2026-12-20-example-corp-office-manager --kind approval --what "Approved the résumé's job line" --refs "c4" --actor person
 
-Without `--why`, a row's why reads `not stated`; track-record never makes up a reason. `--refs` keeps ids of your own, such as a fact or claim id, as plain text; track-record never looks them up. `--evidence FILE` names a file that backs the row, and its sha256 is kept when the file exists. It takes a file's path: an address, such as one starting `https://` or `file:`, is refused and nothing is added. An evidence file outside the application folder is kept as its whole path in `trail.csv`, and `trail show` prints it. `report.html` shows an evidence cell by the first of three rules that fits. A cell that names an existing file inside the record folder shows as that file's path from the application folder. Any other cell with no `/`, `\`, `~` or `$` shows as written. Anything else, a sentence or a web address included, shows as `evidence is not a file inside this record folder; see trail.csv`. Only the Evidence cell is checked this way: what, why, refs, from and to are your own words and show as typed, so read the report before you share it. Known limit: `report` takes your record folder to be two levels above the application folder you give it. If that folder is not at its real place in your record (a link to it, or a copy or move of it), report.html can show the names of folders outside your record. Run `report` on the application folder inside the record, and read report.html before you share it.
+Without `--why`, a row's why reads `not stated`; track-record never makes up a reason. `--refs` keeps ids of your own, such as a fact or claim id, as plain text; track-record never looks them up. `--evidence FILE` names a file that backs the row, and its sha256 is kept when the file exists. It takes a file's path: an address, such as one starting `https://` or `file:`, is refused and nothing is added. An evidence file outside the application folder is kept as its whole path in `trail.csv`, and `trail show` prints it. `report.html` shows an evidence cell by the first of three rules that fits. A cell that names an existing file inside the record folder shows as that file's path from the application folder. Any other cell with no `/`, `\`, `~` or `$` shows as written. Anything else, a sentence or a web address included, shows as `evidence is not a file inside this record folder; see trail.csv`. The first rule needs the application folder at its real place, `applications/<name>` in a record folder that has its `layout.txt`; otherwise the other two rules apply. Only the Evidence cell is checked this way: what, why, refs, from and to are your own words and show as typed, so read the report before you share it. Known limit: `report` takes the folder two levels above the application folder as your record folder when it holds `layout.txt` and an `applications` folder. An application folder copied or moved into another folder of that shape (your home folder, if it has both) can show the names of folders inside it. Run `report` on the application folder inside your own record, and read report.html before you share it.
 
 `track-record trail show applications/2026-12-20-example-corp-office-manager` prints one row a line, newest last (your times will differ). A control or format character in a cell prints as an escape, such as `\x1b` or `\u202e`, and so a backslash prints as two:
 
@@ -42,6 +42,15 @@ Without `--why`, a row's why reads `not stated`; track-record never makes up a r
     T0005 2026-12-20T16:10:02Z person approval: Approved the résumé's job line because: not stated refs: c4
 
 Before T0004 was added, the T0003 row ended with `(unconfirmed)` in place of `(confirmed in T0004)`.
+
+## When it was ready and when you sent it
+
+**To test.** `start`, `version` and `finish` date their own rows. No command adds a row when you decide a draft is ready or when you send it: [`ready`](ready.md) records nothing, and track-record sends nothing. If you want those times in the trail, add a row with `note` when it happens. Run the two lines below from the record folder; from anywhere else they refuse with `cannot run: cannot find the application`:
+
+    track-record note applications/2026-12-20-example-corp-office-manager --kind decision --what "Ready to send" --actor person
+    track-record note applications/2026-12-20-example-corp-office-manager --kind decision --what "Sent the resume and letter" --actor person
+
+A row's time is when the row was written, not when the thing happened. If you write it later, say when it happened in `--what`.
 
 ## Corrections
 

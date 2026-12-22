@@ -22,6 +22,17 @@ A two-line message, a one-paragraph profile summary or a short reply needs the f
 
 ## Order of work
 
-Do the structure read before the line edit, the tone check and the claim gate. The structure read can move a sentence into a different place, and then the others would run on text that changes. The tone check and the claim gate are shipped commands ([tone](tone.md); [claims](claims.md)). The structure read has no command.
+Do the structure read before the line edit, the tone check and the claim gate. The structure read can move a sentence into a different place, and then the others would run on text that changes. The tone check and the claim gate are shipped commands ([tone](tone.md); [claims](claims.md)). The structure read has no command. It comes before the line edits; the [last read](#a-last-read-of-the-whole-surface) comes after them.
+
+## A last read of the whole surface
+
+**To test.** Once per round of changes, after the line edits, read each surface whole: the résumé, the letter, the profile page. Read all of it, not only the changed lines. No command does this. Answer four questions.
+
+1. **Thesis.** In one sentence, what does this argue? Which section argues something else?
+2. **Metaphors.** Which figures does it lean on? Do they clash, go stale or carry too much?
+3. **Concepts.** Is each recurring idea named the same way everywhere? Is anything used before it is introduced?
+4. **Composition.** Does the order build? Do the opening and the close echo each other? Does the same idea read the same across surfaces?
+
+Keep the answer to a few observations, each naming where it applies. Make no line edits and no calls on facts in this read. A proposed change goes back through the earlier checks ([the review method](../review.md)). This read warns and never blocks, and it has no line on the review sheet. You decide.
 
 Rules to test when you put the page together are in [composition](composition.md).

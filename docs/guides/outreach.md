@@ -33,6 +33,13 @@ One draft, two to six sentences. You read it, change it and send it yourself.
 - **To test: a message about a role is a message, not an offer.** Call it "your message about the role" until someone offers you the role.
 - **To test: say yes to paid work that partly fits, if the yes is true.** Decide what you want, then answer from that, and do not turn work down out of habit.
 
+## When time has passed
+
+These apply to a late reply and to a note that picks a conversation back up.
+
+- **To test: no apology for the gap.** Thank them for the last exchange and give your news. "Thank you for the call in March. I have since finished the stock-count project." An apology puts the delay first.
+- **To test: no hint that you have time on your hands.** Leave out "now that my days are free" and "things have been slow here". Say what you are doing or what you want next, and only if it is true.
+
 ## Facts in a message are claims
 
 A line that says what you did, how much or when is a claim. Run it through [claims](claims.md) the way you run a résumé line, and keep the same verb: do not say "led" in a message where your résumé says "helped".

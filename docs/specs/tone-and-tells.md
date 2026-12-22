@@ -2,7 +2,7 @@
 
 Status: accepted.
 Date: 2026-10-25.
-Revision: 6. Answers to the build questions are folded in (sections 3 to 7, 10 and 11). Revision 3 adds output that cannot be written and a closed standard error (section 7), with known answers 11.49 to 11.51. Revision 4 has the tests write the file of 11.34 at run time. Revision 5 makes repeated flags harmless (section 3.0), escapes printed paths (section 7), and states that the run stops at the first failing stage (section 7), with known answers 11.52 to 11.54. Revision 6 states Python's rule for `$` in a regex rule (section 4), reads PDF inputs as their extracted text (sections 3.2, 6 and 7), and adds `-h` and `--help`, with a fixed summary (sections 3.0, 3.3 and 7) and known answers in section 11 (11.55 to 11.71).
+Revision: 7. Adds the pdftotext fallback sentence (the last section). Revision 6. Answers to the build questions are folded in (sections 3 to 7, 10 and 11). Revision 3 adds output that cannot be written and a closed standard error (section 7), with known answers 11.49 to 11.51. Revision 4 has the tests write the file of 11.34 at run time. Revision 5 makes repeated flags harmless (section 3.0), escapes printed paths (section 7), and states that the run stops at the first failing stage (section 7), with known answers 11.52 to 11.54. Revision 6 states Python's rule for `$` in a regex rule (section 4), reads PDF inputs as their extracted text (sections 3.2, 6 and 7), and adds `-h` and `--help`, with a fixed summary (sections 3.0, 3.3 and 7) and known answers in section 11 (11.55 to 11.71).
 
 The command is `<cli> tone`.
 
@@ -333,3 +333,9 @@ Help (section 3.3):
 These readings are not part of the accepted spec above and change none of its sentences.
 
 1. **The barred check's PDF limit.** Since barred.md revision 7 the barred check reads each PDF a second time with `-layout` and finds a hyphenated entry wrapped inside a page; the tone check keeps the default read and the limit stated in § 3.2.
+
+## Revision 7 (draft, not signed)
+
+Written on 2026-12-19 from the shipped code (`pdf_text.py`), not from a new decision. Nothing above is edited. For the project's own PDFs `pdf_text` falls back to `pdf_read` when `pdftotext` is missing; the exit 2 applies to any other PDF.
+
+This sentence qualifies the sentence of section 3.2 that begins "A PDF cannot be read (section 7) when".

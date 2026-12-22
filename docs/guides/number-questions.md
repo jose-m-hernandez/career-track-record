@@ -39,3 +39,12 @@ The line is "Wrote the first set of reply templates the team still uses."
 The answer is recorded as said, with its date, "I think" kept. A wording may say no more than that, or it waits for a message or a log that shows the figure.
 
 Before a number goes into a sentence, test it: is it relevant to this reader, is it scaled, and can you say where it came from ([the review method](../review.md), gate 2)?
+
+## Writing the number into the sentence
+
+**To test.** These are about the sentence, after the number has passed that test. No command checks any of them. The examples are invented.
+
+- **An exact figure can show only your homework.** "Sorted 1,318 files" or "closed 14 of 17 requests" may tell the reader how carefully you counted and nothing about the work. Keep a figure when it changes what this reader takes from the line. Otherwise it stays in the record.
+- **One measure to a sentence, and name it.** "Answered 40 requests a week and cut the wait from five days to two" holds two. Split them, or pick one.
+- **A figure keeps its time.** If it was true over a span or on a date, keep the "since" or "as of" words with it. Without them an old total reads as today's. If the line has no room for them, leave the figure out. For verb tense, see [writing a line](writing.md#rules-to-test).
+- **A rounded figure stays inside what the record holds.** Say three sources give 38, 41 and 44 for one thing. "About 40" sits among them and reads as rounded. "About 50" or "more than 40" does not: the sources do not all carry it. Which value the record settles on is a resolution ([METHOD.md](../../METHOD.md), rule 2). For rounding a single figure, see [method rules](method-rules.md#4-claims).

@@ -24,7 +24,10 @@ class PdfTextError(Exception):
         self.reason = reason
 
 
-def pdf_text(path, timeout=60, *, errors="replace", layout=False, bbox=False, data=None):
+def pdf_text(path, timeout=60, *, errors="replace", layout=False, bbox=False, data=None,
+             whole=False):
+    """The text of a PDF. With ``whole=True``, anything pdftotext writes to standard error
+    is a failure: it exits 0 after a page it could not read, and says so only there."""
     if path != "-" and path.startswith("-"):
         # A relative name that starts with a dash would reach pdftotext as an option.
         path = "./" + path
@@ -40,7 +43,7 @@ def pdf_text(path, timeout=60, *, errors="replace", layout=False, bbox=False, da
         return own
     except (subprocess.TimeoutExpired, OSError):
         raise PdfTextError("failed")
-    if done.returncode != 0:
+    if done.returncode != 0 or (whole and done.stderr.strip()):
         raise PdfTextError("failed")
     return done.stdout.decode("utf-8", errors=errors)
 

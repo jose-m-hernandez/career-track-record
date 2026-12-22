@@ -6,8 +6,8 @@ list-l1.txt, list-l2.txt, list-l3.txt and list-l4.txt, and the text fixtures of 
 spec's sections 10.1 to 10.9 named in LAYOUT_ROWS below. They are written by
 tests/fixtures/barred/make_fixtures.py, whose one_page_pdf also builds the PDFs that
 section B writes at run time. Tests that need the real pdftotext go through one gate:
-they run where it is installed, fail in CI where it is not, and skip elsewhere. Section C
-puts a stand-in pdftotext first on PATH instead. No test reads a real list:
+they run where it is installed, fail in CI where it is not, and skip elsewhere. Sections C
+and E put a stand-in pdftotext first on PATH instead. No test reads a real list:
 BARRED_STRINGS_PATH and BARRED_STRINGS are removed from every environment passed.
 """
 
@@ -29,7 +29,7 @@ SRC = os.path.join(ROOT, "src")
 FX = os.path.join(ROOT, "tests", "fixtures", "barred")
 sys.path.insert(0, SRC)
 
-from career_track_record import pdf_text  # noqa: E402
+from career_track_record import barred, pdf_text  # noqa: E402
 
 L1 = "list-l1.txt"
 L2 = "list-l2.txt"
@@ -531,6 +531,93 @@ class StandInCase(unittest.TestCase):
         self.assertEqual(run_cli(["--list", listing] + CTRL + ["x.pdf"], cwd=self.work,
                                  env_extra={"PATH": path}),
                          (1, fail_one("x.pdf", 13), ""))
+
+
+def two_page_pdf(second):
+    """An invented two-page PDF: page 1 is padding, page 2 is the content stream `second`,
+    a pair of (bytes, extra stream dictionary entries)."""
+    first = b"".join(b"(%s) Tj 0 -13 Td " % PAD.encode("ascii") for _ in range(14))
+    objects = [b"<< /Type /Catalog /Pages 2 0 R >>",
+               b"<< /Type /Pages /Kids [4 0 R 6 0 R] /Count 2 >>",
+               b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    for body, extra in ((b"BT /F1 11 Tf 40 750 Td " + first + b"ET", b""), second):
+        objects.append(b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources "
+                       b"<< /Font << /F1 3 0 R >> >> /Contents %d 0 R >>" % (len(objects) + 2))
+        objects.append(b"<< /Length %d %s>>\nstream\n" % (len(body), extra)
+                       + body + b"\nendstream")
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for number, obj in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n" % number + obj + b"\nendobj\n"
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+    out += b"".join(b"%010d 00000 n \n" % offset for offset in offsets)
+    out += (b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n"
+            % (len(objects) + 1, xref))
+    return bytes(out)
+
+
+# A zlib header followed by a deflate block of the reserved type.
+BROKEN_PAGE = (b"\x78\x9c\x07\x00\x00", b"/Filter /FlateDecode ")
+
+
+def readable_page(line):
+    return (b"BT /F1 11 Tf 40 750 Td (%s) Tj ET" % line.encode("ascii"), b"")
+
+
+class ReadErrorCase(GatedCase):
+    """D: pdftotext exits 0 but says on standard error that it could not read a page."""
+
+    def check(self, second):
+        self.need_pdftotext()
+        with Workspace() as workspace:
+            with open(str(workspace.path("x.pdf")), "wb") as handle:
+                handle.write(two_page_pdf(second))
+            return run_cli(["--list", fx(L1)] + CTRL + ["x.pdf"],
+                           cwd=str(workspace.path(".")))
+
+    def test_d1_an_unreadable_page_is_never_ok(self):
+        self.assertEqual(self.check(BROKEN_PAGE), (2, "DEAD  x.pdf: pdftotext failed\n", ""))
+
+    def test_d2_the_listed_word_on_a_readable_second_page_fails(self):
+        code, out, err = self.check(readable_page("a turnkey synergy here"))
+        self.assertEqual((code, err), (1, ""))
+        self.assertTrue(out.startswith("FAIL  x.pdf: 1 entries\n"), out)
+
+    def test_d3_a_readable_file_is_still_ok(self):
+        code, out, err = self.check(readable_page("nothing listed"))
+        self.assertEqual((code, err), (0, ""))
+        self.assertTrue(out.startswith("OK    x.pdf: 0 of 5 entries"), out)
+
+
+class StandInStandardErrorCase(unittest.TestCase):
+    """E: the same rule with a stand-in, on each of the two reads and on captured bytes."""
+
+    COMPLAINT = "echo 'Syntax Error: invented' >&2; "
+    DEAD = (2, "DEAD  x.pdf: pdftotext failed\n", "")
+    setUp = StandInCase.setUp
+    stand_in = StandInCase.stand_in
+
+    def run_complaining(self, on_default, on_layout):
+        self.stand_in('case " $* " in\n*" -layout "*) %s%s;;\n*) %s%s;;\nesac\n'
+                      % (self.COMPLAINT if on_layout else "", printf(NOTHING),
+                         self.COMPLAINT if on_default else "", printf(NOTHING)))
+        return self.bin + os.pathsep + os.environ.get("PATH", "")
+
+    def test_e1_either_read_complaining_is_dead(self):
+        for on_default, on_layout in ((True, False), (False, True)):
+            with self.subTest(default=on_default, layout=on_layout):
+                path = self.run_complaining(on_default, on_layout)
+                self.assertEqual(run_cli(["--list", fx(L1)] + CTRL + ["x.pdf"], cwd=self.work,
+                                         env_extra={"PATH": path}), self.DEAD)
+
+    def test_e2_captured_bytes_get_the_same_rule(self):
+        path = self.run_complaining(True, True)
+        with mock.patch.dict(os.environ, {"PATH": path}):
+            result = barred.run(list_path=fx(L1), files=["x.pdf"], controls=["Example Corp"],
+                                captured={"x.pdf": b"invented bytes"})
+        self.assertEqual((result.exit_code, result.text), self.DEAD[:2])
 
 
 class FixturePresenceCase(unittest.TestCase):

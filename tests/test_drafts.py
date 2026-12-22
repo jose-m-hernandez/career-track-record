@@ -730,6 +730,22 @@ class JourneyTest(DraftsCase):
                         "stated. 1 why entry marks a correction" in shown,
                         "the count line does not count each reason once")
 
+    def test_the_count_line_agrees_with_a_card_that_has_no_reason_line(self):
+        folder = self.work()
+        why = entry("why", "v2", "2026-01-02",
+                    "by: person\nsource: person\nline: New wording.\n")
+        folder.put("bare.txt", "\n".join([
+            version("v1", text="- Old wording.\n"),
+            version("v2", parent="v1", date="2026-01-02", change="second",
+                    text="- New wording.\n"),
+            why]))
+        code, _out, _err = self.journey("bare.txt", "--out", "page.html")
+        self.assertTrue(code == 0, "the page was not written")
+        shown = html.unescape(base.read(folder.path("page.html")))
+        self.assertTrue("Reason not stated</p>" in shown, "the card does not say so")
+        self.assertTrue("2 versions and 1 change: 0 with a reason, 1 with the reason not "
+                        "stated." in shown, "the count line does not agree with the card")
+
     def test_journey_writes_no_page_over_a_path_or_from_a_broken_file(self):
         folder = self.why_work()
         folder.put("page.html", "keep me")

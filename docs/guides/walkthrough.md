@@ -41,7 +41,7 @@ The output of each command names your own folders, so it will differ from a run 
 
 ## 1. Gather: find out what you did
 
-Work in this order. Keep four things apart for every piece of work: what you wrote, what you designed, what shipped, and what effect it had.
+Work in this order. Keep four things apart for every piece of work: what you wrote, what you designed, what shipped, and what effect it had. To work through one past job by itself, see [research one past employer](research-employer.md).
 
 1. **Jobs and dates.** List each job with its start and end, and where each date comes from.
 2. **Inventory.** List what is in your old folders before anything reads it.

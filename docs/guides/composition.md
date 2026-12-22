@@ -1,6 +1,6 @@
 # Putting the page together
 
-For the Write stage, after [writing a line](writing.md). It adds to [tailoring](tailoring.md), which picks the claims, and to the [structure read](structure-read.md), which reads a draft for order. Each rule below is something to test, not a proven rule.
+For the Write stage, after [writing a line](writing.md). It adds to [tailoring](tailoring.md), which picks the claims, and to the [structure read](structure-read.md), which reads a draft for order. To set several roles side by side first, see [a career spine](career-spine.md). Each rule below is something to test, not a proven rule.
 
 ## Rules to test
 

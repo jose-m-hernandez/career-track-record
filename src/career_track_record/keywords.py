@@ -10,6 +10,7 @@ import datetime
 import io
 import os
 import re
+import shlex
 
 from career_track_record import pdf_text, posting_file, tables
 
@@ -52,6 +53,10 @@ TERMS_HELP = ("the terms file: tab-separated with the columns family, pattern an
 COPY_HELP = "UTF-8 text or .pdf copy files (PDFs require pdftotext)"
 POSTING_HINT = (" (a posting needs a six-line header that records its sha256, or a .meta.json "
                 "sidecar beside it; see " + GUIDE + ")")
+SAVE_HINT = "; track-record save-posting %s writes the sidecar"
+RESAVE_HINT = (" (to keep the edit, remove %s and run track-record save-posting %s again, "
+               "giving --url again if the posting had an address)")
+SOURCE_URL_START = b"source_url:"
 
 
 def _one_line(message):
@@ -249,14 +254,32 @@ def _list_postings(folder):
     return [os.path.join(folder, name) for name in names]
 
 
+def _begins_source_url(path):
+    try:
+        with open(path, "rb") as handle:
+            return handle.read(len(SOURCE_URL_START)) == SOURCE_URL_START
+    except OSError:
+        return False
+
+
+def _posting_hint(path, exc):
+    """The words a refusal adds for one posting (keyword-scan spec section 8, cases 2 and 3)."""
+    if exc.case == posting_file.CASE_MALFORMED_HEADER:
+        if _begins_source_url(path):
+            return POSTING_HINT
+        return POSTING_HINT + SAVE_HINT % shlex.quote(path)
+    if exc.remedy == posting_file.REMEDY_RESAVE_SIDECAR:
+        return RESAVE_HINT % (shlex.quote(path + ".meta.json"), shlex.quote(path))
+    return ""
+
+
 def _read_postings(folder):
     postings = []
     for path in _list_postings(folder):
         try:
             postings.append(posting_file.read_posting(path))
         except posting_file.PostingError as exc:
-            hint = POSTING_HINT if exc.case == posting_file.CASE_MALFORMED_HEADER else ""
-            raise KeywordError(exc.message + hint)
+            raise KeywordError(exc.message + _posting_hint(path, exc))
         except OSError as exc:
             raise KeywordError("%s cannot be read: %s" % (path, exc.strerror or exc))
     return postings

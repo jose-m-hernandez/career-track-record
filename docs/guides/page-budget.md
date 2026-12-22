@@ -27,7 +27,7 @@ Give at least one of the three limits, or the command stops with `cannot run`. E
       page budget: page 1: 8 line(s) (last page)
       page budget: page 1 bullet "Built a reporting tool for": 2 line(s), over the maximum of 1 (finding)
 
-The status line says how many bullets were looked at. Each page has its line count, so you can see how full the last one is. A bullet over a limit is named by its page, its first five words and its line count. These lines quote words from your own file.
+The status line says how many bullets were looked at. Each page has its line count, so you can see how full the last one is. A bullet over a limit is named by its page, its first five words and its line count. These lines quote words from your own file. When a page ends with a line that is no bullet's and the next page starts with a bullet at that line's left position or further right, as when a group label or a heading is parted from its list, a warning quotes the line's first five words; it is not a finding and does not change the exit code.
 
 ## How lines and bullets are counted
 
@@ -75,5 +75,6 @@ A DEAD line gives its reason after the path:
 - **A last line set at the right edge.** A short piece flush right that ends a bullet, with no bullet straight after it, reads as a date and is not counted.
 - **Refused though readable.** An indented paragraph of two lines below a bullet and a blank gap, or indented text on a later page before its first bullet, is DEAD.
 - **A heading that looks like a wrapped line.** A heading in the same size, level with the mark, directly under a full line, is counted into the bullet above.
+- **A paragraph before a list.** The last line of a paragraph that ends a page, with a list starting the next, gets the same warning as a parted label: the two look alike on the page.
 
 The command reads no configuration file and writes nothing; its only inputs are its arguments, the files they name, and the `pdftotext` program that your `PATH` finds.

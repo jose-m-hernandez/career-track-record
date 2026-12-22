@@ -2,7 +2,7 @@
 
 Status: accepted.
 Date: 2026-11-14.
-Revision: 8. The signed spec (sha256 fa6f8d817514531bedb877e3d9913a31ef43e540120be7eecd4d850b0cc2a685) is reproduced below verbatim. Its owner signed it on 2026-11-14. It revises revision 7.1's signed text (sha256 db67afaad259587d96873c90207655a6c385f7a50ce7da5d5454b38de017c262) and adds the soft-hyphen rule: every input file that is not a PDF, and every file name, is also compared after a line-end soft hyphen that follows a word character becomes a hyphen.
+Revision: 9. Adds the pdftotext fallback sentence (the last section). Revision 8. The signed spec (sha256 fa6f8d817514531bedb877e3d9913a31ef43e540120be7eecd4d850b0cc2a685) is reproduced below verbatim. Its owner signed it on 2026-11-14. It revises revision 7.1's signed text (sha256 db67afaad259587d96873c90207655a6c385f7a50ce7da5d5454b38de017c262) and adds the soft-hyphen rule: every input file that is not a PDF, and every file name, is also compared after a line-end soft hyphen that follows a word character becomes a hyphen.
 
 ## Signed spec
 
@@ -502,3 +502,9 @@ Unchanged: `soft.txt` (10.1, a soft hyphen inside a line) still matches entry 1 
 
 A file named `syn`, a soft hyphen, a line feed, then `ergy.txt`, holding `clean.txt`'s content, run against a list whose only entry is `synergy`: file names get the rule, so the rejoined form of the name after the rule holds `synergy`. It prints `FAIL  file #1: 1 entries`, then `file #1:0: entry #1 (file name)`. Exit 1.
 <!-- signed spec ends -->
+
+## Revision 9 (draft, not signed): the pdftotext fallback
+
+Written on 2026-12-19 from the shipped code (`pdf_text.py`), not from a new decision. Nothing above is edited. For the project's own PDFs `pdf_text` falls back to `pdf_read` when `pdftotext` is missing; the exit 2 applies to any other PDF.
+
+This sentence qualifies section 7, case 6 (first words: "it cannot be read, or it").

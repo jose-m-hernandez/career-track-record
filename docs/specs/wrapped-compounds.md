@@ -2,7 +2,7 @@
 
 Status: accepted.
 Date: 2026-11-19.
-Revision: 6. The public edition of the signed spec (signed by the method owner; text sha256 67900aa355e20e974e7ab7856d08fe1b45a048d8d1c4f521eba73db96fcb5692) is reproduced below verbatim. It is the first signed text of this command in this repository.
+Revision: 7. Adds the pdftotext fallback sentence (the last section). Revision 6. The public edition of the signed spec (signed by the method owner; text sha256 67900aa355e20e974e7ab7856d08fe1b45a048d8d1c4f521eba73db96fcb5692) is reproduced below verbatim. It is the first signed text of this command in this repository.
 
 ## Signed spec
 
@@ -167,3 +167,9 @@ The pure function takes the two prepared texts and returns the hits. Text cases 
 - The ninth tool is reflected everywhere the tool count or tool list lives: `AGENTS.md` ("Eight tools ship"), the README tools table and its exit-code lines, `docs/specs/cli.md` (with the top-level help list line `- wrapped-compounds: find hyphenated words split across two lines in a PDF`, which tests pin, so the product read sees it), the CHANGELOG entry, and this spec under `docs/specs/` with a revision line like `barred.md`'s.
 - The release's usual reads have passed before the push.
 <!-- signed spec ends -->
+
+## Revision 7 (draft, not signed): the pdftotext fallback
+
+Written on 2026-12-19 from the shipped code (`pdf_text.py`), not from a new decision. Nothing above is edited. For the project's own PDFs `pdf_text` falls back to `pdf_read` when `pdftotext` is missing; the exit 2 applies to any other PDF.
+
+This sentence qualifies the DEAD reasons of § 3 (first words: "the reason `barred` prints when").

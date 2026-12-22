@@ -245,9 +245,11 @@ class HelpLines(unittest.TestCase):
                             tool + " run PLAN [--live]", tool + " run PLAN [--live] "
                             "[--author NAME] [--author-variant TEXT]...")
                     if subcommand == " run":
+                        required = "required with --live: " if tool == "ab" else ""
                         expected = expected.replace(
                             "  -h, --help",
-                            "  --author NAME          send the name to each live reader for a "
+                            "  --author NAME          " + required +
+                            "send the name to each live reader for a "
                             "prior knowledge probe\n"
                             "  --author-variant TEXT  also scan for this spelling (repeatable)\n"
                             "  The name scan folds case, accents, width, soft hyphens, control characters, extra spaces and line wraps, including a soft hyphen or hyphen at the end of a line, and refuses any line holding the name or a variant. It does not catch a name split by anything else, such as look-alike letters from another script, letters spaced apart (A d a), markup inside the name or a wrap whose next line starts with a space, or a spelling from another language; add those spellings with --author-variant. A surname alone is not matched: add it with --author-variant.\n"

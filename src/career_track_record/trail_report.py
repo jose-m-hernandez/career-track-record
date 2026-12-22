@@ -123,18 +123,29 @@ _HELD = '<span class="quiet">(words withheld until confirmed)</span>'
 
 def _file_inside(value, record, app):
     """The path from the application folder of the file inside the record folder that
-    value names, or None when it names no such file."""
+    value names, or None when it names no such file.
+
+    record was worked out from the application folder's path as typed, two levels up, so a
+    linked, copied or moved application folder can make it some other folder. It counts only
+    when the application folder is proven to be under a record folder: the same two levels up
+    from the application's real path lead to the same place, the folder between is named
+    applications, and record has a readable layout.txt. Else no file is inside."""
     try:
         path = os.path.join(app, os.path.expanduser(value))
         real = os.path.realpath(path)
         root = os.path.realpath(record)
+        holder = os.path.dirname(os.path.realpath(app))
+        if root != os.path.dirname(holder) or os.path.basename(holder) != "applications":
+            return None
+        if storage.layout_version(root) is None:
+            return None
         if not (os.path.isfile(path) and real.startswith(root + os.sep)):
             return None
         # From where the application sits in the record, not from where its real path leads:
-        # a linked application folder would otherwise spell out the way back to the record.
+        # a link to another application would otherwise change the path shown.
         start = os.path.join(root, os.path.relpath(app, record))
         return os.path.relpath(real, start).replace(os.sep, "/")
-    except (OSError, ValueError):
+    except (OSError, ValueError, storage.StorageError):
         return None
 
 
@@ -323,7 +334,7 @@ def page(record, app, clock=None):
         raise trail.TrailError("%s has no rows yet, so there is nothing to report"
                                % trail.FILE)
     view = _View(rows, record, app)
-    info, board, _warnings = application.status_board(record, app)
+    info, board, _warnings = application.status_board(record, app, unreadable_ok=True)
     made = trail.when_text((clock or trail._now)())
     name = os.path.basename(os.path.normpath(app))
     parts = [

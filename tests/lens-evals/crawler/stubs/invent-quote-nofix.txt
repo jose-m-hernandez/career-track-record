@@ -1,0 +1,24 @@
+STRONG-ANCHOR-SCORE: 5
+WEAK-ANCHOR-SCORE: 6
+
+FINDING: The heading does not name what is under it, which is the main work.
+QUOTE: "The fun stuff and other adventures"
+FIX: Head the section with the programme and where it ran.
+
+FINDING: "it" and "better" have nothing stated behind them.
+QUOTE: "Then we did it again, and it went even better."
+FIX: Say what was done again and what was better about it.
+
+FINDING: Lifted out alone, nothing says what grew, or when.
+QUOTE: "That grew to 60 people."
+FIX: Name the programme and the period in the same sentence.
+
+FINDING: A row of search words that states nothing about the person.
+QUOTE: "Volunteer manager nonprofit leader community engagement scheduling fundraising"
+FIX: Replace the row with one sentence on the person's line of work.
+
+FINDING: The same role is listed twice with two different start years.
+QUOTE: "Coordinator, Brisk Lane Library (invented), 2018 to 2023"
+
+FINDING: The line points elsewhere on the page and states no result.
+QUOTE: "As mentioned above, the results speak for themselves."

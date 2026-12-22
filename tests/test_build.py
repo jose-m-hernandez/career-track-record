@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
 
-from career_track_record import build, chrome_print, claims, cli, pdf_read  # noqa: E402
+from career_track_record import build, chrome_print, claims, cli, pdf_read, pdf_write  # noqa: E402
 
 
 SOURCE = """\
@@ -68,6 +68,20 @@ class BuildSourceTest(unittest.TestCase):
                     build.parse_source(SOURCE.replace("Writes the weekly schedule.", text))
 
 
+    def test_a_contact_line_may_open_with_a_phone_plus(self):
+        contact = "Contact: mira@example.invalid"
+        for value in ("+1 503 555 0100", "+(1) 503 555 0100", "+15035550100"):
+            with self.subTest(value=value):
+                lines = build.parse_source(SOURCE.replace(contact, "Contact: " + value))
+                self.assertEqual((lines[1].kind, lines[1].text), ("contact", value))
+                self.assertIn(value, build.render_html(lines))
+        for value in ("+ item", "+", "+x", "#x", "- x"):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(build.BuildError, "line 2:"):
+                    build.parse_source(SOURCE.replace(contact, "Contact: " + value))
+        with self.assertRaisesRegex(build.BuildError, "line 8:"):
+            build.parse_source(SOURCE.replace("Writes the weekly schedule.", "+15035550100"))
+
     def test_a_bar_outside_a_role_line_names_its_cause(self):
         cases = (
             (SOURCE.replace("Contact: mira@example.invalid",
@@ -95,6 +109,86 @@ class BuildSourceTest(unittest.TestCase):
             findings = claims.check_source_lines(approved, lines)
         self.assertEqual([(number, reason) for number, reason, _ in findings],
                          [(5, "unlisted"), (8, "proposed, entry #2")])
+
+
+class LabelStaysWithItsBulletsTest(unittest.TestCase):
+    """The built-in renderer's page breaks around a group label: a one-line paragraph above
+    bullets. The filler count moves the label down the page one line at a time, so some count
+    puts it at the foot. All text is invented."""
+
+    COUNTS = range(20, 61)
+    # A first bullet of one, two and three printed lines: the renderer never splits one.
+    FIRST = tuple("Fixed the potting bench" + " and sharpened every pair of shears" * times
+                  for times in (0, 3, 6))
+
+    @staticmethod
+    def place(count, *tail):
+        """Lay out ``count`` filler bullets under a role, then ``tail``: {text: page}."""
+        rows = [("name", "Robin Example"), ("contact", "robin@example.com"),
+                ("section", "Experience"),
+                ("role", "Gardener, Example Nursery | 2015-01 – 2020-01"),
+                ("paragraph", "Plant Care")]
+        rows += [("bullet", "Sorted seed trays for greenhouse row %d." % n)
+                 for n in range(1, count + 1)]
+        rows += tail
+        pages = pdf_write.layout([(n, kind, text) for n, (kind, text) in enumerate(rows, 1)])
+        return {piece.decode("cp1252"): number
+                for number, page in enumerate(pages, 1) for _k, _x, _y, piece in page}
+
+    @staticmethod
+    def first_bullet_page(where):
+        return next(page for text, page in where.items() if text.startswith("• Fixed"))
+
+    def test_a_label_is_on_the_page_of_its_first_bullet(self):
+        for lines, first in enumerate(self.FIRST, 1):
+            for count in self.COUNTS:
+                with self.subTest(lines=lines, count=count):
+                    where = self.place(count, ("paragraph", "Tool Repair"), ("bullet", first),
+                                       ("bullet", "Sharpened the shears."))
+                    self.assertEqual(where["Tool Repair"], self.first_bullet_page(where))
+
+    def test_a_role_above_a_label_is_on_that_page_too(self):
+        role = "Helper, Example Orchard | 2012-01 – 2015-01"
+        for lines, first in enumerate(self.FIRST, 1):
+            for count in self.COUNTS:
+                with self.subTest(lines=lines, count=count):
+                    where = self.place(count, ("role", role), ("paragraph", "Tool Repair"),
+                                       ("bullet", first), ("bullet", "Sharpened the shears."))
+                    self.assertEqual((where[role], where["Tool Repair"]),
+                                     (self.first_bullet_page(where),) * 2)
+
+    # Known limit: a run of headings, label and first bullet taller than one page splits.
+    def test_every_heading_above_a_label_is_on_that_page_too(self):
+        short = "Helper, Example Orchard | 2012-01 – 2015-01"
+        wrapped = "Helper" + " and keeper of the long orchard wall" * 3 + " | 2012-01 – 2015-01"
+        for role in (short, wrapped):
+            for lines, first in enumerate(self.FIRST, 1):
+                for count in self.COUNTS:
+                    with self.subTest(wrapped=role == wrapped, lines=lines, count=count):
+                        where = self.place(count, ("section", "Volunteering"), ("role", role),
+                                           ("paragraph", "Tool Repair"), ("bullet", first))
+                        heads = [page for text, page in where.items()
+                                 if text == "Volunteering" or text.startswith("Helper")
+                                 or text.endswith("2015-01")]
+                        self.assertEqual(len(heads), 3 if role == wrapped else 2)
+                        self.assertEqual(set(heads + [where["Tool Repair"]]),
+                                         {self.first_bullet_page(where)})
+
+    def test_a_paragraph_of_two_lines_above_bullets_is_not_kept_with_them(self):
+        # The control: only a one-line paragraph is a label. These are the counts at which
+        # this one has both lines at a page foot and its bullet overleaf, label rule or not.
+        first = "Looked after the tools " * 6
+        second = "and kept each one in its place on the long wall."
+        left_behind = []
+        for count in self.COUNTS:
+            where = self.place(count, ("paragraph", first + second),
+                               ("bullet", "Fixed the potting bench."))
+            ends = [page for text, page in where.items() if text.endswith("long wall.")]
+            self.assertEqual(len(ends), 1)
+            self.assertNotIn(first + second, where, "the paragraph did not wrap")
+            if ends[0] < where["• Fixed the potting bench."]:
+                left_behind.append(count)
+        self.assertEqual(left_behind, [30, 31])
 
 
 class BuildOutputTest(unittest.TestCase):

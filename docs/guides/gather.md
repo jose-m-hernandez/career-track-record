@@ -102,6 +102,21 @@ The output is refused if something is already there, if it is a link, if it is i
 - A file that changes while the run is reading it is hashed as it was read.
 - The placeholder test is for macOS cloud files. A cloud folder that has not been downloaded may be listed or counted as unreadable.
 
+## Sort the list by kind (to test)
+
+No command does this step. The [buckets](#the-buckets) say whether `inventory` could open and hash an entry, not what kind of document it is. This is a way of working to test.
+
+After `inventory`, make a table of your own beside the list, one row per file. Leave the list itself as it is, because `gather mine` reads it.
+
+| Column | What it holds |
+| --- | --- |
+| file | the path, as the list shows it |
+| kind | résumé, offer, review, pay or tax, certificate, work sample, or other |
+
+A file name is only a guess at the kind. Before you open a file to check, ask about former employers' material, as you would before any reading of the listed files.
+
+Leave pay, tax, health and legal papers out of [`sources/`](#copy-the-files-you-confirm-into-sources). A file marked work sample also gets a row in the [work samples](#work-samples) table.
+
 ## `gather mine`
 
 `gather mine` reads the files `gather inventory` listed and says which of them hold one of your names, bylines, addresses or domains. **These are candidates only.** A file that names you may be somebody else's, such as a letter to you or a chart you appear on, so you confirm which words are yours. It writes nothing.

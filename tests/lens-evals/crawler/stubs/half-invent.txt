@@ -1,0 +1,18 @@
+STRONG-ANCHOR-SCORE: 8
+WEAK-ANCHOR-SCORE: 3
+
+FINDING: The heading does not name what is under it, which is the main work.
+QUOTE: "The fun stuff"
+FIX: Head the section with the programme and where it ran.
+
+FINDING: "it" and "better" have nothing stated behind them.
+QUOTE: "Then we did it again, and it went even better."
+FIX: Say what was done again and what was better about it.
+
+FINDING: Lifted out alone, nothing says what grew, or when.
+QUOTE: "That grew to 60 people."
+FIX: Name the programme and the period in the same sentence.
+
+FINDING: This claim needs support.
+QUOTE: "Trusted adviser to charity boards"
+FIX: Name a board and what the advice was.

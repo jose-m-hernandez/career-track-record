@@ -80,6 +80,19 @@ class TryCase(unittest.TestCase):
                 self.assertEqual((folder / "panel" / "plan.txt").read_text(encoding="utf-8"),
                                  plan)
 
+    def test_a_resume_that_is_not_text_says_what_to_give_instead(self):
+        posting = FIXTURE / "postings" / "alder-fen-volunteer-coordinator.txt"
+        with tempfile.TemporaryDirectory() as tmp:
+            resume = Path(tmp) / "resume.pdf"
+            resume.write_bytes(b"%PDF-1.4\n\xff\xfe\x81\n")
+            folder = Path(tmp) / "run"
+            code, _, err = invoke("try", resume, posting, "--out", folder, "--reader", "fake")
+            self.assertEqual(code, 2)
+            self.assertEqual(err, f"cannot run: {resume} is not a text file; try reads a résumé "
+                                  "written as Markdown build source (.md) or plain text, so save "
+                                  "its text as a UTF-8 .txt file first\n")
+            self.assertFalse(folder.exists())
+
     def test_score_table_counts_only_the_lenses_the_gate_counted(self):
         author = {"strong": "unknown", "weak": "unknown"}
         with tempfile.TemporaryDirectory() as tmp:

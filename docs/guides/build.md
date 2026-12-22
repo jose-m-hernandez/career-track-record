@@ -74,6 +74,11 @@ Windows-1252 set); a character outside that set, such as a Polish ł or any non-
 script, is refused with its line number, and `--renderer chrome` can print it. Lines
 break only at spaces, never at a hyphen. Known limit: the built-in renderer has no
 kerning or hyphenation, so its spacing is plainer than a browser's.
+`build` keeps a one-line label (a short line straight above a list), and any headings above
+it, with the first bullet.
+With the built-in renderer, when the headings, a label and its first bullet together are
+taller than one page, they are split: a heading can be left on a page of its own, and with
+a long enough bullet the label is parted from the bullet as well.
 
 With `--renderer chrome`, the page uses inline CSS and Chrome uses a temporary
 profile. Set `CTR_CHROME` to the browser executable if it is outside the usual app

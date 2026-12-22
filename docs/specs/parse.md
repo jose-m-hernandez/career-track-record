@@ -2,7 +2,7 @@
 
 Status: accepted.
 Date: 2026-11-19.
-Revision: 5. The signed public edition (sha256 90800e13a23122829da577aec6f3559f8d5a96f2b7e97688896e1b36138dd7ae) is reproduced below verbatim. Its owner signed it. It is the first signed text of this command in this repository.
+Revision: 6. Adds the pdftotext fallback sentence (the last section). Revision 5. The signed public edition (sha256 90800e13a23122829da577aec6f3559f8d5a96f2b7e97688896e1b36138dd7ae) is reproduced below verbatim. Its owner signed it. It is the first signed text of this command in this repository.
 
 ## Signed spec
 
@@ -260,3 +260,9 @@ Two tiers, as in spec (2) § 10.
 - `docs/guides/parse.md`: its first paragraph says the command can't tell what any particular system will accept. It opens with runs on the shipped `examples/good.pdf` showing OK, then FAIL, then DEAD, carries spec (2)'s `next:` advice, and lists every known limit of § 8.
 - The release's usual reads have passed before the push.
 <!-- signed spec ends -->
+
+## Revision 6 (draft, not signed): the pdftotext fallback
+
+Written on 2026-12-19 from the shipped code (`pdf_text.py`), not from a new decision. Nothing above is edited. For the project's own PDFs `pdf_text` falls back to `pdf_read` when `pdftotext` is missing; the exit 2 applies to any other PDF.
+
+This sentence qualifies § 5 reason 3 (first words: "The default read: `pdftotext` not found").

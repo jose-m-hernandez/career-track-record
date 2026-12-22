@@ -1,0 +1,226 @@
+{
+  "rules": [
+    {
+      "id": "worth-noting",
+      "level": "error",
+      "kind": "regex",
+      "text": "\\b(?:it\\s+is|it['’]s)\\s+(?:worth\\s+(?:noting|mentioning)|important\\s+to\\s+note)\\b",
+      "category": "throat-clearing",
+      "rationale": "Announces a point instead of making it; delete the announcement.",
+      "must_fire": [
+        "It is worth noting that sales rose.",
+        "It’s important to note the delay.",
+        "It is worth\nnoting that sales rose."
+      ],
+      "must_not": [
+        "The note is worth keeping.",
+        "It is important to bring a note."
+      ]
+    },
+    {
+      "id": "needless-to-say",
+      "level": "error",
+      "kind": "phrase",
+      "text": "needless to say",
+      "category": "throat-clearing",
+      "rationale": "If it needs no saying, leave it out.",
+      "must_fire": [
+        "Needless to say, we shipped."
+      ],
+      "must_not": [
+        "The reminder was needless, so I said nothing."
+      ]
+    },
+    {
+      "id": "let-me-start",
+      "level": "warn",
+      "kind": "regex",
+      "text": "\\blet\\s+me\\s+(?:start|begin)\\s+by\\b",
+      "category": "throat-clearing",
+      "rationale": "Start with the point.",
+      "must_fire": [
+        "Let me start by thanking you.",
+        "Let me\nstart by thanking you."
+      ],
+      "must_not": [
+        "The job let me start at noon."
+      ]
+    },
+    {
+      "id": "heres-the-thing",
+      "level": "warn",
+      "kind": "regex",
+      "text": "\\bhere['’]s\\s+the\\s+thing\\b",
+      "category": "throat-clearing",
+      "rationale": "A drumroll before the sentence; give the sentence.",
+      "must_fire": [
+        "Here's the thing: it broke.",
+        "Here's the\nthing: it broke."
+      ],
+      "must_not": [
+        "Here's the thinner gasket."
+      ]
+    },
+    {
+      "id": "to-be-clear",
+      "level": "warn",
+      "kind": "phrase",
+      "text": "to be clear",
+      "category": "defensive",
+      "rationale": "Answers a confusion nobody has raised; state the fact plainly once.",
+      "must_fire": [
+        "To be clear, I led it."
+      ],
+      "must_not": [
+        "I want the pane to be clearer."
+      ]
+    },
+    {
+      "id": "some-might-say",
+      "level": "warn",
+      "kind": "regex",
+      "text": "\\bsome\\s+(?:might|may|would)\\s+(?:say|argue)\\b",
+      "category": "defensive",
+      "rationale": "Raises an objection the reader had not made.",
+      "must_fire": [
+        "Some might argue this was small.",
+        "Some might\nargue this was small."
+      ],
+      "must_not": [
+        "Some might join on Friday."
+      ]
+    },
+    {
+      "id": "this-may-seem",
+      "level": "error",
+      "kind": "regex",
+      "text": "\\bthis\\s+(?:may|might)\\s+(?:seem|sound|look)\\s+(?:like|odd|strange|unusual)\\b",
+      "category": "defensive",
+      "rationale": "Apologises in advance; say what happened and let the reader judge.",
+      "must_fire": [
+        "I know this may seem unusual.",
+        "I know this may\nseem unusual."
+      ],
+      "must_not": [
+        "This may seem to work, so test it."
+      ]
+    },
+    {
+      "id": "records-show",
+      "level": "error",
+      "kind": "regex",
+      "text": "\\b(?:my\\s+)?records\\s+(?:show|indicate|confirm)\\b",
+      "category": "sources",
+      "rationale": "Sounds like a file being quoted; say what you did.",
+      "must_fire": [
+        "My records show a 12% rise.",
+        "My records\nshow a 12% rise."
+      ],
+      "must_not": [
+        "She records shows for a radio station."
+      ]
+    },
+    {
+      "id": "on-review",
+      "level": "warn",
+      "kind": "regex",
+      "text": "\\b(?:upon|on|after)\\s+(?:further\\s+)?review\\s+of\\b",
+      "category": "sources",
+      "rationale": "Tells the reader you looked something up; give the finding.",
+      "must_fire": [
+        "Upon review of the logs, I found it.",
+        "Upon review\nof the logs, I found it."
+      ],
+      "must_not": [
+        "I sat on the review board."
+      ]
+    },
+    {
+      "id": "research-shows",
+      "level": "warn",
+      "kind": "phrase",
+      "text": "research shows",
+      "category": "sources",
+      "rationale": "An unnamed authority; name the source or drop the line.",
+      "must_fire": [
+        "Research shows teams like this."
+      ],
+      "must_not": [
+        "My research showed me nothing new."
+      ]
+    },
+    {
+      "id": "delve",
+      "level": "warn",
+      "kind": "regex",
+      "text": "\\bdelv(?:e|es|ed|ing)\\b",
+      "category": "cadence",
+      "rationale": "A word people rarely say aloud; use look, read or study.",
+      "must_fire": [
+        "We delved into the data."
+      ],
+      "must_not": [
+        "The delivery was early."
+      ]
+    },
+    {
+      "id": "leverage",
+      "level": "warn",
+      "kind": "regex",
+      "text": "\\bleverag(?:e|es|ed|ing)\\b",
+      "category": "cadence",
+      "rationale": "Usually means use; write use, or say what the tool did.",
+      "must_fire": [
+        "Leveraging SQL, I built it."
+      ],
+      "must_not": [
+        "The lever stuck."
+      ]
+    },
+    {
+      "id": "seamless",
+      "level": "warn",
+      "kind": "regex",
+      "text": "\\bseamless(?:ly)?\\b",
+      "category": "cadence",
+      "rationale": "A claim with no test; say what did not break.",
+      "must_fire": [
+        "A seamlessly run handover."
+      ],
+      "must_not": [
+        "The seam less than a yard long."
+      ]
+    },
+    {
+      "id": "fast-paced-world",
+      "level": "error",
+      "kind": "regex",
+      "text": "\\bin\\s+today['’]s\\s+(?:fast-paced|ever-changing|digital)\\s+(?:world|landscape)\\b",
+      "category": "cadence",
+      "rationale": "An opening that fits any subject, so it says nothing about yours.",
+      "must_fire": [
+        "In today’s ever-changing landscape, speed counts.",
+        "In today’s ever-changing\nlandscape, speed counts."
+      ],
+      "must_not": [
+        "In today's standup we set the pace."
+      ]
+    },
+    {
+      "id": "not-just-but",
+      "level": "warn",
+      "kind": "regex",
+      "text": "\\bnot\\s+(?:just|only|merely)\\b[^.!?\\n]{1,80}\\bbut\\b",
+      "category": "cadence",
+      "rationale": "A set-up and reversal rhythm; say the second half.",
+      "must_fire": [
+        "It was not just a fix but a lesson.",
+        "It was not\njust a fix but a lesson."
+      ],
+      "must_not": [
+        "It was not just. But we moved on."
+      ]
+    }
+  ],
+  "exemptions": []
+}

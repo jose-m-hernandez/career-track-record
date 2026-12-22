@@ -1,7 +1,7 @@
 # Record folder and files over time: storage spec
 
 Status: draft, not signed. Written on 2026-12-14 from the owner's MVP brief of the same day (items 12, 14 and 23). It describes what `start`, `status`, `version`, `finish`, `take-back` and `upgrade` do today; the owner has not signed it.
-Revision: 1. First draft; not signed.
+Revision: 2. Section 4 lists the `id` and `facts` columns of `claims.csv` and how `approve` assigns an id; the file names in section 7 stay, because they name the earlier layout. Revision 1 was the first draft; not signed.
 
 ## 1. One record folder
 
@@ -31,7 +31,7 @@ The project receives nothing. track-record sends nothing anywhere: no command op
 - `record/` holds the tables as CSV (section 4). `README.md` explains each column.
 - One folder per application, named `<yyyy-mm-dd>-<company>-<role>` from the day it was started, in lower case with hyphens and without accents. If the name is taken, `-2`, `-3` and so on are added. Nothing for one application writes into another's folder.
 - The claim check passes a letter's greeting only as its first body line, and only in one of these forms: "Dear", "Hello" or "Hi", then up to five words, then a comma; "To whom it may concern,"; or "To the", up to four words, then "team", "committee", "manager" or "panel" and a comma. Each of those words starts with a capital letter and holds no digit or currency sign, or is one of: there, all, everyone, hiring, team, manager, committee, the, and, or (so `Dear Sir or Madam,` passes). Any other line needs approval like the rest of the letter. Known limit: a first line of one of these forms passes whatever its words say.
-- A contact line is a line made wholly of contact items, separated by `|`, `·` or commas, each with an optional label (`Contact`, `Email` or `E-mail`, `Phone`, `Tel`, `Telephone`, `Mobile`, `Cell`, `Web`, `Website`, `Portfolio`, `LinkedIn`, `GitHub`, `Address`, `Location`). The items are: an email address with a dotted domain; a web address (`http://`, `https://`, `www.`, or a domain ending in `.com`, `.org`, `.net`, `.edu`, `.gov`, `.io`, `.dev`, `.me`, `.info`, `.app`, `.ai`, `.tech`, `.co`, `.us`, `.uk`, `.ca`, `.au`, `.nz` or `.de`); a phone number of seven or more digits that is not a year range; a place with a postal code (a US state code and ZIP code, or a Canadian or UK postal code, with up to four capitalised place words before it); a city and state with no postal code (one to three capitalised words, a comma, and a US state code in capitals, such as `Portland, OR`, `San Luis Obispo, CA` or `Washington, DC`); and a street address (a number, one to four capitalised words and a street word such as `St` or `Avenue`, with an optional apartment, suite, unit or floor). A sentence that only mentions one of these is not a contact line. `start`, the plain-letter reading of `version` and `take-back`, and the claim check all use this one rule. Known limit: a bare handle, a town with no state or postal code (`Portland`), a phone extension, a note in brackets and a web address under another ending are not contact items, so such a line needs approval or is not read as a contact line; and a capitalised line in the shape of an address or a city and state, such as `5 Years Leading Product Drive` or `Led Teams, OR`, is read as one.
+- A contact line is a line made wholly of contact items, separated by `|`, `·` or commas, each with an optional label (`Contact`, `Email` or `E-mail`, `Phone`, `Tel`, `Telephone`, `Mobile`, `Cell`, `Web`, `Website`, `Portfolio`, `LinkedIn`, `GitHub`, `Address`, `Location`). The items are: an email address with a dotted domain; a web address (`http://`, `https://`, `www.`, or a domain ending in `.com`, `.org`, `.net`, `.edu`, `.gov`, `.io`, `.dev`, `.me`, `.info`, `.app`, `.ai`, `.tech`, `.co`, `.us`, `.uk`, `.ca`, `.au`, `.nz` or `.de`); a phone number of seven or more digits that is not a year range; a place with a postal code (a US state code and ZIP code, or a Canadian or UK postal code, with up to four capitalised place words before it); a city and state with no postal code (one to three capitalised words, a comma, and a US state code in capitals, such as `Portland, OR`, `San Luis Obispo, CA` or `Washington, DC`); and a street address (a number, one to four capitalised words and a street word such as `St` or `Avenue`, with an optional apartment, suite, unit or floor). A sentence that only mentions one of these is not a contact line. The plain-letter reading of `version` and `take-back`, and the claim check, use this one rule. `start` uses it too, and also takes the first line under the name as the contact line of `v1` when it is labelled `Contact:` (also in bold, or after a bullet mark) and holds, anywhere in it, text the program reads as one of these items, even with words the rule does not read; such a line still needs approval. Known limit: a bare handle, a town with no state or postal code (`Portland`), a phone extension, a note in brackets and a web address under another ending are not contact items, so such a line needs approval or is not read as a contact line; and a capitalised line in the shape of an address or a city and state, such as `5 Years Leading Product Drive` or `Led Teams, OR`, is read as one.
 - The claim check reads the name and the section headings only when one holds a figure or a first-person sentence, and reads a contact line only when it is not a contact line by the rule above; then the line needs approval like any other. A figure is a digit, a currency sign (`$`, `€`, `£`, `¥`, `₹`), `%`, or a number word (one to twenty, the tens, hundred, thousand, million, billion, trillion, dozen, percent). A first-person sentence holds `I`, `I'm`, `I've`, `I'd`, `I'll`, `we`, `we're`, `we've`, `we'd` or `we'll` as a word; `my` and `our` alone do not count, so `## My Projects` passes. A year from 1900 to 2099 is taken out before a name or heading is read, so a year or a year range (`## Acme, 2019-2023`, `2019 to 2023`) needs no approval; a count, amount or first-person sentence beside it still does. Known limit: in a name or heading, a figure written in another way (`a few million`, `2x`) or in another language is read only if it holds one of these.
 - Every other line of a version, a job line (title, employer, dates) or a skills line that is not a `##` heading included, needs approval. When a version has lines not approved yet, `start` (for `v1`), `version`, `take-back` and `finish` write `<document>-<id>-proposals.txt` in the application folder, in the proposals format of the approve spec: each such line that is word for word in a file under `sources/`, as it stands, quoting itself, with that file as its source. A line repeated on the page is proposed once. The file starts with two comment lines, one holding a hash of what follows; it is written again when what is offered changes, only while it is as track-record wrote it. A file the person edited is kept, and the offer goes to `<document>-<id>-proposals-2.txt` (then `-3` and so on). They print the `approve` command that lists it. Nothing is approved until the person decides on that listing. A line under three words, or one already in the claims list, is not proposed and is counted instead. Known limit: a line is offered whole, so a line holding two claims is offered as one.
 - `start` refuses a `sources/`, `record/` or `applications/` that is a link leading outside the record folder, and `finish` a `final/` that does; nothing is written there.
@@ -61,12 +61,95 @@ Older files without this header remain valid. The tool writes the header by conv
 - To revise a finished Markdown file, copy it out of `final/` before editing. `take-back` adds the edited copy as a new version and runs the claim check on it again. `finish` checks the new PDF before saving a new pair under unused names.
 - Proposed, unsigned (2026-12-17; [version-metadata-gap-report.md](version-metadata-gap-report.md)): the application folder also holds `versions.csv`, a table under section 4 with the columns `event`, `document`, `version`, `parent`, `day`, `sha256`, `posting`, `tool`, `pdf` and `pdf-sha256`. When `start` (for `v1`), `version` or `take-back` adds a version, one row is added under the same lock: `event` the command's name, `document` `resume` or `letter`, `version` the version id above, `parent` the parent's `vN` or `none`, `day` the UTC day (`date -u +%F`), `sha256` the full sha256 of the version's text (drafts spec section 3.2), `posting` the path of `posting.md` from the record folder, `tool` `track-record` and its version as `--version` prints them, and `pdf` and `pdf-sha256` empty. When `finish` saves a new pair, one row is added for each PDF: `event` `finish`, the version's `document`, `version`, `parent`, `sha256` and `posting`, the `day` and `tool` of the run, `pdf` the PDF's path from the application folder and `pdf-sha256` the sha256 of its bytes. A text equal to the latest version adds no row, and a row is not a send mark. Rows are only added at the end (section 5); a row once written is never changed. The versions file and its `date:` lines are unchanged. Known limit: a version written by hand, or by an earlier release, has no row. Built on branch DEV-20261218-11-versions-csv; unsigned until the owner signs.
 
+## 3a. Steps before a draft
+
+This section is signed by the owner (2026-12-21); the rest of this file is not.
+
+### 1. Purpose
+
+`status` shows which steps of an application are done and which are left. `version`, `take-back` and `finish` say nothing about them, so a person can write several drafts, and make the files to send, before anyone has researched the employer or decided whether to apply. After this change those three commands say so.
+
+The notice informs. It never blocks, asks a question or changes a file.
+
+### 2. The steps it names
+
+Three rows of `status`, in this order, each under the name `status` gives it:
+
+1. `employer research`
+2. `requirement map`
+3. `apply-or-drop verdict`
+
+These are the steps that come before a draft. A step is named when `status` would show it as `left` at that moment. Both commands use one shared rule, so they cannot disagree.
+
+The other rows are not named: the letter, the reader test and the files to send come after a draft, so naming them would put a notice on almost every run.
+
+### 3. The lines
+
+When at least one of the three steps is left, the command ends its standard output with two lines:
+
+```text
+not done yet: employer research, requirement map, apply-or-drop verdict
+These steps come before a draft. Nothing is blocked. To see every step: track-record status <application>
+```
+
+- The first line lists only the steps that are left, separated by a comma and a space.
+- `<application>` is the application's path, written as the command's other suggested commands write it.
+- When none of the three is left, neither line is printed.
+- The two lines come last, after everything the command prints today. No existing line changes.
+
+### 4. When it is printed
+
+- `version` and `take-back`: whenever the command exits `0`, including when the text is the same as the latest version and nothing was added.
+- `finish`: whenever it saves files to send.
+- A run that is refused prints no notice.
+- `start` prints no notice: the three steps are always left at that point, and it already names the next step.
+
+### 5. It never fails the command
+
+The notice is worked out after the command's own work is saved. A missing `research.md` counts as `left`, as `status` counts it. Where `status` itself would stop (`requirement-map.md` is missing, or either file is not UTF-8 text), one line replaces the two:
+
+```text
+steps before a draft not checked: requirement-map.md cannot be read
+```
+
+The line names the file and none of its text. The version or the files stay saved, and the exit status is what it would have been without the notice.
+
+### 6. Known limits
+
+- The notice knows only what `status` knows. Research counts as done when its table has one row, whatever the row says.
+- Asking about connections and asking the person about gaps have no row in `status`, so the notice cannot name them.
+- `build` turns any one Markdown file into a PDF and does not know which application it belongs to, so it prints no notice.
+- There is no option to turn the notice off. Filling in the step is what removes it.
+
+### 7. Known answers
+
+Each starts from an application just made by `start`, with empty tables and no verdict, unless it says otherwise.
+
+| # | Case | Expected |
+|---|---|---|
+| 7.1 | `version` adds `v2` | the two lines of section 3, last, naming all three steps; exit as before, `0` |
+| 7.2 | `research.md` has one table row, then `version` | the first line is `not done yet: requirement map, apply-or-drop verdict` |
+| 7.3 | research and the map each have a row, and the verdict line reads `Verdict: apply`, then `version` | no notice; output is the same, byte for byte, as release 0.35.0 gives |
+| 7.4 | `version` with the text of the latest version | `resume v1 is the same text; nothing was added` as today, and the two lines last |
+| 7.5 | `version` with a text that breaks the page format | refused as today, exit `2`, no notice |
+| 7.6 | `requirement-map.md` is removed, then `version` | `v2` is added; the last line is that of section 5; exit `0` |
+| 7.7 | `research.md` is removed, then `version` | the two lines of section 3, naming all three steps; exit `0` |
+| 7.8 | `take-back` adds a version | the two lines, last |
+| 7.9 | `finish` saves its files with the verdict still undecided and the other two steps done | the first line is `not done yet: apply-or-drop verdict`; the files are saved; exit `0` |
+| 7.10 | `finish` stops because a line is not approved | no notice; output and exit status as today |
+| 7.11 | for 7.1 to 7.3, `status` is run straight after | the steps it shows as `left`, among the three, are the ones the notice named |
+| 7.12 | every file in the record folder is hashed before and after the notice is worked out | no file changed |
+
+### 8. Guide and skill
+
+The walk-the-method skill gains one sentence: when this notice appears, stop drafting, tell the person which steps are left, and do them or get the person's word to go on without them.
+
 ## 4. Tables
 
 - Every table is CSV with a header row: UTF-8 with a byte order mark, CRLF line ends, fields quoted only when needed.
 - A cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return, after any number of apostrophes, is written with one more apostrophe in front, so a spreadsheet does not run it. Reading takes one apostrophe off such a cell, so every cell reads back exactly as written.
 - A tab-separated file (`.tsv`) is still read where a table is expected. `upgrade` converts one to CSV and reads the result back; if any cell would change, nothing is converted.
-- Columns: `jobs.csv` id, employer, title, start, end, note. `sources.csv` id, path, maker, source-date (YYYY, YYYY-MM, YYYY-MM-DD or `unknown`), kind, note. `facts.csv` id, job, statement, fact-date, cites, grade, recorded-date, confirmed, note. `claims.csv` status, sentence, source, quote, note. `approvals.csv` date, decision, key, shown. `terms.csv` family, pattern, note. Extra columns are allowed.
+- Columns: `jobs.csv` id, employer, title, start, end, note. `sources.csv` id, path, maker, source-date (YYYY, YYYY-MM, YYYY-MM-DD or `unknown`), kind, note. `facts.csv` id, job, statement, fact-date, cites, grade, recorded-date, confirmed, note. `claims.csv` status, sentence, source, quote, note, id, facts (`id` is a claim id such as `c1`, assigned by `approve`, which gives each row it adds the number one above the largest `c` number in the column and leaves gaps alone; `facts` holds fact ids separated by spaces; a claims.csv whose header has no `id` column is appended to without one; the claim gate refuses a tab or a line break in either column, makes no other use of them, and still names an entry by its entry number (`claims.md` revision 6), which does not count blank, `#` or quote rows). `approvals.csv` date, decision, key, shown. `terms.csv` family, pattern, note. Extra columns are allowed.
 - Known limit: Excel changes a cell that looks like a date into its own date when it opens the file, and writes it in its own form if the file is saved there. Opening the files in Excel was not tried.
 
 ## 5. Safe writes

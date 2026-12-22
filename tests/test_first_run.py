@@ -11,13 +11,15 @@ import shutil
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
 
-from career_track_record import application, build, claims, cli, pdf_text, storage, tables  # noqa: E402
+from career_track_record import (application, build, claims, cli, docx_text, pdf_text,  # noqa: E402
+                                 storage, tables)
 
 RESUME = """Avery Quintal
 Contact: avery.quintal@example.com | +1 555 0142
@@ -604,7 +606,7 @@ class ContactPlaceholder(FirstRun):
         app = self.started(self.NO_CONTACT)
         self.approve("your email and phone", "Excel and SQL")
         out = self.versioned(app)
-        self.assertIn("claim check: every line is approved", out)
+        self.assertIn("claim check: every line it reads is approved", out)
         self.assertIn("line 2 is the contact placeholder, not a claim: " + self.REPLACE, out)
 
     def test_a_resume_with_a_contact_line_gets_no_note(self):
@@ -612,6 +614,63 @@ class ContactPlaceholder(FirstRun):
         self.assertNotIn("no contact line was found", out)
         self.assertNotIn("your email and phone",
                          Path(self.dir, "record", versions).read_text(encoding="utf-8"))
+
+    def test_a_contact_label_with_no_readable_detail_is_named(self):
+        for line in ("Contact: alex example at example dot com",
+                     "- Contact: alex example at example dot com"):
+            with self.subTest(line=line):
+                shutil.rmtree(os.path.join(self.dir, "record"), True)
+                out, versions = self.start_output(self.NO_CONTACT.replace("Springfield", line))
+                self.assertIn(
+                    "note: the line \"%s\" in your résumé holds no contact detail that start "
+                    "can read (such as an email address or a phone number), so v1 holds a "
+                    "placeholder to replace with your own contact details: \"Contact: your "
+                    "email and phone\" at %s line 8.\n" % (line, versions), out)
+                self.assertNotIn("no contact line was found", out)
+                lines = Path(self.dir, "record", versions).read_text("utf-8").split("\n")
+                self.assertEqual(lines[6:8], ["# Avery Quintal", "Contact: your email and phone"])
+
+    def test_a_contact_label_behind_a_bullet_mark_is_named(self):
+        for line in ("• Contact: ask at the front desk",
+                     "– Contact: ask at the front desk",
+                     "* Contact: ask at the front desk",
+                     "· Contact: ask at the front desk"):
+            with self.subTest(line=line):
+                shutil.rmtree(os.path.join(self.dir, "record"), True)
+                out, _ = self.start_output(self.NO_CONTACT.replace("Springfield", line))
+                self.assertIn("the line \"%s\" in your résumé holds no contact detail" % line, out)
+                self.assertNotIn("no contact line was found", out)
+
+    def test_a_readable_contact_line_lower_down_keeps_the_present_note(self):
+        # v1 holds the placeholder because the line is not directly under the name. It does
+        # hold an email address, so saying that it holds no detail would be false.
+        out, versions = self.start_output("Alex Example\nSpringfield\nContact: alex@example.com"
+                                          "\n\nEXPERIENCE\n- Counted stock.\n")
+        self.assertIn("note: no contact line was found in your résumé, so v1 holds a "
+                      "placeholder to replace with your own contact details: \"Contact: your "
+                      "email and phone\" at %s line 8.\n" % versions, out)
+        self.assertNotIn("holds no contact detail", out)
+
+    def test_a_labelled_line_that_holds_a_contact_detail_is_the_contact_line(self):
+        # None of these is a contact line by the contact rule, yet each is the person's own.
+        for line, held in (
+                ("Contact: alex@example.com | Springfield", "alex@example.com · Springfield"),
+                ("Contact: email alex@example.com", "email alex@example.com"),
+                ("Contact: phone 503-555-0100", "phone 503-555-0100"),
+                ("Contact: https://example.com/alex | Springfield",
+                 "https://example.com/alex · Springfield"),
+                ("Contact: 12 Example Street | open to travel",
+                 "12 Example Street · open to travel")):
+            with self.subTest(line=line):
+                shutil.rmtree(os.path.join(self.dir, "record"), True)
+                out, versions = self.start_output(self.NO_CONTACT.replace("Springfield", line))
+                self.assertNotIn("contact placeholder", out)
+                self.assertNotIn("no contact line was found", out)
+                self.assertNotIn("holds no contact detail", out)
+                text = Path(self.dir, "record", versions).read_text("utf-8")
+                self.assertNotIn("your email and phone", text)
+                self.assertEqual(text.split("\n")[6:8],
+                                 ["# Avery Quintal", "Contact: " + held])
 
 
 def clean_at_43ac2fca(line):
@@ -724,6 +783,12 @@ class MarkersInText(FirstRun):
         notes = application.leading_sign_notes("- <five percent of stock lost\n")
         self.assertEqual(len(notes), 1, notes)
         self.assertIn('so v1 reads "five percent of stock lost"', notes[0])
+
+    def test_a_control_character_in_a_quoted_line_is_escaped(self):
+        notes = application.leading_sign_notes("- <five\x1b percent\x07 of stock lost\n")
+        self.assertEqual(len(notes), 1, notes)
+        self.assertIn('so v1 reads "five\\x1b percent\\x07 of stock lost"', notes[0])
+        self.assertNotIn("\x1b", notes[0])
 
     def test_a_sign_behind_marks_or_doubled_is_noted(self):
         text = ">> quoted\n**> 40 pallets a day**\n- <b>Led</b> x\n- Mail <alex@example.com> daily\n"
@@ -1157,6 +1222,33 @@ class FirstLookPlainLines(FirstRun):
             "- Count aisle number %d\n" % number for number in range(1, 21))
         self.assertNotIn("First look shows", self.look(text))
 
+    def plain_posting(self, count, heading):
+        """A posting of ``count`` plain duty lines, with a notice that is not one of them, and
+        either a duties heading with a section after it or a header line and no heading."""
+        duties = "".join("Count aisle number %d\n" % number for number in range(1, count + 1))
+        notice = "We are an equal opportunity employer.\n"
+        if heading:
+            return ("Clerk at Acme Widgets\nResponsibilities:\n" + notice + duties
+                    + "Benefits:\nFree parking on site\n")
+        return "Clerk at Acme Widgets\nLocation: Remote\n" + notice + duties
+
+    def test_start_says_when_the_first_look_stopped_at_twenty_plain_lines(self):
+        for count in (25, 21):
+            for heading in (True, False):
+                with self.subTest(count=count, heading=heading):
+                    out = self.look(self.plain_posting(count, heading))
+                    self.assertIn("First look shows the first 20 of %d lines in the posting.\n"
+                                  % count, out)
+                    self.assertIn("| Count aisle number 20 ", out)
+                    self.assertNotIn("| Count aisle number 21", out)
+
+    def test_start_says_nothing_about_a_cap_at_twenty_plain_lines(self):
+        for heading in (True, False):
+            with self.subTest(heading=heading):
+                out = self.look(self.plain_posting(20, heading))
+                self.assertIn("| Count aisle number 20 ", out)
+                self.assertNotIn("First look shows", out)
+
     def test_a_bulleted_line_keeps_todays_result(self):
         text = ("Inventory Clerk at Acme Widgets\nResponsibilities:\nA plain line here\n"
                 "- Count stock each week\n* Label 900 pallets\n")
@@ -1194,8 +1286,24 @@ class FirstLookWholeWords(FirstRun):
         self.assertEqual(code, 0, out + err)
         self.assertIn("| " + ", ".join(words.split()) + " |", out)
 
+    def test_short_words_around_an_ampersand_are_one_word(self):
+        rows = application.first_look(
+            "Clerk at Acme Widgets\n- R&D, P&L, Q&A and AT&T\n- Own the R&amp;D plan\n",
+            "Alex Example\nRan R&amp;D, the P&L, Q&A at AT&T\n")
+        self.assertEqual(rows, [
+            ("R&D, P&L, Q&A and AT&T", ["at&t", "p&l", "q&a", "r&d"], "4 of 4"),
+            ("Own the R&amp;D plan", ["r&d"], "1 of 3")])
 
-HEADER = ('note: a page line cannot hold some characters, so v1 changed these lines of your '
+    def test_amp_is_never_a_word_from_the_entity(self):
+        self.assertEqual(sorted(application._words("R&amp;D health&amp;safety").values()),
+                         ["health", "r&d", "safety"])
+
+    def test_longer_or_spaced_words_around_an_ampersand_stay_apart(self):
+        self.assertEqual(sorted(application._words("health&safety P & L a&b&c").values()),
+                         ["health", "safety"])
+
+
+HEADER =('note: a page line cannot hold some characters, so v1 changed these lines of your '
           'résumé; if the meaning changed, correct them with "track-record version":')
 ONLY_ONE = "note: 1 line of your résumé lost only bold, italic or code marks."
 ONLY_TWO = "note: 2 lines of your résumé lost only bold, italic or code marks."
@@ -1265,12 +1373,60 @@ class SaysWhatItChanged(FirstRun):
 
     def test_a_line_the_page_refuses_is_as_before_and_is_listed(self):
         out, v1 = self.said("- Kept P & L &amp; more\n- _Led_ the team\n- cost | benefit\n")
-        for held in ("- Kept P and L andamp; more", "- Led the team", "- cost benefit"):
+        for held in ("- Kept P & L & more", "- Led the team", "- cost benefit"):
             self.assertIn(held, v1)
         # "_Led_" lost only its italic marks, so it is counted and not listed.
         self.assertEqual(self.block(out), [
-            HEADER, '  v1 reads "Kept P and L andamp; more"', '  v1 reads "cost benefit"',
+            HEADER, '  v1 reads "Kept P & L & more"', '  v1 reads "cost benefit"',
             MORE_ONE])
+
+    def test_amp_entity_is_stored_as_a_typed_ampersand_and_is_listed(self):
+        # "&amp;" is what text copied from a web page holds.
+        out, v1 = self.said("- Kept P & L &amp; more.\n- Led **R&amp;D** work\n- Kept the books "
+                            "for\nthe P&amp;L group\n- > 40 R&amp;D pallets\n")
+        for held in ("- Kept P & L & more.", "- Led R&D work",
+                     "- Kept the books for the P&L group", "- 40 R&D pallets"):
+            self.assertIn(held, v1)
+        self.assertEqual(self.block(out), [
+            HEADER, '  v1 reads "Kept P & L & more."', '  v1 reads "Led R&D work"',
+            '  v1 reads "Kept the books for the P&L group"', '  v1 reads "40 R&D pallets"'])
+        self.assertIn('so v1 reads "40 R&D pallets"', out)
+
+    def test_amp_entity_in_a_contact_line_and_a_heading(self):
+        page = application.to_build_markdown(
+            "Alex Example\nalex@example.com | https://example.com/?a=1&amp;b=2\n\n"
+            "Skills &amp; Tools\nSQL\n")
+        self.assertIn("\nContact: alex@example.com · https://example.com/?a=1&b=2\n", page)
+        self.assertIn("\n## Skills & Tools\n", page)
+
+    def test_amp_entity_is_read_once(self):
+        # A known limit: "&amp;amp;" is read as a typed "&amp;" was before, not as "&".
+        page = application.to_build_markdown(self.HEAD + "- Kept &amp;amp; more\n")
+        self.assertIn("\n- Kept andamp; more\n", page)
+
+    def test_a_line_with_no_amp_entity_is_read_as_before(self):
+        # A plain "&", and "&" and "amp;" that stand together only once the marks are off.
+        _out, v1 = self.said("- Kept P & L & more.\n- &**amp;** rest\n")
+        self.assertIn("- Kept P & L & more.", v1)
+        self.assertIn("- andamp; rest", v1)
+
+    STRUCK = ('note: v1 cannot show struck-through text, so "%s" is now ordinary text in your '
+              'résumé; if you meant it gone, remove it with "track-record version".')
+
+    def test_each_struck_span_that_reads_as_live_text_gets_a_note(self):
+        out, v1 = self.said("- Cut from ~~9 s~~ 2 s\n- ~~a~~ and ~~b c~~\n- Kept the ~~old\n"
+                            "ledger~~ books\n- Ran ~~a\u202eb~~ x\n")
+        self.assertIn("- Cut from 9 s 2 s", v1)
+        self.assertEqual([line for line in out.split("\n") if "struck-through" in line],
+                         [self.STRUCK % span
+                          for span in ("9 s", "a", "b c", "old ledger", "a\\u202eb")])
+
+    def test_no_struck_note_without_a_span_that_lost_its_marks(self):
+        # Nothing between the marks, a lone "~", spaces inside the marks, and a numbered line,
+        # which build refuses with or without "~~", so v1 keeps them.
+        out, v1 = self.said("- Kept ~~~~ and ~ one\n- ~~ apart ~~ desk\n\n1. ~~Led~~ the desk\n")
+        self.assertIn("1. ~~Led~~ the desk", v1)
+        self.assertNotIn("struck-through", out)
 
     def test_a_tag_like_sign_and_struck_text_are_listed(self):
         out, v1 = self.said("- Cut P99 <P99 to ~~2 s~~\n")
@@ -1517,6 +1673,131 @@ NOTICE = ("We encourage people from every background and every kind of work hist
 LEFT_OUT = "Left out as eligibility notices. If one is a duty, add it to "
 
 
+class WordStrikeThrough(FirstRun):
+    """start says when words struck through in a .docx résumé are now ordinary text."""
+
+    def started_word(self, *paragraphs):
+        """start's output for a .docx whose paragraphs hold the runs given as (text, run
+        properties)."""
+        body = "".join(
+            "<w:p>%s</w:p>" % "".join(
+                '<w:r><w:rPr>%s</w:rPr><w:t xml:space="preserve">%s</w:t></w:r>' % (props, words)
+                for words, props in runs)
+            for runs in paragraphs)
+        path = os.path.join(self.dir, "cv.docx")
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("word/document.xml",
+                             '<w:document xmlns:w="http://schemas.openxmlformats.org/'
+                             'wordprocessingml/2006/main"><w:body>%s</w:body></w:document>' % body)
+        code, out, err = self.run_cli("start", "--resume", path,
+                                      "--posting", self.write("posting.txt", POSTING),
+                                      "--folder", os.path.join(self.dir, "record"))
+        self.assertEqual(code, 0, out + err)
+        return [line for line in out.split("\n") if "struck-through" in line]
+
+    HEAD = ([("Avery Quintal", "")], [("Contact: avery.quintal@example.com", "")],
+            [("Experience", "")])
+
+    def test_a_struck_run_gets_a_note(self):
+        notes = self.started_word(*self.HEAD,
+                                  [("Cut from ", ""), ("9 s", "<w:strike/>"), (" 2 s", "")])
+        self.assertEqual(notes, [SaysWhatItChanged.STRUCK % "9 s"])
+
+    def test_adjacent_struck_runs_are_one_span(self):
+        once, twice = "<w:strike/>", '<w:dstrike w:val="true"/>'
+        notes = self.started_word(*self.HEAD,
+                                  [("Kept the", ""), (" old ", once), ("led", once),
+                                   ("ger ", twice), ("books and ", ""), ("a pen", twice)])
+        self.assertEqual(notes, [SaysWhatItChanged.STRUCK % span
+                                 for span in ("old ledger", "a pen")])
+
+    def test_a_struck_sign_with_no_letter_or_digit_gets_a_note(self):
+        once = "<w:strike/>"
+        notes = self.started_word(*self.HEAD,
+                                  [("Changed cost by ", ""), ("-", once), ("5%", "")],
+                                  [("Raised margin by 4", ""), ("%", once), (" in a year", "")],
+                                  [("Saved ", ""), ("+", once), ("3 hours and ", ""),
+                                   ("$", once), ("40", "")])
+        self.assertEqual(notes, [SaysWhatItChanged.STRUCK % span
+                                 for span in ("-", "%", "+", "$")])
+
+    def test_strike_switched_off_or_no_words_gets_no_note(self):
+        off = "".join('<w:%s w:val="%s"/>' % (tag, value)
+                      for tag, value in (("strike", "0"), ("dstrike", "false")))
+        notes = self.started_word(*self.HEAD,
+                                  [("Kept ", off), ("the ", '<w:strike w:val="none"/>'),
+                                   ("books", ""), (" ", "<w:strike/>")])
+        self.assertEqual(notes, [])
+
+
+class WordHyphens(FirstRun):
+    """A .docx non-breaking hyphen is read as "-"; a soft hyphen is dropped."""
+
+    def word(self, *runs):
+        """The path of a .docx of the invented head lines and one paragraph of the runs given."""
+        head = "".join("<w:p><w:r><w:t>%s</w:t></w:r></w:p>" % line for line in
+                       ("Avery Quintal", "Contact: avery.quintal@example.com", "Experience"))
+        path = os.path.join(self.dir, "cv.docx")
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("word/document.xml",
+                             '<w:document xmlns:w="http://schemas.openxmlformats.org/'
+                             'wordprocessingml/2006/main"><w:body>%s<w:p>%s</w:p></w:body>'
+                             '</w:document>' % (head, "".join(runs)))
+        return path
+
+    @staticmethod
+    def run_of(words, mark="", struck=False):
+        """A run of ``words``, with the empty element ``mark`` before them."""
+        return ('<w:r><w:rPr>%s</w:rPr>%s<w:t xml:space="preserve">%s</w:t></w:r>'
+                % ("<w:strike/>" if struck else "", "<w:%s/>" % mark if mark else "", words))
+
+    def test_a_non_breaking_hyphen_is_a_hyphen(self):
+        path = self.word(self.run_of("Changed cost by "), self.run_of("5%", "noBreakHyphen"))
+        self.assertIn("\nChanged cost by -5%\n", docx_text.text(path))
+
+    def test_a_soft_hyphen_is_dropped(self):
+        path = self.word(self.run_of("Kept the in"), self.run_of("ventory", "softHyphen"))
+        self.assertIn("\nKept the inventory\n", docx_text.text(path))
+
+    def test_a_struck_non_breaking_hyphen_gets_the_note(self):
+        path = self.word(self.run_of("Changed cost by "),
+                         self.run_of("", "noBreakHyphen", struck=True), self.run_of("5%"))
+        code, out, err = self.run_cli("start", "--resume", path,
+                                      "--posting", self.write("posting.txt", POSTING),
+                                      "--folder", os.path.join(self.dir, "record"))
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual([line for line in out.split("\n") if "struck-through" in line],
+                         [SaysWhatItChanged.STRUCK % "-"])
+
+    def test_a_tracked_deleted_non_breaking_hyphen_stays_dropped(self):
+        deleted = ('<w:del w:id="1" w:author="Avery"><w:r><w:delText xml:space="preserve">about'
+                   '</w:delText><w:noBreakHyphen/></w:r></w:del>')
+        path = self.word(self.run_of("Changed cost by "), deleted, self.run_of("5%"))
+        self.assertIn("\nChanged cost by 5%\n", docx_text.text(path))
+
+    def test_a_deleted_struck_non_breaking_hyphen_alone_leaves_nothing(self):
+        deleted = ('<w:del w:id="1" w:author="Avery">%s</w:del>'
+                   % self.run_of("", "noBreakHyphen", struck=True))
+        struck = []
+        got = docx_text.text(self.word(deleted), struck)
+        self.assertEqual(got, "Avery Quintal\nContact: avery.quintal@example.com\nExperience\n")
+        self.assertEqual(struck, [])
+
+    def test_a_moved_from_non_breaking_hyphen_goes_with_its_words(self):
+        for tag, line in (("delText", "Led the team."), ("t", "Led the second-shift team.")):
+            moved = ('<w:moveFrom w:id="1" w:author="Avery"><w:r><w:%s>second</w:%s>'
+                     '<w:noBreakHyphen/><w:%s xml:space="preserve">shift </w:%s></w:r></w:moveFrom>'
+                     % (tag, tag, tag, tag))
+            path = self.word(self.run_of("Led the "), moved, self.run_of("team."))
+            self.assertIn("\n%s\n" % line, docx_text.text(path), tag)
+
+    def test_an_inserted_non_breaking_hyphen_is_a_hyphen(self):
+        inserted = ('<w:ins w:id="1" w:author="Avery">%s</w:ins>'
+                    % self.run_of("5%", "noBreakHyphen"))
+        path = self.word(self.run_of("Changed cost by "), inserted)
+        self.assertIn("\nChanged cost by -5%\n", docx_text.text(path))
+
+
 class FirstLookLeftOutNotices(FirstRun):
     """A line left out as an eligibility notice is printed, whole, so a duty is not lost."""
 
@@ -1610,6 +1891,132 @@ class WrappedBullet(FirstRun):
         self.assertEqual(versions.read_bytes(), before)
         self.assertIn(b"- Led the migration of the billing service to a new queue and cut "
                       b"retries by half.", before)
+
+
+class ClaimCheckNotRead(FirstRun):
+    """The version claim check says which lines it does not read, and every line it reads is
+    approved on these pages: a contact line and a plain heading on a résumé, a date, a greeting
+    and a sign-off with the name under it on a letter."""
+
+    RESUME_CHECK = ("claim check: every line it reads is approved (not read: sign-off, your name "
+                    "where it repeats, contact-only lines, and your name or section headings with "
+                    "no figure other than a year, \"I\" or \"we\")")
+    LETTER_CHECK = ("claim check: every line it reads is approved (not read: the greeting and any "
+                    "date above it, sign-off, your name where it repeats, contact-only lines, and "
+                    "your name or section headings with no figure other than a year, \"I\" or "
+                    "\"we\")")
+
+    def test_a_resume_says_what_it_does_not_read(self):
+        app = self.started()
+        self.approve("Counted 900 shelves each week.")
+        code, out, err = self.run_cli("version", app, "resume", "--from", self.write(
+            "plain.md", "# Avery Quintal\nContact: avery.quintal@example.com · +1 555 0142\n\n"
+                        "## Skills\n\n- Counted 900 shelves each week.\n"),
+            "--change", "a plain heading")
+        self.assertEqual(code, 0, out + err)
+        self.assertIn(self.RESUME_CHECK, out)
+
+    def test_a_letter_says_what_it_does_not_read(self):
+        app = self.started()
+        self.approve("I admire Example Foods.", "Counted 900 shelves each week.")
+        code, out, err = self.run_cli("version", app, "letter", "--from", self.write(
+            "dated.md", "# Avery Quintal\nContact: avery.quintal@example.com\n\nMarch 12, 2026\n\n"
+                        "Dear hiring team,\n\nI admire Example Foods.\n\n"
+                        "Counted 900 shelves each week.\n\nSincerely,\n\nAvery Quintal\n"),
+            "--change", "a dated letter")
+        self.assertEqual(code, 0, out + err)
+        self.assertIn(self.LETTER_CHECK, out)
+
+
+class OwnContactLine(unittest.TestCase):
+    """A "Contact:" line under the name that the contact rule does not read whole is still the
+    person's: v1 holds it as the contact line, never beside the placeholder."""
+
+    def test_v1_holds_the_line_and_no_placeholder(self):
+        mail = "pip.vale@example.com"
+        for line, held in (
+                ("**Contact:** %s | (503) 555-0142" % mail, "%s · (503) 555-0142" % mail),
+                ("**Contact: %s**" % mail, mail),
+                ("Contact: %s | Portland, Oregon" % mail, "%s · Portland, Oregon" % mail),
+                ("Contact: %s · London, UK" % mail, "%s · London, UK" % mail),
+                ("Contact: %s | LinkedIn: in/pipvale" % mail, "%s · LinkedIn: in/pipvale" % mail),
+                ("Contact: Email: %s | Phone: 503-555-0142" % mail,
+                 "Email: %s · Phone: 503-555-0142" % mail),
+                ("Contact: %s | Remote" % mail, "%s · Remote" % mail),
+                ("Contact: %s; 503-555-0142" % mail, "%s; 503-555-0142" % mail),
+                ("Contact: %s - 503-555-0142" % mail, "%s - 503-555-0142" % mail),
+                ("Contact: %s." % mail, "%s." % mail),
+                ("Contact: %s / 503-555-0142" % mail, "%s / 503-555-0142" % mail),
+                ("Contact: %s | pipvale.xyz" % mail, "%s · pipvale.xyz" % mail),
+                ("Contact: %s | open to relocation" % mail, "%s · open to relocation" % mail)):
+            with self.subTest(line=line):
+                page = application.to_build_markdown(
+                    "Pip Vale\n%s\n\nEXPERIENCE\n- Counted stock.\n" % line)
+                self.assertNotIn(application.CONTACT_PLACEHOLDER, page)
+                self.assertTrue(page.startswith("# Pip Vale\nContact: %s\n\n" % held), page)
+                self.assertEqual(page.count("Contact:"), 1, page)
+                build.parse_source(page)
+
+    def test_a_bullet_mark_is_taken_off_the_line(self):
+        mail = "pip.vale@example.com"
+        for mark in ("• ", "* ", "– ", "•"):
+            for said, held in (("Contact: %s" % mail, mail),
+                               ("Contact: %s | Remote" % mail, "%s · Remote" % mail),
+                               ("**Contact:** %s" % mail, mail)):
+                line = mark + said
+                with self.subTest(line=line):
+                    text = "Pip Vale" + chr(10) + line + """
+
+EXPERIENCE
+- Counted stock.
+"""
+                    page = application.to_build_markdown(text)
+                    self.assertNotIn(application.CONTACT_PLACEHOLDER, page)
+                    self.assertEqual(page.splitlines()[:3],
+                                     ["# Pip Vale", "Contact: " + held, ""], page)
+                    self.assertEqual(page.count("Contact:"), 1, page)
+                    self.assertFalse(any("v1 reads" in note
+                                         for note in application.change_notes(text)))
+                    build.parse_source(page)
+
+    def test_a_bulleted_label_with_no_contact_detail_is_still_not_the_contact_line(self):
+        page = application.to_build_markdown("""Pip Vale
+• Contact: ask at the front desk
+
+Skills
+SQL
+""")
+        self.assertIn(application.CONTACT_PLACEHOLDER, page)
+
+    def test_contact_lines_under_it_stay_with_it(self):
+        page = application.to_build_markdown(
+            "Pip Vale\nContact: pip.vale@example.com | Remote\nPortland, OR\n\nSkills\nSQL\n")
+        self.assertIn("\nContact: pip.vale@example.com · Remote\nContact: Portland, OR\n", page)
+
+
+class HeadingCapitals(unittest.TestCase):
+    """v1 keeps the capitals a person typed in a heading of theirs."""
+
+    def test_acronyms_and_camel_case_names_are_kept(self):
+        for line, held in (
+                ("### Senior Engineer, NASA", "Senior Engineer, NASA"),
+                ("## DevOps Lead at McExample", "DevOps Lead At McExample"),
+                ("# XYZ - GraphQL Architect", "XYZ - GraphQL Architect"),
+                ("### **ExampleX** engineer", "ExampleX Engineer"),
+                ("### Lead, iExample (2008-2009)", "Lead, iExample (2008-2009)"),
+                ("## projects for the FDA and UX:", "Projects For The FDA And UX")):
+            with self.subTest(line=line):
+                page = application.to_build_markdown(
+                    "Pip Vale\nContact: pip.vale@example.com\n\n%s\n- Shipped a tool\n" % line)
+                self.assertIn("\n## %s\n" % held, page)
+
+    def test_a_known_section_name_is_still_written_as_before(self):
+        for line, held in (("EXPERIENCE", "Experience"), ("## KEY SKILLS:", "Key Skills"),
+                           ("technical skills", "Technical Skills")):
+            with self.subTest(line=line):
+                page = application.to_build_markdown(
+                    "Pip Vale\nContact: pip.vale@example.com\n\n%s\n- Shipped a tool\n" % line)
+                self.assertIn("\n## %s\n" % held, page)
 
 
 if __name__ == "__main__":

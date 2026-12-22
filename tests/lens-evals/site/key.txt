@@ -1,0 +1,8 @@
+# Answer key for the site lens case. Invented: every person, employer and figure is made up.
+# One planted flaw per line: id | "quoted line from draft.txt" | what is wrong.
+F1 | "Welcome to my corner of the internet" | the first line says nothing about who the person is or what work they do
+F2 | "I make things run better for people and teams." | names no line of work, level or setting
+F3 | "Transformed dispatch." | a claim about the most relevant role with nothing beside it to show what changed
+F4 | "Delivered major savings." | an outcome with no amount, baseline or method
+F5 | "Built a world-class team." | praise with no size, hire or result beside it
+F6 | "Rebuilt the rota for 40 staff across two shifts." | the page is lopsided: the detail sits in the older, smaller role, below the recent one
