@@ -6,6 +6,34 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.37.0] - 2026-12-22
+
+### Changed
+
+- `panel check` without `--live` now exits `2` with `cannot run: live readers were not probed (add --live)` when the plan has a live reader and is within its spend ceiling, after printing its name scan; it used to exit `0` or `1` and say the readers were not probed. To probe them, add `--live`: it runs each live reader once for each `--name` and `--control-name`, which sends that name to the reader's provider and can cost money.
+- `report --out FILE` now refuses a path that already exists, exits `2` and writes nothing; it used to replace the file. Name a path that does not exist, or remove the old file first. Only the application's own `report.html` is rewritten, and if that is a link nothing is written.
+- `report.html` shows an evidence cell only when it can tell it is safe: a cell that names a file inside the record folder shows that file's path from the application folder, a cell with no `/`, `\`, `~` or `$` shows as written, and anything else, a sentence or a web address included, shows as `evidence is not a file inside this record folder; see trail.csv`. Known limit: `report` takes your record folder to be two levels above the application folder you give it. If that folder is not at its real place in your record (a link to it, or a copy or move of it), report.html can show the names of folders outside your record. Run `report` on the application folder inside the record, and read report.html before you share it. Only the Evidence cell is checked: what, why, refs, from and to show as typed. `trail.csv` and `trail show` still hold the path as written.
+- `note --evidence` refuses an address that starts with `file:` or with a scheme and `://`, such as `https://example.com/posting`, and adds nothing; give it a file's path.
+- `start` keeps `&`, `_`, `<`, `>` and `~` in the first version of the résumé where the page format takes the line with them, so `R&D` stays `R&D`; before, `&` became `and` and the other signs became spaces. A `<` or `>` that opens a line is still dropped.
+- `start` leaves fewer stray spaces where it takes paired bold, italic and code marks out of the first version.
+- `start` names résumé lines it had to change, or counts them, and says when a `<` or `>` was dropped from the start of a line.
+- `trail` help and the trail guide now say that anyone who can use the folder, an AI app included, can run `trail confirm`, so a confirmed row does not prove that a person typed it.
+- The `save-posting` guide, spec and help are clearer, with no change to what the command does: give `--fetched-at` with the time you saved the posting (without it `fetched_at` records when the command ran), read the stored address in the `.meta.json` file, which characters an address may not hold, help also exits `0`, and a successful run prints no address apart from a non-ASCII host.
+
+### Added
+
+- A case study you can rebuild (DEV-20261215-42): `python3 scripts/make_showcase.py` builds an invented application into `examples/showcase/pat-example/`, and [docs/showcase.md](docs/showcase.md) points at three things to check in it.
+
+### Fixed
+
+- `start`'s first look shows whole words instead of their first five letters, counts words with letters outside a to z, such as `résumé`, and does not cut the words column. Words in scripts that write vowels as marks, such as Hindi, Thai or Bengali, can still be split or missed.
+- `start`'s first look says when it shows only the first 20 bulleted lines of a longer posting.
+- A posting's duty that opens with a bold or italic `ensure`, `make sure`, `check`, `confirm` or `verify`, such as `**Ensure** the flyer says students are welcome`, is read as a duty and not as a notice about who may apply.
+- A refused `|` now says why: it is only allowed in a `###` role line, and a `Contact:` line cannot hold one.
+- The FAIL report of the claim check that `build` runs ends with a `Next:` line saying how to approve a line, or to reword or drop a line under three words.
+- `answers check` prints control and format characters in a cell as escapes.
+- `trail show` and the damaged-trail refusals print control and format characters in a cell as escapes.
+
 ## [0.36.0] - 2026-12-22
 
 ### Added

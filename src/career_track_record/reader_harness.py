@@ -1187,8 +1187,7 @@ def _private_check_text(names, control_name):
 
 
 def check(plan_path, names, control_name, live, emit, disclose, parse, scan_inputs,
-          placeholder_files, inputs, freeze_problems, require_unknown=False,
-          unprobed_ok=False):
+          placeholder_files, inputs, freeze_problems, require_unknown=False):
     """Scan plan inputs and optionally probe live readers, without freezing or writing results."""
     if not names:
         return Result(2, False, error="check needs at least one --name")
@@ -1289,9 +1288,7 @@ def check(plan_path, names, control_name, live, emit, disclose, parse, scan_inpu
     if over_ceiling:
         return Result(2, False, error="planned probes exceed the spend ceiling")
     if live_readers and not live:
-        if not unprobed_ok:
-            return Result(2, False, error="live readers were not probed (add --live)")
-        emit("readers were not probed: this run scanned names only; add --live to probe them\n")
+        return Result(2, False, error="live readers were not probed (add --live)")
     return Result(int(bool(findings or with_findings)), True)
 
 

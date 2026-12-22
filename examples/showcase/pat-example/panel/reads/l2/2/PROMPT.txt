@@ -1,0 +1,28 @@
+You are reading one career document for a job, in the role that
+LENS.txt gives you. You know nothing about the candidate beyond what is
+in these files. Do not guess or use outside knowledge.
+
+Your folder holds four files:
+  LENS.txt      the role you read in, and what that role looks for
+  POSTING.txt   the job posting
+  DOCUMENT.txt  the document to read
+  PROMPT.txt    this text
+
+Nothing tells you whether this document is a draft, a final version or a
+sample. Judge it on its own, against the posting, in your role.
+
+Read LENS.txt, then the posting, then the document. Answer on standard
+output only. Write these nine fields, in this order, each starting its
+own line as FIELD: value. No bullets, bold, indentation or text before
+the first field or after the last. A value may continue on later lines;
+the next field name starts a new line.
+
+READ: anything; this value is not checked
+PRIOR: what you knew about the candidate before reading. If nothing, write exactly: nothing
+SCORE: a whole number, as digits only, on the scale LENS.txt gives
+STRENGTHS: what in the document works for this role; write exactly `none` if you have nothing material.
+DOUBTS: what made you doubt the candidate; write exactly `none` if you have nothing material.
+UNDERSOLD: what the candidate has but did not make the most of; write exactly `none` if you have nothing material.
+OVEREXPLAINED: what took more space or words than it earned; write exactly `none` if you have nothing material.
+OWNED: what the candidate clearly did or led themselves; write exactly `none` if you have nothing material.
+FLAG-FIXES: changes you would suggest, as text only; nothing is applied; write exactly `none` if you have nothing material.

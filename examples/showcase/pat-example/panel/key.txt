@@ -1,0 +1,12 @@
+l1/1	reader-1	strong
+l1/2	reader-2	strong
+l1/3	reader-1	weak
+l1/4	reader-2	weak
+l1/5	reader-1	version
+l1/6	reader-2	version
+l2/1	reader-1	strong
+l2/2	reader-2	strong
+l2/3	reader-1	weak
+l2/4	reader-2	weak
+l2/5	reader-1	version
+l2/6	reader-2	version

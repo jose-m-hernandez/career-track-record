@@ -864,6 +864,455 @@ class Hooks(TrailCase):
         self.assertTrue(trail.FILE in err, "the warning does not name the trail")
 
 
+class Printed(TrailCase):
+    """What trail show prints of a cell: a terminal must not obey it."""
+
+    def test_trail_show_prints_control_and_format_characters_as_escapes(self):
+        app = self.started()
+        trail.append(app, "decision", "Chose \x1b[2J the Café role", why="before\u202eafter",
+                     evidence="no\x1bfile", from_="a\x1b", to="b\u202e", refs="c4\x1b",
+                     clock=fixed_clock)
+        code, out, _err = self.run_cli("trail", "show", app)
+        self.assertEqual(code, 0, "trail show did not exit 0")
+        self.assertFalse("\x1b" in out or "\u202e" in out, "a raw character was printed")
+        self.assertTrue(all(part in out for part in (
+            "Chose \\x1b[2J the Café role", "because: before\\u202eafter",
+            "(a\\x1b -> b\\u202e)", "evidence: no\\x1bfile", "refs: c4\\x1b")),
+            "a cell was not printed as escapes, or ordinary text changed")
+        self.assertTrue(out.count("\n") == 2 and out.endswith("\n"),
+                        "the two rows are not one line each")
+
+    def test_trail_show_escapes_the_cells_only_a_hand_edit_can_fill(self):
+        app = self.started()
+        with open(os.path.join(app, trail.FILE), "ab") as handle:
+            handle.write(tables.row_text(
+                ["T0002", "2026-12-20T12:00:00Z", "tool track-record 1\x1b", "decision",
+                 "Applied", "", "x.txt", "ab\u202e", "", "", "", "", "yes"]).encode("utf-8"))
+        code, out, _err = self.run_cli("trail", "show", app)
+        self.assertEqual(code, 0, "trail show did not exit 0")
+        self.assertTrue("track-record 1\\x1b decision" in out and "sha256 ab\\u202e" in out
+                        and "\x1b" not in out and "\u202e" not in out,
+                        "the actor or the sha256 was printed raw")
+
+    def test_a_refused_trail_names_its_bad_cell_as_an_escape(self):
+        app = self.started()
+        path = Path(app, trail.FILE)
+        good = path.read_bytes()
+        bad = "x\x1b\u202e"
+        base = ["T0002", "2026-12-20T12:00:00Z", "person", "decision", "Applied", "", "", "",
+                "", "", "", "", "yes"]
+        for column in ("id", "kind", "confirmed", "corrects"):
+            cells = list(base)
+            cells[trail.COLUMNS.index(column)] = bad
+            path.write_bytes(good + tables.row_text(cells).encode("utf-8"))
+            code, _out, err = self.run_cli("trail", "show", app)
+            self.assertEqual(code, 1, "a bad cell did not exit 1")
+            self.assertTrue("x\\x1b\\u202e" in err and "\x1b" not in err and "\u202e" not in err,
+                            "an error message printed a cell raw")
+
+
+class ReportOut(TrailCase):
+    """report --out never replaces something that is there."""
+
+    REFUSAL = "cannot run: --out names a path that already exists\n"
+
+    def setUp(self):
+        super().setUp()
+        self.app = self.started()
+
+    def report(self, *args):
+        return self.run_cli("report", self.app, "--html", *args)
+
+    def test_out_that_already_exists_writes_nothing(self):
+        kept = self.write("notes.txt", "keep these words")
+        link = os.path.join(self.dir, "link.html")
+        os.symlink(kept, link)
+        dangling = os.path.join(self.dir, "dangling.html")
+        os.symlink(os.path.join(self.dir, "not-there.html"), dangling)
+        folder = os.path.join(self.dir, "a-folder")
+        os.makedirs(folder)
+        for target in (kept, link, dangling, folder, os.path.join(self.app, "trail.csv")):
+            before = Path(self.app, trail.FILE).read_bytes()
+            code, out, err = self.report("--out", target)
+            self.assertTrue((code, out, err) == (2, "", self.REFUSAL), "an --out was not refused")
+            self.assertTrue(Path(self.app, trail.FILE).read_bytes() == before,
+                            "the trail was written over")
+        self.assertTrue(Path(kept).read_text(encoding="utf-8") == "keep these words"
+                        and os.path.islink(link) and os.path.islink(dangling)
+                        and not os.path.exists(dangling), "a refused --out changed a path")
+
+    def test_the_default_report_is_rewritten_however_out_names_it(self):
+        default = os.path.join(self.app, trail_report.FILE)
+        alias = os.path.join(self.dir, "alias")
+        os.symlink(self.app, alias)
+        for args in ((), ("--out", default), ("--out", os.path.join(alias, trail_report.FILE))):
+            Path(default).write_bytes(b"an old page")
+            code, _out, err = self.report(*args)
+            self.assertEqual(code, 0, err)
+            self.assertTrue(Path(default).read_bytes().startswith(b"<!DOCTYPE html>"),
+                            "report.html was not rewritten")
+
+    def test_a_refused_trail_still_exits_1_when_out_exists(self):
+        kept = self.write("notes.txt", "keep these words")
+        Path(self.app, trail.FILE).write_bytes(b"\xff\xfe not a table")
+        code, _out, err = self.report("--out", kept)
+        self.assertTrue(code == 1 and err.startswith("refused:"), "the trail was not refused")
+
+
+class NoteEvidence(TrailCase):
+    """note --evidence takes a file's path: an address is refused before anything is
+    written, since it would be stored as a path that names a home folder."""
+
+    REFUSAL = "cannot run: --evidence takes the path of a file, not an address\n"
+
+    def setUp(self):
+        super().setUp()
+        self.app = self.started()
+
+    def note(self, evidence):
+        return self.run_cli("note", self.app, "--kind", "check", "--what", "Read it",
+                            "--evidence", evidence)
+
+    def test_an_address_is_refused_and_nothing_is_written(self):
+        before = self.raw(self.app)
+        for address in ("file:///Users/alex/private/x.pdf", "FILE:/Users/alex/private/x.pdf",
+                        "https://example.com/offer", "  https://example.com/offer",
+                        "file:x.pdf"):
+            code, out, err = self.note(address)
+            self.assertTrue((code, out, err) == (2, "", self.REFUSAL),
+                            "an address was not refused")
+            self.assertTrue(self.raw(self.app) == before, "a refused note changed the trail")
+
+    def test_a_path_with_a_colon_in_a_name_is_taken(self):
+        code, _out, err = self.note("notes/call 10:30.txt")
+        self.assertEqual(code, 0, err)
+        self.assertTrue(trail.read(self.app)[-1]["evidence"].endswith("notes/call 10:30.txt"),
+                        "a path with a colon was not kept")
+
+
+class LinkedReport(TrailCase):
+    """The application's own report.html is rewritten, but a link there is left alone."""
+
+    REFUSAL = ("cannot run: report.html in the application folder is a link, so it is not "
+               "written\n")
+
+    def setUp(self):
+        super().setUp()
+        self.app = self.started()
+        self.default = os.path.join(self.app, trail_report.FILE)
+
+    def report(self, *args):
+        return self.run_cli("report", self.app, "--html", *args)
+
+    def test_a_linked_report_is_not_written(self):
+        # Targets outside the record folder and inside the application folder.
+        outside = self.write("mine.txt", "keep these words")
+        inside = os.path.join(self.app, "mine.txt")
+        Path(inside).write_text("keep these words", encoding="utf-8")
+        missing = [os.path.join(folder, "not-there.txt") for folder in (self.dir, self.app)]
+        for leads in [outside, inside] + missing:
+            os.symlink(leads, self.default)
+            for args in ((), ("--out", self.default)):
+                code, out, err = self.report(*args)
+                self.assertTrue((code, out, err) == (2, "", self.REFUSAL),
+                                "a linked report.html was not refused")
+                self.assertTrue(os.path.islink(self.default)
+                                and os.readlink(self.default) == leads, "the link changed")
+            os.remove(self.default)
+        for kept in (outside, inside):
+            self.assertTrue(Path(kept).read_text(encoding="utf-8") == "keep these words",
+                            "a link's target was written")
+        self.assertFalse(any(os.path.lexists(path) for path in missing),
+                         "a dangling link's target was made")
+
+    def test_a_damaged_trail_still_exits_1_at_a_linked_report(self):
+        os.symlink(os.path.join(self.dir, "not-there.txt"), self.default)
+        Path(self.app, trail.FILE).write_bytes(b"\xff\xfe not a table")
+        code, _out, err = self.report()
+        self.assertTrue(code == 1 and err.startswith("refused:"), "the trail was not refused")
+
+    def test_a_regular_report_is_rewritten(self):
+        Path(self.default).write_bytes(b"an old page")
+        code, _out, err = self.report()
+        self.assertEqual(code, 0, err)
+        self.assertTrue(Path(self.default).read_bytes().startswith(b"<!DOCTYPE html>"),
+                        "report.html was not rewritten")
+
+
+class VersionsError(TrailCase):
+    """A versions file that cannot be read is named in the page without its folder."""
+
+    def setUp(self):
+        super().setUp()
+        self.app = self.started()
+        self.path = os.path.join(self.app, "resume.md")
+
+    def says(self, rest):
+        text = trail_report._versions(self.app, "resume")
+        self.assertFalse(self.dir in text, "the page names a folder")
+        self.assertTrue(text == '<p class="quiet">resume.md cannot be read: %s</p>' % rest,
+                        "the message is not the file's name and the rest")
+
+    def test_a_file_that_is_not_utf_8_is_named_without_its_folder(self):
+        Path(self.path).write_bytes(b"\xff\xfe")
+        self.says("resume.md is not UTF-8 text")
+
+    def test_a_folder_in_the_file_s_place_is_named_without_its_folder(self):
+        os.remove(self.path)
+        os.mkdir(self.path)
+        self.says("cannot read resume.md")
+
+    def test_a_message_that_holds_the_path_twice_loses_both(self):
+        error = storage.StorageError('%s line 4: bad; run "track-record drafts check %s"'
+                                     % (self.path, self.path))
+        with mock.patch.object(storage, "versions", side_effect=error):
+            self.says("resume.md line 4: bad; run &quot;track-record drafts check "
+                      "resume.md&quot;")
+
+
+class ReportEvidence(TrailCase):
+    """An evidence cell shows a file inside the record folder from the application folder,
+    text with no / \\ ~ or $ as written, and otherwise one fixed line, so the report names no
+    folder outside the record folder there. trail.csv and trail show keep the whole path."""
+
+    HOME_NAME = "zz-fake-home"
+    LINE = "evidence is not a file inside this record folder; see trail.csv"
+    BLANKS = [""] + [chr(n) for n in (0x20, 0x09, 0xA0, 0x200B, 0xFEFF, 0x2060, 0x180E, 0x34F,
+                                      0xFE0F, 0x3164, 0x2800, 0x01)]
+
+    def setUp(self):
+        super().setUp()
+        self.app = self.started()
+        self.record = os.path.dirname(os.path.dirname(self.app))
+        self.home = os.path.join(self.dir, self.HOME_NAME)
+        self.private = os.path.join(self.home, "zz-private")
+        os.makedirs(self.private)
+        os.makedirs(os.path.join(self.record, "sources"), exist_ok=True)
+        Path(self.record, "sources", "inside.txt").write_text("invented", encoding="utf-8")
+        # "~" means the invented home; an account nobody has stays unexpanded, as it would.
+        patched = mock.patch.object(
+            os.path, "expanduser", lambda p: self.home + p[1:]
+            if p == "~" or p.startswith("~/") else p)
+        patched.start()
+        self.addCleanup(patched.stop)
+
+    def shows(self, evidence, expected):
+        self.assertTrue(self.cells(evidence) == expected,
+                        "an evidence cell does not show what it should")
+
+    def cells(self, evidence):
+        """The evidence cell of a new check row, as the timeline and the Checks table show
+        it, after asserting that the page names neither the home nor its private folder."""
+        ident = trail.append(self.app, "check", "Read it", evidence=evidence, clock=fixed_clock)
+        return self.shown(ident)
+
+    def shown(self, ident):
+        """The evidence cell of the row ident in the timeline, and for a check row the same
+        in the Checks table, on a page that names neither the home nor its private folder."""
+        text = trail_report.page(self.record, self.app, clock=fixed_clock)
+        self.assertFalse(self.HOME_NAME in text or "zz-private" in text,
+                         "the page names a folder outside the record folder")
+        timeline, checks = text.split("<h2>Checks</h2>", 1)
+        in_timeline = timeline.split("<td>%s</td>" % ident, 1)[1].split("</tr>", 1)[0]
+        first = in_timeline.split("<td>")[-3].split("</td>")[0].split("<br>")[0]
+        if "<td>%s</td>" % ident in checks:
+            in_checks = checks.split("<td>%s</td>" % ident, 1)[1].split("</tr>", 1)[0]
+            second = in_checks.split("<td>")[2].split("</td>")[0]
+            self.assertTrue(first == second, "the two tables show different evidence")
+        return first
+
+    def offer(self):
+        """An invented file in the private folder."""
+        path = os.path.join(self.private, "offer.pdf")
+        Path(path).write_text("invented", encoding="utf-8")
+        return path
+
+    def test_an_absolute_path_outside_shows_the_line(self):
+        self.shows(os.path.join(self.private, "offer.pdf"), self.LINE)
+
+    def test_a_relative_path_climbing_out_shows_the_line(self):
+        path = os.path.relpath(os.path.join(self.private, "climb.txt"), self.app)
+        self.shows(path, self.LINE)
+        self.shows("x/../" + path, self.LINE)
+
+    def test_a_path_from_the_home_folder_shows_the_line(self):
+        self.shows("~/zz-private/tilde.txt", self.LINE)
+        self.shows("~nobody-zz/zz-private/other.txt", self.LINE)
+
+    def test_a_folder_outside_is_not_named(self):
+        for folder in ("~", "~/zz-private", self.private, self.home + "/gone/"):
+            self.shows(folder, self.LINE)
+
+    def test_a_link_in_the_record_folder_that_leaves_it_is_outside(self):
+        target = os.path.join(self.private, "real.txt")
+        Path(target).write_text("invented", encoding="utf-8")
+        link = os.path.join(self.record, "sources", "linked.txt")
+        os.symlink(target, link)
+        self.shows(link, self.LINE)
+
+    def test_a_path_inside_the_record_folder_is_shown_from_the_application_folder(self):
+        inside = os.path.join(self.record, "sources", "inside.txt")
+        self.shows(inside, "../../sources/inside.txt")
+        self.shows(os.path.join(self.app, "posting.md"), "posting.md")
+        self.shows("../../sources/inside.txt", "../../sources/inside.txt")
+
+    def test_a_linked_application_folder_does_not_name_the_way_to_the_record(self):
+        moved = os.path.join(self.private, "moved-app")
+        os.rename(self.app, moved)
+        os.symlink(moved, self.app)
+        self.shows(os.path.join(self.record, "sources", "inside.txt"),
+                   "../../sources/inside.txt")
+
+    def test_a_file_address_outside_shows_the_line(self):
+        offer = self.offer()
+        for stored in ("file:" + offer, "tests/FILE:" + offer,
+                       "file://" + os.path.join(self.private, "x%20y.pdf"),
+                       "file://" + os.path.join(self.private, "a%00b.pdf"),
+                       "file://" + os.path.join(self.private, "r%C3%A9sum%C3%A9.pdf")):
+            self.shows(stored, self.LINE)
+        self.assertFalse("file:" in trail_report.page(self.record, self.app, clock=fixed_clock),
+                         "the page still holds an address")
+
+    def test_a_file_address_inside_the_record_shows_the_line(self):
+        inside = os.path.join(self.record, "sources", "inside.txt")
+        self.shows("file://" + inside, self.LINE)
+
+    def test_a_file_address_inside_a_sentence_shows_the_line(self):
+        self.shows("see file:///x", self.LINE)
+
+    def test_only_text_without_the_four_characters_is_shown_as_written(self):
+        for written in ("posting.md", "a phone call on Monday", "", " a phone call on Monday",
+                        "\t" + chr(0xA0) + "a phone call on Monday"):
+            self.shows(written, written)
+        for hidden in ("notes/plain.txt", chr(0x200B) + "notes/plain.txt", "./run.txt",
+                       "~3 emails", "costs $3", "a\\b", "https://example.com/offer"):
+            self.shows(hidden, self.LINE)
+
+    def test_no_blank_before_a_path_that_leaves_lets_it_show(self):
+        offer = self.offer()
+        stored = (offer, "~/zz-private/offer.pdf", "file://" + offer,
+                  os.path.relpath(offer, self.app))
+        self.assertTrue(stored[3].startswith("../../../"), "the relative path does not climb")
+        for blank in self.BLANKS:
+            for value in stored:
+                with self.subTest(blank=ascii(blank), value=value[:5]):
+                    # A path alone that leaves the record folder, or one after a blank.
+                    self.shows(blank + value, self.LINE)
+
+    def test_a_path_inside_other_words_shows_the_line(self):
+        offer = self.offer()
+        for written in ("see " + offer, "[offer](%s)" % offer, offer + " then call",
+                        "see file:" + offer, "~zz-private/offer.pdf",
+                        self.private + " then call", "x /zz-private/offer.pdf"):
+            with self.subTest(written=written[:5]):
+                self.shows(written, self.LINE)
+
+    def test_a_variable_or_a_relative_path_to_no_file_shows_the_line(self):
+        self.offer()
+        for written in ("$HOME/zz-private/offer.pdf", "notes/$HOME/zz-private/offer.pdf",
+                        "../$HOME/zz-private/offer.pdf",
+                        chr(0xA0) + "./../../../zz-private/offer.pdf", "zz-private/offer.pdf",
+                        "x ../zz-private/offer.pdf", "zz-private\\offer.pdf"):
+            with self.subTest(written=ascii(written)):
+                self.shows(written, self.LINE)
+
+    def test_what_is_not_a_file_inside_the_record_shows_the_line(self):
+        sibling = self.record + "-other"
+        os.makedirs(sibling)
+        Path(sibling, "next.txt").write_text("invented", encoding="utf-8")
+        os.makedirs(os.path.join(self.record, "sources", "folder"))
+        link = os.path.join(self.record, "sources", "leaves.txt")
+        os.symlink(self.offer(), link)
+        for written in (os.path.join(self.record, "sources", "missing.txt"),
+                        os.path.join(self.record, "sources", "folder"),
+                        os.path.join(sibling, "next.txt"), link,
+                        "../../sources/" + "a" * 5000):
+            with self.subTest(written=written[-12:]):
+                self.shows(written, self.LINE)
+
+    def test_a_value_with_a_nul_byte_shows_the_line(self):
+        # Asked of the function: a trail file with a NUL byte is not read by every Python.
+        value = os.path.join(self.record, "sources", "a" + chr(0) + "b")
+        self.assertTrue(trail_report._shown_evidence(value, self.record, self.app) == self.LINE,
+                        "a NUL byte is not the line")
+
+    def outside_note(self, *extra):
+        """note, run from the application folder, with a relative path that leaves."""
+        given = os.path.relpath(self.offer(), self.app)
+        here = os.getcwd()
+        os.chdir(self.app)
+        try:
+            code, _out, err = self.run_cli("note", self.app, "--kind", "check", "--what",
+                                           "Read it", "--evidence", given, *extra)
+        finally:
+            os.chdir(here)
+        self.assertEqual(code, 0, err)
+        row = trail.read(self.app)[-1]
+        self.assertTrue(os.path.isabs(row["evidence"]), "the outside path is not kept whole")
+        return row["id"]
+
+    def test_the_row_note_writes_shows_the_line(self):
+        ident = self.outside_note()
+        self.assertTrue(self.shown(ident) == self.LINE, "a note's row does not show the line")
+
+    def test_the_rows_of_a_confirmed_quote_show_no_outside_folder(self):
+        ident = self.outside_note("--quote", "--actor", "agent")
+        code, _out, err = self.run_cli("trail", "confirm", self.app, ident, "--text", "Read it")
+        self.assertEqual(code, 0, err)
+        confirmation = trail.read(self.app)[-1]["id"]
+        self.assertTrue(self.shown(ident) == self.LINE, "the quoted row does not show the line")
+        self.assertTrue(self.shown(confirmation) == "", "the confirming row shows evidence")
+
+    def test_the_row_version_writes_shows_the_saved_file(self):
+        source = os.path.join(self.private, "new.md")
+        Path(source).write_text(PAGE, encoding="utf-8")
+        code, _out, err = self.run_cli("version", self.app, "resume", "--from", source,
+                                       "--change", "tightened the summary")
+        self.assertEqual(code, 0, err)
+        self.assertTrue(self.shown(trail.read(self.app)[-1]["id"]) == "resume.md",
+                        "a version's row does not show the saved file")
+
+    def test_the_row_start_writes_shows_the_saved_posting(self):
+        posting = os.path.join(self.private, "posting.txt")
+        Path(posting).write_text(POSTING.replace("Office Manager", "Office Clerk"),
+                                 encoding="utf-8")
+        code, _out, err = self.run_cli("start", "--resume", self.write("cv.txt", RESUME),
+                                       "--posting", posting, "--folder", self.record)
+        self.assertEqual(code, 0, err)
+        apps = os.path.join(self.record, "applications")
+        others = [os.path.join(apps, name) for name in os.listdir(apps)
+                  if os.path.join(apps, name) != self.app]
+        self.assertEqual(len(others), 1, "start did not make one more application")
+        self.app = others[0]
+        self.assertTrue(self.shown(trail.read(self.app)[0]["id"]) == "posting.md",
+                        "start's row does not show the saved posting")
+
+    def test_the_row_finish_writes_names_no_outside_folder(self):
+        Hooks.approve_all(self)
+        for document, text in (("resume", PAGE), ("letter", LETTER)):
+            code, _out, err = self.run_cli("version", self.app, document, "--from",
+                                           self.write(document + "-in.md", text), "--change",
+                                           "first text")
+            self.assertEqual(code, 0, err)
+        code, _out, err = self.run_cli("finish", self.app)
+        self.assertEqual(code, 0, err)
+        row = trail.read(self.app)[-1]
+        self.assertTrue(row["to"] == "finished files made", "finish wrote no row")
+        self.assertTrue(self.shown(row["id"]) == row["evidence"],
+                        "finish's row does not show its evidence")
+
+    def test_the_trail_and_trail_show_keep_the_whole_path(self):
+        path = os.path.join(self.private, "offer.pdf")
+        Path(path).write_text("invented", encoding="utf-8")
+        self.cells(path)
+        row = trail.read(self.app)[-1]
+        self.assertTrue(row["evidence"] == path and len(row["sha256"]) == 64,
+                        "trail.csv no longer holds the whole path")
+        _code, out, _err = self.run_cli("trail", "show", self.app)
+        self.assertTrue("evidence: %s sha256 %s" % (path, row["sha256"]) in out,
+                        "trail show changed")
+
+
 class Report(TrailCase):
     """The HTML report (spec section 6)."""
 

@@ -19,3 +19,8 @@ dist/
 
 # The record folder that `track-record setup` offers beside the clone (option 2)
 my-record/
+
+# The showcase's built PDF: not UTF-8 text, so it is rebuilt and never committed
+/examples/showcase/pat-example/pdf/resume.pdf
+# The showcase's panel run log: it records the sha256 of the invented key, which secret scanners read as a key
+/examples/showcase/pat-example/panel/run-log.txt

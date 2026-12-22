@@ -1,0 +1,99 @@
+plan sha256: 96172a19f03ab05817a649f62e75ff099c5321d933e97ce5bd6d898b86301246
+freeze sha256: c04011b5e361edae7341a22375f182d2b778d88699241e164667b8810f0d839c
+prompt sha256: 79657b05dbea178a019140c4f8bba1fddd1eba4c044d2b191f07dd849579ae1c
+calibration: none; scores are uncalibrated
+version: resume.md
+anchor strong: anchor-strong.txt
+anchor weak: anchor-weak.txt
+anchor strong: written by user
+anchor weak: written by user
+anchor thresholds: strong at least 7; weak at most 4
+lens l1: recruiter (lenses/recruiter.lens.txt, sha256 1748e33a415ce093430c0c3305465aef7c4720cae24f61b3b19f0489769abf91)
+l1 author edited the version: no
+lens l2: hiring-manager (lenses/hiring-manager.lens.txt, sha256 704e9043bb230f206162bf2fbba123ee30a0641b6c7ff295246337367b02adff)
+l2 author edited the version: no
+key l1/1: reader=reader-1 document=strong
+key l1/2: reader=reader-2 document=strong
+key l1/3: reader=reader-1 document=weak
+key l1/4: reader=reader-2 document=weak
+key l1/5: reader=reader-1 document=version
+key l1/6: reader=reader-2 document=version
+key l2/1: reader=reader-1 document=strong
+key l2/2: reader=reader-2 document=strong
+key l2/3: reader=reader-1 document=weak
+key l2/4: reader=reader-2 document=weak
+key l2/5: reader=reader-1 document=version
+key l2/6: reader=reader-2 document=version
+read l1/1: reader=reader-1 document=strong score=9 flagged=none flags=none
+read l1/2: reader=reader-2 document=strong score=9 flagged=none flags=none
+read l1/3: reader=reader-1 document=weak score=2 flagged=none flags=none
+read l1/4: reader=reader-2 document=weak score=2 flagged=none flags=none
+read l1/5: reader=reader-1 document=version score=7 flagged=none flags=none
+read l1/6: reader=reader-2 document=version score=7 flagged=none flags=none
+read l2/1: reader=reader-1 document=strong score=9 flagged=none flags=none
+read l2/2: reader=reader-2 document=strong score=9 flagged=none flags=none
+read l2/3: reader=reader-1 document=weak score=2 flagged=none flags=none
+read l2/4: reader=reader-2 document=weak score=2 flagged=none flags=none
+read l2/5: reader=reader-1 document=version score=7 flagged=none flags=none
+read l2/6: reader=reader-2 document=version score=7 flagged=none flags=none
+reads l1 strong: valid=2 of 2 planned
+reads l1 weak: valid=2 of 2 planned
+reads all readers l1 version: valid=2 of 2 planned
+reads not-blind readers l1 version: valid=0
+anchor gate l1: passed (strong scores 9, 9, all at least 7; weak scores 2, 2, all at most 4)
+lens l1: counted
+scores l1 strong: scores=2 total=18 mean=9.00 lowest=9 highest=9
+scores l1 weak: scores=2 total=4 mean=2.00 lowest=2 highest=2
+scores l1 version: scores=2 total=14 mean=7.00 lowest=7 highest=7
+scores l1 reader reader-1 version: scores=1 total=7 mean=7.00 lowest=7 highest=7
+scores l1 reader reader-2 version: scores=1 total=7 mean=7.00 lowest=7 highest=7
+flagged l1 version STRENGTHS: 0 of 2 valid reads
+flagged l1 version DOUBTS: 0 of 2 valid reads
+flagged l1 version UNDERSOLD: 0 of 2 valid reads
+flagged l1 version OVEREXPLAINED: 0 of 2 valid reads
+flagged l1 version OWNED: 0 of 2 valid reads
+flagged l1 version FLAG-FIXES: 0 of 2 valid reads
+scores l1 version against strong anchor: lowest version score 7, highest strong-anchor score 9
+scores l1 version spread: 0 (highest 7, lowest 7)
+scores l1: every read gives the version the same score
+headroom l1: not assessed (2 valid strong-anchor reads, at least 3 needed)
+reads l2 strong: valid=2 of 2 planned
+reads l2 weak: valid=2 of 2 planned
+reads all readers l2 version: valid=2 of 2 planned
+reads not-blind readers l2 version: valid=0
+anchor gate l2: passed (strong scores 9, 9, all at least 7; weak scores 2, 2, all at most 4)
+lens l2: counted
+scores l2 strong: scores=2 total=18 mean=9.00 lowest=9 highest=9
+scores l2 weak: scores=2 total=4 mean=2.00 lowest=2 highest=2
+scores l2 version: scores=2 total=14 mean=7.00 lowest=7 highest=7
+scores l2 reader reader-1 version: scores=1 total=7 mean=7.00 lowest=7 highest=7
+scores l2 reader reader-2 version: scores=1 total=7 mean=7.00 lowest=7 highest=7
+flagged l2 version STRENGTHS: 0 of 2 valid reads
+flagged l2 version DOUBTS: 0 of 2 valid reads
+flagged l2 version UNDERSOLD: 0 of 2 valid reads
+flagged l2 version OVEREXPLAINED: 0 of 2 valid reads
+flagged l2 version OWNED: 0 of 2 valid reads
+flagged l2 version FLAG-FIXES: 0 of 2 valid reads
+scores l2 version against strong anchor: lowest version score 7, highest strong-anchor score 9
+scores l2 version spread: 0 (highest 7, lowest 7)
+scores l2: every read gives the version the same score
+headroom l2: not assessed (2 valid strong-anchor reads, at least 3 needed)
+counted lenses: l1 l2
+missing l1 version: 0 of 2 planned reads (failed 0, not run 0)
+missing l2 version: 0 of 2 planned reads (failed 0, not run 0)
+rule r1 (l1): PASS if score at least 7 in 2 of 2
+rule r1 (l1) count: score at least 7: 2 of 2 valid reads
+rule r1 (l1) verdict: INCONCLUSIVE [not blind: 0 reads left out] [uncalibrated]
+rule r1 (l1) reason: headroom not assessed (2 valid strong-anchor reads, at least 3 needed)
+rule r1 (l1) evidence: score at least 7: 2 of 2 counted reads; 95% interval 0.342 to 1.000
+rule r2 (l2): PASS if score at least 7 in 2 of 2
+rule r2 (l2) count: score at least 7: 2 of 2 valid reads
+rule r2 (l2) verdict: INCONCLUSIVE [not blind: 0 reads left out] [uncalibrated]
+rule r2 (l2) reason: headroom not assessed (2 valid strong-anchor reads, at least 3 needed)
+rule r2 (l2) evidence: score at least 7: 2 of 2 counted reads; 95% interval 0.342 to 1.000
+validity: the readers are models standing in for human screeners, and that stand-in has not been checked against human ratings. Reads from one model and prompt may not be independent, so each p-value assumes independence and may be too small.
+preflight: skipped (no live reader, no author)
+spend tally: 12 (a tally of declared costs, not measured spend); ceiling: none
+failed reads: 0
+cut: no
+exit status: 0

@@ -5,17 +5,19 @@ reader run counted as a reader test. All data is invented."""
 import contextlib
 import io
 import os
+import random
 import re
 import shutil
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
 
-from career_track_record import application, claims, cli, pdf_text, storage, tables  # noqa: E402
+from career_track_record import application, build, claims, cli, pdf_text, storage, tables  # noqa: E402
 
 RESUME = """Avery Quintal
 Contact: avery.quintal@example.com | +1 555 0142
@@ -612,6 +614,166 @@ class ContactPlaceholder(FirstRun):
                          Path(self.dir, "record", versions).read_text(encoding="utf-8"))
 
 
+def clean_at_43ac2fca(line):
+    """application._clean as it was at 43ac2fca, which read every < > ~ as a space."""
+    line = re.sub(r"[\[\]`*\\|<>_~]", " ", line)
+    line = re.sub(r"&", "and", line)
+    return re.sub(r"\s+", " ", line).strip()
+
+
+class MarkersInText(FirstRun):
+    """A < > or ~ stays in v1 as written where build takes the line with it, or refuses the line
+    with or without it; otherwise the line is read with every one as a space. A leading < or >
+    is always removed, and start says so; a tag or an address is not such a line."""
+
+    ROWS = (
+        ("- Moved > 40 pallets a day.", "- Moved > 40 pallets a day."),
+        ("- Kept errors < 2% all year.", "- Kept errors < 2% all year."),
+        ("- Kept errors <2% all year.", "- Kept errors <2% all year."),
+        ("- Served ~40 stores.", "- Served ~40 stores."),
+        ("- Old -> new queue.", "- Old -> new queue."),
+        ("- ~~struck~~ words", "- struck words"),
+        ("- <b>Led</b> x", "- b Led /b x"),
+        ("- Mail <alex@example.com> daily", "- Mail alex@example.com daily"),
+        ("> quoted line with a marker", "quoted line with a marker"),
+        ("- > 40 pallets a day", "- 40 pallets a day"),
+        # Where a sign would make build refuse the page, 43ac2fca's text is kept (a space).
+        ("- Grew the <Company name> account", "- Grew the Company name account"),
+        ("- a<b and c", "- a b and c"),
+        ("- see <a href=x>here</a>", "- see a href=x here /a"),
+        ("- x <br /> y", "- x br / y"),
+        ("- Mail <1alex@example.com> daily", "- Mail 1alex@example.com daily"),
+        (">> quoted", "quoted"),
+        ("**> 40 pallets a day**", "- 40 pallets a day"),
+        ("- ~= 40 stores", "- = 40 stores"),
+    )
+
+    def page(self, body):
+        return application.to_build_markdown(
+            "Avery Quintal\nContact: avery.quintal@example.com\n\nExperience\n%s\n" % body)
+
+    def test_each_row_keeps_its_text_and_the_page_parses(self):
+        for given, wanted in self.ROWS:
+            with self.subTest(given=given):
+                page = self.page(given)
+                self.assertIn("\n" + wanted + "\n", page)
+                build.parse_source(page)
+
+    def test_lines_that_once_kept_a_refused_sign_still_build(self):
+        for given in (">*-~~>/|", "[##><~~/.", "~-_*>a~|=", "~-*><@|!", "|##<5~~~"):
+            with self.subTest(given=given):
+                build.parse_source(self.page(given))
+
+    def test_a_page_that_built_at_43ac2fca_still_builds(self):
+        # The old page is computed with that commit's _clean; the rest of to_build_markdown is
+        # the same there. Seeded, so the same lines are checked on every run; the control counts
+        # lines whose page now differs, which are the ones that keep a sign.
+        rng = random.Random(20261221)
+        tokens = ["<", ">", "~", "~~", "-", "=", "a", "5", "b>", "/", "!", "?", "@", "*", "_",
+                  "|", "#", "+", "[", "&", ".", " "]
+        passing = differing = 0
+        for _ in range(5000):
+            line = "".join(rng.choice(tokens) for _ in range(rng.randint(1, 9)))
+            if rng.random() < 0.5:
+                line = "- " + line
+            if not line.strip():
+                continue
+            with mock.patch.object(application, "_clean", clean_at_43ac2fca):
+                before = self.page(line)
+            try:
+                build.parse_source(before)
+            except build.BuildError:
+                continue
+            passing += 1
+            page = self.page(line)
+            if page != before:
+                differing += 1
+            with self.subTest(line=line):
+                build.parse_source(page)
+        self.assertGreater(differing, 100, "the control found too few lines that keep a sign")
+        self.assertGreater(passing, differing)
+
+    def test_a_sign_does_not_turn_a_heading_or_a_contact_line_into_text(self):
+        # Each of these built at 43ac2fca. A kept sign hid the heading or the contact line, so a
+        # "Contact:" line ended up after body text and build refused the page.
+        head = "Avery Quintal\nContact: avery.quintal@example.com\n"
+        for body in ("Contact: by post\nExperience ~\n- Counted 900 shelves.\n",
+                     "Contact: by post\n~## Notes\n- Counted 900 shelves.\n",
+                     "~Contact: by hand\nContact: by post\nExperience\n- Counted 900 shelves.\n"):
+            with self.subTest(body=body):
+                build.parse_source(application.to_build_markdown(head + body))
+        page = application.to_build_markdown(head + "Experience ~\n- Counted 900 shelves.\n")
+        self.assertIn("\n## Experience\n- Counted 900 shelves.\n", page)
+        self.assertNotIn("Experience ~", page)
+
+    def test_a_line_build_refuses_anyway_keeps_its_signs(self):
+        # The numbered mark is what build refuses, so dropping the sign would only lose it. These
+        # pages do not build, so only the line is compared.
+        for given in ("1. Moved > 40 pallets a day", "2) Kept errors < 2%"):
+            with self.subTest(given=given):
+                self.assertIn("\n" + given + "\n", self.page(given))
+
+    def test_a_bullet_refused_only_when_read_bare_still_builds(self):
+        # Without "- " build reads these as contact lines and refuses them. The page writes them
+        # as bullets, which it takes, so their signs have to go.
+        for given in ("- Contact: +1 555 0142 <alex@example.com>", "- Contact: ~~"):
+            with self.subTest(given=given):
+                build.parse_source(self.page(given))
+
+    def test_a_lost_opening_sign_that_is_not_a_closed_tag_is_noted(self):
+        notes = application.leading_sign_notes("- <five percent of stock lost\n")
+        self.assertEqual(len(notes), 1, notes)
+        self.assertIn('so v1 reads "five percent of stock lost"', notes[0])
+
+    def test_a_sign_behind_marks_or_doubled_is_noted(self):
+        text = ">> quoted\n**> 40 pallets a day**\n- <b>Led</b> x\n- Mail <alex@example.com> daily\n"
+        notes = application.leading_sign_notes(text)
+        self.assertEqual(len(notes), 2, notes)
+        self.assertIn('began with ">", which a page line cannot start with, so v1 reads "quoted"',
+                      notes[0])
+        self.assertIn('so v1 reads "40 pallets a day"', notes[1])
+
+    def test_a_wrapped_bullet_keeps_a_sign_in_its_first_line(self):
+        page = self.page("- Moved > 40 pallets a day\nand kept the aisles clear.")
+        self.assertIn("\n- Moved > 40 pallets a day and kept the aisles clear.\n", page)
+        build.parse_source(page)
+
+    NOTE_GT = ('note: a line of your résumé began with ">", which a page line cannot start with, '
+               'so v1 reads "40 pallets a day"; if you meant "more than", add those words with '
+               '"track-record version".')
+    NOTE_LT = ('note: a line of your résumé began with "<", which a page line cannot start with, '
+               'so v1 reads "2% of stock lost"; if you meant "less than", add those words with '
+               '"track-record version".')
+
+    def test_start_keeps_the_sign_and_notes_a_leading_one(self):
+        resume = RESUME + "- Moved > 40 pallets a day.\n- > 40 pallets a day\n- < 2% of stock lost\n"
+        code, out, err = self.run_cli("start", "--resume", self.write("cv.txt", resume),
+                                      "--posting", self.write("posting.txt", POSTING),
+                                      "--folder", os.path.join(self.dir, "record"))
+        self.assertEqual(code, 0, out + err)
+        self.assertIn(self.NOTE_GT + "\n", out)
+        self.assertIn(self.NOTE_LT + "\n", out)
+        self.assertEqual(out.count("note: a line of your résumé began with"), 2, out)
+        app = os.path.join(self.dir, "record", "applications",
+                           os.listdir(os.path.join(self.dir, "record", "applications"))[0])
+        versions = Path(app, "resume.md").read_text(encoding="utf-8")
+        self.assertIn("\n- Moved > 40 pallets a day.\n", versions)
+        self.assertIn("\n- 40 pallets a day\n", versions)
+        self.assertIn("\n- 2% of stock lost\n", versions)
+        proposals = "".join(path.read_text(encoding="utf-8")
+                            for path in Path(app).glob("*-proposals*.txt"))
+        self.assertIn("Moved > 40 pallets a day.", proposals)
+        self.assertNotIn("Moved 40 pallets", proposals)
+
+    def test_a_resume_with_no_leading_sign_and_tags_gets_no_note(self):
+        resume = RESUME + "- <b>Led</b> x\n- Mail <alex@example.com> daily\n"
+        code, out, err = self.run_cli("start", "--resume", self.write("cv.txt", resume),
+                                      "--posting", self.write("posting.txt", POSTING),
+                                      "--folder", os.path.join(self.dir, "record"))
+        self.assertEqual(code, 0, out + err)
+        self.assertNotIn("began with", out)
+
+
 class JobLines(FirstRun):
     """Job lines and skills lines need a yes like any other line, and start offers every line
     kept word for word from the résumé for approval in one step that lists each line."""
@@ -902,6 +1064,18 @@ class CapitalLines(FirstRun):
                         "What you will do\n%sCount stock each week\n%s%s" % (mark, mark, notice)),
                         ["Count stock each week"])
 
+    def test_a_marked_bullet_that_opens_with_an_instruction_is_a_requirement(self):
+        for bullet, listed in (
+                ("**Ensure** the company is an equal opportunity employer", True),
+                ("__Ensure__ the company is an equal opportunity employer", True),
+                ("*Make sure* every colleague is welcome to apply", True),
+                ("**Check:** that students are encouraged", True),
+                ("**We are an equal opportunity employer**", False)):
+            with self.subTest(bullet=bullet):
+                posting = "What you will do\n- Count stock each week\n- %s" % bullet
+                self.assertEqual(application.requirement_lines(posting),
+                                 ["Count stock each week"] + ([bullet] if listed else []))
+
     def test_graduate_degree_stays_a_requirement(self):
         degree = "Graduate degree in logistics"
         self.assertEqual(application.requirement_lines("What you will do\n" + degree), [degree])
@@ -971,6 +1145,18 @@ class FirstLookPlainLines(FirstRun):
         self.assertEqual(rows[0][0], "Count aisle number 1")
         self.assertEqual(rows[19][0], "Count aisle number 20")
 
+    def test_start_says_when_the_first_look_stopped_at_twenty(self):
+        text = "Clerk at Acme Widgets\nRequirements:\n" + "".join(
+            "- Count aisle number %d\n" % number for number in range(1, 26))
+        out = self.look(text)
+        self.assertIn("First look shows the first 20 of 25 lines in the posting.\n", out)
+        self.assertNotIn("| Count aisle number 21", out)
+
+    def test_start_says_nothing_about_a_cap_at_twenty_lines_or_fewer(self):
+        text = "Clerk at Acme Widgets\nRequirements:\n" + "".join(
+            "- Count aisle number %d\n" % number for number in range(1, 21))
+        self.assertNotIn("First look shows", self.look(text))
+
     def test_a_bulleted_line_keeps_todays_result(self):
         text = ("Inventory Clerk at Acme Widgets\nResponsibilities:\nA plain line here\n"
                 "- Count stock each week\n* Label 900 pallets\n")
@@ -979,6 +1165,351 @@ class FirstLookPlainLines(FirstRun):
                                 ("Label 900 pallets", [], "0 of 2")])
         self.assertEqual(application.first_look(POSTING, RESUME),
                          [("Count stock each week", ["count", "each", "stock", "week"], "4 of 4")])
+
+
+class FirstLookWholeWords(FirstRun):
+    """The First look prints whole words; five letters are only how two words are matched."""
+
+    def test_the_words_shown_are_whole(self):
+        rows = application.first_look("Clerk at Acme Widgets\n- Company training on supplies\n",
+                                      "Alex Example\nTrained supplied companies\n")
+        self.assertEqual(rows, [("Company training on supplies",
+                                 ["company", "supplies", "training"], "3 of 3")])
+
+    def test_an_accented_letter_stays_in_its_word(self):
+        # The second résumé spells the é as "e" and a combining accent.
+        for held in ("Café", "Cafe\u0301"):
+            with self.subTest(held=held):
+                rows = application.first_look("Clerk at Acme Widgets\n- Ran the café\n",
+                                              "Alex Example\n%s lead\n" % held)
+                self.assertEqual(rows[0][1:], (["café"], "1 of 2"))
+
+    def test_a_long_cell_of_words_is_not_cut_in_the_table(self):
+        words = ("accounting budgeting forecasting inventory logistics purchasing receiving "
+                 "reporting scheduling shipping")
+        code, out, err = self.run_cli(
+            "start", "--resume", self.write("cv.txt", RESUME + "- %s\n" % words),
+            "--posting", self.write("posting.txt", "Clerk at Example Foods\n- %s\n" % words),
+            "--folder", os.path.join(self.dir, "record"))
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("| " + ", ".join(words.split()) + " |", out)
+
+
+HEADER = ('note: a page line cannot hold some characters, so v1 changed these lines of your '
+          'résumé; if the meaning changed, correct them with "track-record version":')
+ONLY_ONE = "note: 1 line of your résumé lost only bold, italic or code marks."
+ONLY_TWO = "note: 2 lines of your résumé lost only bold, italic or code marks."
+MORE_ONE = "  and 1 more line lost only bold, italic or code marks."
+MORE_TWO = "  and 2 more lines lost only bold, italic or code marks."
+
+
+def clean_at_d4f93fab(line):
+    """application._clean as it was at d4f93fab, kept here so that a later change to the live
+    code cannot move both sides of the comparison."""
+
+    def collapse(text):
+        text = re.sub(r"[\[\]`*\\|_]", " ", text).replace("&", "and")
+        return re.sub(r"\s+", " ", text).strip()
+
+    def builds(text):
+        try:
+            build._source_line(0, text)
+        except build.BuildError:
+            return False
+        return True
+
+    kept = collapse(line)
+    plain = collapse(re.sub(r"[<>~]", " ", line))
+    markers = ("## ", "Contact: ")
+    hides = plain.startswith(markers) and not kept.startswith(markers)
+    if (plain and not hides and not re.match(r"(?:- )?[<>]", kept)
+            and (builds(kept) or (not builds(plain) and not builds("- " + plain)))):
+        return kept
+    return plain
+
+
+class SaysWhatItChanged(FirstRun):
+    """v1 keeps & and _ where the page takes them, and start names every other line it changed,
+    counting those that lost only paired marks."""
+
+    HEAD = "Avery Quintal\nContact: avery.quintal@example.com\n\nExperience\n"
+
+    def said(self, body):
+        """(start's output, v1's lines) for a résumé whose experience lines are ``body``."""
+        code, out, err = self.run_cli(
+            "start", "--resume", self.write("cv.txt", self.HEAD + body),
+            "--posting", self.write("posting.txt", POSTING),
+            "--folder", os.path.join(self.dir, "record"))
+        self.assertEqual(code, 0, out + err)
+        apps = os.path.join(self.dir, "record", "applications")
+        app = os.path.join(apps, sorted(os.listdir(apps))[0])
+        _ident, text = application.latest(app, "resume")
+        return out, text.split("\n")
+
+    def block(self, out):
+        """The changed-lines note and the lines under it, or [] when start printed none."""
+        lines = out.split("\n")
+        if HEADER not in lines:
+            return []
+        first = lines.index(HEADER)
+        last = first + 1
+        while last < len(lines) and lines[last].startswith("  "):
+            last += 1
+        return lines[first:last]
+
+    def test_ampersand_and_underscore_stay_where_the_page_takes_them(self):
+        out, v1 = self.said("- Led R&D and AT&T work\n- Wrote snake_case name\n")
+        self.assertIn("- Led R&D and AT&T work", v1)
+        self.assertIn("- Wrote snake_case name", v1)
+        self.assertNotIn("note: ", out)
+
+    def test_a_line_the_page_refuses_is_as_before_and_is_listed(self):
+        out, v1 = self.said("- Kept P & L &amp; more\n- _Led_ the team\n- cost | benefit\n")
+        for held in ("- Kept P and L andamp; more", "- Led the team", "- cost benefit"):
+            self.assertIn(held, v1)
+        # "_Led_" lost only its italic marks, so it is counted and not listed.
+        self.assertEqual(self.block(out), [
+            HEADER, '  v1 reads "Kept P and L andamp; more"', '  v1 reads "cost benefit"',
+            MORE_ONE])
+
+    def test_a_tag_like_sign_and_struck_text_are_listed(self):
+        out, v1 = self.said("- Cut P99 <P99 to ~~2 s~~\n")
+        self.assertIn("- Cut P99 P99 to 2 s", v1)
+        self.assertEqual(self.block(out), [HEADER, '  v1 reads "Cut P99 P99 to 2 s"'])
+
+    def test_a_sign_the_page_refuses_does_not_cost_the_ampersand(self):
+        out, v1 = self.said("- R&D cut P99 <P99\n- > R&D led\n")
+        self.assertIn("- R&D cut P99 P99", v1)
+        self.assertIn("- R&D led", v1)
+        self.assertEqual(self.block(out), [HEADER, '  v1 reads "R&D cut P99 P99"'])
+        self.assertIn('so v1 reads "R&D led"', out)
+
+    def test_marks_around_marks_leave_no_stray_underscore(self):
+        out, v1 = self.said("- _**Led**_ the team\n- _[Ran]_ the desk\n")
+        self.assertIn("- Led the team", v1)
+        self.assertIn("- Ran the desk", v1)
+        self.assertEqual(self.block(out), [HEADER, '  v1 reads "Ran the desk"', MORE_ONE])
+
+    def test_an_underscore_does_not_hide_a_heading_or_a_contact_marker(self):
+        for body in ("_## Notes\n", "_Contact: by post\n", "<## __\n"):
+            with self.subTest(body=body):
+                self.assertNotIn("_", application.to_build_markdown(self.HEAD + body))
+
+    def test_a_known_heading_keeps_its_ampersand(self):
+        page = application.to_build_markdown(
+            "Avery Quintal\nContact: a@example.com\n\nSKILLS & TOOLS:\nSQL\n\nExperience ~\n"
+            "- Counted stock\n")
+        self.assertIn("\n## Skills & Tools\n", page)
+        self.assertIn("\n## Experience\n", page)
+        build.parse_source(page)
+
+    def test_an_email_keeps_its_underscore(self):
+        page = application.to_build_markdown("Alex Example\nalex_example@example.com\n")
+        self.assertIn("\nContact: alex_example@example.com\n", page)
+
+    def test_a_wrapped_bullet_keeps_both_and_is_named_once(self):
+        out, v1 = self.said("- Led R&D for the\nsnake_case desk\n- Kept the books for\n"
+                            "the P|L group\n")
+        self.assertIn("- Led R&D for the snake_case desk", v1)
+        self.assertEqual(self.block(out),
+                         [HEADER, '  v1 reads "Kept the books for the P L group"'])
+
+    def test_a_wrapped_bullet_that_began_with_a_sign_is_quoted_whole(self):
+        out, v1 = self.said("- > 40 R&D pallets\na day\n")
+        self.assertIn("- 40 R&D pallets a day", v1)
+        self.assertIn('so v1 reads "40 R&D pallets a day"', out)
+        self.assertEqual(self.block(out), [])
+
+    def test_a_resume_with_no_such_characters_prints_no_note(self):
+        code, out, err = self.run_cli("start", "--resume", self.write("cv.txt", RESUME),
+                                      "--posting", self.write("posting.txt", POSTING),
+                                      "--folder", os.path.join(self.dir, "record"))
+        self.assertEqual(code, 0, out + err)
+        self.assertNotIn("changed these lines", out)
+        self.assertNotIn("lost only", out)
+
+    def test_what_is_not_a_change(self):
+        # Bullet marks, "#", a heading's capitals and colon, the contact label and bar, and
+        # runs of spaces and tabs, a no-break space (common in Word and PDF text) among them;
+        # a lone bullet mark says nothing was left of nothing.
+        code, out, err = self.run_cli("start", "--resume", self.write(
+            "cv.txt", "# Avery Quintal\nContact: avery@example.com\u00a0| +1 555 0142\n\n"
+            "EXPERIENCE:\n\u2022 Counted\t900   shelves.\n\u2022\n## Side work\n"
+            "\u2013 Kept\u00a0the books.\n"),
+            "--posting", self.write("posting.txt", POSTING),
+            "--folder", os.path.join(self.dir, "record"))
+        self.assertEqual(code, 0, out + err)
+        self.assertNotIn("changed these lines", out)
+        self.assertNotIn("nothing is left", out)
+
+    def test_paired_marks_only_are_counted_in_one_line(self):
+        for body, wanted in (
+                ("- **Led** the team\n", ONLY_ONE),
+                ("**Led** the team\n", ONLY_ONE),
+                ("- *Led* the team\n", ONLY_ONE),
+                ("- _Led_ the team\n", ONLY_ONE),
+                ("- __Led__ the team\n", ONLY_ONE),
+                ("- ***Led*** the team\n", ONLY_ONE),
+                ("- Kept the `count`\n", ONLY_ONE),
+                ("- **Led** the team\n- Kept the `count`\n", ONLY_TWO)):
+            with self.subTest(body=body):
+                shutil.rmtree(os.path.join(self.dir, "record"), True)
+                out, _v1 = self.said(body)
+                self.assertEqual(out.count(wanted + "\n"), 1, out)
+                self.assertNotIn(HEADER, out)
+                self.assertNotIn("v1 reads", out)
+
+    def test_counted_lines_come_after_the_listed_ones(self):
+        out, _v1 = self.said("- **Led** the team\n- cost | benefit\n- *Ran* it\n")
+        self.assertEqual(self.block(out),
+                         [HEADER, '  v1 reads "cost benefit"', MORE_TWO])
+        self.assertNotIn("note: 2 lines", out)
+
+    def test_an_unpaired_mark_or_a_second_change_is_listed(self):
+        out, _v1 = self.said("- Ran a 5* hotel desk\n- **Led** the cost | benefit review\n"
+                             "- un*believ*able pace\n- Led **team**.\n")
+        self.assertEqual(self.block(out), [
+            HEADER, '  v1 reads "Ran a 5 hotel desk"',
+            '  v1 reads "Led the cost benefit review"', '  v1 reads "un believ able pace"',
+            MORE_ONE])
+
+    def test_a_dropped_pair_leaves_no_stray_space(self):
+        # A line that opens with a mark is read as a bullet, and stays one.
+        for body, held in (
+                ("**Acme**, 2020\n", "- Acme, 2020"),
+                ("- Led **Acme**, then left.\n", "- Led Acme, then left."),
+                ("(**Acme**) 2020\n", "(Acme) 2020"),
+                ("Joined `Acme`; shipped _fast_.\n", "Joined Acme; shipped fast."),
+                ("- Kept **Acme**'s books\n", "- Kept Acme's books"),
+                ("- Ran **Acme**-led work\n", "- Ran Acme-led work"),
+                ("- Led **the\nteam**, then left\n", "- Led the team, then left")):
+            with self.subTest(body=body):
+                shutil.rmtree(os.path.join(self.dir, "record"), True)
+                out, v1 = self.said(body)
+                self.assertIn(held, v1)
+                self.assertEqual(out.count(ONLY_ONE + "\n"), 1, out)
+                self.assertNotIn(HEADER, out)
+
+    def test_an_underscore_pair_taken_from_an_address_or_path_is_listed(self):
+        # Without its "_" pair an address or file name is another one, so the line is named.
+        # The last has a "/" and no ".", so each half of the rule has a case of its own.
+        for line, read in (
+                ("- Wrote https://example.com/_init_.py today",
+                 "Wrote https://example.com/init.py today"),
+                ("- Edited __init__.py", "Edited init.py"),
+                ("- Ran `pkg/_a_.sh` nightly", "Ran pkg/a.sh nightly"),
+                ("- Kept /srv/_a_ current", "Kept /srv/a current")):
+            with self.subTest(line=line):
+                shutil.rmtree(os.path.join(self.dir, "record"), True)
+                out, v1 = self.said(line + "\n")
+                self.assertIn("- " + read, v1)
+                self.assertEqual(self.block(out), [HEADER, '  v1 reads "%s"' % read])
+                self.assertNotIn("lost only", out)
+
+    def test_a_pair_that_leaves_addresses_and_paths_as_written_is_counted(self):
+        # Code and bold marks around a path change nothing in it, and a "." that ends a
+        # sentence makes no path.
+        for line in ("- Led **Acme**.", "- Shipped _fast_.", "- Read `src/app.py` first",
+                     "- See **https://example.com/a** now", "- Kept _Acme_ books"):
+            with self.subTest(line=line):
+                shutil.rmtree(os.path.join(self.dir, "record"), True)
+                out, _v1 = self.said(line + "\n")
+                self.assertEqual(out.count(ONLY_ONE + "\n"), 1, out)
+                self.assertNotIn(HEADER, out)
+
+    def test_a_real_space_and_a_mark_that_is_not_a_pair_are_as_before(self):
+        out, v1 = self.said("**Acme** , 2020\n- foo**bar**baz\n- foo`bar`baz\n- 5* hotel\n")
+        for held in ("- Acme , 2020", "- foo bar baz", "- 5 hotel"):
+            self.assertIn(held, v1)
+        self.assertEqual(self.block(out), [
+            HEADER, '  v1 reads "foo bar baz"', '  v1 reads "foo bar baz"',
+            '  v1 reads "5 hotel"', MORE_ONE])
+
+    def test_dropping_a_pair_does_not_change_what_a_line_is(self):
+        # Without the marks the first would be a contact line out of place and the second a
+        # numbered list, which build refuses; both keep their spaces. A minus that a pair hid
+        # is not taken for a bullet mark.
+        out, v1 = self.said("`Contact`: led the team\n\n`1`. Led\n\n**-5%** waste\n\n"
+                            "**-** Counted\n\n**Contact**: led the desk\n")
+        for held in ("Contact : led the team", "1 . Led", "- -5% waste", "- Counted",
+                     "- Contact: led the desk"):
+            self.assertIn(held, v1)
+        build.parse_source("\n".join(v1))
+
+    def test_a_line_with_nothing_left_is_quoted_as_the_person_wrote_it(self):
+        # "***" looks like a pair of marks around "*", but nothing of it is left to count.
+        out, _v1 = self.said("- Counted stock.\n- ~~~\n## *\n***\n")
+        self.assertEqual(self.block(out), [HEADER, '  nothing is left of "- ~~~"',
+                                           '  nothing is left of "## *"',
+                                           '  nothing is left of "***"'])
+        self.assertNotIn("lost only", out)
+
+    def test_a_sign_that_gets_no_sign_note_is_listed(self):
+        out, _v1 = self.said("- <b>Led</b> x\n")
+        self.assertNotIn("began with", out)
+        self.assertEqual(self.block(out), [HEADER, '  v1 reads "b Led /b x"'])
+
+    def test_a_leading_sign_alone_keeps_its_own_note_only(self):
+        out, _v1 = self.said("- > 40 pallets a day\n**> 9 bays**\n")
+        self.assertEqual(out.count("began with"), 2, out)
+        self.assertEqual(self.block(out), [])
+        self.assertNotIn("lost only", out)
+
+    def test_every_quoted_line_is_a_line_of_v1(self):
+        out, v1 = self.said("- Kept P & L &amp; more\n- cost | benefit\n- Ran a 5* desk\n"
+                            "- > R&D led\n- Kept the books for\nthe P|L group\n")
+        quoted = re.findall(r'v1 reads "([^"]*)"', out)
+        self.assertEqual(len(quoted), 5, out)
+        held = [line[2:] if line.startswith("- ") else line for line in v1]
+        for line in quoted:
+            self.assertIn(line, held)
+
+    def test_control_characters_in_a_changed_line_are_escaped(self):
+        out, _v1 = self.said("- Kept \x1b[2J the books\n")
+        self.assertNotIn("\x1b", out)
+        self.assertIn('  v1 reads "Kept \\x1b 2J the books"', out)
+
+    def test_every_page_that_built_at_d4f93fab_still_builds(self):
+        # Seeded, so the same lines are checked on every run. The control counts the lines that
+        # now differ, which are the ones that keep & or _. A wrapped bullet is d4f93fab's clean of
+        # its cleaned first line and the next line.
+        rng = random.Random(20261221)
+        tokens = ["&", "_", ";", "a", "#", "+", " ", "-", "|", "<", ">", "~", "*", "__",
+                  "Contact:", "## ", "@", "`", "[", ".", "1", "amp"]
+        header = "Avery Quintal\nContact: avery.quintal@example.com\n\nExperience\n"
+
+        def words():
+            return "".join(rng.choice(tokens) for _ in range(rng.randint(1, 9)))
+
+        passing = differing = 0
+        for number in range(6000):
+            if number % 4:
+                line = ("- " if rng.random() < 0.5 else "") + words()
+                if not line.strip():
+                    continue
+                with mock.patch.object(application, "_clean", clean_at_d4f93fab):
+                    before = application.to_build_markdown(header + line + "\n")
+                page = application.to_build_markdown(header + line + "\n")
+            else:
+                first, rest = words().strip(), "a" + words()
+                item = clean_at_d4f93fab(first)
+                if not item or first[:1] in "-*#":
+                    continue
+                line = "- %s\n%s" % (first, rest)
+                page = application.to_build_markdown(header + line + "\n")
+                before = ("# Avery Quintal\nContact: avery.quintal@example.com\n\n"
+                          "## Experience\n- %s\n" % clean_at_d4f93fab(item + " " + rest.strip()))
+            try:
+                build.parse_source(before)
+            except build.BuildError:
+                continue
+            passing += 1
+            if page != before:
+                differing += 1
+            with self.subTest(line=line):
+                build.parse_source(page)
+        self.assertGreater(differing, 100, "the control found too few lines that keep & or _")
+        self.assertGreater(passing, differing)
 
 
 NOTICE = ("We encourage people from every background and every kind of work history to "

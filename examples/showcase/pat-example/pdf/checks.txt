@@ -1,0 +1,16 @@
+$ track-record build pdf/resume.md --out pdf/resume.pdf --max-pages 1
+PDF written: pdf/resume.pdf
+parse:
+OK    pdf/resume.pdf
+  text: 1 page, 1 with text
+  name: page 1
+  contact "pat.example@example.invalid": page 1
+  sections: experience found (page 1 line 3: Experience)
+  dates: no date ranges found
+  wrapped compounds: none
+page-budget:
+OK    pdf/resume.pdf: 4 bullet(s) looked at, 0 finding(s) (control found)
+  page budget: 1 page(s), within the maximum of 1
+  page budget: page 1: 7 line(s) (last page)
+claims: skipped (no configured claims list)
+exit status: 0

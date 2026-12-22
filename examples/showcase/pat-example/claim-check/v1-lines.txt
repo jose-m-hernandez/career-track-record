@@ -1,0 +1,3 @@
+- Typed catalogue cards for about 300 map sheets.
+- Indexed sample maps and corrected duplicate labels.
+- Led the move of the society's survey maps into flat storage.

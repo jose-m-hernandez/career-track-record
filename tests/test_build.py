@@ -2,6 +2,7 @@
 
 from contextlib import redirect_stderr
 import io
+import json
 import os
 from pathlib import Path
 import sys
@@ -67,6 +68,23 @@ class BuildSourceTest(unittest.TestCase):
                     build.parse_source(SOURCE.replace("Writes the weekly schedule.", text))
 
 
+    def test_a_bar_outside_a_role_line_names_its_cause(self):
+        cases = (
+            (SOURCE.replace("Contact: mira@example.invalid",
+                            "Contact: mira@example.invalid | +1 555 0100"),
+             'line 2: unsupported Markdown syntax: a Contact: line cannot hold "|"; put each '
+             'detail on its own Contact: line'),
+            (SOURCE.replace("Organizes tools & supplies.", "Organizes tools | supplies."),
+             'line 6: unsupported Markdown syntax: "|" is only allowed in a ### role line'),
+        )
+        for text, message in cases:
+            with self.subTest(message=message):
+                with self.assertRaises(build.BuildError) as caught:
+                    build.parse_source(text)
+                self.assertEqual(str(caught.exception), message)
+                self.assertNotIn("Organizes", str(caught.exception))
+                self.assertNotIn("555", str(caught.exception))
+
     def test_claims_use_approval_status_and_original_line_numbers(self):
         with tempfile.TemporaryDirectory() as folder:
             approved = Path(folder) / "claims-list.txt"
@@ -110,6 +128,31 @@ class BuildOutputTest(unittest.TestCase):
                            environ=self.child_env)
         self.assertIn('replaced 1 arrow with "->" on line 3', result.text.splitlines(),
                       result.error)
+
+    def test_claims_failure_names_the_next_step_once(self):
+        folder = self.out.parent
+        (folder / "config.json").write_text(
+            json.dumps({"config-version": 1, "record-folder": str(folder)}), encoding="utf-8")
+        claims_list = folder / "claims-list.txt"
+        claims_list.write_text("approved\tOrganizes tools & supplies.\n", encoding="utf-8")
+        next_step = ("Next: approve a line with track-record approve --proposals FILE, which "
+                     "lists it, then the same command with --shown and --yes "
+                     "(docs/guides/approve.md); a line under three words cannot be proposed, "
+                     "so reword it into a longer line or drop it.")
+        result = build.run(source=self.source, out=self.out, max_pages=None, force=False,
+                           environ=self.child_env)
+        self.assertEqual(result.exit_code, 1, result.error)
+        self.assertTrue(self.out.exists())
+        self.assertIn("claims: FAIL, source lines without approval", result.text)
+        self.assertEqual(result.text.count(next_step), 1, result.text)
+        claims_list.write_text("".join("approved\t%s\n" % text for text in (
+            "Mira Tern", "mira@example.invalid", "Experience",
+            "Monitor, Fen Library | 2022-01 – Present", "Organizes tools & supplies.",
+            "Writes the weekly schedule.")), encoding="utf-8")
+        result = build.run(source=self.source, out=self.out, max_pages=None, force=True,
+                           environ=self.child_env)
+        self.assertEqual(result.exit_code, 0, result.text + result.error)
+        self.assertNotIn("Next:", result.text)
 
     def test_styled_build_still_checks_the_pdf(self):
         css = ".date { color: navy; }"

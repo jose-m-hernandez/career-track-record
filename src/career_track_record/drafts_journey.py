@@ -288,12 +288,14 @@ def _pair_template(a, b):
 
 
 def _summary(steps):
-    count = sum(len(step.changes) for step in steps)
-    stated = sum(1 for step in steps for _r, _a, notes in step.changes
-                 if any(n.keys["source"][1] != drafts.NOT_STATED for n in notes))
-    corrections = sum(1 for step in steps for n in
-                      [w for _r, _a, notes in step.changes for w in notes] + step.loose
-                      if "caught-by" in n.keys)
+    """The count line. A change is a why entry shown beside a step's blocks, once however many
+    blocks show it, or a block with no why entry beside it."""
+    count = stated = corrections = 0
+    for step in steps:
+        beside = list(dict((id(n), n) for _r, _a, notes in step.changes for n in notes).values())
+        count += len(beside) + sum(1 for _r, _a, notes in step.changes if not notes)
+        stated += sum(1 for n in beside if n.keys["source"][1] != drafts.NOT_STATED)
+        corrections += sum(1 for n in beside + step.loose if "caught-by" in n.keys)
 
     def plural(n, one, many):
         return "%d %s" % (n, one if n == 1 else many)

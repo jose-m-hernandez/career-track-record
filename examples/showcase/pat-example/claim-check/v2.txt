@@ -1,0 +1,7 @@
+$ track-record claims --list record/claims-list.txt --control map --require-local-sources --require-approval-record claim-check/v2-lines.txt
+OK    claim-check/v2-lines.txt: 4 sentences, all approved (control found)
+quotes, approved: 5 found, 0 not found, 0 unreadable, 0 unverified
+quotes, proposed: 0 found, 0 not found, 0 unreadable, 0 unverified
+sources, approved: 0 no source
+sources, proposed: 0 no source
+exit status: 0
