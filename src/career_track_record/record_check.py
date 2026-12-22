@@ -20,7 +20,8 @@ import sys
 
 from career_track_record import barred, reader_harness
 
-LIST_KEYS = ("tables", "references", "required", "values", "dates", "corrections", "earlier")
+LIST_KEYS = ("tables", "references", "required", "values", "dates", "corrections", "earlier",
+             "repeats", "latest", "superseded")
 
 BOM = b"\xef\xbb\xbf"
 DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
@@ -42,12 +43,14 @@ def _shown(text):
 class Outcome(object):
     """What one check found. ``dead`` is the DEAD reason or None; ``counts`` is the text of
     the status line; ``findings`` is a list of (line, text), the line None for a finding that
-    belongs to the whole file."""
+    belongs to the whole file. ``passed`` holds the lines that had a finding which is no fault
+    because the row is not the current row of its key (``latest``)."""
 
-    def __init__(self, dead=None, counts="", findings=None):
+    def __init__(self, dead=None, counts="", findings=None, passed=None):
         self.dead = dead
         self.counts = counts
         self.findings = findings if findings is not None else []
+        self.passed = passed if passed is not None else set()
 
     def key(self):
         return (self.dead, self.counts, [tuple(f) for f in self.findings])
@@ -203,7 +206,38 @@ def cell_references(cell, rule):
 
 # ------------------------------------------------------------------ the checks
 
-def check_table(table, key):
+def earlier_rows(table, key):
+    """The lines of the whole rows that are not the current row of their key: every row of a
+    key but its last in file order. An empty key is not a key, and a table that cannot be used
+    or lacks the key column has none."""
+    index, reason = _column(table, key)
+    if table.reason is not None or reason is not None:
+        return set()
+    current = {}
+    earlier = set()
+    for number, fields in table.whole:
+        value = fields[index]
+        if value == "":
+            continue
+        if value in current:
+            earlier.add(current[value])
+        current[value] = number
+    return earlier
+
+
+def with_superseded_invalid(outcome, others):
+    """A ``latest`` table's own outcome, with the count of the earlier rows that had a finding
+    in any of ``others``. A row counts once."""
+    if outcome.dead is not None:
+        return outcome
+    rows = set()
+    for other in others:
+        rows.update(other.passed)
+    return Outcome(None, "%s, superseded-invalid: %d" % (outcome.counts, len(rows)),
+                   outcome.findings)
+
+
+def check_table(table, key, may_repeat=False):
     if table.reason is not None:
         return _dead(table.reason)
     index, reason = _column(table, key)
@@ -226,7 +260,8 @@ def check_table(table, key):
         elif value in first:
             repeats += 1
             repeated.add(value)
-            findings.append((number, "repeated key, first on line %d" % first[value]))
+            if not may_repeat:
+                findings.append((number, "repeated key, first on line %d" % first[value]))
         else:
             first[value] = number
     findings.sort(key=lambda found: found[0])
@@ -235,7 +270,7 @@ def check_table(table, key):
     return Outcome(None, counts, findings)
 
 
-def check_references(table, column, target, target_name, target_column, rule):
+def check_references(table, column, target, target_name, target_column, rule, earlier=()):
     if table.reason is not None:
         return _dead(table.reason)
     if target.reason is not None:
@@ -252,6 +287,7 @@ def check_references(table, column, target, target_name, target_column, rule):
         return _dead("target %s: no whole rows" % target_name)
     known = set(fields[target_index] for _number, fields in target.whole)
     findings = []
+    passed = set()
     blank = total = dangling = 0
     distinct_dangling = set()
     for number, fields in table.whole:
@@ -261,7 +297,9 @@ def check_references(table, column, target, target_name, target_column, rule):
             continue
         total += len(found)
         missing = [ref for ref in found if ref not in known]
-        if missing:
+        if missing and number in earlier:
+            passed.add(number)
+        elif missing:
             dangling += len(missing)
             distinct_dangling.update(missing)
             findings.append((number, "dangling %d" % len(missing)))
@@ -271,10 +309,16 @@ def check_references(table, column, target, target_name, target_column, rule):
               "rows with dangling %d, distinct dangling %d"
               % (len(table.whole), blank, total, dangling, len(findings),
                  len(distinct_dangling)))
-    return Outcome(None, counts, findings)
+    return Outcome(None, counts, findings, passed)
 
 
-def check_required(table, column):
+def _split(findings, earlier):
+    """(findings that are faults, lines of the earlier rows whose findings are not)."""
+    faults = [found for found in findings if found[0] not in earlier]
+    return faults, set(found[0] for found in findings if found[0] in earlier)
+
+
+def check_required(table, column, earlier=()):
     if table.reason is not None:
         return _dead(table.reason)
     index, reason = _column(table, column)
@@ -284,11 +328,32 @@ def check_required(table, column):
         return _dead("no whole rows")
     findings = [(number, "empty") for number, fields in table.whole
                 if fields[index] == ""]
+    findings, passed = _split(findings, earlier)
     counts = "whole rows %d, empty %d" % (len(table.whole), len(findings))
-    return Outcome(None, counts, findings)
+    return Outcome(None, counts, findings, passed)
 
 
-def check_values(table, column, allowed):
+def _successors(table, key_index, listing):
+    """(row keys that have a listed successor, None), or (None, DEAD reason). ``listing`` is
+    (list table, its name, old column, new column)."""
+    listed, name, old_column, new_column = listing
+    if listed.reason is not None:
+        return None, "target %s: %s" % (name, listed.reason)
+    old_index, reason = _column(listed, old_column)
+    if reason is None:
+        new_index, reason = _column(listed, new_column)
+    if reason is None and not listed.whole:
+        reason = "no whole rows"
+    if reason is not None:
+        return None, "target %s: %s" % (name, reason)
+    keys = set(fields[key_index] for _number, fields in table.whole) - {""}
+    return set(fields[old_index] for _number, fields in listed.whole
+               if fields[new_index] in keys), None
+
+
+def check_values(table, column, allowed, key=None, listings=(), earlier=()):
+    """``listings`` are the ``superseded`` items of this column, each as ``_successors`` takes
+    it. A list table is looked at only when a cell outside the set is found."""
     if table.reason is not None:
         return _dead(table.reason)
     index, reason = _column(table, column)
@@ -297,19 +362,32 @@ def check_values(table, column, allowed):
     if not table.whole:
         return _dead("no whole rows")
     filled = 0
-    findings = []
+    outside = []
     for number, fields in table.whole:
         cell = fields[index]
         if cell == "":
             continue
         filled += 1
         if cell not in allowed:
-            findings.append((number, "outside the set"))
+            outside.append((number, fields))
     if filled == 0:
         return _dead("no cell to check")
+    if outside and listings:
+        key_index, reason = _column(table, key)
+        if reason is not None:
+            return _dead(reason)
+        accepted = set()
+        for listing in listings:
+            found, reason = _successors(table, key_index, listing)
+            if reason is not None:
+                return _dead(reason)
+            accepted.update(found)
+        outside = [row for row in outside if row[1][key_index] not in accepted]
+    findings, passed = _split([(number, "outside the set") for number, _fields in outside],
+                              earlier)
     counts = ("whole rows %d, filled %d, outside the set %d"
               % (len(table.whole), filled, len(findings)))
-    return Outcome(None, counts, findings)
+    return Outcome(None, counts, findings, passed)
 
 
 def real_date(cell):
@@ -322,7 +400,7 @@ def real_date(cell):
         return None
 
 
-def check_dates(table, column):
+def check_dates(table, column, earlier=()):
     if table.reason is not None:
         return _dead(table.reason)
     index, reason = _column(table, column)
@@ -341,12 +419,14 @@ def check_dates(table, column):
             findings.append((number, "not a date"))
     if filled == 0:
         return _dead("no cell to check")
+    findings, passed = _split(findings, earlier)
     counts = ("whole rows %d, filled %d, not a date %d"
               % (len(table.whole), filled, len(findings)))
-    return Outcome(None, counts, findings)
+    return Outcome(None, counts, findings, passed)
 
 
-def check_corrections(table, key, column, date_column):
+def check_corrections(table, key, column, date_column, latest=False):
+    """With ``latest``, a correction points at the current (last) row of its key."""
     if table.reason is not None:
         return _dead(table.reason)
     key_index, reason = _column(table, key)
@@ -385,10 +465,10 @@ def check_corrections(table, key, column, date_column):
         if not lines:
             findings.append((number, "corrects a missing row"))
             continue
-        if len(lines) > 1:
+        if len(lines) > 1 and not latest:
             findings.append((number, "corrects a key that is not unique"))
             continue
-        corrected = lines[0]
+        corrected = lines[-1]
         if corrected > number:
             findings.append((number, "corrects a later row, line %d" % corrected))
             continue
@@ -442,6 +522,21 @@ def check_earlier(now, earlier, same=False):
 
 def _tsv(text):
     return parse_table(text.encode("utf-8"), "tsv")
+
+
+def _planted_latest():
+    """A faulty earlier row under ``latest``: counted, and no fault."""
+    table = _tsv("k\tg\nk1\tZ\nk1\tA\n")
+    values = check_values(table, "g", ("A",), earlier=earlier_rows(table, "k"))
+    own = with_superseded_invalid(check_table(table, "k", may_repeat=True), [values])
+    return Outcome(own.dead or values.dead, own.counts, own.findings + values.findings)
+
+
+def _planted_superseded():
+    """An outside value whose row key has a successor among the table's keys."""
+    listed = _tsv("old\tnew\nk1\tk2\n")
+    return check_values(_tsv("k\tg\nk1\tZ\nk2\tA\n"), "g", ("A",), "k",
+                        [(listed, "moved", "old", "new")])
 
 
 def _planted():
@@ -528,6 +623,15 @@ def _planted():
              "origin", ("pattern", re.compile(r"o-[0-9]+"))),
          (None, "whole rows 2, blank 0, references 4, dangling 1, "
                 "rows with dangling 1, distinct dangling 1", [(3, "dangling 1")])),
+        ("repeats",
+         lambda: check_table(_tsv("k\tv\nk1\ta\nk1\tb\n"), "k", may_repeat=True),
+         (None, "whole rows 2, ragged rows 0, empty keys 0, repeats 1, keys with repeats 1",
+          [])),
+        ("latest", _planted_latest,
+         (None, "whole rows 2, ragged rows 0, empty keys 0, repeats 1, keys with repeats 1, "
+                "superseded-invalid: 1", [])),
+        ("superseded", _planted_superseded,
+         (None, "whole rows 2, filled 2, outside the set 0", [])),
     ]
 
 
@@ -572,6 +676,9 @@ class Declaration(object):
         self.dates = []
         self.corrections = []
         self.earlier = []
+        self.repeats = []
+        self.latest = []
+        self.superseded = []
 
 
 def _table_item(state, number, parts, decl, names):
@@ -650,6 +757,10 @@ def parse_declaration(text):
         ("dates", 2, "dates is written: table | column"),
         ("corrections", 3, "corrections is written: table | column | date column"),
         ("earlier", 2, "earlier is written: table | file"),
+        ("repeats", 1, "repeats is written: table"),
+        ("latest", 1, "latest is written: table"),
+        ("superseded", 5,
+         "superseded is written: table | column | list table | old column | new column"),
     )
     for key, width, message in shapes:
         for number, item in lists.get(key, []):
@@ -676,6 +787,22 @@ def parse_declaration(text):
                 decl.dates.append((parts[0], parts[1]))
             elif key == "corrections":
                 decl.corrections.append((parts[0], parts[1], parts[2]))
+            elif key == "repeats":
+                decl.repeats.append(parts[0])
+            elif key == "latest":
+                if parts[0] in decl.repeats:
+                    state.bad(number, "the table %s is named under repeats and latest"
+                              % parts[0])
+                    continue
+                decl.latest.append(parts[0])
+            elif key == "superseded":
+                if not _known(state, number, names, parts[2]):
+                    continue
+                if not any(item[:2] == (parts[0], parts[1]) for item in decl.values):
+                    state.bad(number, "superseded needs a values item for the same table and "
+                                      "column")
+                    continue
+                decl.superseded.append(tuple(parts))
             else:
                 decl.earlier.append((parts[0], parts[1]))
     problems = [line for _number, line in sorted(state.numbered, key=lambda p: p[0])]
@@ -704,7 +831,7 @@ def _cannot(*reasons):
     return reader_harness.Result(2, False, error="\n".join("cannot run: %s" % r for r in reasons))
 
 
-def run(declaration_path, report_only=False):
+def _run(declaration_path, report_only):
     failed = _self_test()
     if failed is not None:
         return _cannot("self-test failed: %s" % failed)
@@ -722,25 +849,41 @@ def run(declaration_path, report_only=False):
         tables[name] = load_table(os.path.join(folder, file), fmt)
     keys = dict((name, key) for name, _file, _fmt, key in decl.tables)
     checks = []
+    earlier = dict((name, earlier_rows(tables[name], keys[name])) for name in decl.latest)
+    may_repeat = set(decl.repeats + decl.latest)
     for name, _file, _fmt, key in decl.tables:
-        checks.append(("table %s" % name, name, check_table(tables[name], key)))
+        checks.append(("table %s" % name, name,
+                       check_table(tables[name], key, name in may_repeat)))
     for name, column, target, target_column, rule in decl.references:
         label = "references %s.%s to %s.%s" % (name, _shown(column), target,
                                                _shown(target_column))
         checks.append((label, name, check_references(tables[name], column, tables[target],
-                                                     target, target_column, rule)))
+                                                     target, target_column, rule,
+                                                     earlier.get(name, ()))))
     for name, column in decl.required:
         checks.append(("required %s.%s" % (name, _shown(column)), name,
-                       check_required(tables[name], column)))
+                       check_required(tables[name], column, earlier.get(name, ()))))
     for name, column, allowed in decl.values:
+        listings = [(tables[listed], listed, old_column, new_column)
+                    for table, outside_column, listed, old_column, new_column in decl.superseded
+                    if (table, outside_column) == (name, column)]
         checks.append(("values %s.%s" % (name, _shown(column)), name,
-                       check_values(tables[name], column, allowed)))
+                       check_values(tables[name], column, allowed, keys[name], listings,
+                                    earlier.get(name, ()))))
     for name, column in decl.dates:
         checks.append(("dates %s.%s" % (name, _shown(column)), name,
-                       check_dates(tables[name], column)))
+                       check_dates(tables[name], column, earlier.get(name, ()))))
     for name, column, date_column in decl.corrections:
         checks.append(("corrections %s.%s" % (name, _shown(column)), name,
-                       check_corrections(tables[name], keys[name], column, date_column)))
+                       check_corrections(tables[name], keys[name], column, date_column,
+                                         name in decl.latest)))
+    # The table checks come first, one for each table in declaration order.
+    for position, (name, _file, _fmt, _key) in enumerate(decl.tables):
+        if name in decl.latest:
+            label, _name, own = checks[position]
+            others = [outcome for _label, other, outcome in checks[len(decl.tables):]
+                      if other == name]
+            checks[position] = (label, name, with_superseded_invalid(own, others))
     for name, earlier_file in decl.earlier:
         now_path = os.path.join(folder, files[name])
         old_path = os.path.join(folder, earlier_file)
@@ -772,3 +915,12 @@ def run(declaration_path, report_only=False):
     else:
         code = 0
     return reader_harness.Result(code, True, text="\n".join(lines) + "\n")
+
+
+def run(declaration_path, report_only=False):
+    """Check the tables a declaration names. An unforeseen error is one line, exit 2."""
+    try:
+        return _run(declaration_path, report_only)
+    except Exception:
+        # No traceback here, even with CTR_DEBUG: the spec says a run never shows one.
+        return _cannot("internal error")

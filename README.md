@@ -75,7 +75,7 @@ track-record sends nothing anywhere and the project receives nothing. Your AI ap
 | `track-record change-page` | Which sentences in this draft have I not approved, which searched terms from my saved postings does it not say, and what were some of the choices made for me? | [change-page](docs/guides/change-page.md) |
 | `track-record keyword-count` | Does my résumé text hold the terms my table says, and is every line of the posting accounted for? | [keyword-count](docs/guides/keyword-count.md) |
 | `track-record polish lock` | Can I bind this finished text to the claims and facts it was made from? | [polish](docs/guides/polish.md) |
-| `track-record polish compare` | Did one polish pass change a locked claim or fact, and did I name each added claim as reviewed? `compare` reports a claim as added only when it is not in the lock. Make the lock before you approve the new sentence. | [polish](docs/guides/polish.md) |
+| `track-record polish compare` | What did one polish pass change, and did it change a locked claim or fact? `compare` prints every changed line, so résumé text reaches the terminal, or an app's transcript. It reports a claim as added only when it is not in the lock. Make the lock before you approve the new sentence. | [polish](docs/guides/polish.md) |
 | `track-record build` | Can I build and check a PDF from one Markdown file? | [build](docs/guides/build.md) |
 | `track-record note` | How do I record what was decided or done on this application, and why? | [decision trail](docs/guides/trail.md) |
 | `track-record trail` | What does the decision trail say, and which quoted words still wait to be confirmed? | [decision trail](docs/guides/trail.md) |

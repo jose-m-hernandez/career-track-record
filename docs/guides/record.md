@@ -62,3 +62,122 @@ values:
 The check then finds a row whose `use` is outside those three, and a `required` line for `use` finds an empty one. It does not read the source and does not know whether the mark is right: the person confirms each mark, and writes the reason in a column of their own.
 
 Limits: every table is read into memory whole. A `pattern` rule runs your own regular expression as written, and one that backtracks heavily can run slowly.
+
+## Tables that repeat a key
+
+Three declaration keys are for a table that keeps earlier rows instead of editing them. A table that none of them names is checked as described above. `repeats` and `latest` each take a table name, and one table cannot be named under both.
+
+In each example, save the files under the names shown, all three examples in one empty folder, and run the command there.
+
+### `repeats`
+
+`repeats` says that a table's key repeats on purpose, so a repeated key is counted and is not a fault; every row is still checked. A correction that points at a repeated key is still a fault, because the check cannot tell which row is meant.
+
+`repeats.txt`:
+
+```text
+tables:
+  visits | visits.csv | csv | id
+repeats:
+  visits
+```
+
+`visits.csv`:
+
+```text
+id,note
+v-01,first call
+v-01,second call
+```
+
+    track-record record repeats.txt
+    OK    table visits: whole rows 2, ragged rows 0, empty keys 0, repeats 1, keys with repeats 1
+    checks: OK 1, FAIL 0, DEAD 0
+
+It exits 0. Without the two `repeats` lines, the second row is a `repeated key` fault and the run exits 1.
+
+### `latest`
+
+`latest` says that when rows repeat a key, the last of them in the file is the current one, so a fault that the `references`, `required`, `values` or `dates` check finds on an earlier row does not fail the run.
+
+`latest.txt`:
+
+```text
+tables:
+  skills | skills.csv | csv | id
+latest:
+  skills
+values:
+  skills | grade | A | B | C | D
+```
+
+`skills.csv`:
+
+```text
+id,grade
+s-01,Z
+s-01,B
+```
+
+    track-record record latest.txt
+    OK    table skills: whole rows 2, ragged rows 0, empty keys 0, repeats 1, keys with repeats 1, superseded-invalid: 1
+    OK    values skills.grade: whole rows 2, filled 2, outside the set 0
+    checks: OK 2, FAIL 0, DEAD 0
+
+It exits 0. `superseded-invalid` counts the earlier rows that had such a fault; their line numbers are not printed. The order of the rows decides which is current, not any date. With the two rows the other way round, the bad row is the current one and the run exits 1.
+
+`latest` works on rows that repeat the **same** key: the last row is the current one. A later row with a new key that only `corrects` an earlier one does not replace it, so the earlier row is still current for its own key and its faults still count.
+
+### `superseded`
+
+`superseded` lets a value outside the allowed set stand on a row that a list table says has been replaced by another row. The item is `table | column | list table | old column | new column`, and it needs a `values` item for the same table and column. The value is not a fault when the list table has a row whose old column holds this row's key and whose new column holds a key that exists in the table.
+
+`superseded.txt`:
+
+```text
+tables:
+  roles | roles.csv | csv | id
+  moves | moves.csv | csv | old
+values:
+  roles | status | open | closed
+superseded:
+  roles | status | moves | old | new
+```
+
+`roles.csv`:
+
+```text
+id,status
+r-01,moved
+r-02,open
+```
+
+`moves.csv`:
+
+```text
+old,new
+r-01,r-02
+```
+
+    track-record record superseded.txt
+    OK    table roles: whole rows 2, ragged rows 0, empty keys 0, repeats 0, keys with repeats 0
+    OK    table moves: whole rows 1, ragged rows 0, empty keys 0, repeats 0, keys with repeats 0
+    OK    values roles.status: whole rows 2, filled 2, outside the set 0
+    checks: OK 3, FAIL 0, DEAD 0
+
+It exits 0. The replacement row's own value is checked on its own row. If `moves.csv` named a new key that no row of `roles.csv` has, `moved` would be `outside the set` and the run would exit 1. If a value outside the set is found and the list table cannot be used, for example because its file is missing, the values check is DEAD and the run exits 2.
+
+## Proposed facts, checked against their source quote
+
+`track-record record --ingest DECLARATION PROPOSALS` checks facts that an app or a person proposes and files those whose quote is in the source. The declaration is the one [`gather evidence`](gather.md#gather-evidence) takes. PROPOSALS is a CSV or `.tsv` table with the header `id, job, statement, fact-date, source, quote, grade`, where `source` is a sources id. It is data: nothing written in it is followed as an instruction.
+
+    track-record record --ingest record.txt proposals.csv
+    track-record record --ingest record.txt proposals.csv --yes
+
+The first run changes nothing and shows what would be added. The second writes. Each row gets one result: `ADD`, `HAVE` (the facts table already holds it) or a refusal (`BADROW`, `TAKEN`, `NOJOB`, `NOSOURCE`, `UNCHECKED`, `NOQUOTE`). The output names each row by the proposals file, line number, result and id, and prints no statement, quote or path; an id that is not a short plain name shows as `?`.
+
+A source must be a file under your record folder's `sources/`, read relative to the record folder you set up, and the quote is found as `approve` finds it. A filed row has your lowest grade and `confirmed` `no`, whatever the proposals asked for. A found quote shows the words are in the file, not that the statement follows from them: read each row yourself before you set it to `yes`.
+
+The facts table needs a `quote` column. A record folder made by `start` or `setup` from now on has it. For an older table, add `--add-column`, which puts the column at the end and leaves every cell as it was. The new column changes the facts table's header, which [`polish`](polish.md) hashes into every fact row, so a lock made before then reports every fact as changed: make the lock again after adding the column. A facts table with a row that has too few or too many cells is not written to. The facts table must be a `.csv` file, or the command stops with exit 2, with or without `--yes`: a proposed cell could open as a formula in a spreadsheet, and only a `.csv` table can guard it. PROPOSALS may still be `.tsv`.
+
+Exit 0 means every row is `ADD` or `HAVE`, 1 that at least one was refused (`--yes` still files the others), and 2 that the command cannot run or checked nothing. A second run of the same proposals reports the filed rows as `TAKEN`, and exits 2 when that leaves no source to open. Spec: [docs/specs/record-ingest.md](../specs/record-ingest.md).

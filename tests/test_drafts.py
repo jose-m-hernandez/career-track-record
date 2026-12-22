@@ -14,6 +14,7 @@ import os
 import re
 import shutil
 import sys
+import types
 import unittest
 import unittest.mock
 
@@ -398,6 +399,19 @@ class LeftOutTest(DraftsCase):
         self.assertEqual((code, out), (0, ""))
         self.assertEqual(err, NO_EARLIER_LINE + "--facts-only left out 5 lines: 6, 8, 10, 14, 16\n")
         self.assertEqual(written, "- Ran the night shift for a year.\n")
+
+    def test_left_out_line_finds_the_letter_lines_once_for_the_whole_version(self):
+        """Each line of a version is read once: the letter's lines are found in one call, not
+        one call per line, and the line numbers printed do not change."""
+        section = types.SimpleNamespace(
+            text_numbers=[6, 7, 8, 9],
+            text_lines=["- Ran the night shift for a year.", "", "Thanks",
+                        "- Ran the warehouse for a year."])
+        with unittest.mock.patch.object(drafts, "_letter_lines",
+                                        wraps=drafts._letter_lines) as spy:
+            line = drafts.left_out_line(section)
+        self.assertEqual(spy.call_count, 1)
+        self.assertEqual(line, "--facts-only left out 1 line: 8")
 
     def test_a_version_where_only_blank_lines_are_left_out_says_nothing_new(self):
         code, out, err, written = self.left_out(

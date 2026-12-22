@@ -141,7 +141,7 @@ TOP_HELP = {
     "3.14": _top_help(23, False, "options"),
 }
 
-UNCHANGED = ("keywords", "keywords demand", "record")
+UNCHANGED = ("keywords", "keywords demand")
 
 READER_HELP_CHANGES = {
     "": ("check the plan and hash it with every file it names",
@@ -221,7 +221,7 @@ class HelpLines(unittest.TestCase):
             ("  -h, --help      show",
              "  --facts-only    extract only: leave out headings, the Title: and Contact:\n"
              "                  lines, blank lines, and in a letter the date, greeting,\n"
-             "                  sign-off and the name under it\n"
+             "                  sign-off and your own name under it\n"
              "  -h, --help      show"),
         )
         expected = self.base["drafts"]

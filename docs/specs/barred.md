@@ -503,7 +503,7 @@ Unchanged: `soft.txt` (10.1, a soft hyphen inside a line) still matches entry 1 
 A file named `syn`, a soft hyphen, a line feed, then `ergy.txt`, holding `clean.txt`'s content, run against a list whose only entry is `synergy`: file names get the rule, so the rejoined form of the name after the rule holds `synergy`. It prints `FAIL  file #1: 1 entries`, then `file #1:0: entry #1 (file name)`. Exit 1.
 <!-- signed spec ends -->
 
-## Revision 9 (draft, not signed): the pdftotext fallback
+## Revision 9 (signed 2026-12-22): the pdftotext fallback
 
 Written on 2026-12-19 from the shipped code (`pdf_text.py`), not from a new decision. Nothing above is edited. For the project's own PDFs `pdf_text` falls back to `pdf_read` when `pdftotext` is missing; the exit 2 applies to any other PDF.
 

@@ -282,7 +282,8 @@ class CannotRunCli(CliBase):
 
     def test_terms_errors_name_the_format_and_the_guide(self):
         guide = "docs/guides/keywords.md, section 'A worked example'"
-        columns = "tab-separated with the columns family, pattern and note"
+        columns = ("the columns family, pattern and note, tab-separated, or comma-separated when its "
+                   "name ends .csv")
         postings = os.path.join(K, "postings-p1")
         header_only = self.path("terms.tsv")
         with open(header_only, "w", encoding="utf-8", newline="\n") as handle:

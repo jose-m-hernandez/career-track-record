@@ -810,6 +810,12 @@ class TermTableErrorHintCase(Base):
         self.assertIn("not valid UTF-8", str(caught.exception))
         self.assertIn(keywords.TERMS_HINT, str(caught.exception))
 
+    def test_a_csv_term_table_is_told_it_is_comma_separated(self):
+        path = put(self.path("terms.csv"), "family,pattern,note\n")
+        with self.assertRaises(keywords.KeywordError) as caught:
+            keywords.load_terms(path)
+        self.assertIn("comma-separated when its name ends .csv", str(caught.exception))
+
     def test_invalid_regular_expression_names_the_format(self):
         path = put(self.path("terms.tsv"), "family\tpattern\tnote\nagents\t(\t\n")
         with self.assertRaises(keywords.KeywordError) as caught:

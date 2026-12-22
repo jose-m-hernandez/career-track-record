@@ -592,4 +592,4 @@ def run(*, rules_path=None, files, warn_only=False, stale_check=False):
     try:
         return _run(rules_path, files, warn_only, stale_check)
     except Exception:
-        return _cannot(["cannot run: the check failed unexpectedly"])
+        return barred.internal_error(_cannot(["cannot run: the check failed unexpectedly"]))

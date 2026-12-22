@@ -6,6 +6,29 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.40.0] - 2026-12-22
+
+### Added
+
+- `track-record drafts sends [APP ...]`: for each send section in an application's `resume.md` and `letter.md`, say whether the PDF on disk still matches the row `finish` wrote for that version. It reads only. OK is not proof of what was sent ([drafts](docs/guides/drafts.md#is-the-sent-file-still-the-file-that-was-made)).
+- `track-record record --ingest DECLARATION PROPOSALS [--add-column] [--yes]`: file proposed facts whose quote is found in their source under the record folder's `sources/`, at your lowest grade and `confirmed` `no`. Without `--yes` it changes nothing. A found quote shows the words are in the file, not that the statement follows from them. A new record folder's `facts.csv` has a `quote` column; `--add-column` adds it to an older table ([record](docs/guides/record.md#proposed-facts-checked-against-their-source-quote), DEV-20261222-09).
+- `track-record record` reads three more declaration keys (DEV-20261222-19; record-check.md, Revision 2). `repeats` counts a table's repeated keys without failing them. `latest` also takes the last row of each key as the current one: a fault in references, required cells, allowed values or dates on an earlier row is counted as `superseded-invalid`, not printed, and does not change the exit status. `superseded` accepts a value outside the allowed set when a list table gives the row's key a successor that is in the table.
+
+### Changed
+
+- Walk skill and guides: say what to do for a job heading or a line under three words that cannot be approved, and when `start` needs `--company` and `--role`; name the posting shapes `start` reads; say how to record a send. The term-file refusal no longer tells a `.csv` file it is tab-separated.
+- The record guide says to make a `polish` lock again after `record --ingest --add-column`, because the new column marks every fact row as changed against an older lock ([record](docs/guides/record.md#proposed-facts-checked-against-their-source-quote), DEV-20261222-09).
+- `record --ingest` refuses a facts table that is not a `.csv` file (exit 2), because a proposed cell could open as a formula in a table that cannot guard it (DEV-20261222-09).
+- `record --help` and cli.md now name `record --ingest`, and storage.md lists the `corrects` and `quote` columns of `facts.csv` (DEV-20261222-09).
+- `drafts extract --facts-only` reads a letter's lines once for each version, not once for each line, so a long version is written faster: 2000 invented lines took about 7.1 s and now take about 0.3 s. Its output and the left-out line are unchanged.
+- `polish compare` now prints every changed line of the parent and the result by default, first and whole, so résumé text reaches the terminal of whoever runs it, or an app's transcript or log. A claim not in the lock is printed as `claim <n> added` and is no longer a finding. `--added-claims-reviewed` and the reviewed-claims file are removed: giving the option exits 2. So every run that exits 0 or 1 uses the lock, and the pass record has no `reviewed-sha256` line. `--show-text` is still accepted and changes nothing (keyword-polish-checks.md revision 9; DEV-20261221-108).
+
+### Fixed
+
+- `report --html` no longer looks up a network (UNC) path written in a `trail.csv` evidence cell, one that starts with two slashes of either kind, as written or once `~` is expanded. On Windows that lookup reached the server the cell names. The page shows such a cell as not a file inside the record folder.
+- `polish compare` reports a change to a locked claim's `id` or `facts` cell under the right claim number when `claims.csv` has a quote row (a row whose status is `quote`). Before, the claims after a quote row were locked with the `id` and `facts` of the row above, so a change could be reported under the next claim's number or not at all. Locks made with 0.36.0 to 0.39.0 from a list with a quote row (or a first data row whose status is only U+FEFF, or U+FEFF then `#`) must be made again: with such a lock, `compare` can report a claim as changed when it is not, and can still miss a change.
+- `tone` with `CTR_DEBUG=1` now prints the Python traceback to standard error when it stops with `cannot run: the check failed unexpectedly`; without it the output is unchanged. `record` now meets an unforeseen error with one line, `cannot run: internal error`, and exit 2 instead of a traceback from the check itself, even with `CTR_DEBUG=1`; `record --ingest` still prints the traceback when `CTR_DEBUG=1` is set.
+
 ## [0.39.0] - 2026-12-22
 
 ### Added
