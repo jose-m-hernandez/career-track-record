@@ -14,7 +14,7 @@ EXEMPT = "EXEMPT"
 SPEC_REVISIONS = {
     "absence.md": "3",
     "approve.md": "3",
-    "barred.md": "10",
+    "barred.md": "9",
     "claims.md": "7",
     "claims-placement.md": "1",
     "decision-trail.md": "2",

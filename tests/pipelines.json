@@ -33,7 +33,6 @@
     "test_approve_acceptance": {"pipeline": "approve-claims", "schema": "approvals.tsv"},
     "test_authorship": {"pipeline": "gather", "schema": "none"},
     "test_barred": {"pipeline": "scans", "schema": "barred-list"},
-    "test_barred_links": {"pipeline": "scans", "schema": "PDF"},
     "test_barred_pdf_layout": {"pipeline": "scans", "schema": "PDF"},
     "test_barred_soft_hyphen": {"pipeline": "scans", "schema": "barred-list"},
     "test_barred_strings": {"pipeline": "scans", "schema": "barred-list"},

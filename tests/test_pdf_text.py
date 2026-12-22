@@ -70,17 +70,8 @@ class PdfSeamCase(unittest.TestCase):
             with open(os.path.join(self.work, name), "wb") as handle:
                 handle.write(b"not really a pdf\n")
 
-    def lists_no_link(self):
-        """Put a stand-in pdfinfo that lists no link beside the stand-in pdftotext
-        (barred.md section 10.11): the real one could not read these files."""
-        link_list = os.path.join(self.bin, "pdfinfo")
-        with open(link_list, "w", encoding="utf-8") as handle:
-            handle.write("#!/bin/sh\necho 'Page  Type          URL'\n")
-        os.chmod(link_list, os.stat(link_list).st_mode | stat.S_IXUSR)
-
     def run_with(self, body, args, name="x.pdf"):
         stand_in(self.bin, body)
-        self.lists_no_link()
         path = self.bin + os.pathsep + os.environ.get("PATH", "")
         return run_cli(["--list", LIST_L1] + CTRL + list(args) + [name], self.work, path)
 
@@ -183,7 +174,6 @@ class PdfSeamCase(unittest.TestCase):
                 + "printf 'turnkey syn\\377ergy\\n'\n"
                 + prints("".join(PAD + "\n" for _ in range(12))))
         stand_in(self.bin, body)
-        self.lists_no_link()
         path = self.bin + os.pathsep + os.environ.get("PATH", "")
         code, out, err = run_cli(["--list", "list.txt"] + CTRL + ["x.pdf"], self.work, path)
         self.assertEqual((code, out, err),

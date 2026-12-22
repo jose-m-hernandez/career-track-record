@@ -5,12 +5,9 @@ file's text (and name), compare in three forms, report entry numbers and line nu
 only, and call a file clean only when it was read in full and passed its control. A PDF
 is read twice, in pdftotext's default mode and in its layout mode, and compared in the
 three forms of each text, while its length, control and line numbers come from the
-default-mode text first (spec section 3.2). Neither text holds the address behind a
-link, so a PDF's link addresses are then listed with pdfinfo and each is matched as a
-file name is (spec section 3.5).
+default-mode text first (spec section 3.2).
 
-Nothing here prints an entry, a note, matched text, a matching path, a link address or
-the list's path.
+Nothing here prints an entry, a note, matched text, a matching path or the list's path.
 """
 
 import collections
@@ -21,18 +18,12 @@ import sys
 import traceback
 import unicodedata
 
-from career_track_record import pdf_links, pdf_read, pdf_text
+from career_track_record import pdf_text
 
 Entry = collections.namedtuple("Entry", "number folded word")
 
 _LINE_BREAK = re.compile(r"\r\n|\r|\n")
 _CANARY = re.compile(r"barred-strings-canary-[a-z0-9]{8,}")
-
-_UTF16_MARKS = {b"\xfe\xff": "utf-16-be", b"\xff\xfe": "utf-16-le"}
-_PERCENT = re.compile(rb"%([0-9A-Fa-f]{2})")
-# A PDF of ours that holds none of these has nowhere to keep a link (spec section 3.5).
-_LINK_MARKS = (b"/Annot", b"/URI", b"/ObjStm", b"/Encrypt")
-_LINK_REASONS = {"failed": "pdfinfo failed", "not all read": "links not all read"}
 
 
 class ListError(Exception):
@@ -419,81 +410,6 @@ def _read_layout_text(path):
         raise _Dead("pdftotext " + exc.reason)
 
 
-def _own_without_links(path, data):
-    """True for a PDF this project wrote that holds no link, so that it can be checked with
-    no Poppler, as its text is (``pdf_text``). Any doubt is False. The whole file is
-    searched: a mark past a read limit would otherwise pass unseen."""
-    try:
-        if data is None:
-            with open(path, "rb") as handle:
-                data = handle.read()
-    except (OSError, ValueError):
-        return False
-    return pdf_read.is_own(data) and not any(mark in data for mark in _LINK_MARKS)
-
-
-def _read_links(path, captured=None):
-    """[(page, address bytes)] of a PDF's links (spec section 3.5), or _Dead.
-
-    Only ``barred``'s own run calls this. ``absence`` and ``claims``' quote check read text
-    through ``_read_text`` and skip link addresses, by the owner's ruling for ``absence``."""
-    data = None if captured is None else captured[path]
-    try:
-        return pdf_links.link_addresses(path if captured is None else "-", data=data)
-    except pdf_links.PdfLinksError as exc:
-        if exc.reason != "not found":
-            raise _Dead(_LINK_REASONS[exc.reason])
-    if _own_without_links(path, data):
-        return []
-    raise _Dead("pdfinfo not found")
-
-
-def _address_text(raw):
-    """An address's bytes as text: UTF-16 by its mark, else UTF-8, else Latin-1."""
-    encoding = _UTF16_MARKS.get(raw[:2])
-    if encoding is not None:
-        return raw[2:].decode(encoding, errors="replace")
-    try:
-        return raw.decode("utf-8")
-    except UnicodeDecodeError:
-        return raw.decode("latin-1")
-
-
-def _percent_decoded(data):
-    return _PERCENT.sub(lambda match: bytes([int(match.group(1), 16)]), data)
-
-
-def _readings(raw):
-    """An address as written and percent-decoded once, each also as UTF-8 with replacements."""
-    written = _address_text(raw)
-    marked = raw[:2] in _UTF16_MARKS
-    # In UTF-16 a zero byte stands between "%" and its digits, so those escapes are looked
-    # for in the address's text.
-    decoded = _percent_decoded(written.encode("utf-8") if marked else raw)
-    # One byte that is not UTF-8 makes _address_text read the whole address as Latin-1, and a
-    # leading FE FF or FF FE makes it read UTF-16; either garbles a listed word elsewhere in it.
-    # Replacing only the bad bytes keeps the word. These are added to the two readings, never
-    # put in their place, so no match is lost.
-    readings = (written, _address_text(decoded),
-                raw.decode("utf-8", "replace"), decoded.decode("utf-8", "replace"))
-    if marked:
-        # A mark can stand before an address that is not UTF-16. Its text then shows no "%",
-        # so the escapes are also looked for in its bytes.
-        readings += (_percent_decoded(raw).decode("utf-8", "replace"),)
-    return readings
-
-
-def _link_hits(links, entries):
-    """{entry number: lowest page with a matching address}. Each address is matched alone,
-    so no match can run from one into another or into the page text."""
-    hits = {}
-    for page, raw in links:
-        for reading in set(_readings(raw)):
-            for entry in _name_hits(reading, entries):
-                hits[entry.number] = min(page, hits.get(entry.number, page))
-    return hits
-
-
 def _line_end_soft_hyphens(text):
     """Turn a soft hyphen that ends a line after a word character into a hyphen-minus.
 
@@ -562,12 +478,10 @@ def _check_file(position, path, entries, controls, strip, min_chars, list_path, 
         try:
             text = _read_text(path, strip, captured)
             joined, rejoined, kept = _forms(text)
-            links = []
             if path.lower().endswith(".pdf"):
                 layout = (_read_layout_text(path) if captured is None
                           else _pdf_from_bytes(captured[path], layout=True))
                 extra_forms = _forms(_line_end_soft_hyphens(layout))
-                links = _read_links(path, captured)
             else:
                 extra_forms = _forms(_line_end_soft_hyphens(text))
         except _Dead:
@@ -590,19 +504,15 @@ def _check_file(position, path, entries, controls, strip, min_chars, list_path, 
             line = extra_line
         if count > 0:
             found.append((entry.number, line, count))
-    linked = _link_hits(links, entries)
-    if not name_hits and not found and not linked:
+    if not name_hits and not found:
         return "OK", ["OK    %s: 0 of %d entries (control found; %d chars)"
                       % (label, len(entries), length)]
-    distinct = len(set(e.number for e in name_hits) | set(n for n, _l, _c in found)
-                   | set(linked))
+    distinct = len(set(e.number for e in name_hits) | set(n for n, _l, _c in found))
     out = ["FAIL  %s: %d entries" % (label, distinct)]
     for entry in name_hits:
         out.append("%s:0: entry #%d (file name)" % (label, entry.number))
     for number, line, count in found:
         out.append("%s:%d: entry #%d (%d x)" % (label, line, number, count))
-    for number in sorted(linked):
-        out.append("%s:0: entry #%d (link address, page %d)" % (label, number, linked[number]))
     return "FAIL", out
 
 
