@@ -14,6 +14,7 @@ record root found here and tests each source against it.
 import datetime
 import difflib
 import hashlib
+import itertools
 import json
 import os
 import re
@@ -156,31 +157,43 @@ class _Inputs(object):
 def _claim_rows(path, data):
     """[(number, sha256 of the entry)] of the claims list. An entry's content is every field the
     list holds for it, its quote included, as written. ``claims`` decides what a list is."""
-    is_csv = path.lower().endswith(".csv")
     try:
-        listed = claims.csv_list_bytes(data) if is_csv else data
+        listed, cells = _list_lines(path, data)
         entries = claims._parse_list(listed)[0]
-        # The tab-separated form leaves out the id and facts cells, and reads a row that starts
-        # with # as a comment, which is no entry.
-        extra = ([[row["id"], row["facts"]] for row in
-                  claims._csv_cells(data, claims.LIST_COLUMNS, "claims.csv")
-                  if (row["status"] + row["sentence"]).strip()[:1] not in ("", "#")]
-                 if is_csv else None)
     except claims.ListError as exc:
         raise Refusal(str(exc))
     content = []
-    for line in claims._LINE_BREAK.split(listed.decode("utf-8-sig")):
+    for line, own in zip(claims._LINE_BREAK.split(listed.decode("utf-8-sig")), cells):
         stripped = line.strip()
         if stripped == "" or stripped[0] == "#":
             continue
         fields = line.split("\t")
         if fields[0].strip().lower() == "quote":
-            content[-1].append(fields)
+            content[-1][0].append(fields)
+            # A quote row's own id and facts are usually blank, and then add nothing.
+            if own is not None and any(own):
+                content[-1][1].append(own)
         else:
-            content.append([fields])
-    if extra is not None:
-        content = [entry + [more] for entry, more in zip(content, extra)]
-    return [("%d" % entry[0], _digest(fields)) for entry, fields in zip(entries, content)]
+            content.append(([fields], [] if own is None else [own]))
+    return [("%d" % entry[0], _digest(fields + own))
+            for entry, (fields, own) in zip(entries, content)]
+
+
+def _list_lines(path, data):
+    """(the list in its tab-separated form, one item for each of its lines). That form leaves out
+    a CSV row's id and facts cells, so the item is that pair for the line a row was written as,
+    and None for the line made from its quote cell and for every line of any other list."""
+    if not path.lower().endswith(".csv"):
+        return data, itertools.repeat(None)
+    listed = claims.csv_list_bytes(data)
+    cells = []
+    for row in claims._csv_cells(data, claims.LIST_COLUMNS, "claims.csv"):
+        cells.append([row["id"], row["facts"]])
+        if row["quote"] != "":
+            cells.append(None)
+    if len(cells) != listed.count(b"\n"):
+        raise AssertionError("a claims.csv row was written as another number of lines")
+    return listed, cells
 
 
 def _digest(cells):

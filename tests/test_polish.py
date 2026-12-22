@@ -1450,5 +1450,181 @@ class CompareRules(PolishCase):
         self.assertEqual(after, before)
 
 
+class QuoteRowCase(PolishCase):
+    """A CSV claims list whose quotes may be rows of their own, ``status`` ``quote``, under the
+    claim they belong to. The list holds the six entries of CA2, ids ``c-1`` to ``c-6`` and
+    facts ``f-1`` to ``f-6``, so ``compare`` adds nothing and every finding is a changed claim."""
+
+    HEADER = ["status", "sentence", "source", "quote", "note", "id", "facts"]
+    ID, FACTS = 5, 6
+
+    def rows(self, quoted):
+        """{claim number: its row}, with a quote row under each claim in ``quoted`` keyed
+        ``(number, "quote")``. Any other claim has its quote in the ``quote`` cell."""
+        rows = {}
+        for number, sentence in enumerate(CA2, 1):
+            source = self.path("rec/sources/%s.txt" % sha256(sentence)[:8])
+            cell = "" if number in quoted else sentence
+            rows[number] = ["approved", sentence, source, cell, "", "c-%d" % number,
+                            "f-%d" % number]
+            if number in quoted:
+                rows[number, "quote"] = ["quote", sentence, "", "", "", "", ""]
+        return rows
+
+    def write_table(self, name, header, rows):
+        os.makedirs(self.path("rec/record"), exist_ok=True)
+        with open(self.path("rec/record/" + name), "wb") as handle:
+            handle.write(tables.data(header, rows))
+
+    def write_list(self, rows):
+        self.write_table("claims.csv", self.HEADER, list(rows.values()))
+
+    def lock_list(self, rows):
+        """Write the list and lock it as LOCK-A, in place of any lock already there."""
+        if self.exists("LOCK-A"):
+            os.remove(self.path("work/LOCK-A"))
+        self.write_table("approvals.csv", ["date", "decision", "key", "shown"], [
+            ["2026-12-20", "approved", claims.record_key(
+                claims.prepare(sentence), self.path("rec/sources/%s.txt" % sha256(sentence)[:8]),
+                sentence), "x"] for sentence in CA2])
+        self.write_list(rows)
+        return self.lock(claims_list="record/claims.csv")
+
+    def changed_claims(self):
+        """The numbers of the claims that ``compare`` reports as changed. The run is checked to
+        have no other finding, and its exit status and pass record to agree."""
+        got = self.cli(
+            "compare", *(self.path("work/" + name) for name in ("LOCK-A", "PA", "RA")),
+            "--claims", self.path("rec/record/claims.csv"), "--facts",
+            self.path("rec/lists/FA.tsv"), "--decision", "changed", "--tells",
+            self.path("work/tells-A"), "--keyword-table", self.path("work/TC2"), "--posting",
+            self.path("work/PC"), *FRONT_DESK)
+        found = [int(line.split()[1]) for line in got[1].splitlines()
+                 if line.startswith("claim ") and line.endswith(" changed")]
+        code = 1 if found else 0
+        out = self.assertRan(got, code, len(found), status=code)
+        self.assertIn("\nclaims: %d unchanged, 0 added\n" % (len(CA2) - len(found)), out)
+        os.remove(self.path("work/LOCK-A.pass"))
+        return found
+
+    def assertEachChangeIsReported(self, quoted, column, numbers):
+        """Lock the list, then change ``column`` of one claim at a time: ``compare`` names that
+        claim and no other, and names none when nothing changed."""
+        rows = self.rows(quoted)
+        self.assertLocked(self.lock_list(rows))
+        self.assertEqual(self.changed_claims(), [])
+        for number in numbers:
+            changed = {key: list(row) for key, row in rows.items()}
+            changed[number][column] += "x"
+            self.write_list(changed)
+            with self.subTest(claim=number):
+                self.assertEqual(self.changed_claims(), [number])
+
+
+class QuoteRows(QuoteRowCase):
+    """A claim is locked and compared with the id and facts of its own row."""
+
+    def test_facts_changed_on_a_claim_after_a_quote_row_on_a_middle_claim(self):
+        self.assertEachChangeIsReported((2,), self.FACTS, (3, 4, 5, 6))
+
+    def test_facts_changed_on_the_last_claim_with_a_quote_row_on_it(self):
+        self.assertEachChangeIsReported((6,), self.FACTS, (6,))
+
+    def test_facts_changed_on_the_last_claim_with_quote_rows_on_it_and_on_a_middle_claim(self):
+        self.assertEachChangeIsReported((2, 6), self.FACTS, (6,))
+
+    def test_id_changed_on_a_claim_after_a_quote_row(self):
+        self.assertEachChangeIsReported((2,), self.ID, (3, 4, 5, 6))
+
+    def test_control_the_same_changes_with_no_quote_row(self):
+        for column in (self.FACTS, self.ID):
+            with self.subTest(self.HEADER[column]):
+                self.assertEachChangeIsReported((), column, (3, 4, 5, 6))
+
+    def test_id_or_facts_changed_on_a_quote_row_is_a_change_to_the_claim_above_it(self):
+        for column in (self.FACTS, self.ID):
+            with self.subTest(self.HEADER[column]):
+                rows = self.rows((2, 4))
+                self.assertLocked(self.lock_list(rows))
+                rows[4, "quote"][column] = "x"
+                self.write_list(rows)
+                self.assertEqual(self.changed_claims(), [4])
+
+    def test_a_row_with_no_status_or_sentence_but_a_source_or_a_note_is_refused(self):
+        """Such a row is an entry with no status, so neither command pairs anything."""
+        for column in (self.HEADER.index("source"), self.HEADER.index("note")):
+            stray = [""] * len(self.HEADER)
+            stray[column] = "x"
+            rows = self.rows(())
+            self.assertLocked(self.lock_list(rows))
+            rows = dict(list(rows.items())[:2] + [("stray", stray)] + list(rows.items())[2:])
+            with self.subTest(self.HEADER[column]):
+                self.write_list(rows)
+                self.assertNoPass(
+                    self.cli("compare", *(self.path("work/" + name)
+                                          for name in ("LOCK-A", "PA", "RA")),
+                             "--claims", self.path("rec/record/claims.csv"), "--facts",
+                             self.path("rec/lists/FA.tsv"), "--decision", "changed", "--tells",
+                             self.path("work/tells-A"), *FRONT_DESK),
+                    "unknown status in entry #3")
+                self.assertNotLocked(self.lock_list(rows), "unknown status in entry #3")
+
+    def test_a_row_that_is_a_comment_or_blank_moves_no_pair(self):
+        for column, text in (("source", "# x"), ("note", "# x"), ("id", "x"), ("facts", "x")):
+            extra = [""] * len(self.HEADER)
+            extra[self.HEADER.index(column)] = text
+            rows = self.rows(())
+            self.assertLocked(self.lock_list(rows))
+            self.write_list(dict(list(rows.items())[:2] + [("extra", extra)]
+                                 + list(rows.items())[2:]))
+            with self.subTest(column):
+                self.assertEqual(self.changed_claims(), [])
+
+
+class LocksFromBeforeTheQuoteRowFix(QuoteRowCase):
+    """A lock that 0.36.0 to 0.38.0 made from a CSV list with a quote row. Those versions paired
+    the claims with the id and facts of every row that was not blank or a comment, quote rows
+    included, by position."""
+
+    def old_lock(self, rows):
+        """LOCK-A as those versions wrote it: a new lock with its claim rows hashed their way."""
+        self.assertLocked(self.lock_list(rows))
+        held = []
+        for status, sentence, source, quote, note, _id, _facts in rows.values():
+            fields = [status, sentence, source] + ([note] if note else [])
+            if status == "quote":
+                held[-1].append(fields)
+            else:
+                held.append([fields] + ([["quote", quote]] if quote else []))
+        cells = [[row[self.ID], row[self.FACTS]] for row in rows.values()]
+        lines = [line for line in self.read("work/LOCK-A").splitlines()
+                 if not line.startswith("claim\t")]
+        lines[7:7] = ["claim\t%d\t%s" % (number, sha256(json.dumps(fields + [pair])))
+                      for number, (fields, pair) in enumerate(zip(held, cells), 1)]
+        self.write("work/LOCK-A", "\n".join(lines) + "\n")
+
+    def test_every_claim_after_the_quote_row_is_reported_though_none_changed(self):
+        """Claims 1 and 2 are unchanged. Claims 3 to 6, which did not change either, are each
+        reported as changed, until the lock is made again."""
+        rows = self.rows((2,))
+        self.old_lock(rows)
+        self.assertEqual(self.changed_claims(), [3, 4, 5, 6])
+        self.assertLocked(self.lock_list(rows))
+        self.assertEqual(self.changed_claims(), [])
+
+    def test_with_no_quote_row_an_old_lock_still_matches(self):
+        self.old_lock(self.rows(()))
+        self.assertEqual(self.changed_claims(), [])
+
+    # Known limit: an old lock holds the quote row's pair for the claim after it, so that claim
+    # is not reported when its own id and facts became that pair since. Make the lock again.
+    def test_an_old_lock_does_not_show_a_pair_that_became_the_quote_rows(self):
+        rows = self.rows((2,))
+        self.old_lock(rows)
+        rows[3][self.ID] = rows[3][self.FACTS] = ""
+        self.write_list(rows)
+        self.assertEqual(self.changed_claims(), [4, 5, 6])
+
+
 if __name__ == "__main__":
     unittest.main()
