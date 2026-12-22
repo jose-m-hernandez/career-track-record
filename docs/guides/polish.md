@@ -22,7 +22,7 @@ Run every command on this page from your record folder, the one that holds `reco
 
 ## Make the extract
 
-`approve` does not offer a line of fewer than three words, such as the name line `Alex Rivera`, so a résumé that holds its name line cannot be locked. Run the check on an extract of the factual lines, including job headings that give an employer, title or dates, and confirm your name, contact details and plain section labels yourself. An invented résumé, `resume.txt`:
+`approve` does not offer a line of fewer than three words, such as the name line `Alex Rivera`, so a résumé that holds such a line cannot be locked. Run the check on an extract of the factual lines, including job headings that give an employer, title or dates, and confirm your name, contact details and plain section labels yourself. An invented résumé, `resume.txt`:
 
     Alex Rivera
     Summary: Records clerk, six years of filing.
@@ -37,7 +37,7 @@ Its extract, `claim-lines.txt`, is the same file without the name line:
     - Handled filing for three county offices.
     Skills: scheduling, front desk
 
-Reword the extract, not the résumé, and copy the new wording back once `compare` exits `0`.
+Reword a copy of the extract, `claim-lines-polished.txt`, not the résumé or `claim-lines.txt`, and copy the new wording back once `compare` exits `0`.
 
 ## Lock the text
 
@@ -61,7 +61,7 @@ The lock holds hashes, the claim numbers, the fact identifiers and the day. It h
 - `--tells` is a file that says what your check for tells found. "None found" is an answer; an empty file is not.
 - `--keyword-table` and `--posting` run [`keyword-count`](keyword-count.md) on the new text. Without them the exit status is `1`, because the recount was not run.
 
-After you reword a line, your keyword table may need new `variants` or `final` values before you run `compare`. If "indexing" became "index", add `index` to that row's variants, and set `final` to the count in the reworded extract. A `required` or `distinctive` term that is now there only as a variant also needs a `decision`. A table that does not match is a finding, and a finding uses up the lock, so run `keyword-count` on the reworded extract first.
+After you reword a line, your keyword table may need new `variants` or `final` values before you run `compare`. If "indexing" became "index", add `index` to that row's variants, and set `final` to the count in the reworded extract. A `required` or `distinctive` term that is now there only as a variant also needs a `decision`. A wrong count or a missing decision in the table is a finding, and a finding uses up the lock, so run `keyword-count` on the reworded extract first.
 
 It prints which claims and facts changed, which were added or removed, where the text changed, and the results of the claims check and the keyword recount. The barred check and the build are listed as not run: run them after this exits `0`.
 
