@@ -23,9 +23,9 @@ import tempfile
 import unicodedata
 from pathlib import Path
 
-from career_track_record import (build, claims, config, docx_text, pdf_read, pdf_text,
-                                 quote_check, record_folder, setup_cmd, storage, tables,
-                                 trail, write_guard)
+from career_track_record import (barred, build, claims, config, docx_text, pdf_read, pdf_text,
+                                 pdf_write, quote_check, record_folder, setup_cmd, storage,
+                                 tables, trail, write_guard)
 from career_track_record.storage import StorageError
 
 DOCUMENTS = ("resume", "letter")
@@ -506,11 +506,11 @@ _DUTY_HEADING = re.compile(r"(?:key |main |core |your |the )?(?:responsibilit(?:
 _PLAIN_CAP = 20
 
 
-def _plain_duty_lines(text):
+def _plain_duty_lines(text, notices):
     """The plain duty lines of a posting that has no bulleted line, at most 20, in file order:
     the lines under its duties heading up to the next heading, or, with no such heading, the
     lines after its first line, leaving out its "Label: value" header lines. A heading is a line
-    ending in a colon."""
+    ending in a colon. A line skipped as an eligibility notice is added to ``notices``."""
     lines = [line.strip() for line in text.split("\n") if line.strip()]
     start = None
     for number, line in enumerate(lines):
@@ -525,21 +525,70 @@ def _plain_duty_lines(text):
             continue
         if start is None and re.match(r"[A-Za-z][A-Za-z ]{0,24}:\s", line):
             continue
+        if _ELIGIBILITY_NOTICE.search(line):
+            notices.append(line)
+            continue
         found.append(line)
         if len(found) == _PLAIN_CAP:
             break
     return found
 
 
+# A notice says who may apply, or what kind of employer is hiring. The phrases "recent
+# graduates" and "equal opportunity" alone do not make one: a duty can hold either, so each
+# is matched only in the form a notice takes, on the line without its bullet. A line that
+# opens with an instruction to check something is a duty even when it quotes a notice.
+_ELIGIBILITY_NOTICE = re.compile(
+    r"^(?!(?:ensure|make sure|check|confirm|verify)\b).*?(?:"
+    r"\bstudents? (?:are|is) (?:welcome|encouraged)\b|\bwe encourage .* to apply\b"
+    # "Welcome to apply" counts only when who may apply opens the line or a sentence in it.
+    r"|(?:^|(?<=[.!?] ))(?:all|everyone|anyone"
+    r"|(?:(?:all|any|our|new|recent|internal|external|qualified|interested|career) ){0,3}"
+    r"(?:graduates?|grads?|students?|applicants?|candidates?|people|veterans?|women|men"
+    r"|minorities|changers))\b[^.:;!?]{0,60}?\b(?:(?:is|are) )?(?:also )?welcome to apply\b"
+    r"|\byou(?: are|['’]re) (?:also )?welcome to apply\b"
+    r"|^(?:recent graduates?|new grads?)\b[^.:;!?]{0,60}?\b(?:is|are) (?:also )?"
+    r"eligible to apply\b"
+    r"|^(?:recent graduates?|new grads?)(?: are| is)?(?: also)? (?:welcome|encouraged)"
+    r"(?: to apply)?\W*\Z"
+    r"|\bwe (?:also )?welcome applications from (?:recent graduates?|new grads?)\b"
+    r"|(?:\b(?:is|are|we['’]re)(?: proud to be)?|\bproud to be) an? equal[- ]opportunity\b"
+    r"[^.:;]{0,40}?\bemployer\b"
+    r"|^(?:eeo:\s*)?(?:an )?equal[- ]opportunity\b[^.:;]{0,40}?\bemployer\b"
+    r"(?=\s*(?:[.,;!(|/]|[mf]/|\Z))"
+    r"|, an equal[- ]opportunity\b[^.:;]{0,40}?\bemployer,"
+    r"|\b(?:we are|is) committed to (?:providing )?equal[- ]opportunit(?:y|ies)\b"
+    r"|^we (?:value|provide|offer|support) equal[- ]opportunit(?:y|ies)\b"
+    r"(?=\s*(?:[.,;!]|\Z)|\s+(?:for|to)\b))", re.I)
+
+
 def requirement_lines(text):
     """The posting's bullet lines, which most often hold what it asks for. A posting with no
     bullet line gives its plain duty lines instead (``_plain_duty_lines``)."""
-    found = []
+    return _requirement_lines_and_notices(text)[0]
+
+
+def _unbulleted(line):
+    return _BULLET.sub("", line, count=1).strip() if _BULLET.match(line) else line
+
+
+def _requirement_lines_and_notices(text):
+    """(``requirement_lines``, the lines it left out as eligibility notices)."""
+    found, notices = [], []
     for line in text.split("\n"):
         stripped = line.strip()
         if _BULLET.match(stripped) and len(stripped) > 3:
-            found.append(_BULLET.sub("", stripped, count=1).strip())
-    return found or _plain_duty_lines(text)
+            said = _BULLET.sub("", stripped, count=1).strip()
+            (notices if _ELIGIBILITY_NOTICE.search(said) else found).append(said)
+    if not found:
+        skipped = []
+        found = _plain_duty_lines(text, skipped)
+        # The plain reading sees the bulleted lines again, with their bullets: count each
+        # notice once, and do not call a line left out that this reading lists.
+        notices += [line for line in map(_unbulleted, skipped) if line not in notices]
+        listed = set(map(_unbulleted, found))
+        notices = [line for line in notices if line not in listed]
+    return found, notices
 
 
 def _words(text):
@@ -560,6 +609,11 @@ def first_look(posting, resume):
         shared = sorted(wanted & have)
         rows.append((line, shared, "%d of %d" % (len(shared), len(wanted)) if wanted else "-"))
     return rows
+
+
+def _posting_text_shown(line):
+    """A posting line as it is safe to print: control characters are written as escapes."""
+    return barred.printed_path(line.replace("\t", " "))
 
 
 def table_text(header, rows, widths=None):
@@ -715,11 +769,17 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
                    "meet a requirement.")
         out.append("")
         out.append(table_text(["Posting asks", "Words your résumé shares", "Shared"],
-                              [(line, ", ".join(shared) or "none", share)
+                              [(_posting_text_shown(line), ", ".join(shared) or "none", share)
                                for line, shared, share in rows]).rstrip("\n"))
     else:
         out.append("First look: the posting has no bulleted lines to compare; your AI app "
                    "can read it with you instead.")
+    notices = _requirement_lines_and_notices(posting_text)[1]
+    if notices:
+        out.append("")
+        out.append("Left out as eligibility notices. If one is a duty, add it to %s:"
+                   % os.path.relpath(os.path.join(app, "requirement-map.md"), chosen))
+        out.extend("  " + _posting_text_shown(line) for line in notices)
     out.append("")
     out.append("Next: ask your AI app to walk the method with this application (skill: "
                "walk-the-method). Check where things stand any time with: track-record "
@@ -990,7 +1050,12 @@ def status_board(record, app):
                  "research.md"))
     rows.append(("requirement map", "done" if filled("requirement-map.md", 1) else "left",
                  "requirement-map.md"))
-    with open(os.path.join(app, "requirement-map.md"), encoding="utf-8") as handle:
+    asks = os.path.join(app, "requirement-map.md")
+    if not os.path.lexists(asks):
+        raise ApplicationError(
+            "%s is missing; put the file back (a copy from a backup works) or make an empty file "
+            "with that name, then run the same command again" % _command_path(asks))
+    with open(asks, encoding="utf-8") as handle:
         verdict = [line for line in handle.read().split("\n") if line.startswith("Verdict:")]
     decided = verdict and "not decided" not in verdict[-1]
     rows.append(("apply-or-drop verdict", "done" if decided else "left",
@@ -1221,14 +1286,22 @@ def _check_report(record, app, document, text):
     except build.BuildError as error:
         return ["page format: %s" % error]
     unapproved = claim_check(record, lines, document)
+    placeholders = _placeholder_numbers(lines)
     if unapproved:
         count = unapproved_line_count(unapproved)
         out.append("claim check: %d line%s not approved yet:" % (
             count, "" if count == 1 else "s"))
         for number, reason, shown in unapproved:
-            out.append("  line %d (%s): %s" % (number, reason, shown))
+            # The note on what to do with it comes with approval_offer, below.
+            out.append("  line %d: the contact placeholder, not a claim" % number
+                       if number in placeholders
+                       else "  line %d (%s): %s" % (number, reason, shown))
     else:
         out.append("claim check: every line is approved")
+    # An approved placeholder is in no list above, and finish still fails on it.
+    for number in sorted(placeholders - set(row[0] for row in unapproved)):
+        out.append("line %d is the contact placeholder, not a claim: %s, then add the version "
+                   "again." % (number, _REPLACE_PLACEHOLDER))
     if document == "letter":
         for part, ok, where in letter_parts(lines, meta(app).get("company", "")):
             out.append("letter %s: %s (%s)" % (part, "found" if ok else "missing", where))
@@ -1293,6 +1366,15 @@ def _write_proposals(app, document, ident, data):
         number += 1
 
 
+_REPLACE_PLACEHOLDER = ("replace \"%s\" with your own contact details" % CONTACT_PLACEHOLDER)
+
+
+def _placeholder_numbers(lines):
+    """The numbers of the page lines that are still the contact placeholder start wrote."""
+    return set(line.number for line in lines
+               if line.kind == "contact" and "Contact: " + line.text == CONTACT_PLACEHOLDER)
+
+
 def approval_offer(record, app, document, ident, text):
     """Lines that offer every line not approved yet, which is word for word in a file under
     sources/, for approval in one step: a proposals file beside the versions file, one
@@ -1316,9 +1398,11 @@ def approval_offer(record, app, document, ident, text):
     sources = _source_files(record)
     texts = {}  # each source is read and folded once, not once per line
     entries, short, elsewhere = [], 0, 0
+    named = []  # (page line number, text) of each line counted in elsewhere, in page order
     offered, offered_lines = set(), 0
+    placeholders = _placeholder_numbers(lines)
     for line in _claim_lines(lines, document):
-        if line.number not in numbers:
+        if line.number not in numbers or line.number in placeholders:
             continue
         prepared = claims.prepare(line.text)
         if prepared in offered:
@@ -1326,6 +1410,7 @@ def approval_offer(record, app, document, ident, text):
             continue
         if prepared in listed or "\t" in line.text:
             elsewhere += 1
+            named.append((line.number, line.text))
             continue
         if len(prepared.split()) < 3:
             short += 1
@@ -1340,6 +1425,7 @@ def approval_offer(record, app, document, ident, text):
                 break
         else:
             elsewhere += 1
+            named.append((line.number, line.text))
     out = []
     if entries:
         # Written again whenever what is offered changes (a line approved since, a file added
@@ -1372,6 +1458,9 @@ def approval_offer(record, app, document, ident, text):
     else:
         out.append("%d line%s not approved yet; none can be proposed in one step:" % (
             len(numbers), "" if len(numbers) == 1 else "s"))
+    for number in sorted(placeholders & numbers):
+        out.append("  line %d is the contact placeholder, not a claim: %s, then add the version "
+                   "again." % (number, _REPLACE_PLACEHOLDER))
     if short:
         out.append("  %d line%s under three words cannot be proposed, because approve takes "
                    "three words or more: reword such a line or join it to another, then add "
@@ -1379,11 +1468,17 @@ def approval_offer(record, app, document, ident, text):
     if elsewhere:
         out.append("  %d line%s %s not offered: %s not word for word in a file under "
                    "sources/, or %s already in the claims list. Propose %s with a quote as "
-                   "docs/guides/approve.md says." % (
+                   "docs/guides/approve.md says, or write a note of your own under sources/; "
+                   "see docs/guides/approve.md." % (
                        elsewhere, "" if elsewhere == 1 else "s",
                        "is" if elsewhere == 1 else "are", "it is" if elsewhere == 1 else
                        "they are", "it is" if elsewhere == 1 else "they are",
                        "it" if elsewhere == 1 else "them"))
+        for number, text in named[:10]:
+            out.append("    line %d: %s" % (number, text if len(text) <= 80
+                                            else text[:80] + "..."))
+        if len(named) > 10:
+            out.append("    and %d more" % (len(named) - 10))
     return out
 
 
@@ -1473,7 +1568,16 @@ def finish(app_path, *, versions, max_pages, environ):
         except build.BuildError as error:
             problems.append("%s %s: page format: %s" % (document, ident, error))
             continue
-        unapproved = claim_check(record, lines, document)
+        # The placeholder fails whether or not someone approved its words.
+        placeholders = _placeholder_numbers(lines)
+        for number in sorted(placeholders):
+            problems.append(
+                "%s %s line %d is the contact placeholder: %s in an edited copy, then add it "
+                "with: track-record version %s %s --from FILE --change \"what changed\""
+                % (document, ident, number, _REPLACE_PLACEHOLDER,
+                   shlex.quote(_command_path(app)), document))
+        unapproved = [row for row in claim_check(record, lines, document)
+                      if row[0] not in placeholders]
         for number, reason, shown in unapproved:
             problems.append("%s %s line %d is not approved (%s): %s"
                             % (document, ident, number, reason, shown))
@@ -1561,7 +1665,7 @@ def _check_final(pdf, lines, identity, max_pages):
         got = pdf_text.pdf_text(pdf)
     except (pdf_text.PdfTextError, OSError):
         got = ""
-    want_tokens, got_tokens = _tokens(_visible(lines)), _tokens(got)
+    want_tokens, got_tokens = _tokens(pdf_write.printed(_visible(lines))), _tokens(got)
     same = want_tokens == got_tokens
     detail = "%d words match" % len(want_tokens) if same else _first_difference(
         want_tokens, got_tokens)

@@ -18,7 +18,7 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
 
-from career_track_record import application, cli, claims, storage, tables  # noqa: E402
+from career_track_record import application, build, cli, claims, storage, tables  # noqa: E402
 
 RESUME = """Avery Quintal
 avery.quintal@example.com · +1 555 0142
@@ -924,6 +924,67 @@ class FinishPages(StorageCase):
                     code, _out, err = self.run_cli("finish", "anything", option, value)
                     self.assertEqual(code, 2, "finish accepted the limit")
                     self.assertTrue("whole number from 1" in err, "the message does not say")
+
+
+class PrintedReplacements(StorageCase):
+    """build prints five characters the built-in fonts lack as ASCII; finish's check of the
+    PDF against the Markdown reads the same five, and nothing else, the same way."""
+
+    CHARS = "→←↔⇒✓"
+    CHECK = "PDF text matches the Markdown"
+
+    def lines(self, text):
+        return build.parse_source("# Avery Quintal\nContact: avery.quintal@example.com\n"
+                                  "- %s\n" % text)
+
+    def compare(self, printed, wanted):
+        """The text check of a PDF made from ``printed`` against the page ``wanted``."""
+        pdf = os.path.join(self.dir, "page.pdf")
+        with open(pdf, "wb") as handle:
+            handle.write(build.render_pdf(self.lines(printed)))
+        checks = application._check_final(pdf, self.lines(wanted), "", None)
+        return [(ok, detail) for name, ok, detail in checks if name == self.CHECK][0]
+
+    def test_each_character_matches_its_own_printed_form(self):
+        for char in self.CHARS:
+            for text in ("Cut counts from 8 %s 3 an hour", "Marked %sDone on 3 shelves",
+                         "Counted 3 shelves %s"):
+                with self.subTest(char=char, text=text):
+                    ok, detail = self.compare(text % char, text % char)
+                    self.assertTrue(ok, detail)
+
+    def test_a_real_difference_on_such_a_line_is_named(self):
+        for char in self.CHARS:
+            with self.subTest(char=char):
+                ok, detail = self.compare("Cut counts from 8 %s 3 an hour" % char,
+                                          "Cut counts from 8 %s 4 an hour" % char)
+                self.assertFalse(ok, "a different number passed")
+                self.assertTrue("expected '4', the PDF has '3'" in detail, detail)
+
+    def test_nothing_else_is_forgiven(self):
+        for printed, wanted in (("8 ← 3", "8 → 3"), ("8 - 3", "8 — 3"), ("8 v 3", "8 → 3")):
+            with self.subTest(printed=printed, wanted=wanted):
+                ok, _detail = self.compare(printed, wanted)
+                self.assertFalse(ok, "a different character passed")
+
+    def test_finish_makes_the_files_for_a_page_with_all_five(self):
+        app = self.started()
+        line = "Moved stock A → B, B ← C, C ↔ D, so D ⇒ E, ✓Checked."
+        resume = PAGE + "- %s\n" % line
+        body = ["I admire Example Foods.", "Counted 900 shelves each week.",
+                "I would count every aisle.", "Thank you for reading."]
+        letter = PAGE.split("\n## ")[0].rstrip() + "\n\n" + "\n\n".join(body) + "\n"
+        Finished.approve_all(self, app)
+        listing = Path(self.dir, "record", "record", "claims.csv")
+        header, rows = tables.read(listing)
+        rows.extend([["approved", sentence, "", "", "", "", ""]
+                     for sentence in [line, body[0], body[2], body[3]]])
+        listing.write_bytes(tables.data(header, rows))
+        storage.add_version(os.path.join(app, "resume.md"), resume, "page form")
+        storage.add_version(os.path.join(app, "letter.md"), letter, "first letter")
+        code, out, err = self.run_cli("finish", app)
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(out.count("words match"), 2, out)
 
 
 class SyncConflicts(StorageCase):

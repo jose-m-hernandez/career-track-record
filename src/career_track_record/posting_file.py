@@ -172,6 +172,17 @@ def _read_raw(path, sidecar_path, name):
     return Posting(path, body, fields, sidecar=True)
 
 
+def sidecar_text(data, source_url, fetched_at=None):
+    """The text of ``<name>.txt.meta.json`` for the file bytes ``data``: the format, the
+    source, the byte count and the SHA-256 of ``data`` as stored, and ``fetched_at`` when
+    one is given (spec: docs/specs/save-posting.md section 3)."""
+    sidecar = {"format": SIDECAR_FORMAT, "source_url": source_url, "bytes": len(data),
+               "sha256": hashlib.sha256(data).hexdigest()}
+    if fetched_at is not None:
+        sidecar["fetched_at"] = fetched_at
+    return json.dumps(sidecar, indent=2) + "\n"
+
+
 def write_posting(path, *, source_url, api_endpoint, fetched_at, http_status,
                   body, control=None):
     """Write a headed posting file.

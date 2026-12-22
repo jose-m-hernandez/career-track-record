@@ -110,6 +110,11 @@ def setUpModule():
     sys.stderr.write("R18 codex version: %s\n" % (found.group(0) if found else "not parsed"))
 
 
+def tearDownModule():
+    """Empty on purpose: Python 3.9 runs a module's cleanups only if the module has this
+    function. Without it the real HOME stays set for every later module in the run."""
+
+
 @unittest.skipUnless(CODEX, "not run: codex is not installed")
 @unittest.skipUnless(sys.platform == "darwin", "not run: the profile was measured on macOS only")
 class ProfileRows(object):

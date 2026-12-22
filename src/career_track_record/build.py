@@ -337,6 +337,9 @@ def run(*, source, out, max_pages, force, environ, renderer="builtin", version_i
             else:
                 _publish(pdf_path, out, source, force)
                 report.append("PDF written: %s\n" % barred.printed_path(str(out)))
+                if renderer == "builtin":
+                    report.append(pdf_write.replacement_report(
+                        (line.number, line.text) for line in lines))
     except write_guard.Refusal as exc:
         return barred.Result(2, False, error=exc.line)
     except config.ConfigError as exc:

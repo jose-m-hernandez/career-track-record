@@ -17,7 +17,7 @@ import unicodedata
 import unittest
 from unittest import mock
 
-from tests.support.cli import run_cli as run_in_process, run_cli_subprocess
+from tests.support.cli import empty_environment, run_cli as run_in_process, run_cli_subprocess
 from tests.support.workspace import Workspace
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -1497,7 +1497,7 @@ class HelpCase(RunCase):
 
     def in_process(self, args):
         """The same run with an empty environment."""
-        with mock.patch.dict(os.environ, clear=True):
+        with empty_environment():
             return run_in_process(["barred"] + list(args))
 
     def assertHelp(self, args, cwd=FX):

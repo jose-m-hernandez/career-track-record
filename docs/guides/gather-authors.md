@@ -7,7 +7,7 @@ matching file whose name contains one of these words, ignoring case, and counts
 those files instead: `credential`, `secret`, `token`, `password`, `passwd`,
 `apikey`, `api-key`, `api_key`, `private`, `id_rsa`, `.env`. It prints every
 name it finds in an `@author` header, not only the ones you ask about, so read the output
-before you share it.
+before you share it. Point it only at code you may lawfully read and keep; a name list or a --list path list from an employer's code may be covered by what you agreed to there, so check before pasting either into anything public.
 
 ```text
 track-record gather authors DIR [--ext LIST] [--head N] [--group SUBSTR ...] [--list SUBSTR]

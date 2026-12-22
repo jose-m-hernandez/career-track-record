@@ -1094,6 +1094,19 @@ class ReportParts(TrailCase):
         self.assertTrue(os.path.getsize(os.path.join(self.app, trail_report.FILE)) > 0,
                         "the page is empty")
 
+    def test_a_missing_requirement_map_is_named_with_what_to_do(self):
+        path = os.path.join(self.app, "requirement-map.md")
+        os.remove(path)
+        for args in (("report", self.app, "--html"), ("status", self.app)):
+            code, _out, err = self.run_cli(*args)
+            self.assertEqual(code, 2, err)
+            self.assertNotIn("Errno", err)
+            self.assertIn("requirement-map.md is missing", err)
+            self.assertIn("then run the same command again", err)
+        Path(path).write_bytes(b"")
+        code, _out, err = self.run_cli("report", self.app, "--html")
+        self.assertEqual(code, 0, err)
+
     def test_the_step_board_marks_done_and_left_steps(self):
         board = self.section("Steps")
         _info, rows, _warnings = application.status_board(self.record, self.app)

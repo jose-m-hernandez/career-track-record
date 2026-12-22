@@ -96,3 +96,7 @@ Existing live examples now supply the author and allow for one probe per live re
 | T7 | Fake readers with an author | Scan and print the skip line for each fake reader. |
 | T8 | Both plan and flag supply a name | Use the flag and say so. |
 | T9 | A probe costs 3 against a ceiling of 2 | Refuse before probing and name the ceiling. |
+
+## Revision 4 (draft, not signed)
+
+In A1, a reader passes only when its whole reply, with whitespace removed from both ends and letter case ignored, is exactly `KNOWS: nothing`. Test T2 no longer passes.

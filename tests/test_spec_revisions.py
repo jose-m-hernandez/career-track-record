@@ -28,6 +28,7 @@ SPEC_REVISIONS = {
     "reader-preflight.md": "3",
     "ready.md": "2",
     "record-check.md": "1",
+    "save-posting.md": "7",
     "series.md": "2",
     "standing-answers.md": "3",
     "storage.md": "1",
