@@ -915,6 +915,11 @@ class RowsT90ToT112(Base):
                 for text in ("--url", "--keep-path", "--keep-query", "--fetched-at"):
                     self.assertIn(text, out)
 
+    def test_help_names_keywords_demand(self):
+        code, out, err = run(["--help"])
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("keywords demand", out)
+
     def test_T105_help_with_closed_output_exits_2(self):
         class Broken(object):
             def write(self, text):

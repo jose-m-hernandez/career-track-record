@@ -372,7 +372,7 @@ def _read_text(path, strip, captured=None):
             raise _Dead("cannot read")
         target = "./" + path if path.startswith("-") else path
         try:
-            return pdf_text.pdf_text(target)
+            return pdf_text.pdf_text(target, whole=True)
         except pdf_text.PdfTextError as exc:
             raise _Dead("pdftotext " + exc.reason)
     try:
@@ -386,7 +386,7 @@ def _read_text(path, strip, captured=None):
 
 def _pdf_from_bytes(data, layout=False):
     try:
-        return pdf_text.pdf_text("-", layout=layout, data=data)
+        return pdf_text.pdf_text("-", layout=layout, data=data, whole=True)
     except pdf_text.PdfTextError as exc:
         raise _Dead("pdftotext " + exc.reason)
 
@@ -400,7 +400,7 @@ def _read_layout_text(path):
         raise _Dead("cannot read")
     target = "./" + path if path.startswith("-") else path
     try:
-        return pdf_text.pdf_text(target, layout=True)
+        return pdf_text.pdf_text(target, layout=True, whole=True)
     except pdf_text.PdfTextError as exc:
         raise _Dead("pdftotext " + exc.reason)
 

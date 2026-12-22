@@ -93,6 +93,55 @@ class LiveReaderCase(unittest.TestCase):
         self.assertEqual((ran.exit_code, ran.error), (0, ""))
         self.assertTrue(os.path.exists(marker))
 
+    def preview_setup(self):
+        """A frozen plan with a live reader, and the folder listing before the preview."""
+        s = self.live(reply_stub())
+        self.assertEqual(s.freeze().exit_code, 0)
+        return s, sorted(os.listdir(s.folder))
+
+    def preview_notes(self, s, before, **arguments):
+        """Run without --live: exit 0, no error, nothing written. Return the note lines."""
+        result = ab.run(s.plan_path, **arguments)
+        self.assertEqual((result.exit_code, result.ran, result.error), (0, True, ""))
+        self.assertEqual(sorted(os.listdir(s.folder)), before)
+        return result.text, [x for x in result.text.splitlines() if x.startswith("note:")]
+
+    def test_the_preview_without_an_author_says_live_needs_one(self):
+        s, before = self.preview_setup()
+        line = ("note: a run with --live needs --author NAME; add it to this command to have "
+                "the name checked now: the run stops if a file holds the name, such as a "
+                "résumé's own name line.")
+        for author in (None, "", "  ", "\xad"):
+            text, notes = self.preview_notes(s, before, author=author,
+                                             author_variants=("Quill",))
+            self.assertEqual(notes, [line])
+            self.assertTrue(text.endswith(line + "\n"), text)
+
+    def test_the_preview_names_each_file_that_holds_the_author_by_its_place(self):
+        s, before = self.preview_setup()
+        text, notes = self.preview_notes(s, before, author="Marlow Quenby",
+                                         author_variants=("", "Velvetquarry"))
+        line = ("note: a run with --live will stop: %s holds the author name or a variant; "
+                "take that line out of a copy of the file and freeze the plan in a new folder "
+                "(a folder holds one freeze).")
+        self.assertEqual(notes, [line % place for place in
+                                 ("the posting line 2", "version 1 line 1",
+                                  "version 2 line 1", "version 3 line 1")])
+        for hidden in ("Marlow", "Quenby", "Velvetquarry"):
+            self.assertNotIn(hidden.casefold(), text.casefold())
+
+    def test_the_preview_names_a_prompt_that_holds_the_author(self):
+        s, before = self.preview_setup()
+        _, notes = self.preview_notes(s, before, author="POSTING.txt")
+        self.assertEqual(len(notes), 1, notes)
+        self.assertIn("will stop: the prompt line ", notes[0])
+
+    def test_the_preview_of_clean_files_with_an_author_adds_no_note(self):
+        s, before = self.preview_setup()
+        _, notes = self.preview_notes(s, before, author="Ada Quill",
+                                      author_variants=("A. Quill", " ", "\xad"))
+        self.assertEqual(notes, [])
+
     def test_a_plan_of_fake_readers_only_needs_no_live_flag(self):
         s = Setup(self)
         self.assertEqual(s.freeze().exit_code, 0)

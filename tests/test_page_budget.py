@@ -416,6 +416,51 @@ class Warning(PdfCase):
         self.assertEqual(out.count("(warning, not a finding)"), 0)
 
 
+class LeftAtTheFoot(PdfCase):
+    """The warning for a label or heading that ends a page while its list starts on the next."""
+
+    @staticmethod
+    def said(words):
+        return ('  page budget: page 1 ends with "%s" and the list after it starts on page 2 '
+                "(warning, not a finding)\n" % words)
+
+    def two_pages(self, first, second):
+        code, out, err = self.check(self.file(first, second), "--max-pages", "2")
+        self.assertEqual((code, err), (0, ""), out)
+        self.assertIn("  page budget: 2 page(s), within the maximum of 2\n", out)
+        return out
+
+    def test_a_label_after_bullets_or_a_heading_at_a_page_foot_is_warned_about(self):
+        one, two = bullet("Sorted the seed trays"), bullet("Fixed the potting bench")
+        label = (LEFT, "Tool Repair and upkeep of the benches")
+        for name, first, second, words in (
+                ("label", flow(*HEAD, *one, label), flow(*two),
+                 "Tool Repair and upkeep of"),
+                ("heading", flow(*HEAD, *one, None, (LEFT, "SKILLS")), flow(*two), "SKILLS"),
+                ("page numbers between", flow(*HEAD, *one, label) + [(300, 40, "1")],
+                 [(300, 770, "2")] + flow(*two), "Tool Repair and upkeep of")):
+            with self.subTest(name):
+                self.assertIn("  page budget: page 2: %d line(s) (last page)\n%s"
+                              % (len({y for _x, y, _text in second}), self.said(words)),
+                              self.two_pages(first, second))
+
+    def test_no_warning_when_nothing_is_left_behind(self):
+        one, two = bullet("Sorted the seed trays"), bullet("Fixed the potting bench")
+        label = (LEFT, "Tool Repair")
+        for name, first, second in (
+                ("ends in a bullet", flow(*HEAD, *one), flow(*two)),
+                ("ends in a wrapped line",
+                 flow(*HEAD, *bullet("Moved the seed store", "and its records")), flow(*two)),
+                ("label with its bullets", flow(*HEAD, *one), flow(label, *two)),
+                ("a paragraph comes next", flow(*HEAD, *one, label),
+                 flow((LEFT, "Kept the shed in order"), None, *two))):
+            with self.subTest(name):
+                self.assertNotIn("starts on page", self.two_pages(first, second))
+        code, out, _err = self.check(self.file(flow(*HEAD, *one, label)), "--max-pages", "1")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("starts on page", out)
+
+
 class CannotRun(unittest.TestCase):
     def test_each_bad_command_line_says_why_and_exits_2(self):
         cases = (

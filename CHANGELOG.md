@@ -6,6 +6,53 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.38.0] - 2026-12-22
+
+### Added
+
+- `track-record find-lines`: list the approved lines that hold a word and the saved versions that used each one; it exits 1 when a versions file or a version could not be read ([find-lines](docs/guides/find-lines.md)).
+- The review method adds a table of who does each gate and what a failure does, and a short section on asking a second reader to review wording ([docs/review.md](docs/review.md)). The structure read guide adds a last read of each whole surface after the line edits ([docs/guides/structure-read.md](docs/guides/structure-read.md)). The wording review and the last read are advisory rules to test: no command does them, neither is a review sheet key, and what "ready" means is unchanged.
+- Three guides gain rules to test, none checked by a command: a low grade does not put a hedge in the sentence ([docs/guides/grades.md](docs/guides/grades.md)); which figures to leave out of a sentence, and how to write the ones you keep ([docs/guides/number-questions.md](docs/guides/number-questions.md)); and how to keep your own wording rulings so a settled question is not argued again ([docs/guides/writing.md](docs/guides/writing.md)).
+- A guide for researching one past employer's material into your record: set the boundary, the order to read in, and one note for each job ([docs/guides/research-employer.md](docs/guides/research-employer.md)). It is a way of working to test; no command does it as a whole.
+- A guide for a career spine: what each role adds, how neighbouring roles hand off and what a section should not repeat ([docs/guides/career-spine.md](docs/guides/career-spine.md)). It is a way of working to test; no command reads it.
+- The decision trail guide says how to note, as a rule to test, when a draft was ready and when you sent it. No command does it.
+- The drafts guide says, as a rule to test, to compare the numbers and amount words that change between two versions. No command lists them.
+- The claims guide says, as a rule to test, to check that each sentence sits under the job it happened in. The claim gate does not check this, and no command does.
+- The gather guide says, as a way of working to test, to mark each listed file's kind after `inventory` and to leave pay, tax, health and legal papers out of `sources/`. No command does it.
+- `track-record version` and `take-back` when they succeed, and `finish` when it saves files to send, now end by naming any of the employer research, requirement map and apply-or-drop verdict still left, or by saying they could not be checked; the notice blocks nothing and changes no exit status.
+- `examples/lens-pass-plan.txt` is a ready `panel` plan for seven of the shipped lenses (all but `coach`, and `site` and `crawler`, which read a web page), starting with a calibration run by the `fake` reader. The panel guide says when to run it, how to go live, what caps the spend and how to read the result, lens by lens. `tests/test_lens_pass.py` runs both runs on the invented inputs. No command changes.
+- A sample tone rule pack, `examples/tone/general-writing.json`, for general writing faults, named in `docs/guides/tone.md`.
+- Invented before and after lines, `examples/tone/before.txt` and `after.txt`, showing what that pack flags.
+- Two example lens files for a page on your own site, `site` (a visitor who reads it cold) and `crawler` (an AI search agent), each with an eval case in `tests/lens-evals/`. Both read page text only.
+- A guide for checking an answer about pay, level or a commitment before you send it ([docs/guides/pay-answer.md](docs/guides/pay-answer.md)). It is a way of working to test; no command does it, and it is not legal or tax advice.
+
+### Changed
+
+- Wording rules to test, in three guides: no wording that shows the looking-up, and where AI helped you stay the one acting ([method-rules](docs/guides/method-rules.md)); no apology and no hint of spare time after a gap ([outreach](docs/guides/outreach.md)); a starting list of tells for the read after `tone` ([tone](docs/guides/tone.md)). No command changes.
+- `track-record keywords demand` says how to fix two posting refusals: for a file with no header and no `.meta.json` sidecar (unless it begins `source_url:`) it names `save-posting`, and for a file that no longer matches its `.meta.json` sidecar it says how to keep the edit. An edited file that carries its own header is still refused with no how-to. `save-posting --help` names `keywords demand`.
+- `ab run` without `--live`, for a plan with live readers, now says what `--live` would refuse on the author's name: a missing `--author`, or a file that holds the name. It covers only the name checks (DEV-20261221-86).
+- Specs: the CSV claims list and approval record, the `pdftotext` fallback and related draft text are written into ten specs from the shipped code, signed by the owner on 2026-12-22. The status words inside those files still say draft and are updated in the next release.
+- The polish guide names two more limits: of `lock` with an approved entry that has no approval row, and of `compare` with a facts table that has no rows.
+- `try` given a résumé that is not a text file, such as a PDF, now says so and says to save its text as a UTF-8 `.txt` file first.
+- A first `start` now says how to choose another record folder: `track-record setup --folder FOLDER`.
+- `version` (and `take-back`) no longer says `every line is approved`: it says every line it reads is approved and names the kinds of line it does not read (DEV-20261221-54).
+- `start`'s first look now says when it shows only the first 20 lines of a longer posting whose lines are not bulleted, too (DEV-20261219-22).
+
+### Fixed
+
+- `start` no longer puts the contact placeholder beside a `Contact:` line directly under your name that holds a contact detail. A line there that is labelled `Contact:` (also in bold, or after a bullet mark such as `•`, `*` or `–`) and holds a contact detail is now v1's contact line, even with words the contact rule does not read, such as `Remote` or a full state name. The rule is unchanged, so the claim check still asks for your yes on such a line.
+- `start` keeps your capitals in a heading: a word typed with a capital stays as typed, so `NASA`, `DevOps` and `iExample` are no longer rewritten. A word typed all in lower case still gets a capital, and a known section name is written as before.
+- A non-breaking hyphen typed in Word in a `.docx` file now comes through as `-`; before, it was dropped, so `-5%` was read as `5%` with no note.
+- `start` reads `&amp;` as `&`, counts words such as `R&D` in the First look, and says when struck-through words are now ordinary text: words between `~~` marks on one line, or words struck through, once or twice, in a `.docx` résumé (strike-through that comes from a Word style is not noticed).
+- `build` keeps a one-line label, and the headings above it, with the first bullet under it. `page-budget` warns, without failing the check, when a page ends with a line that is not a bullet and the next page starts with one. Known limit: with the built-in renderer, when the headings, a label and its first bullet together are taller than one page, they are split: a heading can be left on a page of its own, and with a long enough bullet the label is parted from the bullet as well.
+- `start` escapes control characters in the résumé line it quotes when it drops a leading `<` or `>`.
+- `barred`, `claims`, `absence`, `ready`'s barred pass, `claims --check-sources` and `gather mine` no longer accept a PDF that `pdftotext` could not read in full: when it writes any message to standard error, the file counts as unreadable.
+- The journey page's count line no longer counts a change as having a reason when its card says `Reason not stated`.
+- `report --html` writes the page when `resume.md` or `letter.md` cannot be read, such as one that is not UTF-8 or a folder in its place: it names the file and compares nothing for it. Before, it exited `2` and wrote no page.
+- `build` takes a `Contact:` line whose value opens with a phone number's `+`, such as `Contact: +1 503 555 0100`; before, it refused the line.
+- The Evidence cell of `report.html` shows the path of a file in your record only when the application folder is at its real place, `applications/<name>` in a record folder that has its `layout.txt`. Reached through a link from elsewhere, or copied or moved out of its record folder (unless it lands in another folder of that shape), a cell with `/`, `\`, `~` or `$` shows `evidence is not a file inside this record folder; see trail.csv`, files in the record included. A record folder kept behind a link shows relative paths as before. The other columns show as typed.
+- Known limit: `report` takes the folder two levels above the application folder as your record folder when it holds `layout.txt` and an `applications` folder. An application folder copied or moved into another folder of that shape (your home folder, if it has both) can show the names of folders inside it. Run `report` on the application folder inside your own record, and read report.html before you share it.
+
 ## [0.37.0] - 2026-12-22
 
 ### Changed

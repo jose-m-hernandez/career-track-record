@@ -38,6 +38,38 @@ Stop at the first hard failure. A step that names a command says which; a step t
 
 **Gate 5. Diff against the parent.** `ab` reports the changed lines between two versions and marks each as inside or outside the declared change scope, before any read (`docs/specs/reader-ab.md:101-103`). No command decides whether each change was intended or validates moved references. Confirm by hand that only the intended lines changed. When lines move, check references between them ("that pipeline", "the same tool"), since a moved line can point at nothing. Re-run `barred` on the final file. Record the hashes the `hashes` line of the review sheet below requires: for a PDF draft, the SHA-256 of the PDF and of its extracted text; for a text or Markdown draft, the SHA-256 of the draft file; and, wherever a parent exists (always, since a first draft's parent is the person's default résumé), the SHA-256 of the parent, so a PDF draft has three hashes and a text or Markdown draft has two. Neither `ab freeze` nor `panel freeze` is a general-purpose hash command, and neither supplies a separate hash of the extracted text: they hash the plan, its inputs and the built-in prompt (`docs/specs/reader-panel.md:78`, `docs/specs/reader-ab.md:79`).
 
+## Who does each gate, and what a failure does
+
+"Blocks" means the sheet ends `ready: no`.
+
+| Gate or read | Who does it | Sheet key | A failure |
+|---|---|---|---|
+| 0, scope | the person; their AI app may check the posting's page | none (`draft`, `parent` and `posting` only name things) | no block stated: a closed posting or a failed control is written on the sheet |
+| 1, structure | the person | `structure` | blocks |
+| 2, claims | `claims`; the person rules on the three method rules | `claims` | blocks |
+| 3, barred | `barred` | `barred` | blocks |
+| 3, tone | `tone` | `Wording` | an error blocks; a warning does not |
+| 3, keywords | `keywords report`; the person closes or leaves each gap | `keywords` | blocks; a gap left open with the reason written does not |
+| 3, PDF text | `parse`, and the person's hand checks | `parse` | blocks |
+| 4, edit review | `ab` and its readers | `edit review` | blocks; keep the current draft |
+| 4, cold read | `panel` and its readers | `Fresh reader` | blocks |
+| 5, diff and hashes | `ab`'s scope check; the person checks each change and records the hashes | `diff`, `hashes` | blocks |
+| Ready gate, tailoring | the person | `tailoring` | blocks while `pending` |
+| Ready gate, form questions | the person | `form questions` | blocks while `pending` |
+| [Wording review](#a-wording-review-by-a-second-reader) | a person, or an AI model the person asks | none | advisory: does not block |
+| [Last read](guides/structure-read.md#a-last-read-of-the-whole-surface) | a reader of the whole surface; the person decides | none | advisory: does not block |
+
+## A wording review by a second reader
+
+The person may ask a second reader to look at the wording: another person, or an AI model they ask for it. This is not one of gate 4's scored readers. No command does it, and it has no line on the review sheet. The sheet's `Wording` line records `tone`, not this. To measure how good a reviewer is, see [testing a review](guides/testing-a-review.md).
+
+- **To test: paste the rules into the request.** Put the person's own writing rules, and their own before and after examples, into the request as pasted text. A reviewer that could not read them has not reviewed against them.
+- **To test: mark what has already gone out.** List in the request the lines already sent to, or read by, an employer, and say they are not to be rewritten.
+- **To test: claims first.** Gate 2 runs before the wording review, and every rewrite the reviewer proposes goes back through it ([method rules, section 5](guides/method-rules.md#5-writing)). A rewrite taken after gate 3 ran means gate 3 runs again on the new text. Run the review before any gate 4 plan is frozen, since a changed line is a new draft.
+- **To test: say that it ran.** When the AI app that ran the review shows the draft to the person, it puts one line above it: `Wording review: N found, N fixed`, or `Wording review: 0 found`. It writes the line only after a reviewer ran with the rules pasted in, never after the drafter read its own draft over. The line is never inside the file that gets sent.
+
+Invented example. A records clerk pastes one rule, "say what changed first", with one before and after of their own, and marks the summary as already read by an employer. The reviewer finds two bullets that open on the task. One reorder passes the claim check and the clerk approves it. The other rewrite adds "in half", no source says so, and it is dropped. Above the draft the clerk sees `Wording review: 2 found, 1 fixed`.
+
 ## Ready means three gates, and every check passed
 
 A draft is **ready to send** only when both hold:

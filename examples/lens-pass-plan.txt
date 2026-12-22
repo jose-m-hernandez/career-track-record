@@ -1,0 +1,28 @@
+# Lens pass: the shipped lenses for a finalist, starting with a calibration run.
+# Copy it with its inputs: see "Run the shipped lenses as a pass" in docs/guides/panel.md.
+# The posting, resume and anchors are invented. Put your own in their place.
+posting: panel-first/posting.txt
+version: panel-first/resume.txt
+anchors:
+  strong | panel-first/anchor-strong.txt | written-by user
+  weak | panel-first/anchor-weak.txt | written-by user
+lenses:
+  machine-reader | lenses/machine-reader.lens.txt | author-edited-version no
+  screener | lenses/screener.lens.txt | author-edited-version no
+  recruiter | lenses/recruiter.lens.txt | author-edited-version no
+  hiring-manager | lenses/hiring-manager.lens.txt | author-edited-version no
+  peer-engineer | lenses/peer-engineer.lens.txt | author-edited-version no
+  product-or-exec | lenses/product-or-exec.lens.txt | author-edited-version no
+  skeptic | lenses/skeptic.lens.txt | author-edited-version no
+readers:
+  reader-1 | fake
+  reader-2 | fake
+calibration-only: yes
+anchor-reads-per-reader: 2
+anchor-strong-at-least: 7
+anchor-weak-at-most: 4
+spend-ceiling: 56
+fake-reader:
+  strong | score 9
+  weak | score 2
+  version | score 7

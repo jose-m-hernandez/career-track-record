@@ -9,6 +9,7 @@ Known limit: numbered lists lose their numbers, and a heading is found only by a
 Heading or Title.
 """
 
+import itertools
 import re
 import zipfile
 import zlib
@@ -35,16 +36,56 @@ def _outside_text_boxes(node, tag=None):
             yield found
 
 
-def _paragraph_text(paragraph):
-    parts = []
+def _is_struck(run):
+    """Whether the run's own properties strike it through, once or twice. A style's
+    strike-through is not looked up."""
+    props = run.find(_W + "rPr")
+    if props is None:
+        return False
+    return any(mark is not None and mark.get(_W + "val") not in ("0", "false", "none", "off")
+               for mark in (props.find(_W + "strike"), props.find(_W + "dstrike")))
+
+
+def _one_line(parts):
+    return re.sub(r"\s+", " ", "".join(parts)).strip()
+
+
+def _dropped_hyphens(paragraph):
+    """The non-breaking hyphens that go with words this module does not read: those in a tracked
+    deletion, and those in moved-from text that is stored as deleted text."""
+    gone = list(paragraph.iter(_W + "del"))
+    gone += [moved for moved in paragraph.iter(_W + "moveFrom")
+             if moved.find(".//" + _W + "delText") is not None]
+    return {hyphen for wrapper in gone for hyphen in wrapper.iter(_W + "noBreakHyphen")}
+
+
+def _paragraph_text(paragraph, struck=None):
+    """The paragraph's words on one line. With ``struck``, a dict, the paragraph's struck-through
+    spans are put in it under the paragraph, so that one read twice is counted once."""
+    parts, marks, mark = [], [], False
+    dropped = _dropped_hyphens(paragraph)
     for node in _outside_text_boxes(paragraph):
+        if node.tag == _W + "r":
+            mark = _is_struck(node)
+            continue
         if node.tag == _W + "t" and node.text:
             parts.append(node.text)
+        elif node.tag == _W + "noBreakHyphen" and node not in dropped:
+            parts.append("-")
         elif node.tag == _W + "tab":
             parts.append(" ")
         elif node.tag in (_W + "br", _W + "cr"):
             parts.append(" ")
-    return re.sub(r"\s+", " ", "".join(parts)).strip()
+        else:
+            continue
+        marks.append(mark)
+    if struck is not None:
+        # Struck runs that follow one another are one span.
+        spans = (_one_line(part for part, _mark in group)
+                 for marked, group in itertools.groupby(zip(parts, marks), lambda pair: pair[1])
+                 if marked)
+        struck[paragraph] = [span for span in spans if span]  # spaces only: no span
+    return _one_line(parts)
 
 
 def _style(paragraph):
@@ -57,8 +98,9 @@ def _style(paragraph):
     return name, listed
 
 
-def text(path):
-    """The text of the .docx file at ``path``, one line per paragraph."""
+def text(path, struck=None):
+    """The text of the .docx file at ``path``, one line per paragraph. With ``struck``, a list,
+    the words of each struck-through span are added to it; the text is the same."""
     try:
         with zipfile.ZipFile(path) as archive:
             info = archive.getinfo("word/document.xml")
@@ -81,10 +123,11 @@ def text(path):
     body = root.find(_W + "body")
     if body is None:
         return ""
-    lines = []
+    lines, found = [], {}
+    notice = None if struck is None else found
     for block in body:
         if block.tag == _W + "p":
-            words = _paragraph_text(block)
+            words = _paragraph_text(block, notice)
             if not words:
                 lines.append("")
                 continue
@@ -100,11 +143,13 @@ def text(path):
                 lines.append(words)
         elif block.tag == _W + "tbl":
             for row in block.iter(_W + "tr"):
-                cells = [" ".join(filter(None, (_paragraph_text(p) for p in
+                cells = [" ".join(filter(None, (_paragraph_text(p, notice) for p in
                                                 _outside_text_boxes(cell, _W + "p"))))
                          for cell in row.iter(_W + "tc")]
                 if any(cells):
                     lines.append(" | ".join(cells))
+    if struck is not None:
+        struck.extend(span for spans in found.values() for span in spans)
     out = []
     for line in lines:
         if line == "" and (not out or out[-1] == ""):

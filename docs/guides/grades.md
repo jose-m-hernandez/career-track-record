@@ -25,6 +25,12 @@ In this method, a grade rises when a source that can be reopened backs it. The r
 
 Invented example. Entry 14 says "title: Lead", grade D, source "a colleague's message, remembered". Entry 31 corrects entry 14. It says "title: Lead", grade B, source "company page, saved 2026-02-01", reason "the page lists the title". Entry 14 is unedited.
 
+## A low grade is not a hedge
+
+**To test.** A grade is a mark in your record, not words in the sentence. For a line that rests only on your own account, decide whether you will stand behind it as written. If you will, say it plainly, with no "reportedly" or "if I remember right" added to show where it came from. If you would only say it softened, leave it off, as for any [hedged-only line](writing.md#rules-to-test). Words that are part of what happened, such as "helped", the team or "about", stay. If you set a lowest grade you will print ([claims](claims.md), "Beyond the gate"), that limit still applies. No command checks a line's wording against its grade.
+
+Invented example. A records clerk remembers setting up the returns shelf, and no file says so. The line goes on the page as "Set up the returns shelf" or not at all. "I believe I set up the returns shelf" is not offered.
+
 ## A copy is one source
 
 A later résumé or letter that repeats an earlier line is not a second source for it. Question 4 asks who wrote the source, and a copy was written by the person who copied it, so it carries the grade of the original it came from. Two résumés that say the same thing from the same earlier draft count once. Corroboration needs a source with its own origin: an offer letter, a page you can reopen, a message from someone else that you saved with its date.

@@ -294,7 +294,9 @@ def _summary(steps):
     for step in steps:
         beside = list(dict((id(n), n) for _r, _a, notes in step.changes for n in notes).values())
         count += len(beside) + sum(1 for _r, _a, notes in step.changes if not notes)
-        stated += sum(1 for n in beside if n.keys["source"][1] != drafts.NOT_STATED)
+        # The same rule as the card's (_note_html), so the line and the cards agree.
+        stated += sum(1 for n in beside
+                      if n.keys["source"][1] != drafts.NOT_STATED and "reason" in n.keys)
         corrections += sum(1 for n in beside + step.loose if "caught-by" in n.keys)
 
     def plural(n, one, many):

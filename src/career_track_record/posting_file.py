@@ -17,14 +17,18 @@ CASE_MALFORMED_HEADER = 2
 CASE_MISMATCH = 3
 CASE_NOT_UTF8 = 8
 
+# The remedy a refusal can name. keywords adds the words; posting_file's messages do not change.
+REMEDY_RESAVE_SIDECAR = "resave-sidecar"
+
 
 class PostingError(Exception):
     """A posting cannot be read. ``case`` is the spec's section 8 case."""
 
-    def __init__(self, case, message):
+    def __init__(self, case, message, remedy=None):
         Exception.__init__(self, message)
         self.case = case
         self.message = message
+        self.remedy = remedy
 
 
 class Posting(object):
@@ -155,11 +159,13 @@ def _read_raw(path, sidecar_path, name):
         stored = handle.read()
     if len(stored) != size:
         raise PostingError(
-            CASE_MISMATCH, "%s: does not match the bytes in its sidecar" % name
+            CASE_MISMATCH, "%s: does not match the bytes in its sidecar" % name,
+            remedy=REMEDY_RESAVE_SIDECAR,
         )
     if hashlib.sha256(stored).hexdigest() != digest:
         raise PostingError(
-            CASE_MISMATCH, "%s: does not match the sha256 in its sidecar" % name
+            CASE_MISMATCH, "%s: does not match the sha256 in its sidecar" % name,
+            remedy=REMEDY_RESAVE_SIDECAR,
         )
     try:
         text = stored.decode("utf-8")

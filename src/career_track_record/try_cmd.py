@@ -110,7 +110,12 @@ def _text(path):
 
 
 def _resume(path):
-    text = _text(path)
+    try:
+        text = _text(path)
+    except UnicodeDecodeError:
+        raise TryError(f"{path} is not a text file; try reads a résumé written as Markdown build "
+                       "source (.md) or plain text, so save its text as a UTF-8 .txt file "
+                       "first") from None
     if path.suffix.lower() == ".md":
         lines = build.parse_source(text)
         return text, lines[0].text

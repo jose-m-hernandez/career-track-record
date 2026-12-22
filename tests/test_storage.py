@@ -432,7 +432,7 @@ class HeadingsAndContacts(StorageCase):
                         "2023", "Example Grocers 2020 – 2024", "Volunteer work, 2021–present"):
             with self.subTest(section=section):
                 out = self.checked(head, section)
-                self.assertIn("claim check: every line is approved", out)
+                self.assertIn("claim check: every line it reads is approved", out)
 
     def test_a_count_beside_a_year_still_needs_approval(self):
         for heading in ("Acme, 2019-2023, 40 stores", "2023: $2 million in sales",
@@ -453,7 +453,7 @@ class HeadingsAndContacts(StorageCase):
         for section in ("Experience", "My Projects", "About me", "US Operations"):
             with self.subTest(section=section):
                 out = self.checked(head, section)
-                self.assertIn("claim check: every line is approved", out)
+                self.assertIn("claim check: every line it reads is approved", out)
 
 
 class CommandPaths(StorageCase):
@@ -549,6 +549,22 @@ class NewFolderWithSources(StorageCase):
         self.assertTrue(os.path.isfile(os.path.join(folder, "layout.txt")))
         self.assertEqual(Path(folder, "sources", "old-cv.txt").read_text(encoding="utf-8"),
                          "Ran counts.\n")
+
+
+class FirstStart(StorageCase):
+    """A first start names the folder it made and says how to choose another."""
+
+    LINE = ('later commands will use this record folder without asking; to choose another, '
+            'run "track-record setup --folder FOLDER"\n')
+
+    def test_the_first_start_says_where_and_how_to_choose_another(self):
+        folder = os.path.join(self.dir, "record")
+        code, out, err = self.run_cli("start", "--resume", self.write("cv.txt", RESUME),
+                                      "--posting", self.write("posting.txt", POSTING),
+                                      "--folder", folder)
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("made your record folder: %s\n" % folder, out)
+        self.assertIn(self.LINE, out)
 
 
 class Withdrawn(StorageCase):

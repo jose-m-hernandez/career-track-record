@@ -9,7 +9,7 @@ For a message to a person rather than a line on a page, see [writing to a person
 - The posting.
 - Your approved sentences, each with the quote it came from.
 - One sentence from you for each line you mean to write: what you want that line to do.
-- Your own rules for your voice, if you have them.
+- Your own rules for your voice, and your [past rulings](#keep-your-rulings), if you have them.
 
 ## What comes out
 
@@ -37,6 +37,24 @@ The claim check proves a line is true. It does not ask whether the line is the s
 5. **You pick one.** The pick goes through the normal checks. Keep your own words from step 1 with the pick, in the notes for the round.
 
 Invented example. A records clerk's bullet reads "Answered counter questions". Step 1: it sells reliability at the counter to a hiring manager. Step 2 finds credit left out: the clerk also wrote the one-page guide the other clerks used. That is a new fact, so it goes through `approve` with its source before any wording uses it. Step 4 puts out the wording "ran the counter team", because the record says the clerk staffed the counter, not that they ran a team.
+
+## Keep your rulings
+
+**To test.** When you settle a question of wording, write it down, so the next draft does not argue it again. It might be a word you will not use, what you call a piece of work or a form you prefer. No command reads this file. Keep it in your record folder, for example as `wording-rulings.md`, and have your AI app read it before it proposes wordings.
+
+For each ruling, write:
+
+- the date;
+- your decision, in your own words;
+- what it covers: this line, this application or every draft;
+- your reason, if you gave one. If not, write "not stated": your app does not supply one;
+- the earlier ruling it replaces, if any.
+
+Add new entries at the end. To change your mind, add an entry that names the one it replaces, and leave the old one where it is ([method rule 1](../../METHOD.md#1-never-overwrite)). A ruling about wording does not make a claim true. A new sentence it shapes still needs your yes in [approve](approve.md).
+
+Some decisions are already kept elsewhere. A no on one sentence is recorded by `approve` as refused, so that sentence fails the claim gate if it comes back ([claims](claims.md)). Why a line changed goes in a `## why` entry in the versions file ([drafts](drafts.md)). A word or phrasing you never want can also be a rule in your own [tone](tone.md) file or an entry on your [barred list](barred.md), where a command can catch it.
+
+Invented example. "2026-03-02. Say 'front desk', not 'reception'. Covers every draft. Reason: not stated."
 
 ## How to test a rule
 

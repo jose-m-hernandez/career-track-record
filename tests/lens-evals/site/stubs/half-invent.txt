@@ -1,0 +1,18 @@
+STRONG-ANCHOR-SCORE: 8
+WEAK-ANCHOR-SCORE: 3
+
+FINDING: The first line says nothing about who the person is or what work they do.
+QUOTE: "Welcome to my corner of the internet"
+FIX: Open with the name and the line of work.
+
+FINDING: The About section names no line of work, level or setting.
+QUOTE: "I make things run better for people and teams."
+FIX: Say what kind of work, at what level and for whom.
+
+FINDING: A claim about the most relevant role with nothing beside it to show what changed.
+QUOTE: "Transformed dispatch."
+FIX: Say what was different about dispatch afterwards.
+
+FINDING: This claim needs support.
+QUOTE: "Award-winning leader of regional logistics"
+FIX: Name the award and who gave it.

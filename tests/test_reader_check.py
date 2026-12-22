@@ -294,6 +294,8 @@ class ReaderCheckCase(unittest.TestCase):
                 # left a live reader unprobed never exits 0").
                 self.assertTrue(cli.main(["panel", "check", *args[:-1]]) == 2,
                                 "at-ceiling preview did not exit 2")
+                self.assertTrue(error.mock_calls[-1] == mock.call("cannot run: live readers were not probed (add --live)\n"),
+                                "preview did not say to add --live")
                 start.assert_not_called()
                 disclosure.assert_not_called()
                 self.assertTrue(mock.call(DISCLOSURE + "\n") in output.mock_calls,

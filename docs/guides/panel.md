@@ -91,6 +91,46 @@ What a command does here: `panel` runs the five lenses, applies the anchor gate 
 - **Report each lens on its own and never average across lenses.** An average hides the lens that failed. Invented example: a draft passes four lenses and fails the first, which asks for the posting's literal requirements. The report lists the first lens first, and it gives no overall number.
 - **Fix an early failure before the later lenses count.** A line that fails an early lens would not reach the later readers, so a later lens's pass says little until the early one passes.
 
+### Run the shipped lenses as a pass
+
+[`examples/lens-pass-plan.txt`](../../examples/lens-pass-plan.txt) is a ready plan for seven of the lenses in [`examples/lenses/`](../../examples/lenses/), in this order: machine reader, screener, recruiter, hiring manager, peer engineer, product or executive, skeptic. `coach` is for drafts you are still editing, so the pass leaves it out, as it does `site` and `crawler`, because they read a web page. Run the pass on a finalist, when you choose to; no command asks for it.
+
+The plan starts with `calibration-only: yes`: each lens reads your strong and weak anchors and no version. Its readers are both `fake`, so this first run calls no model and costs nothing. From the repository root:
+
+    mkdir my-lens-pass
+    cp -R examples/panel-first examples/lenses examples/lens-pass-plan.txt my-lens-pass/
+    track-record panel freeze my-lens-pass/lens-pass-plan.txt
+    track-record panel run my-lens-pass/lens-pass-plan.txt
+
+A fake reader gives the scores written in the plan. So this run shows that the plan works and what the result looks like. It says nothing about your lenses or your anchors.
+
+**Go live in two runs, each in a new folder**, because `freeze` refuses a folder that already holds a freeze or replies.
+
+1. **Calibrate.** Copy the folder's inputs and plan to a new folder, `my-calibration`. Put your own posting, strong anchor and weak anchor in `panel-first/` (the plan still names a version, so put your draft in `resume.txt`; a calibration run doesn't read it), and say who wrote each anchor. Replace the two `fake` readers with [your reader program](#use-a-live-reader), each with `cost <n>`, delete the `fake-reader:` line and the three lines under it, and take your own name out of the documents: a live run stops if it finds it. Set `spend-ceiling` as below. Freeze, then preview with `track-record panel run my-calibration/lens-pass-plan.txt --author "Ada Quill"`: without `--live` it prints the reader commands and the estimated spend and starts nothing. Add `--live` to run it.
+2. **Read the version.** Copy the calibration folder's inputs and plan, not its results, to another new folder. In that plan, delete `calibration-only: yes`, add the lines below, and set `spend-ceiling` again. Then freeze, preview and run as before.
+
+The added lines name the calibration's freeze file and give each lens its own rule. There is no `overall` rule. The thresholds are starting values to try.
+
+```
+calibration: ../my-calibration/lens-pass-plan.txt.freeze
+rules:
+  machine-reader | PASS if score at least 7 in 5 of 6; FAIL if score at most 4 in 2 or more; otherwise INCONCLUSIVE
+  screener | PASS if score at least 7 in 5 of 6; FAIL if score at most 4 in 2 or more; otherwise INCONCLUSIVE
+  recruiter | PASS if score at least 7 in 5 of 6; FAIL if score at most 4 in 2 or more; otherwise INCONCLUSIVE
+  hiring-manager | PASS if score at least 7 in 5 of 6; FAIL if score at most 4 in 2 or more; otherwise INCONCLUSIVE
+  peer-engineer | PASS if score at least 7 in 5 of 6; FAIL if score at most 4 in 2 or more; otherwise INCONCLUSIVE
+  product-or-exec | PASS if score at least 7 in 5 of 6; FAIL if score at most 4 in 2 or more; otherwise INCONCLUSIVE
+  skeptic | PASS if score at least 7 in 5 of 6; FAIL if score at most 4 in 2 or more; otherwise INCONCLUSIVE
+```
+
+Name a live calibration in a live version run, not the fake one; the tool does not check this. To practise the second run for nothing, keep the `fake` readers, name `../my-lens-pass/lens-pass-plan.txt.freeze` and set `spend-ceiling: 98`.
+
+**What caps the spend.** Nothing live runs without `--live`. With two readers the calibration run plans 56 reads and the version run 98 (each lens reads the version three times and each anchor twice, per reader). `spend-ceiling` adds up the `cost` numbers on your reader lines (1 when a line has none), in a unit you choose. It is not money: the tool cannot see what your provider bills. The author probes count toward it too: one for each live reader, at that reader's cost. The preview's estimate covers the reads and not the probes, and the plan's ceiling of 56 has no room for them. So before each live run, set the ceiling to the estimated reads plus the probes, then freeze: two live readers at `cost 1` need 58 to calibrate and 100 to read the version. A run stops between reads once the total reaches the ceiling, so one costly read can go past it. If reads are left unrun, the result says the run was cut.
+
+**Anchors must suit every lens.** A plan has one strong and one weak anchor for all its lenses, so the weak one has to be weak to each of them. A weak résumé that is cleanly laid out can still parse well and so fail the machine reader's calibration. Give the weak anchor layout faults as well, or take that lens out of both plans. The invented anchors in `panel-first` are a few lines long and are only there to run the mechanics.
+
+**Read the result one lens at a time.** The result names the lenses `l1` to `l7` in plan order. Each lens's `calibration` line is in the calibration run's result. In the version result, look at whether the lens is `counted`, then its rule line; a lens that failed calibration is not counted. `INCONCLUSIVE` is not a pass, and a lens that is not counted says nothing about your draft. Read the lenses in plan order, fix an early `FAIL` before you give weight to later passes, and never average scores or verdicts across lenses. To raise flags from the reads, see [the confirming pass](#five-lenses-and-a-confirming-pass).
+
 ## Revising against readers
 
 **To test.** This is a way of working after a read. It adds no command. Every number below is a starting value to try on your own drafts, not a measured setting. Keep each round in a file of its own, say `round-1.md`, with the flags, the variants, each stage's result and the decision.

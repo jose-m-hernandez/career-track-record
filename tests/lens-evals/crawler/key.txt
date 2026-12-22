@@ -1,0 +1,8 @@
+# Answer key for the crawler lens case. Invented: every person, employer and figure is made up.
+# One planted flaw per line: id | "quoted line from draft.txt" | what is wrong.
+F1 | "The fun stuff" | the heading does not name what is under it, which is the main work
+F2 | "Then we did it again, and it went even better." | "it" and "better" have nothing stated behind them
+F3 | "That grew to 60 people." | lifted out alone, nothing says what grew, or when
+F4 | "Volunteer manager nonprofit leader community engagement scheduling fundraising" | a row of search words that states nothing about the person
+F5 | "Coordinator, Brisk Lane Library (invented), 2018 to 2023" | the same role is listed twice with two different start years
+F6 | "As mentioned above, the results speak for themselves." | points elsewhere on the page and states no result

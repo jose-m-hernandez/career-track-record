@@ -19,8 +19,13 @@ _ROLE = re.compile(r"([^|]+) \| (" + _DATE + r"(?:(?: – | - )(?:" + _DATE + r"
 _INLINE = re.compile(r"[\[\]`*\\]|~~|(?<!\w)_{1,2}\S.*?_{1,2}(?!\w)|"
                      r"<(?:[A-Za-z/!?]|[^<>\s]+@[^<>]*>)|&(?:\w+|#\w+);")
 _BLOCK = re.compile(r"^(?:[#>+|]|[-=~]{2}|-(?:$| )|\d+[.)](?:$| )|:{2,})")
+# A "+" then a digit or "(" opens a phone number, not a list item.
+_PHONE_START = re.compile(r"\+[0-9(]")
 _CLOSING_HEADING = re.compile(r" +#+$")
 _CLAIMS_LIST = "claims-list.txt"
+# The p:has(+ ul) rule keeps a group label with its bullets, as pdf_write.layout does for the
+# built-in renderer. CSS cannot count lines, so here a longer paragraph above a list is kept
+# with it too.
 _STYLE = """\
 @page { size: letter; margin: 0.65in; }
 body { margin: 0; font: 10.5pt/1.43 Helvetica, Arial, sans-serif; color: #222;
@@ -33,6 +38,7 @@ h2 { font-size: 12pt; line-height: 15pt; color: #8a542d; margin: 16pt 0 6pt; }
 header + h2 { margin-top: 0; }
 h3 { font-size: 11pt; line-height: 14.3pt; margin: 8pt 0 3pt; }
 h2, h3 { break-after: avoid; }
+p:has(+ ul) { break-after: avoid; }
 p, ul { margin: 0 0 8pt; }
 ul { padding-left: 0; list-style: none; }
 li { margin: 0 0 2.5pt 0.23in; text-indent: -0.14in; }
@@ -72,7 +78,9 @@ def _source_line(number, raw):
                              "\"|\"; put each detail on its own Contact: line" % number)
         raise BuildError("line %d: unsupported Markdown syntax: \"|\" is only allowed in a ### "
                          "role line" % number)
-    if not value or _INLINE.search(value) or _BLOCK.match(value) or raw == "Contact:":
+    phone = kind == "contact" and _PHONE_START.match(value)
+    if (not value or _INLINE.search(value) or (_BLOCK.match(value) and not phone)
+            or raw == "Contact:"):
         raise BuildError("line %d: unsupported Markdown syntax" % number)
     if kind in ("name", "section", "role") and _CLOSING_HEADING.search(value):
         raise BuildError("line %d: omit closing # markers" % number)

@@ -63,3 +63,5 @@ It exits `2`, with one `cannot run:` line, when it cannot read the table.
 ## What it does not do
 
 It does not fill a form, match `question_pattern` against a form's question, or check an answer against its type. It checks a claim id's form, not whether that claim is in your claims list.
+
+Before you send an answer about pay, level or a commitment, read it against [the pay answer checks](pay-answer.md).

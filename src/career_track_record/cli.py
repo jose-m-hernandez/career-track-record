@@ -9,7 +9,7 @@ import sys
 
 from career_track_record import (ab, absence, answers, application, approve, authorship, barred,
                                  build,
-                                 change_page, claims, config, drafts, drafts_journey,
+                                 change_page, claims, config, drafts, drafts_journey, find_lines,
                                  gather_authors, gather_evidence, gather_fleet, gather_inventory,
                                  gather_mine, keyword_count, keywords, page_budget, packet,
                                  panel, parse, polish, reader_harness, ready, posting_file,
@@ -611,7 +611,7 @@ Check recorded reader programs even for a preview, and again just before each li
 A change during the run stops it and scores the reads already made.
 
   --live      start the live readers
-  --author NAME          send the name to each live reader for a prior knowledge probe
+  --author NAME          required with --live: send the name to each live reader for a prior knowledge probe
   --author-variant TEXT  also scan for this spelling (repeatable)
   The name scan folds case, accents, width, soft hyphens, control characters, extra spaces and line wraps, including a soft hyphen or hyphen at the end of a line, and refuses any line holding the name or a variant. It does not catch a name split by anything else, such as look-alike letters from another script, letters spaced apart (A d a), markup inside the name or a wrap whose next line starts with a space, or a spelling from another language; add those spellings with --author-variant. A surname alone is not matched: add it with --author-variant.
   A reader that knows the author or gives an unclear answer is labelled not blind.
@@ -1140,6 +1140,9 @@ on purpose, remove the old sidecar first.
   --fetched-at TIME
                    when you saved the posting, YYYY-MM-DDTHH:MM:SSZ in UTC.
                    Needs --url. Without it the time of the write is used.
+
+After the sidecar is written, "track-record keywords demand --postings FOLDER
+--terms TERMS_FILE" reads every posting in the folder.
 
 Without --help, exit 0 means the sidecar was written; 2 means nothing was written.
 """
@@ -1828,6 +1831,76 @@ def _main_try(args, environ):
     except KeyboardInterrupt:
         _err("cannot run: stopped: interrupted\n")
     return 2
+
+
+_FIND_LINES_HELP = """\
+usage: track-record find-lines --word TEXT [--word TEXT]...
+                               [--not-in APPLICATION] [--folder FOLDER]
+
+List the approved lines that hold a word, and the saved versions that used each
+one. It does not rank, suggest or reword, and it writes nothing. The output holds
+your approved sentences and application names, so treat it as private.
+
+  --word TEXT           a word or phrase to look for; given more than once, a
+                        line holding any one of them is listed. A * at the end
+                        means "starts with": put such a word in quotation marks
+                        ("import*"), or your shell may read the * itself
+  --not-in APPLICATION  leave out the lines the latest résumé version of this
+                        application already uses (path or name, as status takes it)
+  --folder FOLDER       the record folder, if not the usual one
+  -h, --help            show this summary and exit
+
+exit: 0 the search ran, 1 it ran but a versions file or version could not be
+read, so "used in" may be incomplete, 2 it cannot run
+"""
+
+_FIND_LINES_OPTIONS = ("--word", "--not-in", "--folder")
+
+
+def _parse_find_lines(args):
+    """(words, not_in, folder). Raises _OptionError on any problem."""
+    words = []
+    once = {}
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        i += 1
+        name, equals, value = arg.partition("=")
+        if name not in _FIND_LINES_OPTIONS:
+            raise _OptionError("find-lines takes only --word, --not-in and --folder, not %s"
+                               % barred.printed_path(arg))
+        if not equals:
+            if i >= len(args) or args[i].partition("=")[0] in _FIND_LINES_OPTIONS:
+                raise _OptionError("%s needs a value" % name)
+            value = args[i]
+            i += 1
+        if name == "--word":
+            words.append(value)
+        elif name in once:
+            raise _OptionError("%s given twice" % name)
+        elif not value:
+            raise _OptionError("%s needs a value" % name)
+        else:
+            once[name] = value
+    if not words:
+        raise _OptionError("find-lines needs --word")
+    return words, once.get("--not-in"), once.get("--folder")
+
+
+def _main_find_lines(args, environ):
+    if _asks_for_help(args, _FIND_LINES_OPTIONS, _FIND_LINES_OPTIONS):
+        _out(_FIND_LINES_HELP)
+        return 0
+    try:
+        words, not_in, folder = _parse_find_lines(args)
+        code, text = find_lines.run(words, not_in, folder, environ)
+    except (_OptionError, find_lines.CannotRun, application.ApplicationError,
+            storage.StorageError, tables.TableError, claims.ListError, OSError,
+            UnicodeError) as exc:
+        _err("cannot run: %s\n" % barred.printed_path(str(exc)))
+        return 2
+    _out(text)
+    return code
 
 
 _APPLICATION_COMMANDS = ("start", "status", "version", "finish", "take-back", "upgrade")
@@ -2634,9 +2707,12 @@ opened from the disk. Words still waiting for confirmation are withheld.
 The Evidence cell shows a file inside the record folder as its path from the
 application folder. Text with no /, \\, ~ or $ shows as written. Anything else,
 a sentence or a web address included, shows as "evidence is not a file inside
-this record folder; see trail.csv". The other columns show as typed.
-Known limit: an APP folder that is not at its real place in your record (a
-link, copy or move of it) can show folder names outside your record.
+this record folder; see trail.csv". A file's path shows only when APP is at
+its real place, applications/NAME in a record folder that has its layout.txt;
+otherwise the other two rules apply. The other columns show as typed.
+Known limit: a folder holding layout.txt and applications/ is taken for your
+record, so an APP copied or moved into another such folder can show folder
+names inside it.
 
 exit: 0 written, 1 refused (the trail has no rows, is damaged or cannot be
 read; no page is written), 2 it cannot run
@@ -2914,6 +2990,10 @@ def _main(argv, environ):
         return _main_save_posting(argv[1:])
     if argv and argv[0] == "change-page":
         return _main_change_page(argv[1:], os.environ if environ is None else environ)
+    # Not in the top-level --help list, for the same reason as save-posting: that list is
+    # docs/specs/cli.md section 4.
+    if argv and argv[0] == "find-lines":
+        return _main_find_lines(argv[1:], os.environ if environ is None else environ)
     if argv and argv[0] == "try":
         return _main_try(argv[1:], os.environ if environ is None else environ)
     if argv and argv[0] == "ready":

@@ -18,7 +18,7 @@ from ci import lens_eval
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EVALS = os.path.join(ROOT, "tests", "lens-evals")
 LENSES = ("screener", "recruiter", "hiring-manager", "peer-engineer", "product-or-exec",
-          "machine-reader", "skeptic", "coach")
+          "machine-reader", "skeptic", "coach", "site", "crawler")
 STUBS = ("perfect", "half-invent", "invent-quote-nofix")
 # (found, keyed, invented, complete, findings, anchors separate, supplied figures)
 EXPECTED = {

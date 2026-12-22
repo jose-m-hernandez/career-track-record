@@ -55,6 +55,7 @@ track-record sends nothing anywhere and the project receives nothing. Your AI ap
 | `track-record ab` | Which of these two drafts reads better? | [ab](docs/guides/ab.md) |
 | `track-record claims` | Is every sentence in this file one I approved? | [claims](docs/guides/claims.md) |
 | `track-record approve` | Which of these old résumé lines do I say yes to? | [approve](docs/guides/approve.md) |
+| `track-record find-lines` | Which of my approved lines hold this word, and which saved versions used each one? | [find-lines](docs/guides/find-lines.md) |
 | `track-record record` | Do the tables of my record still point at each other? | [record](docs/guides/record.md) |
 | `track-record drafts` | Which version of this letter is the current one, and is the file that keeps them still in order? | [drafts](docs/guides/drafts.md) |
 | `track-record panel` | How does this one draft read to a recruiter, and to the hiring manager? | [panel](docs/guides/panel.md) |

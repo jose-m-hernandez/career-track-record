@@ -167,6 +167,42 @@ def _info_string(text):
         return b"<FEFF" + text.encode("utf-16-be").hex().upper().encode("ascii") + b">"
 
 
+def _is_label(blocks, index):
+    """Is ``blocks[index]`` a group label: a paragraph that printed as one line, with a bullet
+    straight after it? The source has no mark for a label, so shape is all there is to go by.
+    A longer paragraph reads on its own and may end a page above its list."""
+    return (index + 1 < len(blocks) and blocks[index][0] == "paragraph"
+            and len(blocks[index][6]) == 1 and blocks[index + 1][0] == "bullet")
+
+
+def _space_before(blocks, index):
+    """The space above ``blocks[index]``, which depends on what stands above it."""
+    kind, before = blocks[index][0], blocks[index][4]
+    if not index:
+        return before
+    above, above_after = blocks[index - 1][0], blocks[index - 1][5]
+    if kind == "section":
+        return before - above_after
+    if kind == "role" and above == "section":
+        return 0.0
+    if kind != "contact" and above == "contact":
+        # The body starts below the rule; a letter's salutation sits lower still.
+        return max(before, 19.0 if kind == "paragraph" else 11.0)
+    return before
+
+
+def _room(blocks, first, last):
+    """The room from the first line of ``blocks[first]`` to the last of ``blocks[last]`` on
+    one page, every printed line and the spaces between them included."""
+    room = 0.0
+    for index in range(first, last + 1):
+        _kind, _style, _size, leading, _before, _after, placed = blocks[index]
+        if index > first:
+            room += blocks[index - 1][5] + _space_before(blocks, index)
+        room += leading * len(placed)
+    return room
+
+
 def layout(lines):
     """Place each source line. ``lines`` are (number, kind, text) in page order. Returns the
     pages, each a list of (kind, x, baseline y, bytes) drawn from the top."""
@@ -190,19 +226,19 @@ def layout(lines):
             placed = [(0.0, piece) for piece in pieces]
         blocks.append((kind, style, size, leading, before, after, placed))
     for index, (kind, style, size, leading, before, after, placed) in enumerate(blocks):
-        if index:
-            above, above_after = blocks[index - 1][0], blocks[index - 1][5]
-            if kind == "section":
-                before -= above_after
-            elif kind == "role" and above == "section":
-                before = 0.0
-            elif kind != "contact" and above == "contact":
-                # The body starts below the rule; a letter's salutation sits lower still.
-                before = max(before, 19.0 if kind == "paragraph" else 11.0)
         if not first:
-            y -= before
+            y -= _space_before(blocks, index)
         need = leading * len(placed) if kind not in _HEADINGS else leading
-        if kind in _HEADINGS and index + 1 < len(blocks):
+        # ``under`` is the first block from here down that is not a heading.
+        under = index
+        while under < len(blocks) and blocks[under][0] in _HEADINGS:
+            under += 1
+        # A label, and every heading directly above it, must have room down through the
+        # whole first bullet, or a name is left behind at a page foot. The whole bullet,
+        # because one that does not fit moves to the next page unsplit.
+        if _is_label(blocks, under):
+            need = _room(blocks, index, under + 1)
+        elif kind in _HEADINGS and index + 1 < len(blocks):
             need += blocks[index + 1][3]
         if not first and y - need < bottom:
             pages.append([])

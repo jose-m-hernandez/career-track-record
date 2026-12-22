@@ -2,6 +2,8 @@
 
 Date: 2026-10-29
 
+> **Superseded in part 2026-12-19** by `2026-12-19-two-outside-programs-a-reader-command-and-chrome-with-renderer-chrome.md` (the words "the one outside program a user names": Chrome with `--renderer chrome` is the second).
+
 ## The rule
 
 > **A reader command is the one outside program a user names.

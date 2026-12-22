@@ -56,7 +56,10 @@ we our this that it its their they who what into using use able work working yea
 experience strong including such other must should can plus etc job role team new skills
 skill ability knowledge across within about more than one two three""".split())
 # A first-look word: it starts with a letter of any alphabet and may hold digits and + # .
-_WORD = re.compile(r"[^\W\d_](?:(?:[^\W_]|[+#.])*(?:[^\W_]|[+#]))?")
+# One or two letters on each side of an "&", with no letter, digit or "&" touching, are one word
+# ("R&D", "P&L", "AT&T"); apart they are too short to count. "health&safety" stays two words.
+_WORD = re.compile(r"(?<![^\W_])(?<!&)[^\W\d_]{1,2}&[^\W\d_]{1,2}(?![^\W_]|&)"
+                   r"|[^\W\d_](?:(?:[^\W_]|[+#.])*(?:[^\W_]|[+#]))?")
 _SALUTATION = re.compile(r"(?:Dear|Hello|Hi)\b(?P<to>[^,]*),|To whom it may concern,|"
                          r"To the\b(?P<group>[^,]*) (?:team|committee|manager|panel),")
 # The words a greeting may hold besides capitalised ones.
@@ -90,9 +93,9 @@ def _check_input(path):
         raise ApplicationError("cannot find %s; check the name and the folder" % path)
 
 
-def _word_text(path, source):
+def _word_text(path, source, struck=None):
     try:
-        return docx_text.text(source)
+        return docx_text.text(source, struck)
     except docx_text.DocxError as error:
         raise ApplicationError("%s: %s" % (os.path.basename(path), error)) from None
 
@@ -163,15 +166,19 @@ _STREET_ITEM = (r"(?:" + _UNIT + r", )?[0-9]+[A-Za-z]? (?:(?:[A-Z][A-Za-z'’.-]
                 r" ){1,4}(?:St|Street|Ave|Avenue|Rd|Road|Blvd|Boulevard|Ln|Lane|Dr|Drive|Way|Ct|Court|"
                 r"Pl|Place|Terrace|Pkwy|Parkway|Hwy|Highway|Sq|Square|Cir|Circle)\.?"
                 r"(?: (?:N|S|E|W|NE|NW|SE|SW))?(?:,? " + _UNIT + r")?")
+# Any one contact detail. Alone, it finds a detail among other words (start's contact note).
+_DETAIL = "|".join((_EMAIL_ITEM, _WEB_ITEM, _PHONE_ITEM, _POSTAL_ITEM, _CITY_STATE_ITEM,
+                    _STREET_ITEM))
 _ITEM = (r"(?:(?i:contact|e-?mail|phone|tel|telephone|mobile|cell|web|website|portfolio|linkedin|"
-         r"github|address|location)(?: ?: ?| ))?(?:%s)"
-         % "|".join((_EMAIL_ITEM, _WEB_ITEM, _PHONE_ITEM, _POSTAL_ITEM, _CITY_STATE_ITEM,
-                     _STREET_ITEM)))
+         r"github|address|location)(?: ?: ?| ))?(?:%s)" % _DETAIL)
 _CONTACT_LINE = re.compile(r"%s(?: ?[|·•◦,] ?%s)*" % (_ITEM, _ITEM))
 _CONTACT_LABEL = re.compile(r"\Acontact\s*:\s*", re.I)
 _BULLET = re.compile(r"[•\-*–·▪►◦]\s*")
 # One of _BULLET's marks standing alone, not glued to the text after it like the "-" of "-5%".
 _LONE_BULLET = re.compile(r"[•\-*–·▪►◦](?:\s|\Z)")
+# A bullet mark in front of the person's own "Contact:" line. A "*" counts only with a space
+# after it, so the "**" of a bold label is left alone.
+_CONTACT_MARK = re.compile(r"\A(?:\*(?=\s)|[•\-–·▪►◦])\s*")
 _UNSUPPORTED = re.compile(r"[\[\]`*\\|_]")
 # v1 keeps < > and ~ ("Moved > 40" is a comparison) where build accepts the line with them, and
 # where build refuses it with or without them, such as "1. Moved > 40": dropping a sign there
@@ -205,11 +212,33 @@ _PAIRED = re.compile(
 # It reads the run as written at that step, so "self.__init__", whose "." has a mark after it,
 # is not matched; revisit if a person loses a name that way.
 _ADDRESS = re.compile(r"/|\.[^\W_]")
+# "~~x~~" is struck-through text. v1 drops the "~" marks, so the struck words read as live.
+_STRUCK = re.compile(r"~~(?=[^ ])(.+?)(?<=[^ ])~~")
+
+
+def _typed(text):
+    """``text`` with each "&amp;" read as the "&" it stands for. One pass, over the person's
+    own text only: text made from it is never read this way a second time."""
+    return text.replace("&amp;", "&")
 
 
 def is_contact_line(line):
     """Whether the whole line is contact items; a sentence that only mentions one is not."""
     return bool(_CONTACT_LINE.fullmatch(" ".join(line.split()).strip(" |·")))
+
+
+def _own_contact(line):
+    """Whether this line under the name is the person's own contact line although the contact
+    rule does not read it whole: it is labelled "Contact:" and holds a contact detail. v1 then
+    holds it as the contact line, not beside the placeholder. The rule is not widened, so the
+    claim check still asks for a yes on such a line."""
+    said = _without_mark(_without_pairs(line))
+    return bool(_CONTACT_LABEL.match(said) and re.search(_DETAIL, " ".join(said.split())))
+
+
+def _without_mark(line):
+    """A line under the name without its bullet mark, if it has one."""
+    return _CONTACT_MARK.sub("", line.lstrip("-").strip(), count=1)
 
 
 def _collapse(line):
@@ -355,13 +384,14 @@ def leading_sign_notes(text):
         words = "less than" if sign == "<" else "more than"
         notes.append('note: a line of your résumé began with "%s", which a page line cannot '
                      'start with, so v1 reads "%s"; if you meant "%s", add those words with '
-                     '"track-record version".' % (sign, read, words))
+                     '"track-record version".' % (sign, barred.printed_path(read), words))
     return notes
 
 
 def _lost_sign(line):
     """(the < or > that v1 drops from the start of this résumé line, what v1 reads of the line),
     with None for the sign when there is nothing to note."""
+    line = _typed(line)
     unmarked = _without_pairs(line)
     if _BULLET.match(line):
         unmarked = _item(line, unmarked)
@@ -438,8 +468,23 @@ def change_notes(text):
     return []
 
 
+def _struck_note(words):
+    return ('note: v1 cannot show struck-through text, so "%s" is now ordinary text in your '
+            'résumé; if you meant it gone, remove it with "track-record version".'
+            % barred.printed_path(words))
+
+
+def struck_notes(text):
+    """A note for each struck-through span of a résumé line that v1 holds without its "~~": the
+    words stay, so the person has to hear that they now read as live text."""
+    return [_struck_note(struck)
+            for line in _page(text)[1] if line.held and "~~" not in line.held
+            for struck in _STRUCK.findall(line.raw)]
+
+
 # The contact line v1 holds when no line after the name is a contact line under the contact
-# rule (docs/decisions/2026-12-15-a-plain-letter-needs-a-contact-line.md).
+# rule, nor the person's own "Contact:" line (_own_contact)
+# (docs/decisions/2026-12-15-a-plain-letter-needs-a-contact-line.md).
 CONTACT_PLACEHOLDER = "Contact: your email and phone"
 
 
@@ -474,15 +519,22 @@ def _unhashed(line):
     return line.lstrip("#").strip()
 
 
+def _title_words(heading):
+    """``heading`` with a capital on each word typed without any. A word that has a capital is
+    kept as typed: changing it would damage "NASA", "DevOps" or "iRobot"."""
+    return re.sub(r"\S+", lambda word: word.group().title() if word.group().islower()
+                  else word.group(), heading)
+
+
 def _contact_text(line):
     """A contact line's details as v1 reads them, before cleaning."""
     # A contact line that already starts "Contact:" keeps one label, not two.
-    line = _CONTACT_LABEL.sub("", line.lstrip("-").strip(), count=1)
+    line = _CONTACT_LABEL.sub("", _without_mark(line), count=1)
     return _PIPE.sub(" · ", line).strip(" ·")
 
 
 def _contact_said(line):
-    line = _CONTACT_LABEL.sub("", line.lstrip("-").strip(), count=1)
+    line = _CONTACT_LABEL.sub("", _without_mark(line), count=1)
     return re.sub(r"\s*\|\s*", " · ", line).strip(" ·")
 
 
@@ -500,7 +552,9 @@ def _page(text):
     """(``to_build_markdown``'s page, a _Line for each résumé line in order). One walk makes
     both, so the notes cannot quote a line the page does not hold."""
     stripped = [line.strip() for line in text.split("\n")]
-    lines = [line for line in stripped if line != ""]
+    own = [line for line in stripped if line != ""]
+    # v1 is made from ``lines``; a _Line keeps the person's ``own``, so the notes name the line.
+    lines = [_typed(line) for line in own]
     # The raw lines that follow a blank line: a wrapped bullet's continuation never does.
     after_blank = set()
     count, gap = 0, False
@@ -519,15 +573,20 @@ def _page(text):
     first = _held("# ", lines[0].lstrip("#").strip(),
                   _without_pairs(lines[0]).lstrip("#").strip())
     out.append("# " + (first or "Your Name"))
-    said.append(_Line(lines[0], lines[0], "# " + first if first else "", "# ", _unhashed))
+    said.append(_Line(own[0], own[0], "# " + first if first else "", "# ", _unhashed))
     rest = lines[1:]
     contacts = []
-    while rest and is_contact_line(rest[0].lstrip("-")):
+    while rest and (is_contact_line(rest[0].lstrip("-"))
+                    or (not contacts and _own_contact(rest[0]))):
         line = rest.pop(0)
-        contact = _held("Contact: ", _contact_text(line), _contact_text(_without_pairs(line)))
+        unmarked = _contact_text(_without_pairs(line))
+        # A label in bold is still the label: without this it could stay, and be said twice.
+        hidden = _own_contact(line) and not _CONTACT_LABEL.match(_without_mark(line))
+        said_text = unmarked if hidden else _contact_text(line)
+        contact = _held("Contact: ", said_text, unmarked)
         contacts.append(contact)
-        said.append(_Line(line, line, "Contact: " + contact if contact else "", "Contact: ",
-                          _contact_said))
+        said.append(_Line(own[len(said)], own[len(said)],
+                          "Contact: " + contact if contact else "", "Contact: ", _contact_said))
     out.extend("Contact: " + contact for contact in contacts if contact)
     if not contacts:
         out.append(CONTACT_PLACEHOLDER)
@@ -545,21 +604,23 @@ def _page(text):
             unmarked = _without_pairs(raw).lstrip("#").strip()
             if known:
                 heading, unmarked = _SIGNS.sub(" ", heading), _SIGNS.sub(" ", unmarked)
-            title = _held("## ", heading, unmarked).rstrip(":").title()
+            title = _held("## ", heading, unmarked).rstrip(":")
+            title = title.title() if known else _title_words(title)
             out.append("## " + title)
-            said.append(_Line(raw, raw, "## " + title if title else "", "## ", _unhashed))
+            said.append(_Line(own[number], own[number], "## " + title if title else "", "## ",
+                              _unhashed))
             continue
         if wrapping and number not in after_blank and raw[:1].islower():
             # A wrapped bullet: the next line, with no blank line between, starts in lower
             # case. It joins the bullet with one space (new text only; a stored version
             # is never rewritten).
-            said[-1].raw += " " + raw
+            said[-1].raw += " " + own[number]
             bullets[-1][2].append(raw)
             continue
         wrapping = False
         if _BULLET.match(raw):
             item = _bullet_text([raw])
-            said.append(_Line(raw, raw, "- " + item if item else "", "- ",
+            said.append(_Line(own[number], own[number], "- " + item if item else "", "- ",
                               functools.partial(_item, raw)))
             if item:
                 bullets.append((len(out), said[-1], [raw]))
@@ -568,7 +629,7 @@ def _page(text):
             continue
         out.append("")
         out.append(_held("", raw, _without_pairs(raw)))
-        said.append(_Line(raw, raw, out[-1], "", str))
+        said.append(_Line(own[number], own[number], out[-1], "", str))
     # A wrapped bullet's text is made once, from all its lines together.
     for index, line, parts in bullets:
         if len(parts) > 1:
@@ -822,11 +883,12 @@ _DUTY_HEADING = re.compile(r"(?:key |main |core |your |the )?(?:responsibilit(?:
 _PLAIN_CAP = 20
 
 
-def _plain_duty_lines(text, notices):
-    """The plain duty lines of a posting that has no bulleted line, at most 20, in file order:
-    the lines under its duties heading up to the next heading, or, with no such heading, the
-    lines after its first line, leaving out its "Label: value" header lines. A heading is a line
-    ending in a colon. A line skipped as an eligibility notice is added to ``notices``."""
+def _plain_duty_lines(text, notices, cap):
+    """The plain duty lines of a posting that has no bulleted line, at most ``cap`` (all of them
+    when it is None), in file order: the lines under its duties heading up to the next heading,
+    or, with no such heading, the lines after its first line, leaving out its "Label: value"
+    header lines. A heading is a line ending in a colon. A line skipped as an eligibility notice
+    is added to ``notices``."""
     lines = [line.strip() for line in text.split("\n") if line.strip()]
     start = None
     for number, line in enumerate(lines):
@@ -845,7 +907,7 @@ def _plain_duty_lines(text, notices):
             notices.append(line)
             continue
         found.append(line)
-        if len(found) == _PLAIN_CAP:
+        if len(found) == cap:
             break
     return found
 
@@ -890,8 +952,9 @@ def _unbulleted(line):
     return _BULLET.sub("", line, count=1).strip() if _BULLET.match(line) else line
 
 
-def _requirement_lines_and_notices(text):
-    """(``requirement_lines``, the lines it left out as eligibility notices)."""
+def _requirement_lines_and_notices(text, cap=_PLAIN_CAP):
+    """(``requirement_lines``, the lines it left out as eligibility notices). ``cap`` is where the
+    reading of a plain-line posting stops; None reads to the end, to count its lines."""
     found, notices = [], []
     for line in text.split("\n"):
         stripped = line.strip()
@@ -900,7 +963,7 @@ def _requirement_lines_and_notices(text):
             (notices if _ELIGIBILITY_NOTICE.search(said) else found).append(said)
     if not found:
         skipped = []
-        found = _plain_duty_lines(text, skipped)
+        found = _plain_duty_lines(text, skipped, cap)
         # The plain reading sees the bulleted lines again, with their bullets: count each
         # notice once, and do not call a line left out that this reading lists.
         notices += [line for line in map(_unbulleted, skipped) if line not in notices]
@@ -914,7 +977,7 @@ def _words(text):
     matched on those five letters so that "trained" meets "training", and shown whole. A letter
     is any Unicode letter, composed first so that an accent typed apart stays in its word."""
     found = {}
-    for word in _WORD.findall(unicodedata.normalize("NFC", text).lower()):
+    for word in _WORD.findall(_typed(unicodedata.normalize("NFC", text).lower())):
         if word not in _STOP and len(word) > 2:
             found.setdefault(word[:5], word)
     return found
@@ -964,10 +1027,11 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
     chosen = os.path.abspath(chosen)
     out = [_WORK_FILE_WARNING, ""]
     word_resume = os.path.splitext(resume)[1].lower() == ".docx"
+    word_struck = []  # words struck through by Word itself, which the text does not mark
     if word_resume:
         _check_input(resume)
         resume_data = Path(resume).read_bytes()
-        resume_text = _word_text(resume, io.BytesIO(resume_data))
+        resume_text = _word_text(resume, io.BytesIO(resume_data), word_struck)
     else:
         resume_text = read_text(resume)
         resume_data = Path(resume).read_bytes()
@@ -1002,7 +1066,8 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
     if current is None:
         try:
             config.write_config(chosen, environ)
-            out.append("later commands will use this record folder without asking")
+            out.append("later commands will use this record folder without asking; to choose "
+                       'another, run "track-record setup --folder FOLDER"')
         except config.ConfigWriteError:
             out.append("could not save the folder choice; give --folder %s next time" % chosen)
     elif os.path.abspath(current.folder) != chosen:
@@ -1074,11 +1139,25 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
         versions = os.path.join(app, "resume.md")
         line = _placeholder_line(versions, first)
         if line is not None:
-            out.append("note: no contact line was found in your résumé, so v1 holds a "
-                       "placeholder to replace with your own contact details: \"%s\" at "
-                       "%s line %d." % (CONTACT_PLACEHOLDER, os.path.relpath(versions, chosen),
-                                        line))
+            # A line the person labelled "Contact:" is there, so "none was found" reads as
+            # wrong: the note says what that line lacks instead. Not when any labelled line
+            # holds any contact detail anywhere in it, alone or among other words: the note
+            # would be false. A false match only gives the plain note, which is the safe side.
+            labelled = [row for row in (text.strip() for text in resume_text.split("\n"))
+                        if _CONTACT_LABEL.match(_without_mark(row))]
+            why = "no contact line was found in your résumé"
+            # Runs of spaces and tabs are one space, as is_contact_line reads a line.
+            if labelled and not any(re.search(_DETAIL, " ".join(row.split()))
+                                    for row in labelled):
+                why = ("the line \"%s\" in your résumé holds no contact detail that start can "
+                       "read (such as an email address or a phone number)"
+                       % barred.printed_path(labelled[0]))
+            out.append("note: %s, so v1 holds a placeholder to replace with your own contact "
+                       "details: \"%s\" at %s line %d."
+                       % (why, CONTACT_PLACEHOLDER, os.path.relpath(versions, chosen), line))
     out.extend(leading_sign_notes(resume_text))
+    out.extend(struck_notes(resume_text))
+    out.extend(map(_struck_note, word_struck))
     out.extend(change_notes(resume_text))
     offer = approval_offer(chosen, app, "resume", first, draft)
     if offer:
@@ -1097,7 +1176,7 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
         out.append(table_text(["Posting asks", "Words your résumé shares", "Shared"],
                               [(_posting_text_shown(line), ", ".join(shared) or "none", share)
                                for line, shared, share in rows], whole=(1,)).rstrip("\n"))
-        total = len(requirement_lines(posting_text))
+        total = len(_requirement_lines_and_notices(posting_text, cap=None)[0])
         if total > 20:
             out.append("First look shows the first 20 of %d lines in the posting." % total)
     else:
@@ -1138,12 +1217,13 @@ def _keyword_posting(app, posting_text, url):
 
 # ------------------------------------------------------------------ an application
 
-def application(path, environ):
+def application(path, environ, folder=None):
     """(record folder, application folder) for a path the person gave: an application folder,
-    or a name under the record folder's applications/."""
+    or a name under the record folder's applications/. A name is looked up in ``folder`` when
+    one is given, else in the usual record folder."""
     path = str(path)
     if not os.path.isdir(path):
-        chosen, _configured = default_folder(environ)
+        chosen = folder if folder is not None else default_folder(environ)[0]
         candidate = os.path.join(chosen, "applications", path)
         if os.path.isdir(candidate):
             path = candidate
@@ -1271,13 +1351,26 @@ def claim_check(record, lines, document):
     if not os.path.isfile(list_path):
         return [(line.number, "no claims list yet", line.text)
                 for line in _claim_lines(lines, document)]
+    checks = line_checks(claims.current_entries(list_path), lines, document)
+    return [finding for _number, findings, _used in checks for finding in findings]
+
+
+def line_checks(entries, lines, document):
+    """For each line the claim check reads: (its number, its findings, the numbers of the
+    approved entries that covered something on it). ``claim_check`` and ``find-lines`` share
+    this one rule. ``entries`` is ``claims.current_entries`` of the list."""
     # A line approved whole passes as it stands, so a role line such as "Lead, Example Co. |
     # 2021 – 2025" is not split at the full stop of "Co.".
-    approved = set(prepared for _number, status, prepared in claims.current_entries(list_path)
-                   if status == "approved")
-    rest = [(line.number, line.text) for line in _claim_lines(lines, document)
-            if claims.prepare(line.text) not in approved]
-    return claims.check_source_lines(list_path, rest) if rest else []
+    approved = dict((prepared, number) for number, status, prepared in entries
+                    if status == "approved")
+    rest = []
+    for line in _claim_lines(lines, document):
+        number = approved.get(claims.prepare(line.text))
+        if number is None:
+            rest.append((line.number, line.text))
+        else:
+            yield line.number, [], {number}
+    yield from claims.check_lines(entries, rest)
 
 
 def letter_parts(lines, company):
@@ -1359,38 +1452,76 @@ def status(app_path, environ):
     return "\n".join(out) + "\n"
 
 
-def status_board(record, app):
-    """(posting header, [(step, state, detail)], warnings) of one application: what
-    ``status`` shows for it, and what the trail report's step board shows."""
-    info = meta(app)
-    rows = []
+def _step_text(app, name):
+    """One of the files the steps before a draft are read from. A file that is not UTF-8
+    text raises with its name on the error, for the notice to give."""
+    try:
+        with open(os.path.join(app, name), encoding="utf-8") as handle:
+            return handle.read()
+    except UnicodeDecodeError as error:
+        error.step_file = name
+        raise
 
+
+def _steps_before_a_draft(app):
+    """[(step, state, detail)] of the steps that come before a draft. status and the notice
+    both take them from here, so they cannot disagree; it raises where status stops."""
     def filled(name, template_lines):
         try:
-            with open(os.path.join(app, name), encoding="utf-8") as handle:
-                text = handle.read()
+            text = _step_text(app, name)
         except OSError:
             return False
         return len([line for line in text.split("\n") if line.startswith("| ")
                     and not line.startswith("| ---")]) > template_lines
 
-    rows.append(("posting saved", "done", info.get("saved", "")))
-    rows.append(("employer research", "done" if filled("research.md", 1) else "left",
-                 "research.md"))
-    rows.append(("requirement map", "done" if filled("requirement-map.md", 1) else "left",
-                 "requirement-map.md"))
+    rows = [("employer research", "done" if filled("research.md", 1) else "left",
+             "research.md"),
+            ("requirement map", "done" if filled("requirement-map.md", 1) else "left",
+             "requirement-map.md")]
     asks = os.path.join(app, "requirement-map.md")
     if not os.path.lexists(asks):
         raise ApplicationError(
             "%s is missing; put the file back (a copy from a backup works) or make an empty file "
             "with that name, then run the same command again" % _command_path(asks))
-    with open(asks, encoding="utf-8") as handle:
-        verdict = [line for line in handle.read().split("\n") if line.startswith("Verdict:")]
+    verdict = [line for line in _step_text(app, "requirement-map.md").split("\n")
+               if line.startswith("Verdict:")]
     decided = verdict and "not decided" not in verdict[-1]
     rows.append(("apply-or-drop verdict", "done" if decided else "left",
                  verdict[-1][len("Verdict:"):].strip() if verdict else "requirement-map.md"))
+    return rows
+
+
+def _steps_notice(app):
+    """The lines version, take-back and finish end with (storage spec section 3a). It reads
+    only, and never raises where status would stop."""
+    try:
+        left = [step for step, state, _detail in _steps_before_a_draft(app) if state == "left"]
+    except (ApplicationError, OSError, UnicodeDecodeError) as error:
+        return ["steps before a draft not checked: %s cannot be read"
+                % getattr(error, "step_file", "requirement-map.md")]
+    if not left:
+        return []
+    return ["not done yet: %s" % ", ".join(left),
+            "These steps come before a draft. Nothing is blocked. To see every step: "
+            "track-record status %s" % shlex.quote(_command_path(app))]
+
+
+def status_board(record, app, unreadable_ok=False):
+    """(posting header, [(step, state, detail)], warnings) of one application: what
+    ``status`` shows for it, and what the trail report's step board shows. A versions file
+    that cannot be read raises StorageError, unless ``unreadable_ok``: then its step is left
+    and says so, by the file's name only."""
+    info = meta(app)
+    rows = [("posting saved", "done", info.get("saved", ""))]
+    rows.extend(_steps_before_a_draft(app))
     for document in DOCUMENTS:
-        ident, text = latest(app, document)
+        try:
+            ident, text = latest(app, document)
+        except storage.StorageError:
+            if not unreadable_ok:
+                raise
+            rows.append((TITLE[document].lower(), "left", "%s.md cannot be read" % document))
+            continue
         if ident is None:
             rows.append((TITLE[document].lower(), "left", "no version yet"))
             continue
@@ -1522,6 +1653,7 @@ def add_version(app_path, document, source, change, environ):
         trail.record_after(app, kind="change", from_=before or "none", to=ident,
                            evidence=document + ".md", why=" ".join(change.split()),
                            what="added %s version %s" % (document, ident))
+    out.extend(_steps_notice(app))
     return "\n".join(out) + "\n"
 
 
@@ -1608,6 +1740,17 @@ def _page_format(document, text, source):
                if document == "letter" else "")) from None
 
 
+# What the claim check says when it has read nothing unapproved. It names the lines it does not
+# read, so a reader does not take a passed check for a whole page approved.
+_PASSED_RESUME = ("claim check: every line it reads is approved (not read: sign-off, your name "
+                  "where it repeats, contact-only lines, and your name or section headings with "
+                  "no figure other than a year, \"I\" or \"we\")")
+_PASSED_LETTER = ("claim check: every line it reads is approved (not read: the greeting and any "
+                  "date above it, sign-off, your name where it repeats, contact-only lines, and "
+                  "your name or section headings with no figure other than a year, \"I\" or "
+                  "\"we\")")
+
+
 def _check_report(record, app, document, text):
     out = []
     try:
@@ -1626,7 +1769,7 @@ def _check_report(record, app, document, text):
                        if number in placeholders
                        else "  line %d (%s): %s" % (number, reason, shown))
     else:
-        out.append("claim check: every line is approved")
+        out.append(_PASSED_LETTER if document == "letter" else _PASSED_RESUME)
     # An approved placeholder is in no list above, and finish still fails on it.
     for number in sorted(placeholders - set(row[0] for row in unapproved)):
         out.append("line %d is the contact placeholder, not a claim: %s, then add the version "
@@ -1937,6 +2080,7 @@ def finish(app_path, *, versions, max_pages, environ):
     _check_inside(os.path.join(app, "final"), record)
     rows = []
     code = 0
+    saved = False
     for document, ident, text, lines in ready:
         person = lines[0].text
         identity = storage.version_id(app, document, ident, text)
@@ -1949,6 +2093,7 @@ def finish(app_path, *, versions, max_pages, environ):
             checks = _make_final(markdown, pdf, text, lines, identity, title, page_limit)
             if all(ok for _name, ok, _detail in checks):
                 _add_pdf_row(record, app, document, ident, text, pdf)
+                saved = True
         code = max(code, 0 if all(ok for _name, ok, _detail in checks) else 1)
         for name, ok, detail in checks:
             rows.append((os.path.basename(pdf), name, "OK" if ok else "FAIL", detail))
@@ -1969,6 +2114,8 @@ def finish(app_path, *, versions, max_pages, environ):
                            what="made the files to send from %s"
                            % ", ".join("%s %s" % (document, ident)
                                        for document, ident, _text, _lines in ready))
+    if saved:
+        out.extend(_steps_notice(app))
     return code, "\n".join(out) + "\n"
 
 
@@ -2046,6 +2193,7 @@ def take_back(app_path, edited, document, change, environ):
     out.extend(_check_report(record, app, document, text))
     out.extend(approval_offer(record, app, document, ident, text))
     out.append("Approve any changed line, then run finish again to make new files to send.")
+    out.extend(_steps_notice(app))
     return "\n".join(out) + "\n"
 
 

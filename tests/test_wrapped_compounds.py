@@ -660,7 +660,7 @@ class SourceCases(unittest.TestCase):
     def test_the_spec_file_names_its_revision_and_carries_the_signed_block(self):
         with open(SPEC, encoding="utf-8") as handle:
             text = handle.read()
-        self.assertRegex(text, re.compile(r"^Revision: 6\. ", re.M))
+        self.assertRegex(text, re.compile(r"^Revision: 7\. ", re.M))
         self.assertIn("signed by the method owner", text)
         self.assertEqual(text.count("<!-- signed spec begins: sha256 "), 1)
         self.assertEqual(text.count("<!-- signed spec ends -->"), 1)

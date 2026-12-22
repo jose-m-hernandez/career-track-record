@@ -82,6 +82,7 @@ class Bullet(typing.NamedTuple):
     page: int
     first_words: str
     lines: int
+    last: Line  # its final line, so a line at a page foot can be told from a bullet's
 
 
 class Dead(Exception):
@@ -421,7 +422,29 @@ def bullets_of(pages, marks, frame):
                 bullet.ended = True
                 if _may_go_on(bullet, line, number, frame, page.width):
                     _unsure(bullet)
-    return [Bullet(one.page, one.first_words(), one.count) for one in found]
+    return [Bullet(one.page, one.first_words(), one.count, one.last) for one in found]
+
+
+def left_at_the_foot(pages, bullets, marks):
+    """[(page number, its last line)] where that line belongs to no bullet and the next page
+    starts with one: a group label or a heading parted from its list. Only marks and places
+    are known here, so the last line of a paragraph before a list reads the same."""
+    found = []
+    for number in range(1, len(pages)):
+        here, after = pages[number - 1].lines, pages[number].lines
+        if here and _is_page_number(here[-1], len(here) - 1, len(here)):
+            here = here[:-1]
+        if after and _is_page_number(after[0], 0, len(after)):
+            after = after[1:]
+        if not here or not after:
+            continue
+        foot, top = here[-1], after[0]
+        if (_mark_of(foot, marks) is None and _mark_of(top, marks) is not None
+                # By identity: two lines with the same words and places compare equal.
+                and not any(one.last is foot for one in bullets)
+                and top.x0 >= foot.x0 - _NEAR * foot.height):
+            found.append((number, foot))
+    return found
 
 
 # ---------------------------------------------------------------- one file
@@ -481,7 +504,7 @@ def measure(default_raw, bbox_raw, marks):
     return pages, bullets_of(pages, marks, frame._replace(ink=wrap_edge(pages, frame)))
 
 
-def report(shown, pages, bullets, limits, unchecked=None):
+def report(shown, pages, bullets, limits, marks, unchecked=None):
     """(kind, output lines) for a file that could be measured. ``unchecked`` names a bullet
     limit that could not be checked: the file is then DEAD, and the page limit is still judged
     and shown under that reason."""
@@ -499,6 +522,12 @@ def report(shown, pages, bullets, limits, unchecked=None):
     for number, page in enumerate(pages, 1):
         body.append("  page budget: page %d: %d line(s)%s"
                     % (number, len(page.lines), " (last page)" if number == total else ""))
+    # A warning only: no limit was broken, and a paragraph's end can look the same.
+    for number, line in left_at_the_foot(pages, bullets, marks):
+        body.append('  page budget: page %d ends with "%s" and the list after it starts on '
+                    "page %d (warning, not a finding)"
+                    % (number, barred.printed_path(" ".join(line.text.split()[:5])),
+                       number + 1))
     for bullet in bullets:
         said = '  page budget: page %d bullet "%s": %d line(s)' % (
             bullet.page, barred.printed_path(bullet.first_words), bullet.lines)
@@ -537,7 +566,7 @@ def _check_file(path, controls, limits, marks):
                          "measured; name the mark your bullets use with --mark")
     except Dead as dead:
         return "DEAD", ["DEAD  %s: %s" % (shown, dead.reason)]
-    return report(shown, pages, bullets, limits, unchecked)
+    return report(shown, pages, bullets, limits, marks, unchecked)
 
 
 # ---------------------------------------------------------------- the run
