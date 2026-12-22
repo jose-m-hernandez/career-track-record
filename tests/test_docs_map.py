@@ -128,11 +128,12 @@ class DocsMap(unittest.TestCase):
             self.assertTrue(broken(page) == ["#e", "gone.md", "page.md#no"],
                             "the link check missed a broken link or refused a good one")
 
-    def test_the_readme_and_the_start_guide_give_the_same_sentence_to_paste(self):
-        lines = [l.strip() for l in read(README).split("\n") if l.startswith("        Follow skills/")]
-        self.assertTrue(len(lines) == 1, "the README has no one sentence to paste")
-        self.assertTrue("\n    " + lines[0] + "\n" in read(START),
-                        "the start guide does not give the README's sentence")
+    def test_the_readme_and_the_start_guide_give_the_same_words_to_paste(self):
+        blocks = re.findall(r"\n((?:        \S.*\n)+)", read(README))
+        self.assertTrue(len(blocks) == 1 and "Follow skills/" in blocks[0],
+                        "the README has no one block to paste")
+        self.assertTrue("\n\n" + blocks[0].replace("        ", "    ") + "\n" in read(START),
+                        "the start guide does not give the README's words to paste")
 
     def test_the_readme_example_prints_what_the_readme_shows(self):
         section = read(README).split("## See it catch a line\n")[1].split("\n## ")[0]

@@ -29,7 +29,9 @@ You need Python 3.9 or later, and an AI app that can open a folder on your compu
 2. **Add your two files.** Put your old résumé in that folder (a Word or text file works best). Copy the job posting into a text file there, named `posting.txt`.
 3. **Open the folder in your AI app and paste this,** with your own file names:
 
-        Follow skills/walk-the-method/SKILL.md in this folder. Start with my old résumé my-old-resume.docx and the job posting posting.txt, ask me to approve each line, and make the résumé and cover letter.
+        Follow skills/walk-the-method/SKILL.md in this folder.
+        Start with my old résumé my-old-resume.docx and the job posting posting.txt.
+        Ask me to approve each line, and make the résumé and cover letter.
 
 Your app makes a first draft, shows you which of the posting's words your résumé already uses, and starts asking you questions. You can stop at any point and pick it up later.
 
