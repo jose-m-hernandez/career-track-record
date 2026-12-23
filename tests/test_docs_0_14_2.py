@@ -16,7 +16,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src")
 SETUP_GUIDE = os.path.join(ROOT, "docs", "guides", "setup.md")
 BARRED_GUIDE = os.path.join(ROOT, "docs", "guides", "barred.md")
-README = os.path.join(ROOT, "README.md")
+COMMANDS = os.path.join(ROOT, "docs", "commands.md")
 INVENTED_CONFIG = "/home/you/.config/track-record/config.json"
 INVENTED_FOLDER = "/home/you/my-record"
 
@@ -126,10 +126,9 @@ class SetupGuideCase(DocsCase):
                      "- 2: `setup` cannot run."):
             self.assertTrue(text in guide, "the setup guide lost an exit-code line")
 
-    def test_the_readme_row_links_the_guide_and_the_guide_exists(self):
-        readme = read(README)
-        self.assertTrue("| [setup](docs/guides/setup.md) |" in readme,
-                        "the README has no row linking the setup guide")
+    def test_the_commands_row_links_the_guide_and_the_guide_exists(self):
+        self.assertTrue("| [setup](guides/setup.md) |" in read(COMMANDS),
+                        "the commands page has no row linking the setup guide")
         self.assertTrue(os.path.isfile(SETUP_GUIDE), "the setup guide does not exist")
 
 

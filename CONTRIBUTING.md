@@ -16,7 +16,7 @@ open an issue to report a bug or suggest a change, except for a security problem
 - Nothing is committed straight to `main`. Every change, the maintainer's included,
   lands through a pull request.
 - Every change is reviewed independently before it lands.
-- Outside README § Development, when you mean `ci/barred_strings.py`, write "the maintainer barred-strings scan" at its first mention in a bullet or paragraph; later in that bullet or paragraph "the scan" is enough, and "barred-strings" is never written alone. A "barred entry" is a line in a private list, and "entry" alone is not used for anything else in the same bullet.
+- Outside [The barred-strings scan](#the-barred-strings-scan) below, when you mean `ci/barred_strings.py`, write "the maintainer barred-strings scan" at its first mention in a bullet or paragraph; later in that bullet or paragraph "the scan" is enough, and "barred-strings" is never written alone. A "barred entry" is a line in a private list, and "entry" alone is not used for anything else in the same bullet.
 - A limit that is accepted rather than fixed gets a one-line `# Known limit:` comment beside the nearest test, not a separate doc file. A limit that a user of a tool can meet is also stated in that tool's spec or the README.
 - A module that must start an outside program is the only module that starts it, makes one call, and is excused in the `ALLOW_LIST` of `tests/test_no_network.py` for importing `subprocess` and nothing else.
 - A reader command is the one outside program a user names: `ab_reader_command.py` is the only module that starts it, in one `subprocess.run` call with an argument list and never a shell, with `cwd` as the one keyword added to `pdf_text.py`'s call shape.
@@ -39,3 +39,15 @@ Three flags run fewer modules while you work. None of them is the gate: a quick 
 
 - Before merging a pull request from a fork, fetch its head commit, run the maintainer barred-strings scan (`ci/barred_strings.py`) locally with the private list, and merge only if the scan is clean. CI does not run the scan and never holds the private list, because a branch's own script could print it.
 - Approve an intentional use of a barred entry only in the private allow list, never in the repository.
+
+## The barred-strings scan
+
+The barred-strings scan, `ci/barred_strings.py` (a maintainer check on this repository's history, not the `barred` tool), is not run by CI, and CI never holds its private list, because a branch's own script could print it. The owner scans each open pull request from their own machine. It checks committed history, not uncommitted edits. To run it locally, keep a list file outside the repository and run:
+
+    BARRED_STRINGS_PATH=/path/to/list python3 ci/barred_strings.py
+
+`barred`, `absence` (when its declaration names no list) and `ready` also read `BARRED_STRINGS_PATH`, so setting it for this scan also changes the list those commands use when you don't name one.
+
+The first entry in the list must be a canary: `barred-strings-canary-` followed by at least 8 letters or digits. The scan prints each hit's entry number and where it was found. It never prints the matched text. Exit 0 means clean, 1 a hit, 2 the scan could not run.
+
+An intentional use of a barred entry in one file's contents or one commit (a commit that quotes a barred string on purpose, say) can be approved privately by the maintainer; the scan then accepts that entry there and still fails everywhere else. A file name or branch name is never approved.

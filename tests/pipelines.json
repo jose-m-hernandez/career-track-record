@@ -47,6 +47,7 @@
     "test_claims_sources": {"pipeline": "approve-claims", "schema": "claims-list"},
     "test_cli": {"pipeline": "cli-docs", "schema": "none"},
     "test_config": {"pipeline": "start-record", "schema": "config.json"},
+    "test_docs_map": {"pipeline": "cli-docs", "schema": "none"},
     "test_doc_cites": {"pipeline": "cli-docs", "schema": "none"},
     "test_docs_0_14_2": {"pipeline": "cli-docs", "schema": "none"},
     "test_drafts": {"pipeline": "drafts-journey", "schema": "drafts"},

@@ -42,3 +42,7 @@ A list to start from, if you have none:
 - An idea doing the action a person did: "The reorganisation improved the counts" for "I reorganised the shelves, and counting got faster".
 - A colon, or a hyphen with a space on each side, standing where a dash would go.
 - A technical name with no plain words beside it. Keep the proper name where it is accurate, and explain it once, where it first appears: "a cron job (a task the computer runs on a timer)".
+
+## Coming
+
+Later: more default rules for the voice and tone check.

@@ -19,7 +19,7 @@ from career_track_record import change_page, cli  # noqa: E402
 
 EXAMPLE = os.path.join(ROOT, "examples", "first-release")
 GUIDE = os.path.join(ROOT, "docs", "guides", "change-page.md")
-README = os.path.join(ROOT, "README.md")
+DOCS_INDEX = os.path.join(ROOT, "docs", "README.md")
 
 ARGS = ["change-page", "--list", "claims-list.txt", "--control", "Dana Example",
         "--postings", "postings", "--terms", "terms.tsv", "--placeholders",
@@ -197,11 +197,11 @@ class HelpAndDocsCase(Case):
         self.assertEqual(out, cli._CHANGE_PAGE_HELP)
         self.assertTrue(out.startswith("usage: track-record change-page --list FILE"))
 
-    def test_the_guide_and_the_readme_carry_the_same_starting_sentence(self):
+    def test_the_guide_and_the_docs_index_carry_the_same_starting_sentence(self):
         guide = read(GUIDE)
         start = guide.index("    Follow docs/guides/change-page.md")
         sentence = guide[start:guide.index("\n", start)]
-        self.assertIn("\n" + sentence + "\n", read(README))
+        self.assertIn("\n" + sentence + "\n", read(DOCS_INDEX))
 
     def test_the_guide_command_is_the_tested_command(self):
         self.assertIn(" ".join(["track-record"] + ARGS).replace(

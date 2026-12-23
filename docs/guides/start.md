@@ -2,6 +2,12 @@
 
 This is the one path through the tool for one job posting. Your AI app does most of the steps with you, following the [walk-the-method skill](../../skills/walk-the-method/SKILL.md); these are the commands it runs and what each gives you. The examples use invented people and employers.
 
+To have your app do it, open the downloaded folder in the app, put your résumé and the posting there, and paste this with your own file names:
+
+    Follow skills/walk-the-method/SKILL.md in this folder.
+    Start with my old résumé my-old-resume.docx and the job posting posting.txt.
+    Ask me to approve each line, and make the résumé and cover letter.
+
 ## 1. Start
 
 Save the posting's text in a file (copy it from the page into a `.txt` file, or save the page). Then, from the downloaded folder:
@@ -37,6 +43,8 @@ New versions of the résumé and the letter are added, never written over:
 
     ./track-record version 2026-12-14-quillmark-foods-inventory-analyst letter --from letter-draft.md --change "first draft"
 
+Here `letter-draft.md` is a letter that you, or you and your app, have written.
+
 `version` says which lines are not approved yet and, for a letter, whether it has its four parts: why this employer, proof, what you would do there, and a close. A letter can be the page format or plain text. A plain letter is read by fixed rules: your name on the first line, your contact details on the lines under it (each line made only of email addresses, web addresses, phone numbers, street addresses, places with a postal code or a city and state such as `Portland, OR`, with `|`, `•`, `·` or a comma between them; `|` and `•` show as `·`), then a blank line, then the letter with a blank line between paragraphs. A paragraph's lines are joined into one line. A line that is only a sign-off (the fixed list is in the [storage spec](../specs/storage.md), such as `Sincerely,`, `Respectfully,` or `Best regards,`) starts a new paragraph even with no blank line before it, and from it on each line stays its own line, so the name under it is kept. `version` says when it read a letter this way, and the new version holds the page format. A file that does not follow the [page format](build.md#source-format), and is not a plain letter these rules can read, is refused: `version` names the line, adds nothing and exits 2, and so does `take-back`, which reads a plain letter the same way.
 
 `resume.md` and `letter.md` hold every version. `claims` and `try` read one version, so `version` ends with the exact command that writes the new version out as a page, such as `track-record drafts extract applications/2026-12-14-quillmark-foods-inventory-analyst/letter.md v1 --out applications/2026-12-14-quillmark-foods-inventory-analyst/letter-v1.md`. Give that file to `claims` or `try`. Given the versions file itself, `try` stops with the same command; `claims` reads it as text and reports its version headers as sentences not approved.
@@ -50,7 +58,7 @@ That leaves out headings only, not job lines. `start` makes a job line in your r
     ./track-record status
     ./track-record status 2026-12-14-quillmark-foods-inventory-analyst
 
-The second prints a checklist: posting saved, research, requirement map, verdict, lines approved for each document, letter structure, reader test, files to send. The reader test is done only when a run folder under the application's `tests/` holds reads by a real reader: a run with `--reader fake` is not a test, and neither is a preview that read nothing, nor a run whose reader failed the blindness check, whose scores `try` marks not counted, so `status` names such a run and leaves the step open.
+The first lists your applications. The second prints one application's checklist: posting saved, research, requirement map, verdict, lines approved for each document, letter structure, reader test, files to send. The reader test is done only when a run folder under the application's `tests/` holds reads by a real reader: a run with `--reader fake` is not a test, and neither is a preview that read nothing, nor a run whose reader failed the blindness check, whose scores `try` marks not counted, so `status` names such a run and leaves the step open.
 
 ## 4. Finish
 
@@ -78,6 +86,6 @@ The [storage spec](../specs/storage.md) gives the layout. Your record folder can
 
 Each command that stops says why in plain words and what to do next, starting `Stopped:`. Run the same command again after fixing it; nothing is half-written, because every file is written to a new file first and then renamed.
 
-A command that stops with `cannot run: internal error` (or `cannot run: ready: internal error`) has met a bug in track-record. Run it again with `CTR_DEBUG=1` in front, for example `CTR_DEBUG=1 track-record barred ...`, to print the Python traceback to standard error before that line; nothing else changes. The traceback can show paths on your machine, so read it before you put it in an issue.
+A command that stops with `cannot run: internal error` (or `cannot run: ready: internal error`) has met a bug in track-record. Run it again with `CTR_DEBUG=1` in front, for example `CTR_DEBUG=1 track-record barred ...`, to print the Python traceback to standard error before that line; nothing else changes. `record` without `--ingest`, `keyword-count` and `polish` print no traceback even then, because it could hold a line of your own text. For the other commands, the traceback can show paths on your machine, so read it before you put it in an issue.
 
 What was tried: every step above was run in a Linux shell with Python 3.13, with invented files, from the downloaded folder. Not tried: macOS, Windows, a real cloud folder, and inside a desktop AI app.

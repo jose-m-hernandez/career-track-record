@@ -11,7 +11,9 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOP = ("README.md", "METHOD.md", "docs/record-model.md", "SUPPORT.md", "CONTRIBUTING.md",
-       "AGENTS.md", "CHANGELOG.md", "CODE_OF_CONDUCT.md", "LICENSE-COMMERCIAL.md", "SECURITY.md")
+       "AGENTS.md", "CHANGELOG.md", "CODE_OF_CONDUCT.md", "LICENSE-COMMERCIAL.md", "SECURITY.md",
+       "docs/README.md", "docs/install.md", "docs/commands.md", "docs/exit-codes.md",
+       "docs/trust.md")
 
 LINE_CITE = re.compile(r"lines? [0-9]|\.md`?:[0-9]|#L[0-9]", re.IGNORECASE)
 NUMBERED = re.compile(r'§ ([0-9]+(?:\.[0-9]+)?)(?:, "([^"]+)")?')
