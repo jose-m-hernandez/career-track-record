@@ -33,7 +33,7 @@ You can ask your AI app in plain words, and it picks the command. Each question 
 | `track-record approve` | Which of these old résumé lines do I say yes to? | [approve](guides/approve.md) |
 | `track-record claims` | Is every sentence in this file one I approved? | [claims](guides/claims.md) |
 | `track-record find-lines` | Which of my approved lines hold this word, and which saved versions used each one? | [find-lines](guides/find-lines.md) |
-| `track-record record` | Do the tables of my record still point at each other? | [record](guides/record.md) |
+| `track-record record` | Do the tables of my record still point at each other? With `--ingest`: which proposed facts have their quote in the source they name? Add `--yes` to file those in your facts table. | [record](guides/record.md) |
 
 The approved list that `claims` reads can come from your old résumés: `approve` shows each sentence it can offer beside the old text it quotes and records your yes or no, and `claims --require-local-sources --require-approval-record` then fails an approved sentence with no source, one whose quote's source is not a file, and one with no yes on record.
 
@@ -51,10 +51,10 @@ The approved list that `claims` reads can come from your old résumés: `approve
 
 | Tool | Question | Guide |
 | --- | --- | --- |
-| `track-record drafts` | Which version of this letter is the current one, and is the file that keeps them still in order? | [drafts](guides/drafts.md) |
+| `track-record drafts` | Which version of this letter is the current one, and is the file that keeps them still in order? `drafts sends` asks another: is each PDF I recorded as sent still the file that `finish` made? | [drafts](guides/drafts.md) |
 | `track-record build` | Can I build and check a PDF from one Markdown file? | [build](guides/build.md) |
 | `track-record polish lock` | Can I bind this finished text to the claims and facts it was made from? | [polish](guides/polish.md) |
-| `track-record polish compare` | Did one polish pass change a locked claim or fact, and did I name each added claim as reviewed? | [polish](guides/polish.md) |
+| `track-record polish compare` | What did one polish pass change, and did it change a locked claim or fact? `compare` prints every changed line, so résumé text reaches the terminal, or an app's transcript. It reports a claim as added only when it is not in the lock. Make the lock before you approve the new sentence. | [polish](guides/polish.md) |
 
 ## Check before you send
 
