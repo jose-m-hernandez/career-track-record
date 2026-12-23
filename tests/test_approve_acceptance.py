@@ -26,7 +26,7 @@ STYLE_GUIDE = b"Wrote the Example style guide."
 KEY = b"465d4a9fda95f77d7d5e4d2cde0074f8c83bea4eb49eeb56849dd1a92f366f10"
 SHOWN_A = b"915cf12291d12456d2d264b34f5937c2ee5dc661d48839179ecec3277c0269f9"
 SHOWN_E = b"a47ef9a6c3d8887fbd678dbed2e36be76a6965bee24c674eac88d10d4d238dec"
-STALE = b"the proposals, your claims list or a source changed since they were shown; list them again"
+SHOWN_WRONG = b"the --shown value does not match this listing: it was copied wrong, or the proposals, your claims list or a source changed; list them again and copy the value on the shown: line"
 OUTSIDE = b"source is not a file under sources/"
 WITHDRAWN = b"approval withdrawn, entry #1\n"
 NO_APPROVAL = b"approved, entry #1: no approval record\n"
@@ -286,7 +286,7 @@ class ApprovalAcceptance(unittest.TestCase):
         self.yes()
 
     def test_12_12(self):
-        self.refusal(STALE, "--shown", b"0" * 64, "--yes", "1")
+        self.refusal(SHOWN_WRONG, "--shown", b"0" * 64, "--yes", "1")
 
     def test_12_13(self):
         for args in (("--yes", "1,1"), ("--yes", "1", "--no", "1")):
@@ -320,7 +320,7 @@ class ApprovalAcceptance(unittest.TestCase):
         self.approve(stdout=listing(
             after, block(1, IMPORTER, quote, lines), not_offered(1, b"quote not found"),
         ))
-        self.refusal(STALE, "--shown", before, "--yes", "1")
+        self.refusal(SHOWN_WRONG, "--shown", before, "--yes", "1")
 
     def test_12_17(self):
         self.seed_approvals(b"approved")
@@ -470,7 +470,7 @@ class ApprovalAcceptance(unittest.TestCase):
     def test_12_38(self):
         team = b"Team of fifty at Example Corp."
         self.source.write_bytes(b"\n".join((team, SOURCE_TEXT, IMPORTER)))
-        self.refusal(STALE, "--shown", SHOWN_E, "--yes", "1")
+        self.refusal(SHOWN_WRONG, "--shown", SHOWN_E, "--yes", "1")
         lines = context((1, team), (2, SOURCE_TEXT), (3, IMPORTER))
         self.approve(stdout=listing(
             b"c4b44768096d13944ac521cde75625c29897b7691e541f6d4bbeb092bcf290c7",

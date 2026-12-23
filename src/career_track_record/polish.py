@@ -14,6 +14,7 @@ record root found here and tests each source against it.
 import datetime
 import difflib
 import hashlib
+import itertools
 import json
 import os
 import re
@@ -34,10 +35,8 @@ DECISIONS = ("changed", "no-change")
 CONFIG_VARIABLES = ("CTR_CONFIG_DIR", "XDG_CONFIG_HOME")
 AUTHORIZED_BY_MAX = 80
 SHOWN_CHARACTERS = 200
-SHOWN_LINES = 50
 MEANING = ("Meaning: not checked. Matching rows and a clean claims check do not show that the "
            "wording kept the meaning; a reviewer reads each changed passage against its claim.")
-NAME_THE_CLAIM = "add the claim to the reviewed-claims file and run again"
 PASS_RECORDED = "a pass is already recorded on this lock"
 NO_RECORD = "no record folder is set up; run track-record setup"
 TOO_BROAD = ("the record folder is too broad: it is /, your home folder or a folder above it")
@@ -156,31 +155,43 @@ class _Inputs(object):
 def _claim_rows(path, data):
     """[(number, sha256 of the entry)] of the claims list. An entry's content is every field the
     list holds for it, its quote included, as written. ``claims`` decides what a list is."""
-    is_csv = path.lower().endswith(".csv")
     try:
-        listed = claims.csv_list_bytes(data) if is_csv else data
+        listed, cells = _list_lines(path, data)
         entries = claims._parse_list(listed)[0]
-        # The tab-separated form leaves out the id and facts cells, and reads a row that starts
-        # with # as a comment, which is no entry.
-        extra = ([[row["id"], row["facts"]] for row in
-                  claims._csv_cells(data, claims.LIST_COLUMNS, "claims.csv")
-                  if (row["status"] + row["sentence"]).strip()[:1] not in ("", "#")]
-                 if is_csv else None)
     except claims.ListError as exc:
         raise Refusal(str(exc))
     content = []
-    for line in claims._LINE_BREAK.split(listed.decode("utf-8-sig")):
+    for line, own in zip(claims._LINE_BREAK.split(listed.decode("utf-8-sig")), cells):
         stripped = line.strip()
         if stripped == "" or stripped[0] == "#":
             continue
         fields = line.split("\t")
         if fields[0].strip().lower() == "quote":
-            content[-1].append(fields)
+            content[-1][0].append(fields)
+            # A quote row's own id and facts are usually blank, and then add nothing.
+            if own is not None and any(own):
+                content[-1][1].append(own)
         else:
-            content.append([fields])
-    if extra is not None:
-        content = [entry + [more] for entry, more in zip(content, extra)]
-    return [("%d" % entry[0], _digest(fields)) for entry, fields in zip(entries, content)]
+            content.append(([fields], [] if own is None else [own]))
+    return [("%d" % entry[0], _digest(fields + own))
+            for entry, (fields, own) in zip(entries, content)]
+
+
+def _list_lines(path, data):
+    """(the list in its tab-separated form, one item for each of its lines). That form leaves out
+    a CSV row's id and facts cells, so the item is that pair for the line a row was written as,
+    and None for the line made from its quote cell and for every line of any other list."""
+    if not path.lower().endswith(".csv"):
+        return data, itertools.repeat(None)
+    listed = claims.csv_list_bytes(data)
+    cells = []
+    for row in claims._csv_cells(data, claims.LIST_COLUMNS, "claims.csv"):
+        cells.append([row["id"], row["facts"]])
+        if row["quote"] != "":
+            cells.append(None)
+    if len(cells) != listed.count(b"\n"):
+        raise AssertionError("a claims.csv row was written as another number of lines")
+    return listed, cells
 
 
 def _digest(cells):
@@ -188,7 +199,7 @@ def _digest(cells):
 
 
 def _fact_rows(path, data):
-    """[(identifier, sha256 of the header and the row, the row's text)] of the facts table. A
+    """[(identifier, sha256 of the header and the row)] of the facts table. A
     row's identifier is its first cell, and gather.md calls that column ``id``; a table that
     starts any other way is refused, so that one with no header row does not lose its first fact
     in silence, and so is one with no other column. The header is in each row's sha256 because it
@@ -219,8 +230,7 @@ def _fact_rows(path, data):
         if name in seen:
             raise Refusal("the facts table has two rows with the identifier on line %d" % number)
         seen.add(name)
-        rows.append((name, _digest([header, cells]),
-                     " | ".join(cell for cell in cells[1:] if cell)))
+        rows.append((name, _digest([header, cells])))
     return rows
 
 
@@ -260,31 +270,6 @@ def _refuse_second_name(path, what):
     if stat.S_ISLNK(found.st_mode) or (stat.S_ISREG(found.st_mode) and found.st_nlink > 1):
         raise Refusal("the %s is a symbolic link or has a second hard link: %s"
                       % (what, printed_path(path)))
-
-
-def _reviewed_lines(text):
-    """{claim number: [fact identifiers]} of the reviewed-claims file. The person's words are
-    checked to be there, and are neither kept nor printed."""
-    found = {}
-    for number, line in enumerate(split_lines(text), 1):
-        fields = line.split("\t")
-        if len(fields) != 3:
-            raise Refusal("reviewed-claims line %d does not have three tab-separated fields"
-                          % number)
-        claim = fields[0].strip(" ")
-        facts = [name.strip(" ") for name in fields[1].split(",")]
-        if not re.match(r"[0-9]{1,9}\Z", claim):
-            raise Refusal("reviewed-claims line %d: the claim number is not a whole number"
-                          % number)
-        if any(blank(name) for name in facts):
-            raise Refusal("reviewed-claims line %d: a fact identifier is empty" % number)
-        if not fields[2].strip():
-            raise Refusal("reviewed-claims line %d: the words are empty" % number)
-        claim = "%d" % int(claim)
-        if claim in found:
-            raise Refusal("reviewed-claims line %d names a claim an earlier line names" % number)
-        found[claim] = facts
-    return found
 
 
 # ---------------------------------------------------------------- the claims check
@@ -380,7 +365,7 @@ def _lock(parent, list_path, facts, controls, out, supersedes, authorized_by, en
                          " (and %d more; track-record claims lists them)" % (len(lines) - 1)))
     inputs.recheck()
     rows = (["claim\t%s\t%s" % row for row in claim_rows]
-            + ["fact\t%s\t%s" % row[:2] for row in fact_rows])
+            + ["fact\t%s\t%s" % row for row in fact_rows])
     keyword_count.create(out, "".join(line + "\n" for line in head + rows).encode("utf-8"),
                          "the lock")
     result = Result(0, True, text="locked: %d claim rows and %d fact rows, written to %s\n"
@@ -389,11 +374,11 @@ def _lock(parent, list_path, facts, controls, out, supersedes, authorized_by, en
     return result
 
 
-# ---------------------------------------------------------------- text on request (section 3.3)
+# ---------------------------------------------------------------- what is printed (section 3.3)
 
 def escaped(text, most=SHOWN_CHARACTERS):
     """``text`` with every control and format character, and U+2028 and U+2029, written as its
-    code point, cut to ``most`` characters and marked when it is longer."""
+    code point, cut to ``most`` characters and marked when it is longer. ``None`` cuts nothing."""
     out = []
     length = 0
     for ch in text:
@@ -401,65 +386,27 @@ def escaped(text, most=SHOWN_CHARACTERS):
             ch = "\\u%04X" % ord(ch) if ord(ch) <= 0xFFFF else "\\U%08X" % ord(ch)
         out.append(ch)
         length += len(ch)
-        if length > most:
+        if most is not None and length > most:
             while out and length > most - len(_CUT):
                 length -= len(out.pop())
             return "".join(out) + _CUT
     return "".join(out)
 
 
-class _Budget(object):
-    """At most SHOWN_LINES lines of text in one run."""
-
-    def __init__(self):
-        self.left = SHOWN_LINES
-        self.cut = False
-
-    def take(self):
-        if self.left == 0:
-            self.cut = True
-            return False
-        self.left -= 1
-        return True
-
-
-def changed_text(name, lines, start, end, budget):
-    """The changed lines lines[start:end] of the file called ``name``, as they are printed."""
-    out = []
-    for number in range(start, end):
-        if not budget.take():
-            break
-        out.append(escaped("  %s %d: %s" % (name, number + 1, lines[number])))
-    return out
-
-
-def _added_line(number, names, reviewed, texts, budget):
-    """The line for one added claim. ``texts`` maps a fact's identifier to its row text when the
-    text was asked for; each fact's text gets an equal share of what the line has left, and the
-    whole line is then at most SHOWN_CHARACTERS, its review status kept."""
-    start = "claim %s added; linked facts: " % number
-    end = "; reviewed: %s" % ("yes" if reviewed else "no")
-    left = SHOWN_CHARACTERS - len(start) - len(end)
-    shown = [escaped(name) for name in names]
-    held = [name for name in names if texts and name in texts]
-    if held and budget.take():
-        room = (left - len(", ".join(shown))) // len(held) - 3
-        shown = ["%s (%s)" % (item, escaped(texts[name], max(room, len(_CUT))).strip(" "))
-                 if name in texts else item for name, item in zip(names, shown)]
-    linked = ", ".join(shown) or "none named"
-    if texts is not None and len(linked) > left:
-        linked = linked[:left - len(_CUT)] + _CUT
-    return start + linked + end
+def changed_text(name, lines, start, end):
+    """The changed lines lines[start:end] of the file called ``name``, as they are printed:
+    every one, each whole."""
+    return [escaped("  %s %d: %s" % (name, number + 1, lines[number]), None)
+            for number in range(start, end)]
 
 
 # ---------------------------------------------------------------- polish compare (section 3.3)
 
 def compare(*, lock_path, parent, result, list_path, facts, decision, tells, controls,
-            reviewed=None, table=None, posting=None, show_text=False, environ=None):
+            table=None, posting=None, environ=None):
     """Check one polish pass. ``wrote`` on the Result names the pass record, or is None."""
     return _guarded(lambda: _compare(lock_path, parent, result, list_path, facts, decision,
-                                     tells, list(controls), reviewed, table, posting, show_text,
-                                     environ or {}))
+                                     tells, list(controls), table, posting, environ or {}))
 
 
 def _span(name, start, end):
@@ -482,7 +429,7 @@ def _row_changes(kind, locked, now):
 
 
 def _compare(lock_path, parent, result_path, list_path, facts, decision, tells, controls,
-             reviewed, table, posting, show_text, environ):
+             table, posting, environ):
     _refuse_environment(environ)
     _need_controls(controls)
     if decision not in DECISIONS:
@@ -504,15 +451,10 @@ def _compare(lock_path, parent, result_path, list_path, facts, decision, tells, 
     keyword_count.count_controls(keyword_count.fold(result_text), controls, result_path,
                                  "result")
     claims_now = dict(_claim_rows(list_path, inputs.data(list_path, "claims list")))
-    fact_rows = _fact_rows(facts, inputs.data(facts, "facts table"))
-    facts_now = dict(row[:2] for row in fact_rows)
+    facts_now = dict(_fact_rows(facts, inputs.data(facts, "facts table")))
     tells_data, tells_text = inputs.plain(tells, "tells file")
     if blank(tells_text):
         raise Refusal("the tells file is empty: %s" % printed_path(tells))
-    reviewed_data, named = None, {}
-    if reviewed is not None:
-        reviewed_data, reviewed_text = inputs.plain(reviewed, "reviewed-claims file")
-        named = _reviewed_lines(reviewed_text)
     root = record_root()
     clean, by_line, problems = _claims_check(result_path, list_path, controls, root)
     proof = None
@@ -522,8 +464,22 @@ def _compare(lock_path, parent, result_path, list_path, facts, decision, tells, 
         inputs.text(posting, "posting")
         proof = keyword_count.prove(table, posting, result_path, controls)
 
-    budget = _Budget()
-    out = ["lock: made from this parent, and no pass is recorded on it"]
+    # The difference is printed first (section 3.3, "Output order"): the changed passages of
+    # step 4 with their lines, compared without line endings, then the added claims.
+    before, after = split_lines(parent_text), split_lines(result_text)
+    passages = [code[1:] for code in
+                difflib.SequenceMatcher(None, before, after, autojunk=False).get_opcodes()
+                if code[0] != "equal"]
+    out = ["changed passages: %d" % len(passages)]
+    for i, j, k, l in passages:
+        out.append("%s, %s" % (_span("PARENT", i, j), _span("RESULT", k, l)))
+        out.extend(changed_text("PARENT", before, i, j))
+        out.extend(changed_text("RESULT", after, k, l))
+    # An added claim is printed by its number alone and is not a finding.
+    added = [name for name in claims_now if name not in locked.claims]
+    out.extend("claim %s added" % name for name in added)
+
+    out.append("lock: made from this parent, and no pass is recorded on it")
     findings = []
 
     def found(lines):
@@ -532,38 +488,14 @@ def _compare(lock_path, parent, result_path, list_path, facts, decision, tells, 
 
     # Step 3. Claims and facts, by identifier and content.
     changed = _row_changes("claim", locked.claims, claims_now)
-    added = [name for name in claims_now if name not in locked.claims]
     out.append("claims: %d unchanged, %d added" % (len(locked.claims) - len(changed),
                                                    len(added)))
     found(changed)
-    texts = dict((row[0], row[2]) for row in fact_rows) if show_text else None
-    for name in added:
-        out.append(_added_line(name, named.get(name, ()), name in named, texts, budget))
-    unreviewed = ["claim %s added, not reviewed" % name for name in added if name not in named]
-    out.extend(unreviewed)
-    for name, linked in named.items():
-        if name not in added:
-            found(["claim %s is in the reviewed-claims file and was not added" % name])
-        found(["fact %s is in the reviewed-claims file and not in the facts table"
-               % escaped(fact) for fact in linked if fact not in facts_now])
     changed = _row_changes("fact", locked.facts, facts_now)
     out.append("facts: %d unchanged" % (len(locked.facts) - len(changed)))
     found(changed + ["fact %s added" % escaped(name) for name in facts_now
                      if name not in locked.facts])
 
-    # Step 4. Changed passages. Lines are compared without their line endings.
-    before, after = split_lines(parent_text), split_lines(result_text)
-    passages = [code[1:] for code in
-                difflib.SequenceMatcher(None, before, after, autojunk=False).get_opcodes()
-                if code[0] != "equal"]
-    out.append("changed passages: %d" % len(passages))
-    for i, j, k, l in passages:
-        out.append("%s, %s" % (_span("PARENT", i, j), _span("RESULT", k, l)))
-        if show_text:
-            out.extend(changed_text("PARENT", before, i, j, budget))
-            out.extend(changed_text("RESULT", after, k, l, budget))
-    if budget.cut:
-        out.append("the rest of the text was cut: at most %d lines are printed" % SHOWN_LINES)
     same = parent_data == result_data
     out.append("decision: %s" % decision)
     if same != (decision == "no-change"):
@@ -586,13 +518,8 @@ def _compare(lock_path, parent, result_path, list_path, facts, decision, tells, 
         out.append(proof.text.rstrip("\n"))
         findings.extend(proof.findings)
 
-    # The lone finding that is not a failed pass (section 3.3, the ruling of 2026-12-21).
-    unspent = bool(unreviewed) and not findings
-    total = len(findings) + len(unreviewed)
-    code = 1 if total or proof is None else 0
-    out.append("findings: %d" % total)
-    if unspent:
-        out.append(NAME_THE_CLAIM)
+    code = 1 if findings or proof is None else 0
+    out.append("findings: %d" % len(findings))
     out.append("ordered checks:")
     unrun = "not run by this command"
     out.append("1. claims recheck: %s" % ("ran: clean" if clean else "ran: findings"))
@@ -603,19 +530,16 @@ def _compare(lock_path, parent, result_path, list_path, facts, decision, tells, 
     out.append(MEANING)
 
     inputs.recheck()
-    if not unspent:
-        record = ["lock-sha256: " + _sha256(lock_data), "result-sha256: " + _sha256(result_data),
-                  "decision: " + decision, "tells-sha256: " + _sha256(tells_data),
-                  "reviewed-sha256: " + ("none" if reviewed_data is None
-                                         else _sha256(reviewed_data)),
-                  "pass-day: " + _today(), "exit-status: %d" % code]
-        try:
-            keyword_count.write_new(pass_path,
-                                    "".join(line + "\n" for line in record).encode("ascii"))
-        except FileExistsError:
-            raise Refusal(PASS_RECORDED)
-        except (OSError, ValueError):
-            raise Refusal("cannot write %s" % printed_path(pass_path))
+    record = ["lock-sha256: " + _sha256(lock_data), "result-sha256: " + _sha256(result_data),
+              "decision: " + decision, "tells-sha256: " + _sha256(tells_data),
+              "pass-day: " + _today(), "exit-status: %d" % code]
+    try:
+        keyword_count.write_new(pass_path,
+                                "".join(line + "\n" for line in record).encode("ascii"))
+    except FileExistsError:
+        raise Refusal(PASS_RECORDED)
+    except (OSError, ValueError):
+        raise Refusal("cannot write %s" % printed_path(pass_path))
     made = Result(code, True, text="".join(line + "\n" for line in out))
-    made.wrote = None if unspent else pass_path
+    made.wrote = pass_path
     return made

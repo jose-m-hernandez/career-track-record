@@ -2,7 +2,7 @@
 
 You have a finished résumé text and every fact in it is settled. Now it gets one last pass for wording. These two commands check that no locked claim or fact changed in that pass: `polish lock` ties the text to the claims list and the facts table it was made from, and `polish compare` checks the reworded text against that lock. A deleted bullet or reordered lines are not findings by themselves: `compare` only lists them as changed passages.
 
-**They do not check meaning.** A sentence can pass every check here and still say more than you did. `compare` lists what changed so that you read it, and its last line says so each time.
+**They do not check meaning.** A sentence can pass every check here and still say more than you did. `compare` prints what changed so that you read it, and its last line says so each time.
 
 ## Before you run it
 
@@ -57,47 +57,43 @@ Keep this order:
 1. Make the lock, as above.
 2. Reword `claim-lines-polished.txt`.
 3. Put each reworded sentence through [`approve`](approve.md) and say yes to it. If `compare` runs before that, its claims recheck fails, and the failed pass uses up the lock.
-4. Write your reading of each new claim in the reviewed-claims file, as below.
-5. Update your keyword table for the new wording, as described below the command, and run [`keyword-count`](keyword-count.md) on `claim-lines-polished.txt`. A wrong count or a missing decision is a finding in `compare`, and uses up the lock.
-6. Run `compare`.
+4. Update your keyword table for the new wording, as described below the command, and run [`keyword-count`](keyword-count.md) on `claim-lines-polished.txt`. A wrong count or a missing decision is a finding in `compare`, and uses up the lock.
+5. Run `compare`, and read what it prints.
 
-`compare` reports a claim as added only when it is not in the lock. A claim approved before the lock was made is already in it, so with a lock made after you approve the reworded sentence `compare` prints `0 added` and asks for no reviewed-claims entry. Make the lock before you approve the new sentence.
+`compare` reports a claim as added only when it is not in the lock. A claim approved before the lock was made is already in it, so with a lock made after you approve the reworded sentence `compare` prints `0 added`, though the changed line still shows. Make the lock before you approve the new sentence, so that it is listed as added.
 
 ### A new sentence needs your reading
 
-A reworded sentence goes through `approve`, so it is a new entry on your claims list. Approving it does not show that it says the same thing. For each added claim, read the new sentence against the facts it rests on, then write one line in the reviewed-claims file, with a tab between the three parts: the claim's number, the fact identifiers, and your own words.
+A reworded sentence goes through `approve`, so it is a new entry on your claims list. Approving it does not show that it says the same thing. `compare` prints `claim 5 added` for it, with the entry number that `approve` printed when you said yes, and prints the changed line. Read that line against the facts it rests on.
 
-    5	f1	Alex Rivera, 2026-12-20, read against f1, support role kept
-
-The claim's number is the entry number that `approve` printed when you said yes: `5` for `now entry #5 in your claims list`. Write the number alone. The id in `claims.csv`, such as `c5`, is not accepted, and `compare` stops without using up the lock.
-
-Write it yourself. The command records that the line is there, and cannot know that you read anything.
+Nothing checks that you did. You type nothing for it, and the run that prints the difference has already written the pass record, and exits `0` when there is no finding. If a new line says more than your facts do, do not use the reworded text.
 
 ### Run `compare`
 
+`compare` prints every changed line of both texts, which is text of your résumé. When you run it in a terminal, the lines are on that screen and in its scrollback. When an AI app runs it, they go into the app's transcript or log, and to whatever that app sends or keeps. To keep them out of an app, **run it yourself, in your own terminal**.
+
     track-record polish compare resume.lock claim-lines.txt claim-lines-polished.txt \
         --claims record/claims.csv --facts record/facts.csv --decision changed \
-        --tells tells.txt --control "front desk" --added-claims-reviewed reviewed.txt \
+        --tells tells.txt --control "front desk" \
         --keyword-table keywords.tsv --posting posting.txt
 
 - `--decision` is `changed`, or `no-change` when the pass left the text as it was.
 - `--tells` is a file that says what your check for tells found. "None found" is an answer; an empty file is not.
-- `--keyword-table` and `--posting` run [`keyword-count`](keyword-count.md) on the new text. Without them the exit status is `1`, because the recount was not run, and such a run also uses up the lock. The one exception is a run whose only finding is an added claim you have not named as reviewed, which leaves the lock unspent.
+- `--keyword-table` and `--posting` run [`keyword-count`](keyword-count.md) on the new text. Without them the exit status is `1`, because the recount was not run, and such a run also uses up the lock.
 
 After you reword a line, your keyword table may need new `variants` or `final` values before you run `compare`. If "indexing" became "index", add `index` to that row's variants, and set `final` to the count in the reworded extract. A `required` or `distinctive` term that is now there only as a variant also needs a `decision`. A wrong count or a missing decision in the table is a finding, and a finding uses up the lock, so run `keyword-count` on the reworded extract first.
 
-It prints which claims and facts changed, which were added or removed, where the text changed, and the results of the claims check and the keyword recount. The barred check and the build are listed as not run: run them after this exits `0`.
+### What it prints
 
-### See the text: `--show-text`
+The changed passages come first: how many there are, then for each the line numbers in both texts and the lines themselves, marked `PARENT` (the locked text) and `RESULT` (the reworded one). Every changed line is printed whole, however many there are. Control and format characters are printed as codes such as `\u0009`. An unchanged line is not printed. A difference in line endings or in the final line feed alone shows as `changed passages: 0`.
 
-By default the output holds line numbers, claim numbers and fact identifiers, and, with a keyword table, its terms and flag cells, your `--control` phrases and, only for a term whose exact wording matched nowhere, the variants that matched. `--show-text` also prints the changed lines of both texts, and beside each added claim the facts you linked to it. **Run it yourself, in your own terminal**, and do not ask an AI app to run it, because what it prints would stay in that app's transcript. Control and format characters are printed as codes such as `\u001B`, a printed line is cut at 200 characters, and at most 50 lines of text are printed.
+Then come one `claim <n> added` line for each claim not in the lock, the claims and facts that changed, were added or removed, and the results of the claims check and the keyword recount. No fact text is printed. With a keyword table, its terms and flag cells are printed, with your `--control` phrases and, only for a term whose exact wording matched nowhere, the variants that matched. The barred check and the build are listed as not run: run them after this exits `0`.
+
+`--show-text` is still accepted, so that an older command runs, and it changes nothing.
 
 ### One pass for each lock
 
-`compare` writes a pass record, `resume.lock.pass`, whether the pass was clean or had findings, and a lock with a pass record cannot be used again. So a failed pass cannot be tried until it goes green. Two things leave the lock unspent:
-
-- a run that exits `2`, which writes nothing;
-- a run whose only finding is an added claim that you have not named as reviewed. Add its line to the reviewed-claims file and run it again.
+`compare` writes a pass record, `resume.lock.pass`, whether the pass was clean or had findings, and a lock with a pass record cannot be used again. So a failed pass cannot be tried until it goes green. A run that exits `2` writes nothing and leaves the lock unspent.
 
 After you correct a fact, you can allow a fresh pass with a new lock that names the old one and gives your reason, on one line of at most 80 characters:
 
@@ -107,7 +103,7 @@ After you correct a fact, you can allow a fresh pass with a new lock that names 
 
 That is your decision, not your AI app's. The command keeps the reason and cannot know who wrote it. It also cannot see a lock it is not given, so it does not notice a second lock made without `--supersedes`.
 
-A sentence you approved before this new lock is held by it, so `compare` does not report it as added and does not ask for your reading. Take its line out of the reviewed-claims file first: a line that names a claim that was not added is a finding, and it uses up the new lock. Read that sentence against its facts yourself.
+A sentence you approved before this new lock is held by it, so `compare` does not report it as added. If your reworded text uses it, the changed line still shows. Read that sentence against its facts yourself.
 
 ## Exit status
 
@@ -124,6 +120,5 @@ It does not judge meaning, approve anything, change your text, or send anything.
 - A file that is changed and put back while `compare` runs is not noticed.
 - A cited path, and the `--claims` path it starts from, must spell your record folder and the folders above it in the letter case `track-record setup --show` prints, even on a disk that ignores case.
 - `lock` refuses when any entry marked `approved` on your claims list has no approval row, even an entry the text does not use.
-- While your facts table has no rows, `compare` cannot pass a reworded sentence that you approved after making the lock, because its reviewed-claims line has to name a fact in that table.
 
 The full rules are in [the spec](../specs/keyword-polish-checks.md), section 3.

@@ -134,8 +134,8 @@ Polish once, after the facts are locked. [`track-record polish`](polish.md) make
 - **Never soften "led" to "helped", or raise "helped" to "led".**
 - **Record a check for tells**, even when it finds none.
 - **If the meaning must change, stop** and go back to fact review. A reworded sentence still goes through `approve` and the claim check, as rule 5 says.
-- **The person names each added claim as reviewed**, in their own words, after reading it against the facts it rests on. The app never writes that line for them.
-- **A person, not an app, runs `polish compare --show-text`**, in their own terminal, because its text stays in an app's transcript.
+- **The person reads the difference**, and reads each added claim against the facts it rests on. `polish compare` prints every changed line and records no reading.
+- **A person who wants the résumé text kept out of an app's transcript or log runs `polish compare` themself**, in their own terminal, because it prints the changed lines to whoever runs it.
 - **A fresh pass after a corrected fact is the person's decision**, and it is recorded. The tool never starts one. A review that ends in no change uses the pass.
 
 Example. Locked: "Provided assistance with the indexing of 40 folders." Offered: "Helped index 40 folders." Not offered: "Indexed 40 folders.", because the fact on record says support role.

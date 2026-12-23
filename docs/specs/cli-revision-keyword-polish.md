@@ -1,17 +1,19 @@
 # Proposed revision of cli.md: the keyword counter and the polish checks
 
-Status: signed by the owner, 2026-12-21 (sha256 f22ef119364ef6d1af068131652194c827612961f104d5ba969d0c18f5e519e2, taken with this line reading `Status: draft, not signed.`). The paragraph beginning "This file" and the revision number in the line naming keyword-polish-checks.md were rewritten since and are not signed.
+Status: signed by the owner, 2026-12-21 (sha256 f22ef119364ef6d1af068131652194c827612961f104d5ba969d0c18f5e519e2, taken with this line reading `Status: draft, not signed.`). The paragraph beginning "This file" and the revision number in the line naming keyword-polish-checks.md were rewritten since that signature. Signed by the owner on 2026-12-22 (sha256 0216e597b2c3a9cd4115fbe25984ca06cb53ce09f6821a7bcbd1fa71a743b654, of the file as it then read; the status words changed after are not in it).
 Date: 2026-12-21.
+
+Changed for revision 9 of keyword-polish-checks.md (signed 2026-12-22): the line naming that spec and command 3 below. cli.md revision 28 lists command 3 without `--added-claims-reviewed`.
 
 This file proposed a change to [cli.md](cli.md), for the owner to sign. cli.md revision 24 made it: it lists twenty-nine commands, `keyword-count` and `polish` among them, and `<cli> --help` lists them.
 
-[keyword-polish-checks.md](keyword-polish-checks.md) (revision 8) is the spec that governs all three.
+[keyword-polish-checks.md](keyword-polish-checks.md) (revision 9) is the spec that governs all three.
 
 ## The three commands
 
 1. `<cli> keyword-count TABLE --posting FILE --text FILE [--earlier FILE] [--repeat-limit N] [--control TEXT]... [--out FILE]` counts a person's keyword table in one text and checks that every line of one posting is accounted for. It writes one new file, and only with `--out`.
 2. `<cli> polish lock PARENT --claims FILE --facts FILE --control TEXT [--control TEXT]... --out LOCK [--supersedes OLDLOCK --authorized-by TEXT]` writes one new lock file for a text that passes the claims check.
-3. `<cli> polish compare LOCK PARENT RESULT --claims FILE --facts FILE --decision changed|no-change --tells FILE --control TEXT [--control TEXT]... [--added-claims-reviewed FILE] [--keyword-table TABLE --posting FILE] [--show-text]` checks one polish pass against a lock and writes one new file, `LOCK.pass`.
+3. `<cli> polish compare LOCK PARENT RESULT --claims FILE --facts FILE --decision changed|no-change --tells FILE --control TEXT [--control TEXT]... [--keyword-table TABLE --posting FILE] [--show-text]` shows what one polish pass changed, checks it against a lock and writes one new file, `LOCK.pass`.
 
 ## What would change in cli.md
 

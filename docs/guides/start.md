@@ -14,7 +14,14 @@ Save the posting's text in a file (copy it from the page into a `.txt` file, or 
 
     ./track-record start --resume old-resume.docx --posting posting.txt
 
-(`track-record.cmd` on Windows, or `python3 track-record`.) The résumé can be Word (`.docx`), Markdown, plain text or a PDF; the posting the same. Anything else: ask your AI app to copy its text into a `.txt` file first. If the posting does not say the company and the role on its first lines, add `--company "Quillmark Foods" --role "Inventory Analyst"`.
+(`track-record.cmd` on Windows, or `python3 track-record`.) The résumé can be Word (`.docx`), Markdown, plain text or a PDF; the posting the same. Anything else: ask your AI app to copy its text into a `.txt` file first. `start` reads the company and the role from the first 15 lines of the posting that are not blank, in these shapes (capitals do not matter, and a leading `#` is ignored):
+
+- a line `Company: Quillmark Foods` (or `Employer:`, `Organization:`, `Organisation:`);
+- a line `Role: Inventory Analyst` (or `Job title:`, `Title:`, `Position:`);
+- with no such role line, the first line, if it is 80 characters or fewer: its text up to ` at `, ` @ `, ` - `, ` – ` or ` | ` is taken as the role, so a first line that is not the job title is taken as one;
+- with no such role line and no such company line, the words after ` at ` or ` @ ` on that first line, if it is 80 characters or fewer, are taken as the company, as in `Inventory Analyst at Quillmark Foods`. With a role line, the first line is not read for the company.
+
+When it cannot tell one of them, it stops, writes nothing and names the option to add: `--company "Quillmark Foods"`, `--role "Inventory Analyst"`. The options also override what it read, so add them when it reads the wrong words.
 
 `start` needs no setup. It:
 

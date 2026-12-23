@@ -44,7 +44,7 @@ version: v3
 date: 2026-03-07
 ```
 
-There are two commands. `track-record drafts check FILE [--earlier COPY]` checks the file. `track-record drafts extract FILE ID --out OUT [--earlier COPY] [--facts-only]` checks it and then writes version `ID`'s text, and nothing else, to the new file `OUT`, so that you can hand it to `track-record ab`, `panel`, `barred` or `claims`. `--earlier COPY` names a copy of the file from before your latest additions; the check then proves that the copy is still, byte for byte, the start of the file, so nothing already in it was edited. A blank line removed from the part the copy holds is an edit.
+There are four commands. `track-record drafts check FILE [--earlier COPY]` checks the file. `track-record drafts extract FILE ID --out OUT [--earlier COPY] [--facts-only]` checks it and then writes version `ID`'s text, and nothing else, to the new file `OUT`, so that you can hand it to `track-record ab`, `panel`, `barred` or `claims`. `--earlier COPY` names a copy of the file from before your latest additions; the check then proves that the copy is still, byte for byte, the start of the file, so nothing already in it was edited. A blank line removed from the part the copy holds is an edit. `track-record drafts journey`, described below, writes the changes between versions to one page. `track-record drafts sends`, described under [Is the sent file still the file that was made?](#is-the-sent-file-still-the-file-that-was-made), says whether each sent PDF is still the file that was made.
 
 From a clone, in a copy of the repository's own test fixtures (`tests/fixtures/drafts/`) made in a folder outside the clone, with the run folder the example cites, the check gives:
 
@@ -64,7 +64,7 @@ The check reports a section that breaks the form (a key out of order, an unknown
 
 `extract` stops on any fault except a missing run folder: it writes no file, writes the lines `check` would write to standard error, and exits as `check` would. A missing run folder is written to standard error and the version is still written. Without `--earlier`, it says so on standard error. It refuses an `OUT` that already exists, and never deletes a path it did not create.
 
-`--facts-only` writes the same text without its headings, its `Title:` line, its `Contact:` line and its blank lines, and, in a letter, without the date, the greeting, the sign-off and the name under it, so the claims check can run on the facts with no hand filter. A version that holds a `##` or deeper heading is not read as a letter, and no date, greeting, sign-off or name is left out of it. Bullets are always kept. The line directly under a sign-off is left out only when every word of it is a word of the page's own name, the text of the first `# ` heading line in the version (case, commas and full stops ignored); a title such as `Night Shift Lead` stays. With no `# ` heading, nothing under a sign-off is left out. The left-out lines are not checked by the tool: read them by eye before you rely on the file. The command also prints on standard error how many lines it left out and their line numbers in the drafts file. The file's sha256 is then not the version's sha256.
+`--facts-only` writes the same text without its headings, its `Title:` line, its `Contact:` line and its blank lines, and, in a letter, without the date, the greeting, the sign-off and your own name under it, so the claims check can run on the facts with no hand filter. A version that holds a `##` or deeper heading is not read as a letter, and no date, greeting, sign-off or name is left out of it. Bullets are always kept. The line directly under a sign-off is left out only when every word of it is a word of the page's own name, the text of the first `# ` heading line in the version (case, commas and full stops ignored); a title such as `Night Shift Lead` stays. With no `# ` heading, nothing under a sign-off is left out. The left-out lines are not checked by the tool: read them by eye before you rely on the file. The command also prints on standard error how many lines it left out and their line numbers in the drafts file. The file's sha256 is then not the version's sha256.
 
 A fourth kind of section, `## why`, records why a line changed. Add one for each changed line at the moment you add the version, never later from memory:
 
@@ -95,3 +95,21 @@ It checks the file as `extract` does, then writes one page, which needs no netwo
 A check that looked at nothing is DEAD, never OK: the file is empty or holds no version, or the earlier copy is missing, cannot be read, is empty or is the draft file itself. Before it reads your file, the command runs each of its ten rules on built-in invented files with one planted fault each, and stops with `cannot run: self-test failed: rule N` if one does not find exactly its fault. Exit 0 means every rule holds, 1 means a fault that `check` reports or `extract` refuses, and 2 means a DEAD check or that the command could not run, for example because the draft file cannot be read. Spec: [docs/specs/drafts.md](../specs/drafts.md).
 
 Known limit: a text that holds a complete, well-formed version header or entry cannot be told from a real one.
+
+## Is the sent file still the file that was made?
+
+After you send an application, record it in the file of each document you sent, `resume.md` or `letter.md`. At the end of the file, after a blank line, add these three lines, with the id of the version you sent and today's date:
+
+```text
+## send
+version: v3
+date: 2026-03-07
+```
+
+A file takes one send section. Later, ask whether each sent file is still the one `finish` made:
+
+```sh
+track-record drafts sends
+```
+
+It reads every application in your record folder, or only the ones you name (`track-record drafts sends APP ...`), and writes nothing. For each send section it takes the row `finish` added to `versions.csv` for that version, hashes the PDF the row names, and lists one of `OK`, `NOFINISH`, `LATER`, `AMBIGUOUS`, `NOFILE`, `CHANGED` or `SECOND` (a second send section in one file). `OK` means the PDF on disk matches that row. It is not proof of what was sent. A row whose path is a drive, network or absolute path, or leads out of the application folder, also through a link, is not opened and reads `NOFILE`. The date shown is the one typed in the send section; a row's date is in UTC, so a row dated the next day still counts. Exit 0 means every send is `OK` or there is none, 1 means another result, and 2 means it could not run, for example because it found no application (`DEAD`). Spec: [docs/specs/drafts-sends.md](../specs/drafts-sends.md).

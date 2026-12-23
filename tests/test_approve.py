@@ -785,6 +785,9 @@ THREE_LINES = ("Team of five at Example Corp.\n" + RESUME
                + "Shipped the Example importer in 2021.\n")
 CHANGED = ("the proposals, your claims list or a source changed since they were shown; list them "
            "again")
+SHOWN_WRONG = ("the --shown value does not match this listing: it was copied wrong, or the "
+               "proposals, your claims list or a source changed; list them again and copy the "
+               "value on the shown: line")
 NOTHING_CHANGED = "cannot write the record; nothing was changed"
 CHECK_FILES = "cannot write the record; check claims-list.txt and approvals.tsv"
 UNREAD = "the list file cannot be read"
@@ -903,7 +906,7 @@ class Deciding(Writing):
 
     def test_12_12_a_wrong_shown(self):
         self.record_files(claims_list="refused\tWrote the Example style guide.\n")
-        self.refused_unwritten(CHANGED, lambda: self.decide("--yes", "1", shown=H_A))
+        self.refused_unwritten(SHOWN_WRONG, lambda: self.decide("--yes", "1", shown=H_A))
 
     def test_12_13_a_number_twice(self):
         self.record_files()
@@ -937,7 +940,7 @@ class Deciding(Writing):
         now = self.listing()
         self.assertTrue("offered #1\n    sentence: %s\n" % SECOND in now,
                         "the second entry did not take number 1")
-        self.refused_unwritten(CHANGED, lambda: self.decide("--yes", "1", shown=old))
+        self.refused_unwritten(SHOWN_WRONG, lambda: self.decide("--yes", "1", shown=old))
         self.assertTrue(self.lists() == (None, None), "a list file was written")
 
     def test_12_23_yes_without_shown(self):
@@ -980,7 +983,7 @@ class Deciding(Writing):
         self.record_files(resume=THREE_LINES)
         self.assertTrue(self.hash_now() == H_E, "not the H of listing E")
         self.write("record/" + SOURCE, THREE_LINES.replace("of five", "of fifty"))
-        self.refused_unwritten(CHANGED, lambda: self.decide("--yes", "1", shown=H_E))
+        self.refused_unwritten(SHOWN_WRONG, lambda: self.decide("--yes", "1", shown=H_E))
         self.assertTrue(
             self.hash_now() == "c4b44768096d13944ac521cde75625c29897b7691e541f6d4bbeb092bcf290c7",
             "not the new H expected")

@@ -1,8 +1,8 @@
 # Record check: behaviour spec
 
-Status: accepted.
+Status: accepted. Signed by the owner on 2026-12-22 (sha256 36b0c7b15f33f8dc2b9e1ed1126c77e91a5083da600c4c855af81d4b7cf9bb4d, of the file as it then read; the status words changed after are not in it).
 Date: 2026-11-14.
-Revision: 1. The signed spec (sha256 faba1585b0407cf770b282276101c5f381bea78a419bb5c8ddd1706e95174a0a) is reproduced below verbatim. Its owner signed it on 2026-11-14.
+Revision: 3. Adds the `record --ingest` lines to the help summary, in its own section after the signed text (signed 2026-12-22). Revision 2 is drafted after the signed text, in its own section headed `Revision 2 (signed 2026-12-22)`. Revision 1. The signed spec (sha256 faba1585b0407cf770b282276101c5f381bea78a419bb5c8ddd1706e95174a0a) is reproduced below verbatim. Its owner signed it on 2026-11-14.
 
 ## Signed spec
 
@@ -271,3 +271,103 @@ It exits `1`; with `--report-only`, `0`. With `entry-table.tsv` removed, every c
 
 cli.md names `<cli> record` among the commands, with the one-line description `check your record's tables against rules you declare`, and lists `record` among the commands whose fixed help text is stated in their own spec.
 <!-- signed spec ends -->
+
+## Revision 2 (signed 2026-12-22): three declaration keys
+
+This revision adds three keys to the declaration. It changes what sections 4.1, 4.6, 5.2, 6 and 8 say for a table that declares one of them, and adds known answers in section R2.7. Where this revision and the signed text above disagree, this revision governs the tables that declare the key. The signed sentences that stop holding for such a table are in section 4 (its opening paragraph), section 4.1, item 4 of section 4.6, section 5.2 and section 6 (the table status line).
+
+### R2.1 The keys
+
+The three keys are added to the list in section 3.1. They read as section 3.1 reads every list key.
+
+| Key | Item | Meaning |
+|---|---|---|
+| `repeats` | `table` | The table's key repeats on purpose. A repeated key is counted, not a fault. Every row is checked. A `corrections` row on the same table that points at a repeated key is still the fault `corrects a key that is not unique` (section R2.3): the check cannot know which row is meant |
+| `latest` | `table` | As `repeats`, and the last whole row of each key in file order is the current row. `references`, `required`, `values` and `dates` faults on the current row count as before; faults on any other row of that key do not change the exit status. `superseded-invalid: <n>` counts rows: <n> is the number of whole rows that are not the current row of their key and have at least one such finding. A row with several findings counts once. Dates never decide which row is last |
+| `superseded` | `table \| column \| list table \| old column \| new column` | A value outside the `values` set in that column is not a fault when the list table has a whole row whose old column is this row's key and whose new column is a key of `table`. The successor's own value is judged on its own row |
+
+Rules for the three keys:
+
+- Section 8's `Fail by default` (signed line 196) stands. A table that declares none of the three keys is checked exactly as the signed text says, and its findings fail the run as before. A key changes the checks only for the table it is declared on, and only in the ways R2.2 to R2.5 name. An exemption is only what the declaration names; nothing else in section 8 is changed.
+- A table is named by at most one of `repeats` and `latest`. Naming both for one table is a problem.
+- Each `table` item, and the list table of a `superseded` item, must be declared under `tables` (section 3.1).
+- A `superseded` item needs a `values` item for the same table and column. Without one it is a problem.
+- The word `repeats` in section 4.1 and in the table status line of section 6 names a printed count. It is not this key, and the key does not change what that count counts.
+- A key is compared as section 3.3 compares a reference: exactly.
+
+### R2.2 The table check, with `repeats` and `latest`
+
+For a table declared `repeats` or `latest`, a row whose key already stood on an earlier whole row gets no `repeated key` finding line. The counts `repeats <d>` and `keys with repeats <u>` are still printed (section 6). An empty key is still a fault. Ragged rows are not keys and never count toward a key.
+
+For a table declared `latest`, the current row of a key is its last whole row in file order. Each finding of the `references`, `required`, `values` and `dates` checks on a row that is not the current row of its key is not a fault. Such a finding is not printed. The table's status line prints `superseded-invalid: <n>`, where <n> is the number of whole rows that are not the current row of their key and have at least one such finding. A row with several findings counts once. The table status line for a `latest` table is therefore `whole rows <e>, ragged rows <n>, empty keys <k>, repeats <d>, keys with repeats <u>, superseded-invalid: <n>`. The exit status is not changed by `superseded-invalid`.
+
+### R2.3 The corrections check, with `repeats` and `latest`
+
+Items 1 to 3 of section 4.6 are unchanged. For a table declared `repeats`, item 4 applies as written: a correction whose key is held by more than one whole row is the fault `corrects a key that is not unique`.
+
+For a table declared `latest`, a correction points at the current row of its key, which always exists when the key is held by a whole row, so item 4 does not apply to that table. Items 5 to 7 are judged against that current row.
+
+### R2.4 The values check, with `superseded`
+
+For a cell outside the `values` set in a column named by a `superseded` item of that table:
+
+1. find the whole rows of the list table whose old column equals this row's key;
+2. if one of them has a new column that equals a key of `table` (a value in its key column, in one of its whole rows, compared as section 3.3 compares), the cell is not a fault;
+3. otherwise the cell is the fault `outside the set` (section 4.4).
+
+The values check uses the list table only when a cell outside the set is found in that column. If it is then needed and its file is missing, not a regular file, cannot be read, is not UTF-8, holds a NUL character, is empty, has no header, or has no whole row, or lacks the old or new column, the values check is DEAD (exit 2). Its reason follows section 5.1 for a target table: `target <list table>: <reason>`, with reasons 1 to 3 of section 5.1 as written there. The list table is never treated as empty. If no cell outside the set is found, the values check does not use the list table, and a missing list table does not make that check DEAD (the list table's own table check still applies).
+
+### R2.5 Output
+
+The status line of the values check counts faults only: `outside the set <k>` does not include a value that `superseded` accepts, and an accepted value is counted nowhere. The `superseded-invalid` count of R2.2 is the only count that the three keys add. Output names only declared tables, columns, paths, line numbers and counts, as section 6 requires; it never names a cell value, an old or a new key.
+
+### R2.6 The self-test and the exit status
+
+Section 5.2 applies to this revision. Before any file is read, the self-test also runs one planted case for each of the three keys: a repeated key under `repeats` that must not be reported as a fault; a faulty earlier row under `latest` that must be counted as `superseded-invalid: 1` and not fault; and an outside value with a successor that must not be reported. Each must report exactly its planted result, or the run stops as section 5.2 says.
+
+Section 6's exit status applies as written. `superseded-invalid` never raises the exit status, and an accepted `superseded` value never raises it.
+
+### R2.7 Known answers
+
+These are answers the build must reproduce. They use invented data only.
+
+1. A key on two rows, the first row bad and the last row good, under `latest`: exit `0`, with `superseded-invalid: 1`.
+2. The same two rows in the other order (the bad row last), under `latest`: exit `1`.
+3. An outside value, with a listed successor that exists as a key of `table`: not a fault.
+4. An outside value, with a listed successor that does not exist as a key of `table`: the fault `outside the set`.
+5. The list table's file removed, and an outside value present in the column: exit `2`, the values check DEAD (section R2.4).
+6. An earlier row with two values outside the set and a good last row, under `latest`: exit `0`, with `superseded-invalid: 1`.
+
+### R2.8 Decisions, with reasons
+
+- **Repeats are opt-in, per table.** A repeated key is usually a row pasted twice, so the check keeps calling it a fault unless the declaration says the repeat is on purpose.
+- **The current row is the last row in file order.** A date can be mistyped and would then move the current row; the order of the rows in the file cannot be mistyped in that way.
+- **Superseded rows are counted, not printed.** The count is enough to show that earlier rows were looked at, and the owner's record keeps its earlier faults out of the exit status. The line numbers of those faults are not printed by this revision.
+- **An accepted superseded value is counted nowhere.** A count of accepted values would have to be read by the owner as a finding, which it is not.
+
+## Revision 3 (signed 2026-12-22)
+
+The help summary of section 3.4 changes to name `record --ingest`, which runs under record-ingest.md. The signed text above is left as signed.
+
+Section 1 says the command never edits a file. The check never edits a file (`record --ingest`, record-ingest.md, is a separate command).
+
+`<cli> record --help` now writes exactly this, followed by a line break:
+
+```text
+usage: track-record record [--report-only] DECLARATION
+       track-record record --ingest DECLARATION PROPOSALS [--add-column] [--yes]
+
+Check the tables of your record against the rules you declare.
+
+  --report-only  report findings but exit 0 for them
+  --ingest       file each proposed fact whose quote is in its source;
+                 without --yes, only show what would be added
+  --add-column   with --ingest: add the quote column to the facts table
+  --yes          with --ingest: write the facts table
+  -h, --help     show this summary and exit
+
+exit: 0 all checks OK, 1 a check found a problem, 2 a DEAD check or cannot run;
+    with --ingest, 0 every row ADD or HAVE, 1 a row refused, 2 DEAD or cannot run
+```
+
+Nothing else in this file changes.

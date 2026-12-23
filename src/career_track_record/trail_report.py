@@ -121,6 +121,18 @@ WITHHELD = ("what", "why", "refs")
 _HELD = '<span class="quiet">(words withheld until confirmed)</span>'
 
 
+def real_inside(path, root):
+    """path with every link and ``..`` followed, or None when that does not lie below root."""
+    real = os.path.realpath(path)
+    return real if real.startswith(os.path.realpath(root) + os.sep) else None
+
+
+def _is_network(path):
+    """Whether path has the form of a network (UNC) path: it starts with two slashes, of
+    either kind. On Windows, looking such a path up reaches the server it names."""
+    return path[:1] in ("/", "\\") and path[1:2] in ("/", "\\")
+
+
 def _file_inside(value, record, app):
     """The path from the application folder of the file inside the record folder that
     value names, or None when it names no such file.
@@ -129,17 +141,23 @@ def _file_inside(value, record, app):
     linked, copied or moved application folder can make it some other folder. It counts only
     when the application folder is proven to be under a record folder: the same two levels up
     from the application's real path lead to the same place, the folder between is named
-    applications, and record has a readable layout.txt. Else no file is inside."""
+    applications, and record has a readable layout.txt. Else no file is inside.
+
+    A value that is a network path, as written or once ~ is expanded, is never looked up
+    and names no file inside."""
     try:
-        path = os.path.join(app, os.path.expanduser(value))
-        real = os.path.realpath(path)
+        expanded = os.path.expanduser(value)
+        if _is_network(value) or _is_network(expanded):
+            return None
+        path = os.path.join(app, expanded)
         root = os.path.realpath(record)
         holder = os.path.dirname(os.path.realpath(app))
         if root != os.path.dirname(holder) or os.path.basename(holder) != "applications":
             return None
         if storage.layout_version(root) is None:
             return None
-        if not (os.path.isfile(path) and real.startswith(root + os.sep)):
+        real = real_inside(path, root)
+        if real is None or not os.path.isfile(path):
             return None
         # From where the application sits in the record, not from where its real path leads:
         # a link to another application would otherwise change the path shown.
