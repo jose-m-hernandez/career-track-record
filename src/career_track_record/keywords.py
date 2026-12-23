@@ -49,8 +49,8 @@ GUIDE = ("docs/guides/keywords.md, section 'A worked example', in the repository
 TERMS_HINT = (" (the terms file has the columns family, pattern and note, tab-separated, or "
               "comma-separated when its name ends .csv; see "
               + GUIDE + ")")
-TERMS_HELP = ("the terms file: tab-separated with the columns family, pattern and note; see "
-              + GUIDE)
+TERMS_HELP = ("the terms file: tab-separated with the columns family, pattern and note, or "
+              "comma-separated when its name ends .csv; see " + GUIDE)
 COPY_HELP = "UTF-8 text or .pdf copy files (PDFs require pdftotext)"
 POSTING_HINT = (" (a posting needs a six-line header that records its sha256, or a .meta.json "
                 "sidecar beside it; see " + GUIDE + ")")

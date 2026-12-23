@@ -2236,5 +2236,65 @@ class HeadingCapitals(unittest.TestCase):
                 self.assertIn("\n## %s\n" % held, page)
 
 
+class FinishRecordFolder(FirstRun):
+    """finish takes no --folder, and says how the record folder is chosen."""
+
+    def test_help_and_usage_say_how_the_folder_is_chosen(self):
+        code, out, err = self.run_cli("finish", "--help")
+        self.assertEqual(code, 0, err)
+        words = " ".join(out.split())
+        self.assertIn("APP_FOLDER_OR_NAME", words)
+        self.assertIn("its name in your usual record folder (track-record setup --show "
+                      "prints it)", words)
+        self.assertNotIn("--folder FOLDER", words)
+        code, out, err = self.run_cli("finish")
+        self.assertEqual(code, 2, out)
+        self.assertIn("APP_FOLDER_OR_NAME", err)
+
+    def test_folder_option_names_the_path_to_give_instead(self):
+        app = self.started()
+        record = os.path.join(self.dir, "record")
+        for given in (os.path.basename(app), app):
+            with self.subTest(given=given):
+                code, out, err = self.run_cli("finish", given, "--folder", record)
+                self.assertEqual((code, out), (2, ""))
+                self.assertIn("error: finish takes no --folder: the application folder names "
+                              "its record folder. Leave --folder out and give the application "
+                              "as %s\n" % shlex.quote(app), err)
+        self.assertFalse(os.path.exists(os.path.join(app, "final")))
+
+    def test_folder_option_without_a_known_application(self):
+        code, out, err = self.run_cli("finish", "nothing-here", "--folder", self.dir)
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("error: finish takes no --folder: the application folder names its record "
+                      "folder. Leave --folder out and give the application folder's path, "
+                      "FOLDER/applications/NAME\n", err)
+
+
+class CompanyOnTheFirstLine(FirstRun):
+    """A first line that is only the company is guessed as the role; with --company alone,
+    start must not save the company as the role."""
+
+    def start_with(self, *extra):
+        record = os.path.join(self.dir, "record")
+        got = self.run_cli("start", "--resume", self.write("cv.txt", RESUME), "--posting",
+                           self.write("posting.txt", "Quillmark Foods\n- Count stock each week\n"),
+                           "--folder", record, *extra)
+        return got, record
+
+    def test_company_equal_to_the_guessed_role_asks_for_the_role(self):
+        for company in ("Quillmark Foods", "quillmark foods "):
+            with self.subTest(company=company):
+                (code, out, err), record = self.start_with("--company", company)
+                self.assertEqual((code, out), (2, ""), err)
+                self.assertIn('cannot tell the role from the posting; run start again with '
+                              '--role "Job Title"', err)
+                self.assertFalse(os.path.exists(record))
+
+    def test_with_the_role_given_it_starts(self):
+        (code, out, err), _record = self.start_with("--company", "Quillmark Foods",
+                                                    "--role", "Inventory Clerk")
+        self.assertEqual(code, 0, out + err)
+
 if __name__ == "__main__":
     unittest.main()

@@ -6,6 +6,30 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.42.0] - 2026-12-22
+
+### Added
+
+- `track-record roles DECLARATION --check PASTE.txt` checks the work-history part of the text copied from a form's review page: a missing or doubled job, a missing or wrong date, start and end swapped, a current job shown with an end date, and a leftover `MISSING MONTH` or `NOT STATED`. It prints job ids, line numbers, years and fixed words, never pasted text. It reads a month written in full. What it does not see is in docs/specs/roles.md, section 6 (DEV-20261215-45).
+
+### Changed
+
+- `build`: when the PDF is written but a check does not pass or cannot run, the last line now says so, says not to send the file, and says how to run the command again (DEV-20261218-19).
+- `finish`: the help and usage line now say that it takes an application folder or a name in your usual record folder, and `--folder` is refused with what to give instead (DEV-20261218-19).
+- `drafts sends`, when it counts no send, prints one more line that says how to record one ([drafts](docs/guides/drafts.md)).
+- `barred`, and so `ready`'s barred pass, now also reads the web address of the links `pdfinfo` lists in a PDF, so a PDF where a listed word stands only in such an address was OK and now FAILs. The links count as read only with `pdfinfo` from poppler 26.07.0 or later. With an older one, or none, the PDF's line ends `link addresses NOT READ` and the exit status is unchanged; with 26.07.0 or later, links that cannot be read make the file DEAD. New option `--links-required` makes a PDF whose links were not read DEAD, exit 2 ([barred](docs/guides/barred.md)).
+- `barred` no longer hangs on a named pipe given as an input file. Anything that is not a regular file is now DEAD, `cannot read`, so text passed through a pipe (process substitution, or `/dev/stdin` from a pipe) is no longer read: save it to a file first.
+
+### Fixed
+
+- `start`: when the `--company` you give is the text it guessed as the role, as with a posting whose first line is only the company, it stops, writes nothing and asks for `--role`.
+- Walkthrough guide: the first `--shown` command takes a placeholder `H`, not a fixed hash; the three PDF checks say they need Poppler; and the page says where `start`, `version` and `finish` make the files.
+- `build` on a file that does not exist says `cannot find <name>; check the name and the folder`, as `start` does.
+- `build` no longer reports the contact placeholder line, `Contact: your email and phone`, as a contact it found.
+- The `--terms` help of `keywords` says the table is comma-separated when its name ends `.csv`.
+- The polish guide says that a lock made by 0.36.0 to 0.39.0 from a claims list with a quote row must be made again.
+- A `claims.csv` that has one of its read columns twice, such as two `facts` headers, is refused and the column is named; before, `polish compare` did not report an edit in the first copy.
+
 ## [0.41.0] - 2026-12-22
 
 ### Added

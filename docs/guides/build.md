@@ -148,3 +148,7 @@ quotes or approval records. Without a configured list, the claims check is skipp
 - `1` means at least one check found a problem.
 - `2` means the build or a check could not run, or a PDF check came back DEAD. This
   takes precedence over `1`.
+
+When the PDF was written and the exit code is not `0`, the last line starts `Not passed:`.
+Do not send that PDF. Fix what the checks report, then run the command again with
+`--force`, which replaces it.

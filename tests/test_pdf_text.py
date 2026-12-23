@@ -70,8 +70,20 @@ class PdfSeamCase(unittest.TestCase):
             with open(os.path.join(self.work, name), "wb") as handle:
                 handle.write(b"not really a pdf\n")
 
+    def lists_no_link(self):
+        """Put a stand-in pdfinfo that says it is 26.07.0 and lists no link beside the
+        stand-in pdftotext (barred.md section 10.11): the real one could not read these
+        files."""
+        link_list = os.path.join(self.bin, "pdfinfo")
+        with open(link_list, "w", encoding="utf-8") as handle:
+            handle.write('#!/bin/sh\nif [ "$1" = "-v" ]; then '
+                         "echo 'pdfinfo version 26.07.0' >&2; exit 0; fi\n"
+                         "echo 'Page  Type          URL'\n")
+        os.chmod(link_list, os.stat(link_list).st_mode | stat.S_IXUSR)
+
     def run_with(self, body, args, name="x.pdf"):
         stand_in(self.bin, body)
+        self.lists_no_link()
         path = self.bin + os.pathsep + os.environ.get("PATH", "")
         return run_cli(["--list", LIST_L1] + CTRL + list(args) + [name], self.work, path)
 
@@ -174,6 +186,7 @@ class PdfSeamCase(unittest.TestCase):
                 + "printf 'turnkey syn\\377ergy\\n'\n"
                 + prints("".join(PAD + "\n" for _ in range(12))))
         stand_in(self.bin, body)
+        self.lists_no_link()
         path = self.bin + os.pathsep + os.environ.get("PATH", "")
         code, out, err = run_cli(["--list", "list.txt"] + CTRL + ["x.pdf"], self.work, path)
         self.assertEqual((code, out, err),
@@ -248,10 +261,12 @@ class PdfSeamCase(unittest.TestCase):
 
 class RealPdftotextCase(unittest.TestCase):
     def test_real_pdftotext_reads_the_sample(self):
+        from tests.test_barred_pdf_layout import as_if_links_were_read
         if shutil.which("pdftotext") is None:
             self.skipTest("pdftotext is not installed")
-        code, out, err = run_cli(["--list", "list-l1.txt"] + CTRL + ["sample.pdf"], FX,
-                                 os.environ.get("PATH", ""))
+        result = run_cli(["--list", "list-l1.txt"] + CTRL + ["sample.pdf"], FX,
+                         os.environ.get("PATH", ""))
+        code, out, err = as_if_links_were_read(result)
         self.assertEqual((code, out, err), (1, "FAIL  sample.pdf: 1 entries\n"
                                                 "sample.pdf:13: entry #1 (1 x)\n", ""))
 

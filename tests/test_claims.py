@@ -978,5 +978,23 @@ class KnownLimits(ClaimsCase):
         self.assertIn("invented note", out)
 
 
+class RepeatedCsvHeader(ClaimsCase):
+    """Only one cell of a repeated column is read, so an edit in the other would go unseen."""
+
+    def test_a_repeated_header_of_a_read_column_is_refused_and_named(self):
+        for name in claims.LIST_COLUMNS:
+            with self.subTest(name=name):
+                header = ["status", "sentence"]
+                header += [name] * (2 - header.count(name))
+                self.write("claims.csv", ",".join(header) + "\n")
+                self.assertEqual(
+                    self.gate(SIX, list_name="claims.csv"),
+                    (2, "", "cannot run: claims.csv has the %s column more than once\n" % name))
+
+    def test_a_repeated_header_of_a_column_that_is_not_read_is_left_alone(self):
+        self.write("claims.csv", 'status,sentence,mine,mine\napproved,"%s",a,b\n' % SIX)
+        code, out, err = self.gate(SIX, list_name="claims.csv")
+        self.assertEqual((code, err), (0, ""), out)
+
 if __name__ == "__main__":
     unittest.main()

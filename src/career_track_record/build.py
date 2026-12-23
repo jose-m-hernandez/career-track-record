@@ -53,6 +53,10 @@ _LINK_STYLE = "a { color: inherit; text-decoration: none; }"
 _TITLE_STYLE = ".title { font-size: 11pt; line-height: 14.3pt; color: #222; margin-bottom: 4pt; }"
 
 
+# The contact line start writes when it can read none from the résumé. It is no contact.
+CONTACT_PLACEHOLDER = "Contact: your email and phone"
+
+
 class BuildError(Exception):
     """The source or output cannot be used."""
 
@@ -276,6 +280,9 @@ def render_html(lines, stylesheet=None):
 
 def _read_source(source):
     try:
+        if not source.exists():
+            raise BuildError("cannot find %s; check the name and the folder"
+                             % barred.printed_path(str(source)))
         if not source.is_file():
             raise BuildError("source is not a regular file")
         data = source.read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
@@ -458,12 +465,20 @@ def run(*, source, out, max_pages, force, environ, renderer="builtin", version_i
         claims_code = 2
         claims_report = "claims: cannot run: the configured list cannot be read\n"
     report.append(claims_report)
-    return barred.Result(max(code, claims_code), True, text="".join(report), error=error)
+    worst = max(code, claims_code)
+    # "PDF written" above must not read as success when a check did not pass.
+    if worst and not error:
+        report.append("Not passed: the PDF was written, but a check above %s, so do not send "
+                      "it yet. Fix what it reports, then run the same command %s\n"
+                      % ("found a problem" if worst == 1 else "could not run",
+                         "again." if force else "with --force, which replaces the PDF."))
+    return barred.Result(worst, True, text="".join(report), error=error)
 
 
 def _check_pdf(out, lines, max_pages):
     name = lines[0].text
-    contacts = [line.text for line in lines if line.kind == "contact"]
+    contacts = [line.text for line in lines
+                if line.kind == "contact" and "Contact: " + line.text != CONTACT_PLACEHOLDER]
     try:
         status, findings = parse.check_file(str(out), name, contacts, [], 1)
         code = {"OK": 0, "FAIL": 1, "DEAD": 2}[status]

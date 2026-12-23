@@ -21,6 +21,8 @@ Save the posting's text in a file (copy it from the page into a `.txt` file, or 
 - with no such role line, the first line, if it is 80 characters or fewer: its text up to ` at `, ` @ `, ` - `, ` – ` or ` | ` is taken as the role, so a first line that is not the job title is taken as one;
 - with no such role line and no such company line, the words after ` at ` or ` @ ` on that first line, if it is 80 characters or fewer, are taken as the company, as in `Inventory Analyst at Quillmark Foods`. With a role line, the first line is not read for the company.
 
+A first line that is only the company's name, such as `Quillmark Foods`, is read as the role. When the `--company` you give is that same text (capitals do not matter) and you give no `--role`, `start` stops, writes nothing and asks for `--role`.
+
 When it cannot tell one of them, it stops, writes nothing and names the option to add: `--company "Quillmark Foods"`, `--role "Inventory Analyst"`. The options also override what it read, so add them when it reads the wrong words.
 
 `start` needs no setup. It:
@@ -65,6 +67,8 @@ The first lists your applications. The second prints one application's checklist
 When you have approved both documents as a whole:
 
     ./track-record finish 2026-12-14-quillmark-foods-inventory-analyst
+
+`finish` takes no `--folder`. Give the application folder's path, or its name when it is in your usual record folder, which `track-record setup --show` prints.
 
 `finish` refuses while any line is not approved or the letter lacks a part. Otherwise it writes, in the application's `final/` folder, `<First-Last>-Resume-<Company>-<version>.md` and `.pdf`, and the same for the letter. It prints each file's size in bytes and KiB and its sha256, and checks each PDF: the version id is in its metadata, its text matches the Markdown word for word, the name and contact lines read back, and it is within the page limit (`--resume-pages`, default 2; `--letter-pages`, default 1). Within an application the PDF is made only here; every earlier step works on the Markdown. `track-record build` is not this step: it makes a PDF from a Markdown file you already have, while `finish` makes the two files to send, the Markdown and the PDF, and checks one against the other. When there is no letter to send, add `--no-letter`: `finish` makes the résumé files only, does not read the letter and prints `letter: none, by --no-letter`. Without it, a missing or unapproved letter still stops the run. When the application has no letter version, `status` then leaves the letter steps out and counts `files to send` as done once the résumé's files are there; a letter version added later brings the letter steps back. When a letter version already exists, drafted or approved, `status` keeps the letter steps and lists `files to send` as left.
 

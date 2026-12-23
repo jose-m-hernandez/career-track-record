@@ -1,6 +1,6 @@
-"""Tests for ``track-record roles`` (docs/specs/roles.md).
+"""Tests for ``track-record roles`` (docs/specs/roles.md; the check is a draft).
 
-All data here is invented. The known answers of section 6 come first."""
+All data here is invented. The known answers of sections 4 and 7 come first."""
 
 import csv
 import io
@@ -36,6 +36,7 @@ neutral-headings:
 
 HELP = """\
 usage: track-record roles DECLARATION --out FILE [--form [--dates STYLE]]
+       track-record roles DECLARATION --check PASTE.txt
 
 Role facts for application forms, from the declaration claims --placement takes.
 Jobs are listed newest start first.
@@ -43,11 +44,17 @@ Jobs are listed newest start first.
   --out FILE         a new file: each job's approved sentences under a heading
   --form             with --out: write one line for each form box instead
   --dates STYLE      with --form: MM/YYYY (default), MMYYYY or "Mon YYYY"
+  --check PASTE.txt  paste in only the work-history part of the review page;
+                     checks each job is there once, with its months and years
   -h, --help         show this summary and exit
 
 exit, --out: 0 written, 1 written with a MISSING MONTH or NOT STATED, 2 cannot
     run, or (without --form) no approved sentence is linked to a job
+exit, --check: 0 no finding, 1 findings, 2 cannot run or no entry found
 """
+
+E1 = "Stock Clerk\nPellmoor Kettle Company\n03/2021 to 05/2025\n"
+E2 = "Inventory Analyst\nQuillmark Foods\n06/2025 to present\n"
 
 
 class RolesCase(unittest.TestCase):
@@ -98,6 +105,10 @@ class RolesCase(unittest.TestCase):
             self.assertTrue(code == 2 and out == "" and err.startswith("cannot run: ")
                             and needle in err, "not the expected refusal")
 
+    def paste(self, text):
+        self.write("paste.txt", text)
+        return self.roles("roles.txt", "--check", "paste.txt")
+
     def absent(self, name="out.md"):
         self.assertFalse(os.path.lexists(os.path.join(self.folder, name)), "a file was written")
 
@@ -118,12 +129,92 @@ class RolesCase(unittest.TestCase):
 
 
 class KnownAnswers(RolesCase):
-    """Section 4."""
+    """Sections 4 and 7."""
+
+    def test_clean(self):
+        self.expect(self.paste(E1 + "\n" + E2), 0, "jobs 2, entries 2, findings 0\n")
+
+    def test_dropped(self):
+        self.expect(self.paste(E2), 1, "MISSING J1\njobs 2, entries 1, findings 1\n")
+
+    def test_doubled(self):
+        self.expect(self.paste(E1 + E2 + E2), 1,
+                    "TWICE J2: 2 entries\njobs 2, entries 3, findings 1\n")
+
+    def test_bad_year(self):
+        self.expect(self.paste(E1.replace("03/2021", "01/1900") + E2), 1,
+                    "DATE J1 line 1: start\nYEAR line 3: 1900\njobs 2, entries 2, findings 2\n")
+
+    def test_wrong_employer(self):
+        wrong = E1.replace("Pellmoor Kettle Company", "Quillmark Foods")
+        self.expect(self.paste(wrong + E2), 1,
+                    "MISSING J1\nUNMATCHED line 1\njobs 2, entries 2, findings 2\n")
+
+    def test_wrong_file(self):
+        self.expect(self.paste("eggs\nflour\nsoap 2 bars\n"), 2,
+                    "DEAD  no entry found: no line is a job's title\n")
+
+    def form_page(self):
+        self.expect(self.roles("roles.txt", "--form", "--out", "form.txt"), 0, "")
+        return self.read("form.txt")
+
+    def test_the_form_output_given_back(self):
+        self.form_page()
+        self.expect(self.roles("roles.txt", "--check", "form.txt"), 0,
+                    "jobs 2, entries 2, findings 0\n")
+
+    def test_the_form_output_with_a_wrong_start_year(self):
+        self.expect(self.paste(self.form_page().replace("03/2021", "01/1900")), 1,
+                    "DATE J1 line 7: start\nYEAR line 8: 1900\njobs 2, entries 2, findings 2\n")
+
+    def test_one_employer_two_titles_employer_first(self):
+        second = ["J2", "Pellmoor Kettle Company", "Buyer", "2025-06", "2025-12", ""]
+        self.jobs(J1, second)
+        page = ("Pellmoor Kettle Company\nStock Clerk\n03/2021 to 05/2025\n\n"
+                "Pellmoor Kettle Company\nBuyer\n06/2025 to 12/2025\n")
+        self.expect(self.paste(page), 0, "jobs 2, entries 2, findings 0\n")
+        self.expect(self.paste(page.replace("12/2025", "11/2025")), 1,
+                    "DATE J2 line 6: end\njobs 2, entries 2, findings 1\n")
+        # The form output lists the newer job first; change the end of its second entry.
+        form = self.form_page()
+        self.expect(self.paste(form.replace("05/2025", "04/2025")), 1,
+                    "DATE J1 line 7: end\njobs 2, entries 2, findings 1\n")
+
+    def test_a_school_year_before_the_first_job(self):
+        self.expect(self.paste(E1 + "\n" + E2 + "\nHarbury College, 2015\n"), 1,
+                    "YEAR line 9: 2015\njobs 2, entries 2, findings 1\n")
 
     def test_form_year_only(self):
         self.jobs(J1[:3] + ["2021"] + J1[4:], J2)
         self.expect(self.roles("roles.txt", "--form", "--out", "out.md"), 1, "")
         self.holds("out.md", "title: Stock Clerk\nstart: MISSING MONTH (2021)\nend: 05/2025\n")
+
+
+class EntryStarts(RolesCase):
+    """Section 5, the first bullet."""
+
+    def test_an_employer_three_lines_above_makes_the_page_employer_first(self):
+        page = ("Pellmoor Kettle Company\nHarbury\n\nStock Clerk\n03/2021 to 05/2025\n"
+                "Quillmark Foods\nHarbury\n\nInventory Analyst\n06/2025 to present\n")
+        self.expect(self.paste(page), 0, "jobs 2, entries 2, findings 0\n")
+
+    def test_the_nearest_employer_line_starts_the_entry(self):
+        page = ("Pellmoor Kettle Company\nStock Clerk\n03/2021 to 05/2025\n"
+                "left for Pellmoor Kettle Company\nQuillmark Foods\nInventory Analyst\n"
+                "06/2025 to present\n")
+        self.expect(self.paste(page), 0, "jobs 2, entries 2, findings 0\n")
+
+    def test_a_title_with_no_employer_above_it_starts_its_own_entry(self):
+        page = ("Pellmoor Kettle Company\nStock Clerk\n03/2021 to 05/2025\n\n\n\n"
+                "Inventory Analyst\nQuillmark Foods\n06/2025 to present\n")
+        self.expect(self.paste(page), 0, "jobs 2, entries 2, findings 0\n")
+
+    def test_an_entry_never_starts_at_or_above_the_title_before_it(self):
+        page = ("Pellmoor Kettle Company\nStock Clerk\nInventory Analyst\n"
+                "06/2025 to present\n")
+        self.expect(self.paste(page), 1,
+                    "MISSING J2\nDATE J1 line 2: start\nDATE J1 line 2: end\n"
+                    "UNMATCHED line 3\njobs 2, entries 2, findings 4\n")
 
 
 class ByRole(RolesCase):
@@ -199,6 +290,120 @@ class Form(RolesCase):
         self.expect(self.roles("roles.txt", "--form", "--out", "out.txt"), 0, "")
 
 
+class Check(RolesCase):
+    def test_labels_case_names_and_every_date_style(self):
+        self.jobs(J1 + ["Pellmoor; PKC"], J2 + [""], header=HEADER + ["names"])
+        self.expect(self.paste("My history\nJob title: STOCK CLERK\nEmployer: pkc\n"
+                               "From Mar 2021 To 2025-05\nPosition: Inventory Analyst\n"
+                               "Company: Quillmark Foods\nFrom 062025 to Present\n"),
+                    0, "jobs 2, entries 2, findings 0\n")
+
+    def test_the_end_month_is_missing(self):
+        self.expect(self.paste(E1.replace("05/2025", "2025") + E2), 1,
+                    "DATE J1 line 1: end\njobs 2, entries 2, findings 1\n")
+
+    def test_a_year_after_this_year(self):
+        self.expect(self.paste(E1 + E2 + "renews 2099\n"), 1,
+                    "YEAR line 7: 2099\njobs 2, entries 2, findings 1\n")
+
+    def test_jobs_with_one_title_and_employer_are_told_apart_by_dates(self):
+        early = ["J0", "Pellmoor Kettle Company", "Stock Clerk", "2018-01", "2019-02", ""]
+        self.jobs(early, J1)
+        first = E1.replace("03/2021 to 05/2025", "01/2018 to 02/2019")
+        self.expect(self.paste(first + E1), 0, "jobs 2, entries 2, findings 0\n")
+        self.expect(self.paste(E1 + first), 0, "jobs 2, entries 2, findings 0\n")
+        self.expect(self.paste(E1), 1, "MISSING J0\njobs 2, entries 1, findings 1\n")
+        self.expect(self.paste(first), 1, "MISSING J1\njobs 2, entries 1, findings 1\n")
+        self.expect(self.paste(E1 + E1 + first), 1,
+                    "TWICE J1: 2 entries\njobs 2, entries 3, findings 1\n")
+
+    def test_nothing_pasted_is_printed(self):
+        secret = E1.replace("Pellmoor Kettle Company", "Zebulon Secret Works") + "quokka\n"
+        code, out, err = self.paste(secret)
+        self.assertEqual(code, 1, "the page has findings")
+        self.lacks(out + err, "Zebulon", "quokka", "Stock Clerk")
+
+    def test_an_unreadable_page_cannot_run(self):
+        self.cannot(self.roles("roles.txt", "--check", "nothing.txt"), "pasted page")
+
+
+class MoreChecks(RolesCase):
+    """What the first version of --check let through."""
+
+    def one(self, ident, entry):
+        return "DATE %s line 1: %s\njobs 2, entries 2, findings 1\n" % (ident, entry)
+
+    def clean(self, page):
+        self.expect(self.paste(page), 0, "jobs 2, entries 2, findings 0\n")
+
+    def test_a_current_job_shown_with_an_end_date(self):
+        self.expect(self.paste(E1 + E2.replace("present", "08/2026")), 1,
+                    "DATE J2 line 4: end\njobs 2, entries 2, findings 1\n")
+
+    def test_present_in_a_sentence_is_not_the_end_of_a_job(self):
+        page = E2.replace("present", "08/2026") + "I present the weekly counts.\n"
+        self.expect(self.paste(E1 + page), 1,
+                    "DATE J2 line 4: end\njobs 2, entries 2, findings 1\n")
+
+    def test_the_ways_present_is_read(self):
+        for written in ("06/2025 - Present", "06/2025 " + chr(0x2013) + " present",
+                        "From 06/2025\nTo: Present", "06/2025\nPresent", "06/2025 until present"):
+            with self.subTest(written=written):
+                self.clean(E1 + E2.replace("06/2025 to present", written))
+
+    def test_start_and_end_swapped(self):
+        self.expect(self.paste(E1.replace("03/2021 to 05/2025", "05/2025 to 03/2021") + E2), 1,
+                    "SWAPPED J1 line 1\njobs 2, entries 2, findings 1\n")
+        self.expect(self.paste(E1 + E2.replace("06/2025 to present", "present to 06/2025")), 1,
+                    "DATE J2 line 4: end\njobs 2, entries 2, findings 1\n")
+
+    def test_present_above_the_start_is_swapped(self):
+        page = E2.replace("06/2025 to present", "End: present\nStart: 06/2025")
+        self.expect(self.paste(E1 + page), 1,
+                    "SWAPPED J2 line 4\njobs 2, entries 2, findings 1\n")
+
+    def test_a_full_month_name(self):
+        self.clean(E1.replace("03/2021 to 05/2025", "March 2021 to May 2025")
+                   + E2.replace("06/2025", "June 2025"))
+
+    def years(self, start, end):
+        self.jobs(J1[:3] + [start, end] + J1[5:], J2)
+
+    def test_a_wrong_year_on_a_year_only_job(self):
+        self.years("2021", "2023")
+        self.clean(E1.replace("03/2021 to 05/2025", "2021 to 2023") + E2)
+        self.clean(E1.replace("03/2021 to 05/2025", "03/2021 to 05/2023") + E2)
+        self.expect(self.paste(E1.replace("03/2021 to 05/2025", "2022 to 2023") + E2), 1,
+                    self.one("J1", "start"))
+        self.expect(self.paste(E1.replace("03/2021 to 05/2025", "2021 to 2024") + E2), 1,
+                    self.one("J1", "end"))
+
+    def test_year_only_swapped(self):
+        self.years("2021", "2023")
+        self.expect(self.paste(E1.replace("03/2021 to 05/2025", "2023 to 2021") + E2), 1,
+                    "SWAPPED J1 line 1\njobs 2, entries 2, findings 1\n")
+
+    def test_one_year_does_not_answer_for_both_boxes(self):
+        self.years("2025", "2025-05")
+        self.clean(E1.replace("03/2021 to 05/2025", "2025 to 05/2025") + E2)
+        self.expect(self.paste(E1.replace("03/2021 to 05/2025", "2026 to 05/2025") + E2), 1,
+                    self.one("J1", "start"))
+        self.years("2025", "2025")
+        self.clean(E1.replace("03/2021 to 05/2025", "2025 to 2025") + E2)
+        self.expect(self.paste(E1.replace("03/2021 to 05/2025", "2025") + E2), 1,
+                    self.one("J1", "end"))
+
+    def test_a_placeholder_left_on_the_page(self):
+        self.years("2021", "2023")
+        page = E1.replace("03/2021 to 05/2025", "MISSING MONTH (2021) to 2023") + E2
+        self.expect(self.paste(page), 1,
+                    "LEFTOVER line 3: MISSING MONTH\njobs 2, entries 2, findings 1\n")
+        self.expect(self.paste(E1.replace("03/2021 to 05/2025", "2021 to 2023") + E2
+                               + "City: NOT STATED\n"), 1,
+                    "LEFTOVER line 7: NOT STATED\njobs 2, entries 2, findings 1\n")
+        self.clean(E1.replace("03/2021 to 05/2025", "2021 to 2023") + E2 + "salary not stated\n")
+
+
 class Usage(RolesCase):
     def test_bad_lines_cannot_run_and_write_nothing(self):
         for args, needle in (
@@ -206,8 +411,7 @@ class Usage(RolesCase):
                 (("--out", "out.md"), "one DECLARATION"),
                 (("roles.txt", "--out", "out.md", "--dates", "MMYYYY"), "goes with --form"),
                 (("roles.txt", "--out", "out.md", "--form", "--dates", "ISO"), "--dates is"),
-                (("roles.txt", "--check", "x"), "no option --check"),
-                (("roles.txt", "--out", "out.md", "--check", "x"), "no option --check"),
+                (("roles.txt", "--check", "p", "--out", "out.md"), "--check takes no"),
                 (("roles.txt", "--out"), "needs a value"),
                 (("roles.txt", "--force"), "no option")):
             with self.subTest(args=args):

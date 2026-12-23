@@ -486,7 +486,7 @@ def struck_notes(text):
 # The contact line v1 holds when no line under the name, or under its title line, is a contact
 # line under the contact rule, nor the person's own "Contact:" line (_own_contact)
 # (docs/decisions/2026-12-15-a-plain-letter-needs-a-contact-line.md).
-CONTACT_PLACEHOLDER = "Contact: your email and phone"
+CONTACT_PLACEHOLDER = build.CONTACT_PLACEHOLDER
 
 # Stands in for a title line's "|" while the line is cleaned: the cleaning reads "|" as a mark
 # to drop, and build takes it in a title line. It is a Unicode noncharacter, which no text is
@@ -1216,6 +1216,10 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
         raise ApplicationError("%s holds no text; copy the posting's text into a .txt file "
                                "and try again" % posting)
     guessed_role, guessed_company = guess_role_and_company(posting_text)
+    # A first line that is only the company's name is guessed as the role: never save that.
+    if (not role and company
+            and company.strip().casefold() == guessed_role.strip().casefold()):
+        guessed_role = ""
     role = role or guessed_role
     company = company or guessed_company
     for label, value in (("--company", company), ("--role", role), ("--url", url),

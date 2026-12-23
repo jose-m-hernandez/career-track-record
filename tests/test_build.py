@@ -372,6 +372,36 @@ class BuildOutputTest(unittest.TestCase):
         self.assertEqual(result.exit_code, 0, result.text + result.error)
         self.assertNotIn("Next:", result.text)
 
+    def test_a_written_pdf_with_a_failed_check_says_not_to_send_it(self):
+        folder = self.out.parent
+        (folder / "config.json").write_text(
+            json.dumps({"config-version": 1, "record-folder": str(folder)}), encoding="utf-8")
+        claims_list = folder / "claims-list.txt"
+        claims_list.write_text("approved\tOrganizes tools & supplies.\n", encoding="utf-8")
+        start = "Not passed: the PDF was written, but a check above "
+        for force, again in ((False, "run the same command with --force, which replaces the PDF."),
+                             (True, "run the same command again.")):
+            with self.subTest(force=force):
+                result = build.run(source=self.source, out=self.out, max_pages=None, force=force,
+                                   environ=self.child_env)
+                self.assertEqual(result.exit_code, 1, result.error)
+                self.assertEqual(result.text.splitlines()[-1],
+                                 start + "found a problem, so do not send it yet. Fix what it "
+                                 "reports, then " + again)
+        claims_list.unlink()
+        claims_list.mkdir()
+        result = build.run(source=self.source, out=self.out, max_pages=None, force=True,
+                           environ=self.child_env)
+        self.assertEqual(result.exit_code, 2, result.error)
+        self.assertEqual(result.text.splitlines()[-1],
+                         start + "could not run, so do not send it yet. Fix what it reports, "
+                         "then run the same command again.")
+        claims_list.rmdir()
+        result = build.run(source=self.source, out=self.out, max_pages=None, force=True,
+                           environ=self.child_env)
+        self.assertEqual(result.exit_code, 0, result.text + result.error)
+        self.assertNotIn("Not passed", result.text)
+
     def test_styled_build_still_checks_the_pdf(self):
         css = ".date { color: navy; }"
 
@@ -496,6 +526,29 @@ class BuildOutputTest(unittest.TestCase):
         self.assertIn("<h1>Mira Tern</h1>", self.html.read_text(encoding="utf-8"))
         self.assertEqual(self.source.read_text(encoding="utf-8"), SOURCE)
 
+
+class MissingSourceTest(unittest.TestCase):
+    def test_a_source_that_is_not_there_is_named(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "nope.md"
+            result = build.run(source=source, out=Path(folder) / "n.pdf", max_pages=None,
+                               force=False, environ={"CTR_CONFIG_DIR": folder})
+        self.assertEqual(result.exit_code, 2, result.text)
+        self.assertEqual(result.error, "cannot run: cannot find %s; check the name and the folder"
+                         % source)
+
+class ContactPlaceholderTest(unittest.TestCase):
+    def test_the_placeholder_line_is_not_counted_as_a_found_contact(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "p.md"
+            source.write_text("# Rowan Ilsley\nContact: your email and phone\n"
+                              "Contact: rowan@example.com\n\n## Experience\n\n"
+                              "- Filed records for three offices.\n", encoding="utf-8")
+            result = build.run(source=source, out=Path(folder) / "p.pdf", max_pages=None,
+                               force=False, environ={"CTR_CONFIG_DIR": folder})
+        self.assertEqual(result.exit_code, 0, result.text + result.error)
+        self.assertIn('contact "rowan@example.com": page 1', result.text)
+        self.assertNotIn('contact "your email and phone"', result.text)
 
 if __name__ == "__main__":
     unittest.main()

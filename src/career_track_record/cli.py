@@ -189,7 +189,7 @@ def _build_parser():
                    help="write the sidecar for a saved posting, so keywords can read it",
                    add_help=False)
     # Listed for --help only: main() hands "roles" to _main_roles.
-    top.add_parser("roles", help="write role facts for application forms",
+    top.add_parser("roles", help="write role facts for forms and check a pasted page",
                    add_help=False)
     # Listed for --help only: main() hands "setup" to its own parser (_parse_setup).
     top.add_parser("setup", help="choose your record folder", add_help=False)
@@ -283,7 +283,7 @@ def _write_refused(targets, environ):
 
 
 _BARRED_VALUE_OPTIONS = ("--list", "--control", "--min-chars")
-_BARRED_OPTIONS = _BARRED_VALUE_OPTIONS + ("--strip-comments",)
+_BARRED_OPTIONS = _BARRED_VALUE_OPTIONS + ("--strip-comments", "--links-required")
 _CLAIMS_VALUE_OPTIONS = ("--list", "--control")
 _CLAIMS_OPTIONS = _CLAIMS_VALUE_OPTIONS + ("--stale-check", "--check-sources",
                                                   "--require-local-sources",
@@ -293,7 +293,7 @@ _TONE_RULES = "tone-rules.json"
 
 _BARRED_HELP = """\
 usage: track-record barred [--list FILE] [--control TEXT]... [--strip-comments]
-    [--min-chars N] FILE...
+    [--min-chars N] [--links-required] FILE...
 
 Report wording from your own barred list, by entry number only.
 
@@ -301,6 +301,7 @@ Report wording from your own barred list, by entry number only.
   --control TEXT    a string each file must hold (repeatable, any one counts)
   --strip-comments  strip comments and note values before matching
   --min-chars N     the minimum length of each file (default 500)
+  --links-required  a PDF whose link addresses were not read is DEAD
   -h, --help        show this summary and exit
 
 exit: 0 all clean, 1 barred wording found, 2 a DEAD file or cannot run
@@ -895,7 +896,8 @@ def _parse_barred(args):
     """Parse the options of ``barred``. Raises _OptionError on any problem."""
     if _asks_for_help(args, _BARRED_VALUE_OPTIONS, _BARRED_OPTIONS):
         return {"help": True}
-    found = {"list": None, "controls": [], "strip": False, "min_chars": 500}
+    found = {"list": None, "controls": [], "strip": False, "min_chars": 500,
+             "links": False}
     seen = set()
     files = []
     i = 0
@@ -913,6 +915,11 @@ def _parse_barred(args):
             if equals:
                 raise _OptionError("--strip-comments takes no value")
             found["strip"] = True
+            continue
+        if name == "--links-required":
+            if equals:
+                raise _OptionError("--links-required takes no value")
+            found["links"] = True
             continue
         if name not in _BARRED_VALUE_OPTIONS:
             raise _OptionError("unknown option")
@@ -959,7 +966,7 @@ def _main_barred(args, environ):
         list_path = found.get("barred-list.txt")
     result = barred.run(list_path=list_path, files=opts["files"],
                         controls=opts["controls"], strip_comments=opts["strip"],
-                        min_chars=opts["min_chars"])
+                        min_chars=opts["min_chars"], links_required=opts["links"])
     if not result.ran:
         _err(result.error + "\n")
         return result.exit_code
@@ -1997,6 +2004,7 @@ def _main_find_lines(args, environ):
 
 _ROLES_HELP = """\
 usage: track-record roles DECLARATION --out FILE [--form [--dates STYLE]]
+       track-record roles DECLARATION --check PASTE.txt
 
 Role facts for application forms, from the declaration claims --placement takes.
 Jobs are listed newest start first.
@@ -2004,13 +2012,16 @@ Jobs are listed newest start first.
   --out FILE         a new file: each job's approved sentences under a heading
   --form             with --out: write one line for each form box instead
   --dates STYLE      with --form: MM/YYYY (default), MMYYYY or "Mon YYYY"
+  --check PASTE.txt  paste in only the work-history part of the review page;
+                     checks each job is there once, with its months and years
   -h, --help         show this summary and exit
 
 exit, --out: 0 written, 1 written with a MISSING MONTH or NOT STATED, 2 cannot
     run, or (without --form) no approved sentence is linked to a job
+exit, --check: 0 no finding, 1 findings, 2 cannot run or no entry found
 """
 
-_ROLES_OPTIONS = ("--out", "--dates")
+_ROLES_OPTIONS = ("--out", "--dates", "--check")
 
 
 def _parse_roles(args):
@@ -2043,8 +2054,11 @@ def _parse_roles(args):
         found[name] = value
     if len(plain) != 1:
         raise _OptionError("roles needs one DECLARATION")
-    if "--out" not in found:
-        raise _OptionError("roles needs --out FILE")
+    if "--check" in found:
+        if len(found) > 1:
+            raise _OptionError("--check takes no --out, --form or --dates")
+    elif "--out" not in found:
+        raise _OptionError("roles needs --out FILE or --check PASTE.txt")
     if "--dates" in found:
         if "--form" not in found:
             raise _OptionError("--dates goes with --form")
@@ -2062,6 +2076,8 @@ def _main_roles(args, environ):
     except _OptionError as exc:
         _err("cannot run: %s\n" % exc)
         return 2
+    if "--check" in found:
+        return _finish_written(roles.check(declaration, found["--check"]))
     refused = _write_refused([found["--out"]], environ)
     if refused is not None:
         return refused
@@ -2103,7 +2119,12 @@ def _application_parser(command):
         parser = _Parser(prog="track-record finish", description=(
             "Make the résumé and letter files to send: a Markdown file and a PDF each, "
             "checked. Run it once the person has approved both documents."))
-        parser.add_argument("application", help="application folder or name")
+        parser.add_argument(
+            "application", metavar="APP_FOLDER_OR_NAME",
+            help="the application folder, or its name in your usual record folder "
+                 "(track-record setup --show prints it)")
+        # Not offered: taken only so that the refusal can say what to give instead.
+        parser.add_argument("--folder", help=argparse.SUPPRESS)
         parser.add_argument("--resume-version", help="a résumé version other than the latest")
         letter = parser.add_mutually_exclusive_group()
         letter.add_argument("--letter-version", help="a letter version other than the latest")
@@ -2138,10 +2159,23 @@ def _page_limit(value):
     return int(value)
 
 
+def _finish_folder_refusal(app, folder):
+    """Why finish takes no --folder, and the application path to give instead."""
+    wanted = "the application folder's path, FOLDER/applications/NAME"
+    for path in (os.path.join(folder, "applications", app), app):
+        if os.path.isdir(path):
+            wanted = "the application as %s" % barred.printed_path(shlex.quote(path))
+            break
+    return ("finish takes no --folder: the application folder names its record folder. "
+            "Leave --folder out and give %s" % wanted)
+
+
 def _main_application(command, args, environ):
     parser = _application_parser(command)
     try:
         options = parser.parse_args(args)
+        if command == "finish" and options.folder is not None:
+            parser.say(_finish_folder_refusal(options.application, options.folder))
     except SystemExit as exc:
         return exc.code
     code = 0

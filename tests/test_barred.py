@@ -364,6 +364,46 @@ class DeadAndCannotRunCase(RunCase):
             self.assertRegex(out, r"\AOK    f.txt: 0 of 5 entries \(control found; [0-9]+ chars\)\n\Z")
 
 
+@unittest.skipUnless(hasattr(os, "mkfifo"), "needs a named pipe")
+class NotARegularFileCase(unittest.TestCase):
+    """An input that is not a regular file is DEAD, "cannot read" (spec section 7, case 6),
+    and is never waited for: opening a named pipe waits for a writer."""
+
+    def setUp(self):
+        self.workspace = Workspace().__enter__()
+        self.addCleanup(self.workspace.__exit__, None, None, None)
+        self.tmp = str(self.workspace.root)
+
+    def limited(self, names):
+        """A real process with a time limit, so that a read that waits fails the test."""
+        done = subprocess.run([sys.executable, "-m", "career_track_record", "barred",
+                               "--list", os.path.join(FX, L1)] + CTRL + names,
+                              cwd=self.tmp, env=clean_env(), stdin=subprocess.DEVNULL,
+                              capture_output=True, timeout=10)
+        return done.returncode, done.stdout.decode("utf-8"), done.stderr.decode("utf-8")
+
+    def test_a_named_pipe_given_as_a_text_file_is_dead(self):
+        os.mkfifo(os.path.join(self.tmp, "pipe.md"))
+        self.assertEqual(self.limited(["pipe.md"]), (2, "DEAD  pipe.md: cannot read\n", ""))
+
+    def test_a_named_pipe_given_as_a_pdf_is_dead(self):
+        os.mkfifo(os.path.join(self.tmp, "pipe.pdf"))
+        self.assertEqual(self.limited(["pipe.pdf"]), (2, "DEAD  pipe.pdf: cannot read\n", ""))
+
+    def test_a_link_to_a_named_pipe_is_dead_and_the_next_file_is_still_checked(self):
+        os.mkfifo(os.path.join(self.tmp, "pipe"))
+        os.symlink("pipe", os.path.join(self.tmp, "linked.md"))
+        shutil.copy(os.path.join(FX, "clean.txt"), os.path.join(self.tmp, "clean.txt"))
+        self.assertEqual(self.limited(["linked.md", "clean.txt"]),
+                         (2, "DEAD  linked.md: cannot read\n" + OK_CLEAN, ""))
+
+    @unittest.skipUnless(os.path.exists("/dev/null"), "needs a device file")
+    def test_a_device_is_dead(self):
+        os.symlink("/dev/null", os.path.join(self.tmp, "device.md"))
+        self.assertEqual(self.limited(["device.md"]),
+                         (2, "DEAD  device.md: cannot read\n", ""))
+
+
 class ListSourceCase(RunCase):
     def test_environment_variable_names_the_list(self):
         path = os.path.join(FX, L1)
@@ -1351,14 +1391,14 @@ class HyphenKeptCase(RunCase):
                          "zebra\u2013word\n")
 
     def test_a_pdf_wrap_inside_a_page_is_found(self):
-        from tests.test_barred_pdf_layout import pdftotext_gate
+        from tests.test_barred_pdf_layout import as_if_links_were_read, pdftotext_gate
         gate = pdftotext_gate(shutil.which("pdftotext") is not None, os.environ)
         if gate == "skip":
             self.skipTest("pdftotext is not installed")
         if gate == "fail":
             self.fail("pdftotext is not installed in CI; install poppler-utils so the "
                       "positive control for PDF reading runs")
-        self.assertEqual(run_cli(["--list", L3] + CTRL + ["hyphmid.pdf"]),
+        self.assertEqual(as_if_links_were_read(run_cli(["--list", L3] + CTRL + ["hyphmid.pdf"])),
                          (1, "FAIL  hyphmid.pdf: 1 entries\nhyphmid.pdf:13: entry #1 (1 x)\n",
                           ""))
 
@@ -1375,7 +1415,7 @@ class LayoutCase(unittest.TestCase):
 
 BARRED_HELP = """\
 usage: track-record barred [--list FILE] [--control TEXT]... [--strip-comments]
-    [--min-chars N] FILE...
+    [--min-chars N] [--links-required] FILE...
 
 Report wording from your own barred list, by entry number only.
 
@@ -1383,6 +1423,7 @@ Report wording from your own barred list, by entry number only.
   --control TEXT    a string each file must hold (repeatable, any one counts)
   --strip-comments  strip comments and note values before matching
   --min-chars N     the minimum length of each file (default 500)
+  --links-required  a PDF whose link addresses were not read is DEAD
   -h, --help        show this summary and exit
 
 exit: 0 all clean, 1 barred wording found, 2 a DEAD file or cannot run

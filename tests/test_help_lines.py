@@ -29,9 +29,16 @@ NEW = {
     "claims": "  --list FILE      the claims list (required unless claims-list.txt is in your "
               "record folder)\n",
 }
-# What claims.md revisions 5 and 7 added to claims' help after the base was captured, as
-# (base text, text now). The base file stays as captured.
+# What barred.md revision 11 and claims.md revisions 5 and 7 added to the help after the
+# base was captured, as (base text, text now). The base file stays as captured.
 ADDED = {
+    # barred.md revision 11 added --links-required.
+    "barred": (
+        ("    [--min-chars N] FILE...\n", "    [--min-chars N] [--links-required] FILE...\n"),
+        ("  -h, --help        show",
+         "  --links-required  a PDF whose link addresses were not read is DEAD\n"
+         "  -h, --help        show"),
+    ),
     "claims": (
         ("[--require-local-sources] FILE...\n",
          "[--require-local-sources]\n    [--require-approval-record] FILE...\n"
@@ -89,7 +96,7 @@ _SAVE_POSTING = "write the sidecar for a saved posting, so keywords can read it"
 # argparse wraps this one onto a second line on both interpreters.
 _SAVE_POSTING_LINES = ("write the sidecar for a saved posting, so keywords can", "read it")
 # roles (roles.md, a draft) stands before setup.
-_ROLES = "write role facts for application forms"
+_ROLES = "write role facts for forms and check a pasted page"
 # The application commands stand between build and setup (owner's MVP brief, 2026-12-14).
 _APPLICATION_ROWS = (
     ("start", "begin an application from your résumé and a posting"),
@@ -144,7 +151,39 @@ TOP_HELP = {
     "3.14": _top_help(23, False, "options"),
 }
 
-UNCHANGED = ("keywords", "keywords demand")
+UNCHANGED = ("keywords",)
+
+# --terms also says what a .csv table is. The base file stays as captured.
+TERMS_HELP_CHANGES = {
+    "keywords demand": (
+        "pattern and note; see docs/guides/keywords.md, section 'A\n"
+        "                  worked example', in the repository at\n"
+        "                  https://github.com/jose-m-hernandez/career-track-record\n",
+        "pattern and note, or comma-separated when its name ends\n"
+        "                  .csv; see docs/guides/keywords.md, section 'A worked\n"
+        "                  example', in the repository at https://github.com/jose-m-\n"
+        "                  hernandez/career-track-record\n"),
+    "keywords coverage": (
+        "                and note; see docs/guides/keywords.md, section 'A worked\n"
+        "                example', in the repository at https://github.com/jose-m-\n"
+        "                hernandez/career-track-record\n",
+        "                and note, or comma-separated when its name ends .csv; see\n"
+        "                docs/guides/keywords.md, section 'A worked example', in the\n"
+        "                repository at https://github.com/jose-m-hernandez/career-\n"
+        "                track-record\n"),
+    "keywords report": (
+        "pattern and note; see docs/guides/keywords.md, section\n"
+        "                        'A worked example', in the repository at\n",
+        "pattern and note, or comma-separated when its name\n"
+        "                        ends .csv; see docs/guides/keywords.md, section 'A\n"
+        "                        worked example', in the repository at\n"),
+}
+
+
+def with_terms_help(command, text):
+    before, after = TERMS_HELP_CHANGES[command]
+    assert text.count(before) == 1, command
+    return text.replace(before, after)
 
 READER_HELP_CHANGES = {
     "": ("check the plan and hash it with every file it names",
@@ -213,6 +252,10 @@ class HelpLines(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(help_of(command), self.base[command])
 
+    def test_keywords_terms_help_names_the_csv_form(self):
+        command = "keywords demand"
+        self.assertEqual(help_of(command), with_terms_help(command, self.base[command]))
+
     def test_drafts_adds_facts_only_and_journey_help(self):
         changes = (
             ("--out OUT [--earlier COPY]\n",
@@ -243,7 +286,8 @@ class HelpLines(unittest.TestCase):
         for command, (before, after) in changes.items():
             with self.subTest(command=command):
                 self.assertEqual(self.base[command].count(before), 1)
-                self.assertEqual(help_of(command), self.base[command].replace(before, after))
+                self.assertEqual(help_of(command),
+                                 with_terms_help(command, self.base[command]).replace(before, after))
 
     def test_reader_help_changes_for_programs_check_and_preflight(self):
         for tool in ("ab", "panel"):

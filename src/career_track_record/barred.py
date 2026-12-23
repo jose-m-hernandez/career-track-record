@@ -5,12 +5,18 @@ file's text (and name), compare in three forms, report entry numbers and line nu
 only, and call a file clean only when it was read in full and passed its control. A PDF
 is read twice, in pdftotext's default mode and in its layout mode, and compared in the
 three forms of each text, while its length, control and line numbers come from the
-default-mode text first (spec section 3.2).
+default-mode text first (spec section 3.2). Neither text holds the address behind a
+link, so a PDF's link addresses are then listed with pdfinfo and each is matched as a
+file name is (spec section 3.5). Where that listing cannot be trusted, because pdfinfo is
+missing or older than the trusted release, the file's own result line says that its link
+addresses were NOT READ.
 
-Nothing here prints an entry, a note, matched text, a matching path or the list's path.
+Nothing here prints an entry, a note, matched text, a matching path, a link address or
+the list's path.
 """
 
 import collections
+import functools
 import os
 import re
 import stat
@@ -18,12 +24,21 @@ import sys
 import traceback
 import unicodedata
 
-from career_track_record import pdf_text
+from career_track_record import pdf_links, pdf_read, pdf_text
 
 Entry = collections.namedtuple("Entry", "number folded word")
 
 _LINE_BREAK = re.compile(r"\r\n|\r|\n")
 _CANARY = re.compile(r"barred-strings-canary-[a-z0-9]{8,}")
+
+_UTF16_MARKS = {b"\xfe\xff": "utf-16-be", b"\xff\xfe": "utf-16-le"}
+_PERCENT = re.compile(rb"%([0-9A-Fa-f]{2})")
+# A PDF of ours that holds none of these has nowhere to keep a link (spec section 3.5).
+_LINK_MARKS = (b"/Annot", b"/URI", b"/ObjStm", b"/Encrypt")
+_LINK_REASONS = {"not found": "pdfinfo not found", "failed": "pdfinfo failed",
+                 "not all read": "links not all read"}
+# Ends the status line of a PDF whose link addresses were not read (spec section 6).
+_NOT_READ = "; link addresses NOT READ"
 
 
 class ListError(Exception):
@@ -360,7 +375,21 @@ class _Dead(Exception):
     pass
 
 
-def _read_text(path, strip, captured=None):
+def _open_to_read(path, require_regular):
+    """The file at ``path``, open for reading bytes. With ``require_regular``, anything that is
+    not a regular file raises _Dead without being waited for: opening a named pipe waits for a
+    writer, and a device may never end."""
+    def open_nonblocking(name, flags):
+        return os.open(name, flags | os.O_NONBLOCK)
+
+    handle = open(path, "rb", opener=open_nonblocking if require_regular else None)
+    if require_regular and not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
+        handle.close()
+        raise _Dead("cannot read")
+    return handle
+
+
+def _read_text(path, strip, captured=None, *, require_regular=False):
     if captured is not None:
         data = captured[path]
         if data is None:
@@ -371,7 +400,7 @@ def _read_text(path, strip, captured=None):
         return strip_comments(text) if strip else text
     if path.lower().endswith(".pdf"):
         try:
-            with open(path, "rb"):
+            with _open_to_read(path, require_regular):
                 pass
         except (OSError, ValueError):
             raise _Dead("cannot read")
@@ -381,7 +410,7 @@ def _read_text(path, strip, captured=None):
         except pdf_text.PdfTextError as exc:
             raise _Dead("pdftotext " + exc.reason)
     try:
-        with open(path, "rb") as handle:
+        with _open_to_read(path, require_regular) as handle:
             data = handle.read()
     except (OSError, ValueError):
         raise _Dead("cannot read")
@@ -396,10 +425,10 @@ def _pdf_from_bytes(data, layout=False):
         raise _Dead("pdftotext " + exc.reason)
 
 
-def _read_layout_text(path):
+def _read_layout_text(path, *, require_regular=False):
     """A PDF's text as pdftotext writes it in its layout mode (spec section 3.2)."""
     try:
-        with open(path, "rb"):
+        with _open_to_read(path, require_regular):
             pass
     except (OSError, ValueError):
         raise _Dead("cannot read")
@@ -408,6 +437,86 @@ def _read_layout_text(path):
         return pdf_text.pdf_text(target, layout=True, whole=True)
     except pdf_text.PdfTextError as exc:
         raise _Dead("pdftotext " + exc.reason)
+
+
+def _own_without_links(path, data):
+    """True for a PDF this project wrote that holds no link, so that it can be checked with
+    no Poppler, as its text is (``pdf_text``). Any doubt is False. The whole file is
+    searched: a mark past a read limit would otherwise pass unseen."""
+    try:
+        if data is None:
+            with open(path, "rb") as handle:
+                data = handle.read()
+    except (OSError, ValueError):
+        return False
+    return pdf_read.is_own(data) and not any(mark in data for mark in _LINK_MARKS)
+
+
+def _read_links(path, captured, new_enough):
+    """(whether a PDF's links were read, [(page, address bytes)]) (spec section 3.5), or _Dead.
+
+    ``new_enough()`` says whether pdfinfo's version is trusted. When it is not, the links are
+    not read and nothing about the listing makes the file DEAD, but the addresses it did list
+    are still returned, so that a match counts. Only ``barred``'s own run calls this.
+    ``absence`` and ``claims``' quote check read text through ``_read_text`` and skip link
+    addresses, by the owner's ruling for ``absence``."""
+    data = None if captured is None else captured[path]
+    trusted = new_enough()
+    try:
+        found = pdf_links.link_addresses(path if captured is None else "-", data=data)
+    except pdf_links.PdfLinksError as exc:
+        if exc.reason == "not found" and _own_without_links(path, data):
+            return True, []
+        if trusted:
+            raise _Dead(_LINK_REASONS[exc.reason])
+        return False, exc.found
+    return trusted, found
+
+
+def _address_text(raw):
+    """An address's bytes as text: UTF-16 by its mark, else UTF-8, else Latin-1."""
+    encoding = _UTF16_MARKS.get(raw[:2])
+    if encoding is not None:
+        return raw[2:].decode(encoding, errors="replace")
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return raw.decode("latin-1")
+
+
+def _percent_decoded(data):
+    return _PERCENT.sub(lambda match: bytes([int(match.group(1), 16)]), data)
+
+
+def _readings(raw):
+    """An address as written and percent-decoded once, each also as UTF-8 with replacements."""
+    written = _address_text(raw)
+    marked = raw[:2] in _UTF16_MARKS
+    # In UTF-16 a zero byte stands between "%" and its digits, so those escapes are looked
+    # for in the address's text.
+    decoded = _percent_decoded(written.encode("utf-8") if marked else raw)
+    # One byte that is not UTF-8 makes _address_text read the whole address as Latin-1, and a
+    # leading FE FF or FF FE makes it read UTF-16; either garbles a listed word elsewhere in it.
+    # Replacing only the bad bytes keeps the word. These are added to the two readings, never
+    # put in their place, so no match is lost.
+    readings = (written, _address_text(decoded),
+                raw.decode("utf-8", "replace"), decoded.decode("utf-8", "replace"))
+    if marked:
+        # A mark can stand before an address that is not UTF-16. Its text then shows no "%",
+        # so the escapes are also looked for in its bytes.
+        readings += (_percent_decoded(raw).decode("utf-8", "replace"),)
+    return readings
+
+
+def _link_hits(links, entries):
+    """{entry number: lowest page with a matching address}. Each address is matched alone,
+    so no match can run from one into another or into the page text."""
+    hits = {}
+    for page, raw in links:
+        for reading in set(_readings(raw)):
+            for entry in _name_hits(reading, entries):
+                hits[entry.number] = min(page, hits.get(entry.number, page))
+    return hits
 
 
 def _line_end_soft_hyphens(text):
@@ -467,7 +576,8 @@ def _name_hits(name, entries):
             if _match(e, forms)[0] > 0 or _match(e, rule_forms)[0] > 0]
 
 
-def _check_file(position, path, entries, controls, strip, min_chars, list_path, captured):
+def _check_file(position, path, entries, controls, strip, min_chars, list_path, captured,
+                new_enough, links_required):
     shown = printed_path(path)
     by_path = set(e.number for e in _name_hits(path, entries))
     by_shown = set(e.number for e in _name_hits(shown, entries))
@@ -476,12 +586,16 @@ def _check_file(position, path, entries, controls, strip, min_chars, list_path, 
              if name_hits or _is_the_list(path, list_path) else shown)
     try:
         try:
-            text = _read_text(path, strip, captured)
+            text = _read_text(path, strip, captured, require_regular=True)
             joined, rejoined, kept = _forms(text)
+            read, links = True, []
             if path.lower().endswith(".pdf"):
-                layout = (_read_layout_text(path) if captured is None
+                layout = (_read_layout_text(path, require_regular=True) if captured is None
                           else _pdf_from_bytes(captured[path], layout=True))
                 extra_forms = _forms(_line_end_soft_hyphens(layout))
+                read, links = _read_links(path, captured, new_enough)
+                if links_required and not read:
+                    raise _Dead("links not read")
             else:
                 extra_forms = _forms(_line_end_soft_hyphens(text))
         except _Dead:
@@ -504,31 +618,39 @@ def _check_file(position, path, entries, controls, strip, min_chars, list_path, 
             line = extra_line
         if count > 0:
             found.append((entry.number, line, count))
-    if not name_hits and not found:
-        return "OK", ["OK    %s: 0 of %d entries (control found; %d chars)"
-                      % (label, len(entries), length)]
-    distinct = len(set(e.number for e in name_hits) | set(n for n, _l, _c in found))
-    out = ["FAIL  %s: %d entries" % (label, distinct)]
+    linked = _link_hits(links, entries)
+    ending = "" if read else _NOT_READ
+    if not name_hits and not found and not linked:
+        return "OK", ["OK    %s: 0 of %d entries (control found; %d chars)%s"
+                      % (label, len(entries), length, ending)]
+    distinct = len(set(e.number for e in name_hits) | set(n for n, _l, _c in found)
+                   | set(linked))
+    out = ["FAIL  %s: %d entries%s" % (label, distinct, ending)]
     for entry in name_hits:
         out.append("%s:0: entry #%d (file name)" % (label, entry.number))
     for number, line, count in found:
         out.append("%s:%d: entry #%d (%d x)" % (label, line, number, count))
+    for number in sorted(linked):
+        out.append("%s:0: entry #%d (link address, page %d)" % (label, number, linked[number]))
     return "FAIL", out
 
 
 # ---------------------------------------------------------------- the run
 
 def run(*, list_path, files, controls, strip_comments=False, min_chars=500, captured=None,
-        require_regular_list=False):
-    """Scan each path, using its captured bytes when supplied (None values are unreadable)."""
+        require_regular_list=False, links_required=False):
+    """Scan each path, using its captured bytes when supplied (None values are unreadable).
+
+    With ``links_required``, a PDF whose link addresses were not read is DEAD."""
     try:
         return _run(list_path, list(files), list(controls), strip_comments, min_chars, captured,
-                    require_regular_list)
+                    require_regular_list, links_required)
     except Exception:
         return internal_error(_cannot("internal error"))
 
 
-def _run(list_path, files, controls, strip, min_chars, captured, require_regular_list):
+def _run(list_path, files, controls, strip, min_chars, captured, require_regular_list,
+         links_required):
     if not files:
         return _cannot("no input file")
     if not controls:
@@ -544,9 +666,11 @@ def _run(list_path, files, controls, strip, min_chars, captured, require_regular
     folded_controls = [c for c in (prepare(c) for c in controls) if c != ""]
     lines = []
     kinds = set()
+    # Asked once in a run, before the first listing, and not at all without a PDF.
+    new_enough = functools.lru_cache(maxsize=None)(pdf_links.new_enough)
     for position, path in enumerate(files, 1):
         kind, out = _check_file(position, path, entries, folded_controls, strip,
-                                min_chars, list_path, captured)
+                                min_chars, list_path, captured, new_enough, links_required)
         kinds.add(kind)
         lines.extend(out)
     if "DEAD" in kinds:

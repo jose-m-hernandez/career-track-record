@@ -39,6 +39,8 @@ unset BARRED_STRINGS_PATH
 
 The output of each command names your own folders, so it will differ from a run elsewhere in its paths.
 
+The walk makes its files by hand, to show each part. For a real posting, the commands in [From a résumé and a posting to two PDFs](start.md) make them: `start` makes the application folder and the first résumé version, from your résumé and the saved posting (stage 3); `version` adds each later résumé or letter version (stage 4); and `finish` makes the résumé and letter files to send, after you approve them (after stage 6).
+
 ## 1. Gather: find out what you did
 
 Work in this order. Keep four things apart for every piece of work: what you wrote, what you designed, what shipped, and what effect it had. To work through one past job by itself, see [research one past employer](research-employer.md).
@@ -135,10 +137,10 @@ propose() { printf 'proposed\t%s\tsources/resume-2021.txt\nquote\t%s\n' "$1" "$2
 track-record approve --proposals record/proposals.txt
 ```
 
-Read each block. The listing ends with a `shown:` value, and your yes must carry it. The value below is the one these files give; if yours differs, use yours. Say yes only to sentences you have read.
+Read each block. The listing ends with a `shown:` value, and your yes must carry it: put it in place of `H` below. Say yes only to sentences you have read.
 
 ```sh
-track-record approve --proposals record/proposals.txt --shown d44dbd094b14e8c618d90d761c36adb32eb740dd7136fd5ce41385d431d86698 --yes 1,2,3,4
+track-record approve --proposals record/proposals.txt --shown H --yes 1,2,3,4
 ```
 
 ## 3. Aim: at one posting
@@ -337,7 +339,7 @@ The letter leaves help desk and reply-template terms to the résumé. The app ju
 
 `--min-chars 0` turns off the minimum length (500 characters by default), so a short file is no longer DEAD and can pass as OK. This walk's draft is 300 characters, so the walk needs the flag; leave it out of your own run. On the draft, `Keywords: none` means no gap, as it does at stage 3.
 
-The walk has no PDF of Jordan's draft. The three PDF checks run on the repository's other invented résumé, Ada Example's:
+The walk has no PDF of Jordan's draft. The three PDF checks run on the repository's other invented résumé, Ada Example's. They need `pdftotext`, from Poppler, to read it:
 
 ```sh
 track-record parse --name "Ada Example" --contact ada@example.com "$CLONE/examples/good.pdf"

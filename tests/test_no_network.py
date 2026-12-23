@@ -1,8 +1,9 @@
 """Structural test: no tool module imports a network or mail capability, loads code
-from a string or file, looks up names by string, or starts a program. Four modules are
+from a string or file, looks up names by string, or starts a program. Five modules are
 excused, each the only one that starts its program, in one call with an argument list:
-pdf_text.py runs pdftotext, ab_reader_command.py runs the reader command a user names,
-record_folder.py runs git and chrome_print.py runs Chrome or Chromium.
+pdf_text.py runs pdftotext, pdf_links.py runs pdfinfo, ab_reader_command.py runs the
+reader command a user names, record_folder.py runs git and chrome_print.py runs Chrome or
+Chromium.
 
 This is a tripwire on literal forms: it checks names as written. It does not track
 aliases, chains of getattr or other lookups, or names built from strings. getattr
@@ -43,6 +44,7 @@ PDF_RUN_KEYWORDS = ALLOWED_RUN_KEYWORDS | frozenset(["input"])
 READER_COMMAND_RUN_KEYWORDS = ALLOWED_RUN_KEYWORDS | frozenset(["cwd"])
 ALLOW_LIST = {"tests/support/cli.py": frozenset(["imports subprocess"]),
               "pdf_text.py": frozenset(["imports subprocess"]),
+              "pdf_links.py": frozenset(["imports subprocess"]),
               "ab_reader_command.py": frozenset(["imports subprocess"]),
               "record_folder.py": frozenset(["imports subprocess"]),
               "chrome_print.py": frozenset(["imports subprocess"])}
@@ -160,6 +162,31 @@ def pdftotext_shape_problems(source):
     return problems
 
 
+PDFINFO_ARGUMENTS = "['pdfinfo', '-v'] if path is None else ['pdfinfo', '-url', path]"
+
+
+def pdfinfo_shape_problems(source):
+    """Empty only when pdf_links.py makes one subprocess call, run, with exactly the pinned
+    argument list (the version, or the links) and the keywords of the pdftotext call, each with its exact value. So the
+    program is found the same way (by name, with no env or executable keyword), and a second
+    program, a widened argument list or a shell is a problem."""
+    calls = subprocess_calls(source)
+    if len(calls) != 1:
+        return ["%d subprocess calls" % len(calls)]
+    call = calls[0]
+    if call.func.attr != "run":
+        return ["the call is subprocess.%s, not run" % call.func.attr]
+    problems = []
+    if len(call.args) != 1:
+        problems.append("%d positional arguments to run" % len(call.args))
+    elif ast.unparse(call.args[0]) != PDFINFO_ARGUMENTS:
+        problems.append("argument list is %s" % ast.unparse(call.args[0]))
+    got = {k.arg: ast.unparse(k.value) for k in call.keywords}
+    if got != PDFTOTEXT_KEYWORDS:
+        problems.append("keywords are %s" % sorted(got.items()))
+    return problems
+
+
 GIT_ENV_FUNCTION = "scrubbed_environment"
 
 
@@ -230,6 +257,11 @@ def subprocess_use_problems(source, allowed_keywords=ALLOWED_RUN_KEYWORDS, env_f
 
 def pdf_text_source():
     with open(os.path.join(SRC, "pdf_text.py"), encoding="utf-8") as handle:
+        return handle.read()
+
+
+def pdf_links_source():
+    with open(os.path.join(SRC, "pdf_links.py"), encoding="utf-8") as handle:
         return handle.read()
 
 
@@ -335,6 +367,49 @@ class NoNetworkCase(unittest.TestCase):
         found = problems_in_source("import subprocess\nimport socket\n")
         self.assertEqual(unexcused("pdf_text.py", found), ["imports socket"])
         self.assertEqual(unexcused("other.py", found), ["imports subprocess", "imports socket"])
+
+    def test_pdfinfo_call_has_the_pinned_shape(self):
+        self.assertEqual(pdfinfo_shape_problems(pdf_links_source()), [])
+
+    def test_pdf_links_uses_subprocess_in_the_one_known_shape(self):
+        self.assertEqual(subprocess_use_problems(pdf_links_source(), PDF_RUN_KEYWORDS), [])
+
+    def test_a_widened_pdfinfo_argument_list_fails_the_pin(self):
+        source = pdf_links_source()
+        for old, new in (('"-v"]', '"-v", "-meta"]'),
+                         ('"-url", path]', '"-url", "-meta", path]'),
+                         ('"-url", path]', '"-f", "1", "-url", path]'),
+                         ('"-url", path]', '"-url", path, *extra]'),
+                         ('"pdfinfo",', '"pdfdetach",'),
+                         ('"pdfinfo",', 'program,')):
+            with self.subTest(new):
+                self.assertIn(old, source)
+                planted = source.replace(old, new, 1)
+                self.assertNotEqual(pdfinfo_shape_problems(planted), [])
+
+    def test_a_changed_pdfinfo_keyword_fails_the_pin(self):
+        source = pdf_links_source()
+        for old, new in (("input=data,", "input=None,"),
+                         ("timeout=timeout,", "timeout=None,"),
+                         ("check=False)", "check=False, shell=True)"),
+                         ("check=False)", "check=False, env=extra)"),
+                         ("check=False)", 'check=False, executable="/bin/sh")')):
+            with self.subTest(new):
+                self.assertIn(old, source)
+                planted = source.replace(old, new, 1)
+                self.assertNotEqual(pdfinfo_shape_problems(planted), [])
+
+    def test_a_second_program_in_pdf_links_fails_the_pin(self):
+        for call in ('subprocess.run(["pdfdetach", "x"])', 'subprocess.Popen(["true"])',
+                     'subprocess.check_output(["true"])'):
+            with self.subTest(call):
+                planted = pdf_links_source() + "\n" + call + "\n"
+                self.assertNotEqual(pdfinfo_shape_problems(planted), [])
+
+    def test_the_pdf_links_excuse_covers_only_the_import(self):
+        planted = pdf_links_source() + '\nimport socket\nimport os\nos.system("true")\n'
+        found = unexcused("pdf_links.py", problems_in_source(planted))
+        self.assertEqual(len(found), 2, found)
 
     def test_pdf_text_makes_exactly_one_pdftotext_call(self):
         self.assertEqual(pdftotext_call_problems(pdf_text_source()), [])
@@ -582,7 +657,8 @@ class NoNetworkCase(unittest.TestCase):
         importers = sorted(name for name in os.listdir(SRC) if name.endswith(".py")
                            and "imports subprocess" in problems(os.path.join(SRC, name)))
         self.assertEqual(importers,
-                         ["ab_reader_command.py", "chrome_print.py", "pdf_text.py", "record_folder.py"])
+                         ["ab_reader_command.py", "chrome_print.py", "pdf_links.py",
+                          "pdf_text.py", "record_folder.py"])
 
 
 if __name__ == "__main__":

@@ -28,7 +28,7 @@ track-record sends nothing anywhere and the project receives nothing. Your AI ap
 
 **The outside programs it starts.** The tools start only four kinds:
 
-- `pdftotext`, to read a PDF;
+- `pdftotext` and `pdfinfo`, to read a PDF;
 - `git`, which `track-record setup` and the check that runs before a command writes into your record folder use to ask whether git tracks or ignores that folder;
 - Chrome or Chromium, only when you run `track-record build` with `--renderer chrome`;
 - a reader command, in `track-record ab`, `track-record panel`, `track-record packet` and `track-record try`.
