@@ -16,6 +16,8 @@ from tests.support.workspace import Workspace  # noqa: E402
 
 MINE = "dana@example.com"
 OTHER = "other@example.com"
+SECOND = "dana@example.org"
+TYPO = "dnaa@example.org"
 
 
 class AuthorshipCase(unittest.TestCase):
@@ -102,8 +104,65 @@ class AuthorshipCase(unittest.TestCase):
     def test_empty_commit_and_one_unmatched_alias(self):
         self.git("commit", "--allow-empty", "-qm", "empty")
         self.assertTrue("added 0 of 0 (no share)" in self.report(), "missing expected authorship output")
-        self.assertTrue("DEAD   no commit for --email number 2" in self.report("--email", OTHER, code=2),
+        self.assertTrue("DEAD   no commit in any repository for --email number 2" in self.report("--email", OTHER, code=2),
                         "missing expected authorship output")
+
+    def another(self, name, address):
+        self.repo = self.repo.parent / name
+        self.repo.mkdir()
+        self.git("init", "-q", "-b", "main")
+        self.commit(address, a="one\n")
+        return self.repo
+
+    def across(self, *repos, emails, code=0):
+        options = [part for email in emails for part in ("--email", email)]
+        text = self.invoke(*repos, *options, code=code)
+        for address in (MINE, SECOND, OTHER, TYPO):
+            self.assertTrue(address not in text, "author identity disclosed in report")
+        return text
+
+    def blocks(self, text):
+        return ["Repository " + part for part in text.split("Repository ")[1:]]
+
+    def test_each_address_in_a_different_repository(self):
+        repos = self.another("first", MINE), self.another("second", SECOND)
+        first, second = self.blocks(self.across(*repos, emails=(MINE, SECOND)))
+        self.assertTrue("Repository 1\nNo commit here for --email number 2.\nCommits: 1 at HEAD" in first,
+                        "the first repository was not counted")
+        self.assertTrue("Repository 2\nNo commit here for --email number 1.\nCommits: 1 at HEAD" in second,
+                        "the second repository was not counted")
+        for block in (first, second):
+            self.assertTrue("mine 1 of 1 (100%)" in block, "missing expected authorship output")
+            self.assertTrue("DEAD" not in block, "a repository was called DEAD")
+
+    def test_repository_with_none_of_the_addresses(self):
+        repos = (self.another("first", MINE), self.another("second", SECOND),
+                 self.another("third", OTHER))
+        third = self.blocks(self.across(*repos, emails=(MINE, SECOND)))[2]
+        self.assertTrue("Repository 3\nNo commit here for any --email address, so no share is counted.\n"
+                        "Left out" in third, "missing expected authorship output")
+        for count in ("Commits:", "rank", "Lines (non-merge)", "Surviving at HEAD", "0 of", "%"):
+            self.assertTrue(count not in third, "a count was printed for a repository with no match")
+
+    def test_address_in_no_repository(self):
+        repos = self.another("first", MINE), self.another("second", SECOND)
+        text = self.across(*repos, emails=(MINE, TYPO), code=2)
+        self.assertTrue(text == "Repository 1\nNo commit here for --email number 2.\n\n"
+                        "Repository 2\nNo commit here for --email number 1, 2.\n\n"
+                        "DEAD   no commit in any repository for --email number 2. Try --list-identities.\n",
+                        "a DEAD run printed something else")
+
+    def test_one_repository_with_a_wrong_address(self):
+        text = self.across(self.another("third", OTHER), emails=(MINE,), code=2)
+        self.assertTrue(text == "Repository 1\nNo commit here for --email number 1.\n\n"
+                        "DEAD   no commit in any repository for --email number 1. Try --list-identities.\n",
+                        "a DEAD run printed something else")
+
+    def test_errors_name_no_address(self):
+        repo = self.another("first", MINE)
+        for args in ((repo.parent,), (MINE,), ("--emial=" + MINE,), ("--list-identities",)):
+            text = self.across(repo, *args, emails=(MINE, SECOND), code=2)
+            self.assertTrue("cannot run" in text, "missing expected authorship output")
 
     def test_wrong_address(self):
         self.commit(OTHER, a="one")

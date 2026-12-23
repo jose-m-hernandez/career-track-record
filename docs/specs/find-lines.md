@@ -1,8 +1,8 @@
 # Find approved lines: behaviour spec
 
-Status: signed by the owner on 2026-12-21. Written on 2026-12-21 against release 0.35.0.
+Status: signed by the owner on 2026-12-21. Revision 2 signed by the owner on 2026-12-22 (sha256 d6ff6195fec0c1fbfd1286eb3b7a14feade3a14e4f8b41bc16be48fe436d0281, of the file as it then read with the Revision line marked draft; the status words changed after are not in it). Written on 2026-12-21 against release 0.35.0.
 
-Revision: 1.
+Revision: 2. Signed 2026-12-22. When no line is approved, one more line says to approve one (section 6). Revision 1.
 
 The command is `track-record find-lines`. Every example is invented.
 
@@ -61,7 +61,8 @@ track-record find-lines --word TEXT [--word TEXT]... [--not-in APPLICATION] [--f
 - Lines are in claims list order. `#N` is the entry's number in the claims list, the one `approve --withdraw N` takes.
 - Under each line, one row for each application that used it, by folder name, with every version that did.
 - Text is escaped as `approve` escapes it.
-- When nothing matches, the first line reads `0 of 4 approved lines hold: <words>` and nothing follows it. The count of lines searched shows that the search ran.
+- When nothing matches, the first line reads `0 of 4 approved lines hold: <words>` and nothing follows it, except as the next point says. The count of lines searched shows that the search ran.
+- When the claims list holds no approved line, the first line reads `0 of 0 approved lines hold: <words>` and one more line follows: `no line is approved yet: approve one, then search again (docs/guides/approve.md)`.
 
 **A versions file that cannot be read** is never shown as "not used". The lines are still listed, `not used in a saved version` becomes `not used in a version that could be read`, and the output ends with one row for each such file: `could not read: <application folder>/resume.md`. The same holds for one version whose text breaks the page format, named as `<application folder>/resume.md v2`.
 

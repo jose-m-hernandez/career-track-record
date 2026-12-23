@@ -1338,6 +1338,10 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
             out.append("note: %s, so v1 holds a placeholder to replace with your own contact "
                        "details: \"%s\" at %s line %d."
                        % (why, CONTACT_PLACEHOLDER, os.path.relpath(versions, chosen), line))
+            # The line above says where it is; this one keeps resume.md from being edited.
+            out.append("note: %s in an edited copy, then add it with: track-record version "
+                       "%s resume --from FILE --change \"what changed\""
+                       % (_REPLACE_PLACEHOLDER, shlex.quote(_command_path(app))))
     out.extend(leading_sign_notes(resume_text))
     out.extend(struck_notes(resume_text))
     out.extend(map(_struck_note, word_struck))
@@ -1712,6 +1716,25 @@ def _steps_notice(app):
             "track-record status %s" % shlex.quote(_command_path(app))]
 
 
+def _no_letter(app):
+    """True when `finish --no-letter` made this application's files: versions.csv has a finish
+    row for the résumé and none for the letter, and the application has no letter version.
+    A letter version added later counts again. Any file that cannot be read is not read as
+    this case, so the letter's own rows say what is wrong with it."""
+    path = os.path.join(app, storage.VERSIONS_CSV)
+    if not os.path.isfile(path):
+        return False
+    try:
+        header, rows = tables.read(path)
+        ident, _text = latest(app, "letter")
+        made = {row[header.index("document")] for row in rows
+                if row[header.index("event")] == "finish"}
+    except (StorageError, tables.TableError, ApplicationError, OSError, ValueError,
+            IndexError):
+        return False
+    return ident is None and "resume" in made and "letter" not in made
+
+
 def status_board(record, app, unreadable_ok=False):
     """(posting header, [(step, state, detail)], warnings) of one application: what
     ``status`` shows for it, and what the trail report's step board shows. A versions file
@@ -1721,7 +1744,11 @@ def status_board(record, app, unreadable_ok=False):
     info = meta(app)
     rows = [("posting saved", "done", info.get("saved", ""))]
     rows.extend(_steps_before_a_draft(app, unreadable_ok))
+    skipped = _no_letter(app)
     for document in DOCUMENTS:
+        if skipped and document == "letter":
+            rows.append(("letter", "done", "none, by --no-letter"))
+            continue
         try:
             ident, text = latest(app, document)
         except storage.StorageError:
@@ -1753,7 +1780,7 @@ def status_board(record, app, unreadable_ok=False):
     final = os.path.join(app, "final")
     made = sorted(name for name in os.listdir(final) if name.endswith(".pdf")) if \
         os.path.isdir(final) else []
-    rows.append(("files to send", "done" if len(made) >= 2 else "left",
+    rows.append(("files to send", "done" if len(made) >= (1 if skipped else 2) else "left",
                  ", ".join(made) if made else "run track-record finish when both are approved"))
     warnings = []
     for part in ("", "record", "sources"):
@@ -2255,7 +2282,7 @@ def _add_pdf_row(record, app, document, ident, text, pdf):
             "pdf": os.path.relpath(pdf, app).replace(os.sep, "/"), "pdf-sha256": pdf_digest})
 
 
-def finish(app_path, *, versions, max_pages, environ):
+def finish(app_path, *, versions, max_pages, environ, no_letter=False):
     record, app = application(app_path, environ)
     before = _finish_state(app)
     info = meta(app)
@@ -2266,6 +2293,8 @@ def finish(app_path, *, versions, max_pages, environ):
     offers = []
     held = []  # the documents with a line not approved, for the next step below
     for document in DOCUMENTS:
+        if no_letter and document == "letter":
+            continue  # the letter is not read at all
         ident, text = latest(app, document, versions.get(document))
         if ident is None:
             problems.append("%s: no version yet; add one with track-record version" % document)
@@ -2316,6 +2345,8 @@ def finish(app_path, *, versions, max_pages, environ):
                    + "".join("- %s\n" % line for line in problems)
                    + "".join("%s\n" % line for line in next_step + offers))
     _check_inside(os.path.join(app, "final"), record)
+    if no_letter:
+        out.append("letter: none, by --no-letter")
     rows = []
     upload = []
     links = []  # so a person sees where each label of a listed PDF points
