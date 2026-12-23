@@ -70,7 +70,7 @@ Make a new folder with the same layout, change only the `parts` block, and set `
 
 ## Keep a series of packet rounds
 
-Create a TSV with the header below in the folder that holds your round folders. Add
+Create a CSV or TSV with the columns below in the folder that holds your round folders ([the forms](ab.md#keep-a-series-of-drafts)). Add
 `series: ../garden-coordinator.series.tsv` to the first plan. An optional `series-note`
 sets the note on the first row. Keep both lines as written in your follow-up plans.
 

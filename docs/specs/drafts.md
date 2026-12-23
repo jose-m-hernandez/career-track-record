@@ -477,3 +477,9 @@ Written on 2026-12-22. Only the page's own name is left out under a sign-off, so
 ```
 
 Nothing else in this file changes.
+
+## Revision 6 (signed 2026-12-22)
+
+`<cli> drafts after-send APP` is a further subcommand. It reads one application of the record folder, not one draft file, and runs under drafts-sends.md. It writes nothing. The help summary of section 3.3 does not list it; `<cli> drafts after-send --help` writes that summary.
+
+Nothing else in this file changes.

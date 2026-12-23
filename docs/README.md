@@ -6,7 +6,7 @@ New here? Start with [the front page](../README.md), then follow [From a résum�
 
 - [Install](install.md): what you need, each step, and what to do when a step fails
 - [From a résumé and a posting to two PDFs](guides/start.md): the whole path for one job
-- [One invented application, start to finish](showcase.md): what it produces, before you install anything. It shows the sources, both versions of the résumé, the reason for each change, and what the checks printed
+- [One invented résumé, checked and corrected](showcase.md): what it produces, before you install anything. It shows the sources, both versions of the résumé, the reason for each change, and what the checks printed
 - [Your record folder](guides/setup.md): where your files are kept
 - [The walking skill](../skills/walk-the-method/SKILL.md): the instructions your AI app follows with you
 

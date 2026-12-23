@@ -1,6 +1,9 @@
 """Turn a small Markdown source into a PDF and run the existing checks."""
 
+import base64
 from dataclasses import dataclass
+import errno
+import hashlib
 from html import escape
 import os
 from pathlib import Path
@@ -10,13 +13,16 @@ import stat
 import tempfile
 
 from career_track_record import (barred, chrome_print, claims, config, page_budget, parse,
-                                 pdf_write, storage, write_guard)
+                                 pdf_text, pdf_write, storage, write_guard)
 from career_track_record.gather_authors import _CREDENTIAL_WORDS
 
 
 _MONTH_NAME = r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)"
 _DATE = r"(?:[0-9]{4}(?:-(?:0[1-9]|1[0-2]))?|" + _MONTH_NAME + r" [0-9]{4})"
-_ROLE = re.compile(r"([^|]+) \| (" + _DATE + r"(?:(?: – | - )(?:" + _DATE + r"|Present))?)")
+_DATES = _DATE + r"(?:(?: – | - )(?:" + _DATE + r"|Present))?"
+_ROLE = re.compile(r"([^|]+) \| (" + _DATES + r")")
+# The new page form: employer, dates, title.
+_THREE_PART = re.compile(r"([^|]+) \| (" + _DATES + r") \| ([^|]+)")
 _INLINE = re.compile(r"[\[\]`*\\]|~~|(?<!\w)_{1,2}\S.*?_{1,2}(?!\w)|"
                      r"<(?:[A-Za-z/!?]|[^<>\s]+@[^<>]*>)|&(?:\w+|#\w+);")
 _BLOCK = re.compile(r"^(?:[#>+|]|[-=~]{2}|-(?:$| )|\d+[.)](?:$| )|:{2,})")
@@ -37,6 +43,7 @@ header { break-inside: avoid; break-after: avoid;
          border-bottom: 1pt solid #8a542d; padding-bottom: 7pt; margin-bottom: 12pt; }
 h1 { font-size: 22pt; line-height: 26pt; margin: 0 0 6pt; }
 header p { font-size: 10pt; line-height: 14pt; color: #555; margin: 0 0 2pt; }
+.contacts .contact { display: inline-block; max-width: 100%; }
 h2 { font-size: 12pt; line-height: 15pt; color: #8a542d; margin: 16pt 0 6pt; }
 header + h2 { margin-top: 0; }
 h3 { font-size: 11pt; line-height: 14.3pt; margin: 8pt 0 3pt; }
@@ -51,6 +58,20 @@ li { margin: 0 0 2.5pt 0.23in; text-indent: -0.14in; }
 _LINK_STYLE = "a { color: inherit; text-decoration: none; }"
 # Added only for a page with a title line, so the HTML of every other page stays as it was.
 _TITLE_STYLE = ".title { font-size: 11pt; line-height: 14.3pt; color: #222; margin-bottom: 4pt; }"
+
+
+# Added only for a styled page with a three-part job line, before the person's stylesheet.
+_ROLE_TITLE_STYLE = ".role-title { display: block; }"
+_CSP = "default-src 'none'; style-src 'unsafe-inline'"
+_LIMIT = 64 * 1024
+_FONT_LIMIT = 5 * 1024 * 1024
+_FONT_SUFFIXES = (".ttf", ".otf", ".woff", ".woff2")
+# First bytes, the endings they fit, and the type the data is given in the page.
+_FONT_KINDS = ((b"\x00\x01\x00\x00", ".ttf", "font/ttf"), (b"true", ".ttf", "font/ttf"),
+               (b"OTTO", ".otf", "font/otf"), (b"wOFF", ".woff", "font/woff"),
+               (b"wOF2", ".woff2", "font/woff2"))
+_HYPHENS = ("-", chr(0x2010))
+_SHOWN_WORD = 40
 
 
 # The contact line start writes when it can read none from the résumé. It is no contact.
@@ -132,7 +153,7 @@ def _source_line(number, raw):
         raise BuildError("line %d: unsupported Markdown syntax" % number)
     if kind in ("name", "section", "role") and _CLOSING_HEADING.search(value):
         raise BuildError("line %d: omit closing # markers" % number)
-    if kind == "role" and not _ROLE.fullmatch(value):
+    if kind == "role" and not (_ROLE.fullmatch(value) or _THREE_PART.fullmatch(value)):
         raise BuildError("line %d: use ### Role | YYYY, YYYY-MM, Mon YYYY or a date range"
                          % number)
     if kind in ("name", "title", "contact") and not barred.prepare(value):
@@ -188,35 +209,44 @@ def parse_source(text):
     return lines
 
 
-def _check_stylesheet_name(path):
+def _check_name(path, what, suffixes, needs):
     name = path.name.casefold()
-    if not name.endswith(".css"):
-        raise BuildError("stylesheet needs a .css file name")
+    if not name.endswith(suffixes):
+        raise BuildError("%s needs a %s file name" % (what, needs))
     if any(word in name for word in _CREDENTIAL_WORDS):
-        raise BuildError("stylesheet name looks like a credential")
+        raise BuildError("%s name looks like a credential" % what)
+
+
+def _read_open(resolved, what, limit, shown_limit):
+    """Open once, check the open file, and read at most the limit plus one byte. A named pipe
+    does not hang."""
+    fd = os.open(resolved, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise BuildError("%s is not a regular file" % what)
+        with os.fdopen(fd, "rb", closefd=False) as stream:
+            data = stream.read(limit + 1)
+    finally:
+        os.close(fd)
+    if len(data) > limit:
+        raise BuildError("%s exceeds %s" % (what, shown_limit))
+    return data
+
+
+def _read_text_file(path, what, suffix):
+    try:
+        _check_name(path, what, suffix, suffix)
+        resolved = Path(os.path.realpath(path))
+        _check_name(resolved, what, suffix, suffix)
+        return _read_open(resolved, what, _LIMIT, "64 KiB").decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise BuildError("%s is not UTF-8" % what) from None
+    except OSError as exc:
+        raise BuildError("cannot read %s (%s)" % (what, exc.strerror)) from None
 
 
 def _read_stylesheet(path):
-    limit = 64 * 1024
-    try:
-        _check_stylesheet_name(path)
-        resolved = Path(os.path.realpath(path))
-        _check_stylesheet_name(resolved)
-        fd = os.open(resolved, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
-        try:
-            if not stat.S_ISREG(os.fstat(fd).st_mode):
-                raise BuildError("stylesheet is not a regular file")
-            with os.fdopen(fd, "rb", closefd=False) as stream:
-                data = stream.read(limit + 1)
-        finally:
-            os.close(fd)
-        if len(data) > limit:
-            raise BuildError("stylesheet exceeds 64 KiB")
-        css = data.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        raise BuildError("stylesheet is not UTF-8") from None
-    except OSError as exc:
-        raise BuildError("cannot read stylesheet (%s)" % exc.strerror) from None
+    css = _read_text_file(path, "stylesheet", ".css")
     folded = css.lower()
     for token in ("@import", "url(", "<", "expression(", "\x00"):
         if token in folded:
@@ -224,7 +254,86 @@ def _read_stylesheet(path):
     return css
 
 
+def _read_bold_list(path):
+    """[(line number, term)], each term once, at its first line."""
+    terms = {}
+    text = _read_text_file(path, "bold list", ".txt")
+    for number, raw in enumerate(re.split(r"\r\n|\r|\n", text), 1):
+        term = raw.strip()
+        if term and not term.startswith("#"):
+            terms.setdefault(term, number)
+    if not terms:
+        raise BuildError("bold list holds no terms")
+    return [(number, term) for term, number in terms.items()]
+
+
+def _stylesheet_folder(stylesheet):
+    """The folder of the file the stylesheet path leads to, every symbolic link followed."""
+    try:
+        # The system's own resolution first: realpath returns unresolved text for a link loop.
+        os.stat(stylesheet)
+        return os.path.dirname(os.path.realpath(stylesheet))
+    except OSError as exc:
+        raise BuildError("cannot read stylesheet (%s)" % exc.strerror) from None
+
+
+def _read_font(path, folder):
+    """(type, bytes) of one font inside folder, or below it."""
+    needs = ".ttf, .otf, .woff or .woff2"
+    try:
+        _check_name(path, "font", _FONT_SUFFIXES, needs)
+        os.stat(path)
+        resolved = Path(os.path.realpath(path))
+        _check_name(resolved, "font", _FONT_SUFFIXES, needs)
+        if os.path.commonpath([folder, str(resolved)]) != folder:
+            raise BuildError("font is outside the stylesheet's folder")
+        data = _read_open(resolved, "font", _FONT_LIMIT, "5 MiB")
+    except OSError as exc:
+        if exc.errno == errno.ENXIO:
+            raise BuildError("font is not a regular file") from None
+        raise BuildError("cannot read font (%s)" % exc.strerror) from None
+    for magic, suffix, mime in _FONT_KINDS:
+        if data.startswith(magic):
+            if all(name.casefold().endswith(suffix) for name in (path.name, resolved.name)):
+                return mime, data
+    raise BuildError("font file is not the kind its name says")
+
+
+def _font_faces(fonts):
+    """The @font-face rules for [(weight, type, bytes)]."""
+    return "\n".join(
+        "@font-face { font-family: ctr-font; font-weight: %d; src: url(data:%s;base64,%s); }"
+        % (weight, mime, base64.b64encode(data).decode("ascii"))
+        for weight, mime, data in fonts)
+
+
+def _bold_html(text, terms, found):
+    """text escaped, with each term wrapped in <b>. Matches the text before escaping; adds the
+    line number of each term it bolds to found."""
+    spans = []
+    for number, term in sorted(terms, key=lambda row: -len(row[1])):  # stable: list order
+        start = text.find(term)
+        while start >= 0:
+            end = start + len(term)
+            if (not (start and text[start - 1].isalnum())
+                    and not (end < len(text) and text[end].isalnum())
+                    and not any(start < other and first < end for first, other in spans)):
+                spans.append((start, end))
+                found.add(number)
+            start = text.find(term, start + 1)
+    markup, at = [], 0
+    for start, end in sorted(spans):
+        markup += [escape(text[at:start]), "<b>", escape(text[start:end]), "</b>"]
+        at = end
+    return "".join(markup) + escape(text[at:])
+
+
 def _role_html(text):
+    parts = _THREE_PART.fullmatch(text)
+    if parts:
+        return " ".join('<span class="%s">%s</span>' % (name, escape(part))
+                        for name, part in zip(("employer", "date", "role-title"),
+                                              parts.groups()))
     _, comma, tail = text.rpartition(",")
     if comma and re.search(r"\b(?:[0-9]{4}|present)\b", tail, re.IGNORECASE):
         date = tail.lstrip()
@@ -232,7 +341,10 @@ def _role_html(text):
     return escape(text)
 
 
-def render_html(lines, stylesheet=None):
+def render_html(lines, stylesheet=None, *, title=None, bold=(), found=None, fonts=()):
+    """The page. bold is [(line number, term)] and found collects the numbers of the terms
+    bolded; fonts is [(weight, type, bytes)]."""
+    found = set() if found is None else found
     tags = {"name": "h1", "title": "p", "contact": "p", "section": "h2",
             "role": "h3", "bullet": "li", "paragraph": "p"}
     style = _STYLE.rstrip()
@@ -241,25 +353,31 @@ def render_html(lines, stylesheet=None):
     if any(line.link for line in lines):
         style += "\n" + _LINK_STYLE
     if stylesheet is not None:
+        if any(line.kind == "role" and _THREE_PART.fullmatch(line.text) for line in lines):
+            style += "\n" + _ROLE_TITLE_STYLE
+        if fonts:
+            style += "\n" + _font_faces(fonts)
         style += "\n" + stylesheet
+    policy = _CSP + ("; font-src data:" if fonts else "")
     markup = ["<!doctype html>", '<html lang="en">', '<meta charset="utf-8">',
               '<meta http-equiv="Content-Security-Policy" '
-              'content="default-src \'none\'; style-src \'unsafe-inline\'">',
-              "<title>%s</title>" % escape(lines[0].text), "<style>",
+              'content="%s">' % policy,
+              "<title>%s</title>" % escape(title or lines[0].text), "<style>",
               style, "</style>", "<body>", "<header>"]
     previous = None
     skills = False
+    contacts = sum(line.kind == "contact" for line in lines)
     for line in lines:
         kind = line.kind
         if previous == "contact" and kind != "contact":
-            markup.append("</header>")
+            markup.extend(("</p>", "</header>"))
         if previous == "bullet" and kind != "bullet":
             markup.append("</ul>")
         if kind == "bullet" and previous != "bullet":
             markup.append("<ul>")
         tag = tags[kind]
         # The mark is text, so page-budget and other PDF readers can find each bullet.
-        mark = "\u2022 " if kind == "bullet" else ""
+        mark = chr(0x2022) + " " if kind == "bullet" else ""
         attrs = ' class="title"' if kind == "title" else ""
         text = escape(line.text)
         if stylesheet is not None:
@@ -269,8 +387,21 @@ def render_html(lines, stylesheet=None):
                 text = _role_html(line.text)
             extra = " skills" if skills and kind in ("bullet", "paragraph") else ""
             attrs = ' class="%s%s"' % (kind, extra)
+            if mark:
+                mark = '<span class="mark">%s</span> ' % chr(0x2022)
+            if bold and kind in ("bullet", "paragraph"):
+                text = _bold_html(line.text, bold, found)
         if line.link:
             text = '<a href="%s">%s</a>' % (escape(line.link), text)
+        if kind == "contact":
+            # One paragraph holds every contact line, so they share a row as in the PDF.
+            if previous != "contact":
+                markup.append('<p class="contacts">')
+            contacts -= 1
+            dot = " " + chr(0xb7) if contacts and not line.text.endswith(chr(0xb7)) else ""
+            markup.append('<span class="contact">%s%s</span>' % (text, dot))
+            previous = kind
+            continue
         markup.append("<%s%s>%s%s</%s>" % (tag, attrs, mark, text, tag))
         previous = kind
     if previous == "bullet":
@@ -285,10 +416,11 @@ def _read_source(source):
                              % barred.printed_path(str(source)))
         if not source.is_file():
             raise BuildError("source is not a regular file")
-        data = source.read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+        stored = source.read_bytes()
+        data = stored.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
         text = data.decode("utf-8-sig")
         try:
-            return parse_source(text)
+            return parse_source(text), stored
         except BuildError:
             route = _versions_route(source, text)
             if route:
@@ -360,7 +492,12 @@ def _check_claims(lines, defaults):
         return 0, "claims: skipped (no configured claims list)\n"
     if not list_path.is_file():
         raise claims.ListError("the list file cannot be read")
-    findings = claims.check_source_lines(list_path, ((line.number, line.text) for line in lines))
+    # Imported here because application imports this module. The rule for a contact line is
+    # the one version and finish use.
+    from career_track_record.application import is_contact_line
+    findings = claims.check_source_lines(
+        list_path, ((line.number, line.text) for line in lines
+                    if not (line.kind == "contact" and is_contact_line(line.text))))
     if not findings:
         return 0, "claims: OK, all source lines approved\n"
     report = ["claims: FAIL, source lines without approval"]
@@ -390,8 +527,122 @@ def render_pdf(lines, *, version_id="", title=None):
         raise BuildError(str(exc)) from None
 
 
+def _page_words(lines):
+    """Every line the page shows, in page order, a three-part job line as employer, dates,
+    title."""
+    shown = []
+    for line in lines:
+        parts = _THREE_PART.fullmatch(line.text) if line.kind == "role" else None
+        shown.extend(parts.groups() if parts else (line.text,))
+    return [word for text in shown for word in _words(text)]
+
+
+def _words(text):
+    return [word for word in (part.replace(chr(0x2022), "") for part in text.split()) if word]
+
+
+def _pdf_words(text):
+    """[(word, whether it ends its line)]."""
+    found = []
+    for line in text.split("\n"):
+        words = _words(line)
+        found.extend((word, at == len(words) - 1) for at, word in enumerate(words))
+    return found
+
+
+def _occurrences(words, joined):
+    """[(index, head)] of each place words read joined, in text order: as one word (head is
+    None), or split as head at a line end after a hyphen and the rest in the next word."""
+    found = []
+    for at, (word, last) in enumerate(words):
+        word = word.casefold()
+        if word == joined:
+            found.append((at, None))
+        elif (last and word.endswith(_HYPHENS) and at + 1 < len(words)
+                and word[:-1] + words[at + 1][0].casefold() == joined):
+            found.append((at, word))
+    return found
+
+
+def _dehyphenated(expected, words, at, layout):
+    """Whether the word at at is expected less a hyphen at which the PDF split it there.
+    pdftotext's default mode joins such a word and drops the hyphen, so the split shows only in
+    the layout text, where the same occurrence, counted in text order, must be split."""
+    wanted, word = expected.casefold(), words[at][0].casefold()
+    for cut, ch in enumerate(wanted):
+        if ch in _HYPHENS and word == wanted[:cut] + wanted[cut + 1:]:
+            here = [index for index, _head in _occurrences(words, word)]
+            there = _occurrences(layout(), word)
+            if len(here) == len(there) and there[here.index(at)][1] == wanted[:cut + 1]:
+                return True
+    return False
+
+
+def _taken(expected, words, at, layout):
+    """How many of the PDF's words from at stand for the page's word, or 0. layout gives the
+    words of the layout text and is called only for a word the default text may have joined."""
+    wanted = expected.casefold()
+    word, last = words[at]
+    if word.casefold() == wanted:
+        return 1
+    if any(ch in wanted for ch in _HYPHENS) and _dehyphenated(expected, words, at, layout):
+        return 1
+    # A word split at a line end after a hyphen, with or without that hyphen.
+    joined, used = [word], 1
+    while last and word.endswith(_HYPHENS) and at + used < len(words):
+        word, last = words[at + used]
+        used += 1
+        # Only starts of the wanted word are kept, each once, or the list doubles at every break.
+        joined = list(dict.fromkeys(
+            start + word for head in joined for start in (head, head[:-1])
+            if (start is head or head.endswith(_HYPHENS))
+            and wanted.startswith(start.casefold())))
+        if any(candidate.casefold() == wanted for candidate in joined):
+            return used
+    return 0
+
+
+def _shown_word(word):
+    if word is None:
+        return "nothing"
+    return "'%s'" % barred.printed_path(word[:_SHOWN_WORD])
+
+
+def _check_order(out, lines):
+    cache = []
+
+    def layout():
+        if not cache:
+            cache.append(_pdf_words(pdf_text.pdf_text(str(out), layout=True)))
+        return cache[0]
+
+    page = _page_words(lines)
+    try:
+        words = _pdf_words(pdf_text.pdf_text(str(out)))
+        at, failed = _first_difference(page, words, layout)
+    except pdf_text.PdfTextError as exc:
+        return 2, "order: cannot run: pdftotext %s\n" % exc.reason
+    if failed:
+        return 1, "order: FAIL, word %d: expected %s, the PDF has %s\n" % (
+            failed[0], _shown_word(failed[1]), _shown_word(failed[2]))
+    return 0, "order: OK, %d words in page order\n" % len(page)
+
+
+def _first_difference(page, words, layout):
+    """(words read, (number, page word, PDF word) of the first difference or None)."""
+    at = 0
+    for number, expected in enumerate(page, 1):
+        used = _taken(expected, words, at, layout) if at < len(words) else 0
+        if not used:
+            return at, (number, expected, words[at][0] if at < len(words) else None)
+        at += used
+    if at < len(words):
+        return at, (len(page) + 1, None, words[at][0])
+    return at, None
+
+
 def run(*, source, out, max_pages, force, environ, renderer="builtin", version_id="",
-        stylesheet=None):
+        stylesheet=None, title_hash=False, font=None, font_bold=None, bold=None):
     """Build once, then report PDF and source checks with their highest exit code.
 
     The built-in renderer writes the PDF with the standard library; ``chrome`` prints the
@@ -400,11 +651,24 @@ def run(*, source, out, max_pages, force, environ, renderer="builtin", version_i
     report = []
     error = ""
     try:
-        css = None
+        css, terms, fonts, found = None, [], [], set()
+        if font is not None and stylesheet is None:
+            raise BuildError("--font needs --stylesheet")
+        if font_bold is not None and font is None:
+            raise BuildError("--font-bold needs --font")
+        if bold is not None and stylesheet is None:
+            raise BuildError("--bold needs --stylesheet")
         if stylesheet is not None:
             if renderer != "chrome":
                 raise BuildError("--stylesheet needs --renderer chrome")
             css = _read_stylesheet(Path(stylesheet))
+        if bold is not None:
+            terms = _read_bold_list(Path(bold))
+        if font is not None:
+            folder = _stylesheet_folder(Path(stylesheet))
+            for weight, path in ((400, font), (700, font_bold)):
+                if path is not None:
+                    fonts.append((weight,) + _read_font(Path(path), folder))
         if out.suffix.lower() != ".pdf":
             raise BuildError("--out needs a .pdf filename")
         sidecar = out.with_suffix(".html")
@@ -412,17 +676,21 @@ def run(*, source, out, max_pages, force, environ, renderer="builtin", version_i
             raise BuildError("--max-pages needs a whole number from 1 to 999999999")
         for target in ((out,) if renderer == "builtin" else (out, sidecar)):
             _check_target(target, source, force)
-        lines = _read_source(source)
+        lines, stored = _read_source(source)
+        title = None
+        if title_hash:
+            title = "%s (%s)" % (lines[0].text, hashlib.sha256(stored).hexdigest()[:8])
         defaults = config.load_defaults(environ)
         write_guard.recheck([str(out)] if renderer == "builtin" else [str(out), str(sidecar)],
                             environ)
         with tempfile.TemporaryDirectory(prefix="track-record-build-") as scratch:
             folder = Path(scratch).resolve()
             html_path, pdf_path = folder / "source.html", folder / "printed.pdf"
-            html_path.write_text(render_html(lines, css), encoding="utf-8")
+            html_path.write_text(render_html(lines, css, title=title, bold=terms, found=found,
+                                             fonts=fonts), encoding="utf-8")
             try:
                 if renderer == "builtin":
-                    pdf_path.write_bytes(render_pdf(lines, version_id=version_id))
+                    pdf_path.write_bytes(render_pdf(lines, version_id=version_id, title=title))
                 else:
                     chrome_print.print_pdf(html_path, pdf_path, environ)
             except chrome_print.PrintError as exc:
@@ -439,6 +707,12 @@ def run(*, source, out, max_pages, force, environ, renderer="builtin", version_i
                 if renderer == "builtin":
                     report.append(pdf_write.replacement_report(
                         (line.number, line.text) for line in lines))
+                if title is not None:
+                    report.append("title: %s\n" % barred.printed_path(title))
+                if terms:
+                    report.append("bold: %d of %d terms found\n" % (len(found), len(terms)))
+                    report.extend("bold: line %d of the list matched nothing\n" % number
+                                  for number, _term in terms if number not in found)
     except write_guard.Refusal as exc:
         return barred.Result(2, False, error=exc.line)
     except config.ConfigError as exc:
@@ -453,9 +727,15 @@ def run(*, source, out, max_pages, force, environ, renderer="builtin", version_i
         report.append("parse: skipped (no PDF written)\n")
         if max_pages is not None:
             report.append("page-budget: skipped (no PDF written)\n")
+        if stylesheet is not None:
+            report.append("order: skipped (no PDF written)\n")
     else:
         code, pdf_report = _check_pdf(out, lines, max_pages)
         report.append(pdf_report)
+        if stylesheet is not None:
+            order_code, order_report = _check_order(out, lines)
+            code = max(code, order_code)
+            report.append(order_report)
     try:
         claims_code, claims_report = _check_claims(lines, defaults)
     except claims.ListError as exc:

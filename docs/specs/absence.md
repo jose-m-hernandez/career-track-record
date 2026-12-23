@@ -293,7 +293,7 @@ CLEAN  no-vendor-terms: 0 hits in 3 files, 0 links not followed, control found; 
 cli.md revision 7 adds `<cli> absence` to sections 1, 2, 4 and 5: it names absence.md among the commands' specs, runs `<cli> absence DECLARATION` under it, lists it with the one-line description `absence: show that your listed terms appear nowhere in the files you declare`, so `<cli> --help` lists eight commands, and lists `absence` among the commands whose fixed help text is stated in their own spec.
 <!-- signed spec ends -->
 
-## Revision 3 (draft, not signed): the pdftotext fallback
+## Revision 3 (signed 2026-12-22): the pdftotext fallback
 
 Written on 2026-12-19 from the shipped code (`pdf_text.py`), not from a new decision. Nothing above is edited. For the project's own PDFs `pdf_text` falls back to `pdf_read` when `pdftotext` is missing; the exit 2 applies to any other PDF.
 

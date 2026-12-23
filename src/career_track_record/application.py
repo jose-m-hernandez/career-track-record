@@ -25,9 +25,9 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
-from career_track_record import (barred, build, claims, config, docx_text, pdf_read, pdf_text,
-                                 pdf_write, quote_check, record_folder, setup_cmd, storage,
-                                 tables, trail, write_guard)
+from career_track_record import (barred, build, claims, config, docx_text, drafts, pdf_read,
+                                 pdf_text, pdf_write, quote_check, record_check, record_folder,
+                                 setup_cmd, storage, tables, trail, write_guard)
 from career_track_record.storage import StorageError
 
 DOCUMENTS = ("resume", "letter")
@@ -49,6 +49,10 @@ _WORK_FILE_WARNING = (
 _PRIVACY = (
     "track-record sends nothing anywhere and the project receives nothing. Your AI app sends "
     "what it reads to its model provider.")
+_AI_LIMIT = (
+    "AI drafting: before anything is drafted, answer this: does this employer limit the use of "
+    "AI in writing an application? If yes, or you are not sure, you write the lines and your AI "
+    "app only orders, cuts and checks them. track-record cannot tell who wrote a line.")
 _MODEL_READERS = ("Model readers are not hiring outcomes: a test result says how a model read "
                   "the page, not whether a person will call you.")
 _STOP = frozenset("""a an and or the of to in for with on at by from as is are be will you your
@@ -744,7 +748,10 @@ def _page(text):
         out.append(title)
         said.append(_Line(own[1], own[1], title, "Title: ", _title_said))
     contacts = []
+    # A "·" alone is a row of a PDF whose dot found no room beside the detail before it or after
+    # it. It holds nothing, and it does not end the contact lines.
     while rest and (is_contact_line(rest[0].lstrip("-"))
+                    or (contacts and rest[0] == chr(0xb7))
                     or (not contacts and _own_contact(rest[0]))):
         line = rest.pop(0)
         unmarked = _contact_text(_without_pairs(line))
@@ -756,7 +763,8 @@ def _page(text):
         contacts.append(_with_link(number, "Contact: " + contact if contact else "", link))
         said.append(_Line(own[len(said)], own[len(said)],
                           "Contact: " + contact if contact else "", "Contact: ", _contact_said))
-    out.extend(contact for contact in contacts if contact)
+    kept = [contact for contact in contacts if contact]
+    out.extend(kept)
     if not contacts:
         out.append(CONTACT_PLACEHOLDER)
     offset = len(lines) - len(rest)
@@ -806,7 +814,7 @@ def _page(text):
             out[index] = line.held = "- " + _bullet_text(parts)
     if not any(line.startswith("## ") for line in out):
         # Under the name, the title line if any, and the contact lines or the placeholder.
-        at = (2 if title else 1) + (len(contacts) or 1)
+        at = (2 if title else 1) + (len(kept) or 1)
         out.insert(at, "")
         out.insert(at + 1, "## Experience")
     text = "\n".join(out)
@@ -821,14 +829,21 @@ def default_folder(environ):
     git ignores there), else my-record in the current folder."""
     try:
         defaults = config.load_defaults(environ)
+    except config.NewerFolder as exc:
+        raise storage.NewerLayoutError(exc.reason)
     except config.ConfigError:
         defaults = None
     if defaults is not None:
         return defaults.folder, True
     home = Path(__file__).resolve().parents[2]
     if (home / "track-record").is_file():
-        return str(home / "my-record"), False
-    return os.path.abspath("my-record"), False
+        chosen = str(home / "my-record")
+    else:
+        chosen = os.path.abspath("my-record")
+    # No config names this folder, so nothing has asked about its layout yet; it may also be
+    # a folder that is not there, inside a newer record folder.
+    storage.refuse_newer_holding(chosen)
+    return chosen, False
 
 
 def _readme():
@@ -842,6 +857,8 @@ def _readme():
              "give to questions are saved here too, dated, before they are used.",
              "- `record/`: your tables, as CSV files that a spreadsheet opens. The columns are "
              "below.",
+             "- `record/roles.txt`, written by `start` and `setup`: names your tables for the "
+             "`roles` and `claims --placement` commands.",
              "- `applications/<date>-<company>-<role>/`: one folder for each job posting. "
              "`posting.md` is the posting as saved, `research.md` what was found about the "
              "employer (context, never credited to you), `requirement-map.md` what the posting "
@@ -941,9 +958,23 @@ def earlier_folder(folder):
     return any(os.path.lexists(os.path.join(folder, name)) for name in EARLIER_FILES)
 
 
-def ensure_folder(folder, environ):
+# The declaration ``roles`` and ``claims --placement`` read. It names the layout's own tables and
+# holds nothing from the person's files.
+DECLARATION_TEXT = (
+    "# Made by track-record. It names your tables for roles and claims --placement and says "
+    "nothing about you.\n"
+    "# To treat a heading as naming no job, add a line \"neutral-headings:\" and, indented under "
+    "it, one heading per line.\n"
+    "label: record\n"
+    "claims: claims.csv\n"
+    "facts: facts.csv\n"
+    "jobs: jobs.csv\n")
+
+
+def ensure_folder(folder, environ, full_paths=False):
     """Make the record folder with the layout, or check an existing one. Returns lines to
-    print. An earlier record folder is left as it is."""
+    print. An earlier record folder is left as it is. ``full_paths`` prints the declaration's
+    path as ``folder`` gives it, as ``setup`` writes its other paths."""
     verdict = record_folder.decide(os.path.abspath(folder))
     refused = record_folder.refusal(verdict)
     if refused is not None:
@@ -972,6 +1003,13 @@ def ensure_folder(folder, environ):
         path = os.path.join(folder, "record", name)
         if not os.path.exists(path):
             storage.write_new_or_replace(path, tables.data(list(columns), []))
+    declaration = os.path.join(folder, "record", "roles.txt")
+    if not os.path.lexists(declaration):
+        storage.write_new_or_replace(declaration, DECLARATION_TEXT.encode("utf-8"),
+                                     new_only=True)
+        said.append("made the file that roles and claims --placement read: %s"
+                    % barred.printed_path(declaration if full_paths
+                                         else _command_path(declaration)))
     for part in ("", "record", "sources"):
         said.extend(storage.check_folder(os.path.join(folder, part)))
     return said
@@ -1198,6 +1236,7 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
     """Run ``start`` and return the text to print."""
     chosen, configured = (folder, False) if folder else default_folder(environ)
     chosen = os.path.abspath(chosen)
+    storage.refuse_newer_holding(chosen)
     out = [_WORK_FILE_WARNING, ""]
     word_resume = os.path.splitext(resume)[1].lower() == ".docx"
     word_struck = []  # words struck through by Word itself, which the text does not mark
@@ -1240,6 +1279,9 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
     out.extend(ensure_folder(chosen, environ))
     try:
         current = config.load_defaults(environ)
+    except config.NewerFolder as exc:
+        # The usual folder is another one, with a newer layout: it stays the usual one.
+        current = exc.defaults
     except config.ConfigError:
         current = None
     if current is None:
@@ -1380,6 +1422,7 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
                    % os.path.relpath(os.path.join(app, "requirement-map.md"), chosen))
         out.extend("  " + _posting_text_shown(line) for line in notices)
     out.append("")
+    out.append(_AI_LIMIT)
     out.append("Next: ask your AI app to walk the method with this application (skill: "
                "walk-the-method). Check where things stand any time with: track-record "
                "status %s" % _command_path(app))
@@ -1422,6 +1465,8 @@ def application(path, environ, folder=None):
             raise ApplicationError("cannot find the application %s; run \"track-record "
                                    "status\" to list them" % path)
     app = os.path.abspath(path)
+    # With links followed too: applications/NAME may be a link into another record folder.
+    storage.refuse_newer_holding(app)
     if not os.path.isfile(os.path.join(app, "posting.md")):
         raise ApplicationError("%s is not an application folder (it has no posting.md)" % path)
     record = os.path.dirname(os.path.dirname(app))
@@ -1607,7 +1652,15 @@ def letter_parts(lines, company):
 
 
 def _visible(lines):
-    return " ".join(line.text for line in lines)
+    """The words the PDF must hold: each line's, with the dot printed after each contact line
+    that another one directly follows."""
+    words = []
+    for line, following in zip(lines, list(lines[1:]) + [None]):
+        words.append(line.text)
+        if (line.kind == "contact" and following is not None and following.kind == "contact"
+                and not line.text.endswith(chr(0xb7))):
+            words.append(chr(0xb7))
+    return " ".join(words)
 
 
 def _tokens(text):
@@ -1632,12 +1685,12 @@ def status(app_path, environ):
                     os.path.join(app, "final"))
                 rows.append((name, "finished files made" if done else "in progress"))
         return "Applications in %s\n\n%s" % (chosen, table_text(["Application", "Where"],
-                                                                rows))
+                                                                rows, whole=(0,)))
     record, app = application(app_path, environ)
     info, rows, warnings = status_board(record, app)
     out = ["%s, %s (%s)" % (info.get("role", "?"), info.get("company", "?"),
                             os.path.basename(app)), "",
-           table_text(["Step", "State", "Detail"], rows).rstrip("\n")]
+           table_text(["Step", "State", "Detail"], rows, whole=(2,)).rstrip("\n")]
     # A document whose cell says every line it reads is approved also gets the lines not read.
     not_read = ["%s: %s" % (document, _PASSED_LETTER if document == "letter" else _PASSED_RESUME)
                 for document in DOCUMENTS
@@ -1650,6 +1703,102 @@ def status(app_path, environ):
         out.append("")
         out.extend(warnings)
     return "\n".join(out) + "\n"
+
+
+# ------------------------------------------------------------------ status --versions
+
+_RECORDED_ID = re.compile(r"/(v(?:0|[1-9][0-9]*))/([0-9a-f]{12})\Z")
+
+
+def _online_only_refusal(path):
+    if storage.online_only(path):
+        raise ApplicationError("%s is kept online only; download it, then run the same "
+                               "command again" % path)
+
+
+def _recorded_versions(app):
+    """[(document, vN, 12 digits)] that the application's versions.csv records for the résumé
+    and the letter, in row order; none when there is no such file. No other cell is kept."""
+    path = os.path.join(app, storage.VERSIONS_CSV)
+    _online_only_refusal(path)
+    if not os.path.lexists(path):
+        return []
+    broken = ApplicationError("%s cannot be read; put the file back from a copy" % path)
+    try:
+        header, rows = tables.read(path)
+        document_at, version_at = header.index("document"), header.index("version")
+    except (tables.TableError, OSError, ValueError):
+        raise broken
+    found = []
+    for row in rows:
+        document = row[document_at]
+        if document not in DOCUMENTS:
+            continue
+        match = _RECORDED_ID.search(row[version_at])
+        if match is None or not row[version_at][:match.start()].endswith("/" + document):
+            raise broken
+        found.append((document, match.group(1), match.group(2)))
+    return found
+
+
+def _listed_versions(app, document, recorded):
+    """[(vN, 12 digits, date)] of one document, oldest first, once nothing about its file says
+    that the list could be short or wrong."""
+    path = os.path.join(app, document + ".md")
+    check = "; run \"track-record drafts check %s\" to see every problem" % shlex.quote(path)
+    _online_only_refusal(path)
+    found = []
+    there = os.path.lexists(path)
+    if there:
+        data, code = record_check.read_source(path)
+        if code is not None:
+            raise ApplicationError("cannot read %s" % path)
+        if data.startswith(drafts.BOM):
+            data = data[len(drafts.BOM):]
+        try:
+            text = data.decode("utf-8")
+        except UnicodeDecodeError:
+            raise ApplicationError("%s is not UTF-8 text" % path)
+        versions = storage.versions(path)
+        draft = drafts.read_draft(drafts.split_lines(text))
+        if draft.before:
+            raise ApplicationError("%s line %d: text before the first version header%s"
+                                   % (path, draft.before[0][0], check))
+        if not versions:
+            raise ApplicationError("%s holds no version%s" % (path, check))
+        for section in draft.sections:
+            if section.kind == "version":
+                line, day = section.keys["date"]
+                if record_check.real_date(day) is None:
+                    raise ApplicationError("%s line %d: not a date%s" % (path, line, check))
+        found = [(ident, hashlib.sha256(body.encode("utf-8")).hexdigest()[:12], day)
+                 for ident, body, _change, day in versions]
+    held = {(ident, digits) for ident, digits, _day in found}
+    for wanted, ident, digits in recorded:
+        if wanted == document and (ident, digits) not in held:
+            raise ApplicationError("%s does not hold %s (%s), which %s records; put the file "
+                                   "back from a copy" % (path, ident, digits,
+                                                         os.path.join(app, storage.VERSIONS_CSV)))
+    return found
+
+
+def version_list(app_path, environ):
+    """What ``status APPLICATION --versions`` prints (storage spec section 3b): a header and
+    one tab-separated line for each saved version. It reads only. The whole list is built
+    before it is returned, so a failure prints no part of it."""
+    _record, app = application(app_path, environ)
+    name = os.path.basename(app)
+    if not name.isprintable():
+        raise ApplicationError("the application folder's name holds a character that cannot "
+                               "be listed; rename the folder")
+    recorded = _recorded_versions(app)
+    lines = ["document\torder\tid\tdate"]
+    for document in DOCUMENTS:
+        for order, (ident, digits, day) in enumerate(
+                _listed_versions(app, document, recorded), 1):
+            lines.append("%s\t%d\t%s/%s/%s/%s\t%s"
+                         % (document, order, name, document, ident, digits, day))
+    return "\n".join(lines) + "\n"
 
 
 def _step_text(app, name):
@@ -1866,6 +2015,92 @@ def _reader_test_row(tests):
 
 # ------------------------------------------------------------------ version
 
+_CHECK_COLUMNS = ("event", "document", "version")
+
+
+def _version_rows(app):
+    """(rows, None) of versions.csv, each row as (event, document, vN), or (None, why the
+    table cannot be used)."""
+    path = os.path.join(app, storage.VERSIONS_CSV)
+    if not os.path.exists(path):
+        return None, "versions.csv is missing"
+    try:
+        header, rows = tables.read(path)
+    except tables.TableError as error:
+        return None, str(error)
+    if any(header.count(column) != 1 for column in _CHECK_COLUMNS):
+        return None, ("versions.csv does not have each of these columns once: %s"
+                      % ", ".join(_CHECK_COLUMNS))
+    at = [header.index(column) for column in _CHECK_COLUMNS]
+    found = []
+    for row in rows:
+        event, document, version = [row[index] for index in at]
+        # A version id is folder/document/vN/digest.
+        parts = version.split("/")
+        found.append((event, document, parts[-2] if len(parts) > 1 else version))
+    return found, None
+
+
+def _page_lines(text):
+    """The non-blank lines of a version's text, trimmed, in order."""
+    return [line.strip() for line in text.split("\n") if line.strip()]
+
+
+def _take_back_edits(rows, document, texts):
+    """(removed, added) after every take-back of this document: each {line: vN of the last
+    take-back that removed or added it}. texts is {vN: text}, oldest first."""
+    order = list(texts)
+    lines = {ident: set(_page_lines(text)) for ident, text in texts.items()}
+    rows = [(event, ident) for event, of, ident in rows if of == document]
+    listed = {ident for _event, ident in rows}
+    finished, removed, added = set(), {}, {}
+    for event, ident in rows:
+        if event == "finish":
+            finished.add(ident)
+        if event != "take-back" or ident not in lines:
+            continue
+        at = order.index(ident)
+        # The row does not say which file was copied, so it may be any of these.
+        copyable = [lines[one] for one in order[:at] if one in finished or one not in listed]
+        if not copyable:
+            continue
+        parent, new = lines[order[at - 1]], lines[ident]
+        gone = parent.intersection(*copyable) - new
+        came = [line for line in new - parent
+                if line in removed or not any(line in copy for copy in copyable)]
+        removed.update(dict.fromkeys(gone, ident))
+        added.update(dict.fromkeys(came, ident))
+        removed = {line: by for line, by in removed.items() if line not in new}
+        added = {line: by for line, by in added.items() if line in new}
+    return removed, added
+
+
+def _undone_edits(app, document, before, ident, table):
+    """The lines that say a new version undoes an edit that came in by take-back (storage spec
+    section 3). table is _version_rows(app), read before the version added its row. Nothing is
+    refused or changed."""
+    if ident == before:
+        return []
+    rows, reason = table
+    if reason is not None:
+        return ["take-back edits: not checked: %s" % reason]
+    if before is None:
+        return []
+    texts = {one: text for one, text, _change, _date
+             in storage.versions(os.path.join(app, document + ".md"))}
+    removed, added = _take_back_edits(rows, document, texts)
+    old, new = _page_lines(texts[before]), _page_lines(texts[ident])
+    found = ["  back, removed in %s: %s" % (removed[line], barred.printed_path(line))
+             for line in dict.fromkeys(new) if line in removed and line not in old]
+    found += ["  gone, added in %s: %s" % (added[line], barred.printed_path(line))
+              for line in dict.fromkeys(old) if line in added and line not in new]
+    if not found:
+        return []
+    return (["this version undoes an edit that came in by take-back:"] + found
+            + ["The version is saved; nothing is blocked. Unless the person asked for this, "
+               "add a version that keeps their edit."])
+
+
 def add_version(app_path, document, source, change, environ):
     record, app = application(app_path, environ)
     if document not in DOCUMENTS:
@@ -1878,12 +2113,14 @@ def add_version(app_path, document, source, change, environ):
             out.append(read_as % os.path.basename(str(source)))
     _page_format(document, text, source)
     before, _text = latest(app, document)
+    table = _version_rows(app)
     ident = storage.add_version(os.path.join(app, document + ".md"), text, change,
                                 event="version", record=record)
     if ident == before:
         out.append("%s %s is the same text; nothing was added" % (document, ident))
     else:
         out.append("added %s version %s" % (document, ident))
+    out.extend(_undone_edits(app, document, before, ident, table))
     out.extend(_check_report(record, app, document, text))
     out.extend(approval_offer(record, app, document, ident, text))
     out.append(_extract_hint(app, document, ident))
@@ -2258,7 +2495,7 @@ def _make_final(markdown, pdf, text, lines, identity, title, max_pages):
         staged_md = os.path.join(stage, os.path.basename(markdown))
         data = build.render_pdf(lines, version_id=identity, title=title)
         storage.write_new_or_replace(staged_pdf, data)
-        checks = _check_final(staged_pdf, lines, identity, max_pages)
+        checks = _check_final(staged_pdf, lines, identity, max_pages)  # made in this run: dots
         if all(ok for _name, ok, _detail in checks):
             storage.write_new_or_replace(staged_md, text.encode("utf-8"))
             # Publish the PDF first and reserve its name without overwriting another run.
@@ -2362,7 +2599,7 @@ def finish(app_path, *, versions, max_pages, environ, no_letter=False):
         markdown, pdf, made = _final_name(app, document, person, company, ident, text, identity)
         page_limit = max_pages.get(document) if max_pages else None
         if made:
-            checks = _check_final(pdf, lines, identity, page_limit)
+            checks = _check_final(pdf, lines, identity, page_limit, already_made=True)
         else:
             title = "%s %s %s" % (person, TITLE[document], company)
             checks = _make_final(markdown, pdf, text, lines, identity, title, page_limit)
@@ -2413,8 +2650,9 @@ def _finish_state(app):
     return "finished files made" if made else "in progress"
 
 
-def _check_final(pdf, lines, identity, max_pages):
-    """[(check, passed, detail)] of a finished PDF read back from disk."""
+def _check_final(pdf, lines, identity, max_pages, already_made=False):
+    """[(check, passed, detail)] of a finished PDF read back from disk. A PDF made in this run
+    must hold the dots between contact lines; one already made may also be without them."""
     checks = []
     with open(pdf, "rb") as handle:
         data = handle.read()
@@ -2429,6 +2667,12 @@ def _check_final(pdf, lines, identity, max_pages):
     except (pdf_text.PdfTextError, OSError):
         got = ""
     want_tokens, got_tokens = _tokens(pdf_write.printed(_visible(lines))), _tokens(got)
+    # A PDF with no dot at all is from before the dots, so a difference is named against the
+    # words without them.
+    if already_made and (want_tokens != got_tokens):
+        without = _tokens(pdf_write.printed(" ".join(line.text for line in lines)))
+        if without == got_tokens or chr(0xb7) not in got_tokens:
+            want_tokens = without
     same = want_tokens == got_tokens
     detail = "%d words match" % len(want_tokens) if same else _first_difference(
         want_tokens, got_tokens)
@@ -2469,6 +2713,7 @@ def take_back(app_path, edited, document, change, environ):
             out.append(read_as % name)
     _page_format(document, text, edited)
     before, _text = latest(app, document)
+    table = _version_rows(app)
     ident = storage.add_version(os.path.join(app, document + ".md"), text,
                                 change or "your own edit, taken back from %s" % name,
                                 event="take-back", record=record)
@@ -2477,6 +2722,7 @@ def take_back(app_path, edited, document, change, environ):
     else:
         out.append("took your edit back as %s version %s; the files in final/ are unchanged"
                    % (document, ident))
+    out.extend(_undone_edits(app, document, before, ident, table))
     out.extend(_check_report(record, app, document, text))
     out.extend(approval_offer(record, app, document, ident, text))
     out.append("Approve any changed line, then run finish again to make new files to send.")
@@ -2526,6 +2772,7 @@ def upgrade(folder, yes, environ):
     folder = os.path.abspath(folder)
     if not os.path.isdir(folder):
         raise ApplicationError("cannot find the record folder %s" % folder)
+    storage.refuse_newer_holding(folder)
     if storage.layout_version(folder) is not None:
         return 0, "%s already follows layout %d; nothing to do\n" % (folder,
                                                                    storage.LAYOUT_VERSION)

@@ -1,7 +1,7 @@
 """The series file of ``ab`` and ``packet``: the drafts and packets read in each round.
 
-The behaviour is stated in docs/specs/series.md (revision 2 of the series spec). One TSV per
-series of drafts, made by hand; ``ab`` appends one row when it scores the round that admits a
+The behaviour is stated in docs/specs/series.md (revision 2 of the series spec and its CSV
+series revision). One table per series of drafts, TSV or CSV, made by hand; ``ab`` appends one row when it scores the round that admits a
 draft, and adds one item to that row's ``result`` cell when a follow-up round of the draft is
 scored. A plan with no ``series`` key never reaches this module's file code, and ``fcntl`` is
 imported only here, inside a function: for a plan that names ``series``, and when
@@ -17,8 +17,10 @@ write (``refusal`` before the result exists, once more under the lock): the seri
 lock file and a temporary file in the folder of the series file.
 """
 
+import csv
 import datetime
 import errno
+import io
 import os
 import re
 import stat
@@ -26,7 +28,7 @@ import time
 import unicodedata
 
 from career_track_record import reader_harness as harness
-from career_track_record import write_guard
+from career_track_record import record_check, tables, write_guard
 from career_track_record.barred import printed_path
 
 HEADER = "draft\tparent\tfile_sha256\tposting_sha256\tround\tplan_sha256\tresult\tdate\tnote"
@@ -109,9 +111,15 @@ def _build(old_text, rows, facts, item):
     """The new bytes of the file: the old ones plus the new row, or the old ones with the one
     item added at the end of the one ``result`` cell."""
     if facts.kind is None:
-        return old_text + _row_line(facts, item)
+        return old_text + _row_line(facts, item, old_text)
     row = [r for r in rows if r["draft"] == facts.draft][0]
     lines = old_text.split("\n")
+    if _csv_form(old_text) is not None:
+        cells = [row[column] for column in COLUMNS]
+        cells[COLUMNS.index("result")] += "; " + item
+        at = row["line"] - 1
+        lines[at] = _csv_line(cells) + ("\r" if lines[at].endswith("\r") else "")
+        return "\n".join(lines)
     fields = lines[row["line"] - 1].split("\t")
     fields[COLUMNS.index("result")] += "; " + item
     lines[row["line"] - 1] = "\t".join(fields)
@@ -237,33 +245,103 @@ def _check_row(row, rows_by_draft):
     return None
 
 
-def parse(data, shown):
-    """The rows of the series file's bytes, each a dict of its nine columns plus ``line`` and
-    ``items``, or a Fault naming ``<file>:<line>: <column>: <fault>``. ``shown`` is the file as
-    the plan writes it, already escaped."""
+def _is_csv(data):
+    """True when the first line, after an optional byte-order mark, holds no tab and reads as
+    CSV to the nine column names in order. The first line decides the form, never the name."""
+    if data.startswith(_BOM):
+        data = data[len(_BOM):]
+    first = data.split(b"\n", 1)[0]
+    if first.endswith(b"\r"):
+        first = first[:-1]
+    if b"\t" in first or b"\r" in first:
+        return False
+    try:
+        rows = list(csv.reader([first.decode("utf-8")], strict=True))
+    except (UnicodeDecodeError, csv.Error):
+        return False
+    return rows == [list(COLUMNS)]
+
+
+def _not_utf8(data, shown, exc):
+    return Fault("%s:%d: the file is not valid UTF-8" % (shown, data.count(b"\n", 0,
+                                                                          exc.start) + 1))
+
+
+def _no_final_break(text, shown):
+    return Fault("%s:%d: the file does not end with a line break" % (shown, text.count("\n") + 1))
+
+
+def _records_csv(data, shown):
+    """(line, cells) of each row after the header of a CSV series file, the formula guard taken
+    off every cell, or a Fault. One row is one line, ended by LF or CRLF."""
+    if data.startswith(_BOM):
+        data = data[len(_BOM):]
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise _not_utf8(data, shown, exc)
+    lone = re.search("\r(?!\n)", text)
+    if lone:
+        raise Fault("%s:%d: a carriage return without a line feed; lines end LF or CRLF"
+                    % (shown, text.count("\n", 0, lone.start()) + 1))
+    if not text.endswith("\n"):
+        raise _no_final_break(text, shown)
+    old_limit = record_check._widest_field_limit()
+    try:
+        reader = csv.reader(io.StringIO(text, newline=""), strict=True)
+        start = 1
+        try:
+            for fields in reader:
+                for index, cell in enumerate(fields[:len(COLUMNS)]):
+                    cell = tables.unguard(cell)
+                    for mark, what in (("\n", "a line break"), ("\t", "a tab")):
+                        if mark in cell:
+                            raise Fault("%s:%d: %s: holds %s"
+                                        % (shown, start, COLUMNS[index], what))
+                if len(fields) != len(COLUMNS):
+                    raise Fault("%s:%d: fields %d, the header has %d"
+                                % (shown, start, len(fields), len(COLUMNS)))
+                if start > 1:
+                    yield start, [tables.unguard(cell) for cell in fields]
+                start = reader.line_num + 1
+        except csv.Error:
+            raise Fault("%s:%d: the line cannot be read as CSV" % (shown, start))
+    finally:
+        csv.field_size_limit(old_limit)
+
+
+def _records_tsv(data, shown):
+    """(line, cells) of each row after the header of a TSV series file, or a Fault."""
     if data.startswith(_BOM):
         raise Fault("%s:1: the file starts with a byte-order mark" % shown)
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError as exc:
-        raise Fault("%s:%d: the file is not valid UTF-8" % (shown, data.count(b"\n", 0,
-                                                                              exc.start) + 1))
+        raise _not_utf8(data, shown, exc)
     at = text.find("\r")
     if at >= 0:
         raise Fault("%s:%d: a carriage return; line breaks are LF only"
                     % (shown, text.count("\n", 0, at) + 1))
     if not text.endswith("\n"):
-        raise Fault("%s:%d: the file does not end with a line break"
-                    % (shown, text.count("\n") + 1))
+        raise _no_final_break(text, shown)
     lines = text.split("\n")[:-1]
     if lines[0] != HEADER:
         raise Fault("%s:1: the header is not exactly: %s" % (shown, HEADER.replace("\t", " ")))
-    rows, by_draft = [], {}
     for number, line in enumerate(lines[1:], 2):
         fields = line.split("\t")
         if len(fields) != len(COLUMNS):
             raise Fault("%s:%d: fields %d, the header has %d"
                         % (shown, number, len(fields), len(COLUMNS)))
+        yield number, fields
+
+
+def parse(data, shown):
+    """The rows of the series file's bytes, each a dict of its nine columns plus ``line`` and
+    ``items``, or a Fault naming ``<file>:<line>: <column>: <fault>``. ``shown`` is the file as
+    the plan writes it, already escaped."""
+    records = (_records_csv if _is_csv(data) else _records_tsv)(data, shown)
+    rows, by_draft = [], {}
+    for number, fields in records:
         row = dict(zip(COLUMNS, fields))
         row["line"] = number
         broken = _check_row(row, by_draft)
@@ -408,10 +486,27 @@ def packet_facts(plan, plan_path, recorded, freeze_hash, manifest_hash, matches,
     return f
 
 
-def _row_line(f, item):
-    """The line of a new row: the nine cells joined by tabs, ended by one LF."""
-    return "\t".join([f.draft, f.parent, f.digests[f.draft][0], f.posting_digest, f.round,
-                      f.plan_digest, item, f.today, f.note]) + "\n"
+def _csv_form(text):
+    """The line ending of the header when ``text`` is a CSV series file, else None."""
+    if not _is_csv(text.encode("utf-8")):
+        return None
+    return "\r\n" if text.split("\n", 1)[0].endswith("\r") else "\n"
+
+
+def _csv_line(cells):
+    """One guarded CSV row, without its line ending."""
+    return tables.row_text(cells)[:-2]
+
+
+def _row_line(f, item, old_text):
+    """The line of a new row in the file's form: the nine cells joined by tabs and ended by one
+    LF, or one CSV row with the header line's ending."""
+    cells = [f.draft, f.parent, f.digests[f.draft][0], f.posting_digest, f.round,
+             f.plan_digest, item, f.today, f.note]
+    ending = _csv_form(old_text)
+    if ending is None:
+        return "\t".join(cells) + "\n"
+    return _csv_line(cells) + ending
 
 
 def item_of(f, verdicts):
@@ -650,9 +745,9 @@ def _take_lock(f, started):
 def _validate(old_text, new_text, rows, f, item):
     """Check 1 on the new bytes, and that they differ from the old ones only by the added line
     or the added item."""
-    parse(new_text.encode("utf-8"), f.shown)
+    new_rows = parse(new_text.encode("utf-8"), f.shown)
     if f.kind is None:
-        if new_text != old_text + _row_line(f, item):
+        if new_text != old_text + _row_line(f, item, old_text):
             raise WriteFailed("the new bytes are not the old bytes and one new row")
         return
     row = [r for r in rows if r["draft"] == f.draft][0]
@@ -661,7 +756,14 @@ def _validate(old_text, new_text, rows, f, item):
     if len(old_lines) != len(new_lines) or old_lines[:at] != new_lines[:at] \
             or old_lines[at + 1:] != new_lines[at + 1:]:
         raise WriteFailed("the new bytes differ from the old bytes outside one row")
-    old_fields, new_fields = old_lines[at].split("\t"), new_lines[at].split("\t")
+    if _csv_form(old_text) is None:
+        old_fields, new_fields = old_lines[at].split("\t"), new_lines[at].split("\t")
+    else:
+        if old_lines[at].endswith("\r") != new_lines[at].endswith("\r"):
+            raise WriteFailed("the new bytes differ from the old bytes outside one row")
+        old_fields = [row[column] for column in COLUMNS]
+        new_fields = [r[column] for r in new_rows if r["line"] == row["line"]
+                      for column in COLUMNS]
     cell = COLUMNS.index("result")
     if len(new_fields) != len(old_fields) or any(
             a != b for i, (a, b) in enumerate(zip(old_fields, new_fields)) if i != cell):

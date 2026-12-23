@@ -33,7 +33,7 @@ What each number means for each tool, in the order of [the commands](commands.md
 - `track-record approve`: Exit 0 means the listing was shown or your answers were recorded, and 2 means it cannot run. It does not say that a sentence is true.
 - `track-record claims`: Exit 0 means every file is OK. Exit 1 means a sentence is not approved, with `--stale-check` an approved entry no file uses, with `--check-sources` an approved quote not found, with `--require-local-sources` an approved quote it could not check or an approved entry with no source, or with `--require-approval-record` an approved sentence with no approval row or with its approval withdrawn. Exit 2 means a file is DEAD, with `--check-sources` an approved entry's source cannot be read, or the gate couldn't run. With `--placement`, exit 0 means no sentence was found under the wrong job, 1 means at least one was, or its facts name no job, and 2 means DEAD or the check couldn't run.
 - `track-record find-lines`: Exit 0 means the search ran, whether or not a line matched, 1 means a versions file or a version could not be read, so "used in" may be incomplete, and 2 means it cannot run.
-- `track-record record`: Exit 0 means every check is OK (or, with `--report-only`, none is DEAD), 1 means a check found a problem, and 2 means a check is DEAD or the check couldn't run.
+- `track-record record`: Exit 0 means every check is OK (or, with `--report-only`, none is DEAD), 1 means a check found a problem, and 2 means a check is DEAD or the check couldn't run. With `--ingest`, exit 0 means every proposed row is one to add or one already held, 1 means a row was refused, and 2 means DEAD or the command could not run. A run in which no row gets as far as opening a source is DEAD, even though its rows were refused. With `--yes`, a run that exits 1 still adds the rows that passed.
 - `track-record roles`: Exit 0 means the file was written, 1 means it was written with at least one `MISSING MONTH` or `NOT STATED`, and 2 means it cannot run or, without `--form`, no approved sentence is linked to a job.
 
 ## Aim at one posting
@@ -44,7 +44,7 @@ What each number means for each tool, in the order of [the commands](commands.md
 
 ## Write and polish
 
-- `track-record drafts`: Exit 0 means every rule holds, 1 means a fault that `check` reports or `extract` refuses, and 2 means a DEAD check or that the command could not run.
+- `track-record drafts`: Exit 0 means every rule holds, 1 means a fault that `check` reports or `extract` refuses, and 2 means a DEAD check or that the command could not run. With `sends`, exit 0 means every send listed is OK or there is none to list, 1 means at least one send is not OK, and 2 means the command could not run, which includes finding no application (`DEAD`). `drafts after-send` exits 1 also when there is no send section.
 - `track-record build` exits 0 when the PDF was written and the checks that ran passed, 1 for findings, and 2 when the build or a check could not run. If the browser cannot print, it saves HTML beside the requested PDF. See the [build guide](guides/build.md).
 - `track-record polish lock`: Exit 0 means the lock was written and 2 means anything else.
 - `track-record polish compare`: Exit 0 means every check ran clean, 1 means a finding or a keyword recount that was not run, and 2 means it cannot run.

@@ -6,6 +6,34 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.43.0] - 2026-12-22
+
+### Added
+
+- `track-record status APPLICATION --versions` lists every saved version of an application's résumé and letter, with its id and date, and writes nothing. A damaged or unreadable file stops it and no part of the list is printed (DEV-20261222-93).
+- `build` takes a job line written `### Employer | Dates | Title` (with `--stylesheet` three separate elements and no bars), new options `--title-hash`, `--font`, `--font-bold` and `--bold`, and wraps each bullet mark so it can be sized; a `--stylesheet` run now checks that `pdftotext` reads the words in page order (DEV-20261222-90).
+- `parse` and `wrapped-compounds` take `--source FILE`, the text the PDF was made from: a split word that stands in it, with or without its hyphen, is not a finding; without the option nothing changes (DEV-20261222-97).
+- `drafts after-send APP` prints what to record in your tracker after a send: the checks of `drafts sends` for one application and the field names, with every box empty. It sends and writes nothing, and takes your own rows from `record/send-checklist.csv` ([drafts](docs/guides/drafts.md#what-to-record-after-a-send)) (DEV-20261222-100).
+
+### Changed
+
+- The section headings in docs/specs/absence.md, keyword-scan.md, parse.md, tone-and-tells.md and wrapped-compounds.md no longer say "draft, not signed": the owner signed those sections on 2026-12-22. No rule changes (DEV-20261222-71).
+- `page-budget`: its help and guide now say that `--control` ignores letter case. The command is unchanged.
+- `build` and `finish`: consecutive `Contact:` lines print on one row with `·` between them, and `build` no longer asks approval for a contact line made wholly of contact details, linked or not (DEV-20261222-99). `finish` also passes a PDF it made earlier that has the contact details without the dots.
+- `start` and `setup` write `record/roles.txt`, the file that `roles` and `claims --placement` read, and `roles` writes `NOT STATED` for a blank employer or title and exits 1 (DEV-20261222-102).
+- A series file may be CSV, and an inventory list is CSV when `output` ends `.csv`. Existing tab files are read as before and are not converted. The guides now say the term table may be CSV.
+- `version` and `take-back` now name lines of a `take-back` edit that a new version undoes (limits in docs/specs/storage.md).
+- `start` now asks whether the employer limits AI drafting; the walk skill then leaves the wording to the person (DEV-20261222-106).
+
+### Fixed
+
+- `status` prints application folder names, and the Detail column of one application's steps, whole, so long folder and file names can be copied.
+- `build --renderer chrome` waits up to 300 seconds for the print, not 30, so a slow print on a loaded machine no longer fails the build; a print that hangs still ends, and the message says how long it waited (DEV-20261222-98).
+- `report`: a folder that holds only `layout.txt` and `applications/`, such as a home folder, is no longer taken for your record folder, so an application folder copied or moved there does not show paths of files around it. It also needs `record/claims.csv` and `record/approvals.csv`; without them a cell naming a file shows the fixed line.
+- `barred`, `ready`, `absence` and `gather mine` now match most listed words split by a control character: by a hidden control byte in text, names and links, by a tab in names and links, and by a line break in file names. **This changes an answer:** such a file, name or link was OK and now FAILs, and a data file that uses a control byte as a separator may newly fail; tabs and line breaks inside a word in file text, and what `pdftotext` drops between words, stay missed (DEV-20261222-104).
+- A record folder with a newer layout than this version knows is now refused by every command that reaches it, with a message to download the latest version; before, `build`, `claims`, `approve` and others went on, and `setup --folder` ended in a traceback. `save-posting`, `keyword-count`, `wrapped-compounds` and `answers check FILE` read only the files they are given and do not look for it.
+- An `approvals.csv` whose header has `date`, `decision`, `key` or `shown` more than once is refused and the column is named, and `approve` writes nothing to it; before, the last cell under the name was read without a word. `report` on an approval record it cannot use stops with a line instead of a traceback (DEV-20261222-96).
+
 ## [0.42.0] - 2026-12-22
 
 ### Added

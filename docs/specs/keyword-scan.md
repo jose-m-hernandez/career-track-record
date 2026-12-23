@@ -547,8 +547,13 @@ The counts for `copy.pdf`, `wrapped.pdf` and `two.pdf` were worked out from the 
 
 **Revision note: a refusal names the remedy.** Section 8, case 2: when the posting has no `.meta.json` sidecar and does not begin with `source_url:`, the line also says that `<cli> save-posting <file>` writes the sidecar. Section 8, case 3: when a raw posting does not match its sidecar's `bytes` or `sha256`, the line also says that to keep the edit, remove `<file>.meta.json` and run `<cli> save-posting <file>` again, giving `--url` again if the posting had an address. The exit status stays 2, the message stays one line and nothing is printed on standard output.
 
-## Draft addition (not signed)
+## Addition (signed 2026-12-22)
 
 Written on 2026-12-19 from the shipped code (`pdf_text.py`), not from a new decision. Nothing above is edited. For the project's own PDFs `pdf_text` falls back to `pdf_read` when `pdftotext` is missing; the exit 2 applies to any other PDF.
 
 This sentence qualifies item 6 of the new behaviour in the PDF copy file revision (first words: "A `pdftotext` that is missing, fails").
+
+## Term table forms (signed 2026-12-22)
+
+- keyword-scan.md:86 now: "A tab-separated file with a header row and these columns:"
+  New: "A table with a header row and these columns, in this order: CSV when the file's name ends `.csv`, in any letter case, and tab-separated otherwise. The columns are read by position:"

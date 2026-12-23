@@ -157,12 +157,12 @@ class RenderTest(unittest.TestCase):
 
     def test_the_html_holds_an_anchor_around_the_label(self):
         html = build.render_html(build.parse_source(page(linked('A "B" & C', GITHUB + '"<x>'))))
-        self.assertTrue('<p><a href="https://example.invalid/mira?tab=code&amp;page=2#top'
-                        '&quot;&lt;x&gt;">A &quot;B&quot; &amp; C</a></p>' in html,
+        self.assertTrue('<span class="contact"><a href="https://example.invalid/mira?tab=code&amp;page=2#top'
+                        '&quot;&lt;x&gt;">A &quot;B&quot; &amp; C</a></span>' in html,
                         "the anchor is not escaped around the label")
         styled = build.render_html(build.parse_source(page(linked("GitHub", MAIL))),
                                    stylesheet=".contact { color: navy; }")
-        self.assertTrue('<p class="contact"><a href="%s">GitHub</a></p>' % MAIL in styled,
+        self.assertTrue('<span class="contact"><a href="%s">GitHub</a></span>' % MAIL in styled,
                         "no anchor in the styled page")
 
     def test_a_page_without_a_link_has_no_link_style(self):
@@ -228,7 +228,7 @@ class BuildRunTest(unittest.TestCase):
                   "Organizes tools and supplies.", "Writes the weekly schedule.")
         for label, extra, code in (("Fen tool library notes", (), 1),
                                    ("Fen tool library notes", ("Fen tool library notes",), 0),
-                                   ("www.example.invalid/mira", (), 1),
+                                   ("www.example.invalid/mira", (), 0),
                                    ("www.example.invalid/mira", ("www.example.invalid/mira",), 0)):
             (self.folder / "claims-list.txt").write_text(
                 "".join("approved\t%s\n" % text for text in listed + extra),

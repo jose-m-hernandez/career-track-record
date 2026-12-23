@@ -52,7 +52,7 @@ The approved list that `claims` reads can come from your old résumés: `approve
 
 | Tool | Question | Guide |
 | --- | --- | --- |
-| `track-record drafts` | Which version of this letter is the current one, and is the file that keeps them still in order? `drafts sends` asks another: is each PDF I recorded as sent still the file that `finish` made? | [drafts](guides/drafts.md) |
+| `track-record drafts` | Which version of this letter is the current one, and is the file that keeps them still in order? `drafts sends` asks another: is each PDF I recorded as sent still the file that `finish` made? `drafts after-send APP` prints what to record after a send. | [drafts](guides/drafts.md) |
 | `track-record build` | Can I build and check a PDF from one Markdown file? | [build](guides/build.md) |
 | `track-record polish lock` | Can I bind this finished text to the claims and facts it was made from? | [polish](guides/polish.md) |
 | `track-record polish compare` | What did one polish pass change, and did it change a locked claim or fact? `compare` prints every changed line, so résumé text reaches the terminal, or an app's transcript. It reports a claim as added only when it is not in the lock. Make the lock before you approve the new sentence. | [polish](guides/polish.md) |

@@ -2,7 +2,7 @@
 
 Status: accepted.
 Date: 2026-11-19.
-Revision: 7. Adds the pdftotext fallback sentence (the last section). Revision 6. The public edition of the signed spec (signed by the method owner; text sha256 67900aa355e20e974e7ab7856d08fe1b45a048d8d1c4f521eba73db96fcb5692) is reproduced below verbatim. It is the first signed text of this command in this repository.
+Revision: 8. Adds `--source` for a split word that stands in the source (the last section). Revision 7. Adds the pdftotext fallback sentence (the section 'Revision 7'). Revision 6. The public edition of the signed spec (signed by the method owner; text sha256 67900aa355e20e974e7ab7856d08fe1b45a048d8d1c4f521eba73db96fcb5692) is reproduced below verbatim. It is the first signed text of this command in this repository.
 
 ## Signed spec
 
@@ -168,8 +168,23 @@ The pure function takes the two prepared texts and returns the hits. Text cases 
 - The release's usual reads have passed before the push.
 <!-- signed spec ends -->
 
-## Revision 7 (draft, not signed): the pdftotext fallback
+## Revision 7 (signed 2026-12-22): the pdftotext fallback
 
 Written on 2026-12-19 from the shipped code (`pdf_text.py`), not from a new decision. Nothing above is edited. For the project's own PDFs `pdf_text` falls back to `pdf_read` when `pdftotext` is missing; the exit 2 applies to any other PDF.
 
 This sentence qualifies the DEAD reasons of § 3 (first words: "the reason `barred` prints when").
+
+## Revision 8 (signed 2026-12-22): a split word that stands in the source
+The signed text above is left as signed. These sentences change it.
+Synopsis (§ 2, line 26; present: "usage: track-record wrapped-compounds --control TEXT [--control TEXT]... FILE..."): "usage: track-record wrapped-compounds --control TEXT [--control TEXT]... [--source FILE] FILE..." In the help, before line 38, "  -h, --help      show this summary and exit", add the two lines "  --source FILE   the UTF-8 text the PDF was made from; a split word that" and "                  stands in it, with or without the hyphen, is not a finding".
+"A word the PDF splits at a line end after a hyphen matches the page's word with or without that hyphen." Here "the page's word" is a whole word of the source named by `--source`, not a word of a PDF page.
+The source is read as § 3 step 1 reads text, split into word runs as § 4 defines them, line by line with no joining across lines, and compared by `casefold()`. The **joined word** is the left half followed by the whole word run that begins the next non-blank layout line; the **hyphenated word** is the same with a hyphen between them.
+Outcome (§ 6, line 97; present: "Every hit line ends with exactly one of these three markers."): "Every hit line ends with exactly one of four markers." The fourth, `(source has "<word>", not a finding)`, is used when a token joined, the note case does not hold, the token equals the joined word or the hyphenated word, and either word is in the source. `<word>` is the hyphenated word if the source has it, else the joined word, in the PDF's letters.
+§ 6 item 3 (line 105; present: "`(finding)`: a token joined, and the note case does not hold."): "`(finding)`: a token joined, and neither the note case nor the source case holds." With no `--source` the source case never holds. Every other missing word still fails.
+`--source` may be given once. `--source=FILE` is the same as `--source FILE`. For both `--control` and `--source`, a next argument that is exactly `--control` or `--source` is not a value: `--control --source resume.md` is `cannot run: --control needs a value` (today `--source` is taken as the control text). `--control=--source` still gives that text.
+Usage errors (§ 2, line 48; present: "Checked in this order, the exact lines are:"): that order stands, with `cannot run: --source needs a value` and then `cannot run: --source given twice` after `--control needs a value`, and these after the last, before any PDF is read: `cannot run: cannot read --source`; `cannot run: --source is not a regular file`; `cannot run: --source is over 1 MiB`; `cannot run: --source is a PDF; give the text it was made from` (the name ends `.pdf` in any case, or the file begins `%PDF-`); `cannot run: --source is not UTF-8`. The first that holds, in that order, is printed, and no line holds the path.
+§ 3 (line 55; present: "The pure function of § 10 takes the two raw texts and runs these three steps itself:"): "The pure function of § 10 takes the two raw texts, and the source's raw text when `--source` is given, and runs these steps itself:"
+§ 6 item 3 (line 105; present: "A broken word that appears only once can't be told from a compound, so it stays a finding (W7)."): "Without a source that holds it, a broken word that appears only once can't be told from a compound, so it stays a finding (W7)."
+§ 10 (line 141; present: "The pure function takes the two prepared texts and returns the hits."): "The pure function takes the two texts, and the source's text when `--source` is given, and returns the hits."
+§ 11 (line 166; present: "an example of each of the three markers"): "an example of each of the four markers".
+Known limits (added to § 8): "With `--source`, a split word the source holds passes even when a program reads it as one word, such as wellknown; to check for that, run without `--source`." "The word may stand anywhere in the source, a link address or a comment included." "A text file extracted from the PDF is not a source; the command cannot tell, and such a file can pass a fault." "A word split over three lines stays a finding."

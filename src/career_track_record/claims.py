@@ -61,6 +61,10 @@ class ListError(Exception):
     """The list cannot be used. The message is safe to print: no entry text, no path."""
 
 
+class RepeatedColumn(ListError):
+    """A table's header names a column the tool reads more than once."""
+
+
 def _cannot(message):
     return barred.Result(2, False, text="", error="cannot run: " + message)
 
@@ -118,6 +122,10 @@ def _read_list(path):
 def _read_list_and_sources(path):
     """Read the list file and return what ``_parse_list`` returns for its bytes."""
     try:
+        storage.refuse_newer_holding(path)
+    except storage.NewerLayoutError as exc:
+        raise ListError(str(exc))
+    try:
         with open(path, "rb") as handle:
             data = handle.read()
     except (OSError, ValueError, TypeError):
@@ -143,11 +151,7 @@ def _csv_cells(data, columns, what):
     for column in columns[:2]:
         if column not in header:
             raise ListError("%s has no %s column" % (what, column))
-    if what == "claims.csv":
-        # Only one cell of a repeated column is read, so an edit in the other would go unseen.
-        for column in columns:
-            if header.count(column) > 1:
-                raise ListError("%s has the %s column more than once" % (what, column))
+    check_repeated(header, columns, what)
     rows = []
     for number, fields in table.rows:
         if len(fields) != len(header):
@@ -162,6 +166,14 @@ def _csv_cells(data, columns, what):
                                 % (what, number, column))
         rows.append(dict((column, cells.get(column, "")) for column in columns))
     return rows
+
+
+def check_repeated(header, columns, what):
+    """RepeatedColumn, naming the first of ``columns`` that ``header`` holds more than once.
+    Only one cell of a repeated column is read, so what is in the other would go unseen."""
+    for column in columns:
+        if header.count(column) > 1:
+            raise RepeatedColumn("%s has the %s column more than once" % (what, column))
 
 
 def csv_list_bytes(data):
@@ -306,6 +318,8 @@ def _read_record(path):
     if str(path).lower().endswith(".csv"):
         try:
             found = _csv_cells(text.encode("utf-8"), RECORD_COLUMNS, "approvals.csv")
+        except RepeatedColumn:
+            raise
         except ListError:
             raise ListError("cannot read approvals.csv")
         lines = ["\t".join(row[column] for column in RECORD_COLUMNS) for row in found]

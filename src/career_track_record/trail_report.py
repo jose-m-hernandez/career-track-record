@@ -141,7 +141,10 @@ def _file_inside(value, record, app):
     linked, copied or moved application folder can make it some other folder. It counts only
     when the application folder is proven to be under a record folder: the same two levels up
     from the application's real path lead to the same place, the folder between is named
-    applications, and record has a readable layout.txt. Else no file is inside.
+    applications, and record has a readable layout.txt and the claims list and approval record
+    that start, setup and upgrade write under record/. A folder that holds only layout.txt and
+    applications/, such as a home folder an application was copied into, is not one. Else no
+    file is inside.
 
     A value that is a network path, as written or once ~ is expanded, is never looked up
     and names no file inside."""
@@ -154,7 +157,9 @@ def _file_inside(value, record, app):
         holder = os.path.dirname(os.path.realpath(app))
         if root != os.path.dirname(holder) or os.path.basename(holder) != "applications":
             return None
-        if storage.layout_version(root) is None:
+        if storage.layout_version(root) is None or not all(
+                os.path.isfile(os.path.join(root, table))
+                for table in (storage.CLAIMS_CSV, storage.APPROVALS_CSV)):
             return None
         real = real_inside(path, root)
         if real is None or not os.path.isfile(path):

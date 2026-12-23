@@ -42,7 +42,7 @@ NO_OUTPUT = "cannot run: cannot write output\n"
 # The usage block of spec 1, section 2, byte for byte.
 HELP = """\
 usage: track-record parse --name TEXT [--contact TEXT]... [--sections LIST]
-                          [--min-page-chars N] FILE...
+                          [--min-page-chars N] [--source FILE] FILE...
 
 Shows what a program that reads a PDF's text gets from your résumé: whether
 there is text on every page, whether your name and contact details are on
@@ -63,6 +63,8 @@ pass here and still be misread by one.
                        education, skills, summary, projects, certifications
   --min-page-chars N   a page with fewer letters or digits than this is
                        reported as having little or no text (default 20)
+  --source FILE        the UTF-8 text the PDF was made from; a split word that
+                       stands in it, with or without the hyphen, is not a finding
   -h, --help           show this summary and exit
 
 exit: 0 no finding, 1 a finding, 2 no verdict (a file is DEAD, or the command
@@ -753,7 +755,7 @@ class SpecFileCase(unittest.TestCase):
     def test_the_spec_file_names_its_revision_and_carries_the_signed_block(self):
         with open(os.path.join(ROOT, "docs", "specs", "parse.md"), encoding="utf-8") as handle:
             text = handle.read()
-        self.assertRegex(text, re.compile(r"^Revision: 6\. ", re.M))
+        self.assertRegex(text, re.compile(r"^Revision: 7\. ", re.M))
         self.assertEqual(text.count("<!-- signed spec begins: sha256 "), 1)
         self.assertEqual(text.count("<!-- signed spec ends -->"), 1)
 

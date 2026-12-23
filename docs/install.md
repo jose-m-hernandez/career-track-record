@@ -3,7 +3,7 @@
 You need Python 3.9 or later and the career-track-record folder. Nothing else: no git, no virtual environment, no Poppler and no browser. Your AI app can do every step below for you; ask it to "set up career-track-record from docs/install.md".
 
 1. **Python.** On a Mac, open Terminal and type `python3 --version`; if a box offers to install the command line developer tools, accept it. On Windows, install Python from https://www.python.org/downloads/ and tick "Add python.exe to PATH" on the first screen. Most Linux systems already have it.
-2. **The folder.** Open https://github.com/jose-m-hernandez/career-track-record/releases/latest, click Source code (zip) under Assets, and unzip it into a folder you choose. Use the folder that holds `README.md` (on Windows, Extract All can put it inside a second folder of the same name). You can delete the zip afterwards. To get a newer version later, download the zip again into a new folder.
+2. **The folder.** Open https://github.com/jose-m-hernandez/career-track-record/releases/latest, click Source code (zip) under Assets, and unzip it into a folder you choose. Use the folder that holds `README.md` (on Windows, Extract All can put it inside a second folder of the same name). You can delete the zip afterwards. To get a newer version later, download the zip again into a new folder, and keep the old folder: unless you chose another place for your record folder, your files are in `my-record` inside the old folder, and the new version goes on using them there. `track-record setup --show` shows where your record folder is.
 3. **Run it.** Open that folder in your AI app, or open a terminal in it, and run:
 
         ./track-record --help

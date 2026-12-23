@@ -82,7 +82,7 @@ Example cut order: "1. the 2016 internship line; 2. the second tools line; 3. th
 - A rewrite never says more than its source.
 - Every rewrite, including one a reviewer or reader suggests, goes back through the claim check (`approve`, then `version`, which runs the claim check).
 - The person approves each new sentence, then the whole document.
-- **Employer and AI.** Before drafting, check whether the posting or the employer's application page restricts AI drafting. If it does, the person writes the lines, and the tools only order, cut and check them.
+- **Employer and AI.** Before drafting, ask the person whether the employer limits the use of AI in writing the application, and read the posting and application page for a limit. If there is one, or the person is not sure, the person writes the lines, and the app and tools only order, cut and check them.
 - **To test: where AI helped, you are still the one acting.** Write "I wrote the reorder report with an AI coding assistant", not "An AI assistant produced the reorder report". The sentence still says only what you did: if you checked a draft and did not write it, say you checked it.
 - **To test: a "which tools" field gets a list.** Give the names and nothing else, such as "Python, a shared spreadsheet, an AI coding assistant", unless the field asks how you used them.
 - **To test: keep off the page** internal tool names, a family member's name, health details, and other applications still in progress.

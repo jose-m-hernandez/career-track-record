@@ -90,6 +90,8 @@ def _csv_rows_text(path, columns, rows):
     if table.reason is not None:
         raise _Refused(_NOTHING_CHANGED)
     header = [tables.unguard(cell).strip() for cell in table.header]
+    if columns == claims.RECORD_COLUMNS:
+        claims.check_repeated(header, columns, "approvals.csv")
     out = []
     for row in rows:
         values = dict(zip(columns, row))

@@ -13,7 +13,7 @@ from unittest.mock import patch
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
 
 from career_track_record import (application, build, chrome_print, claims, cli,  # noqa: E402
-                                 config, pdf_read, pdf_write)
+                                 config, parse, pdf_read, pdf_write)
 
 
 SOURCE = """\
@@ -40,13 +40,13 @@ class BuildSourceTest(unittest.TestCase):
         css = ".date { color: navy; }"
         html = build.render_html(build.parse_source(source), stylesheet=css)
         self.assertIn("<style>\n" + build._STYLE + css + "\n</style>", html)
-        for fragment in ('<h1 class="name">Mira Tern</h1>', '<p class="contact">',
+        for fragment in ('<h1 class="name">Mira Tern</h1>', '<p class="contacts">', '<span class="contact">',
                          '<h2 class="section">SKILLS</h2>',
                          '<h3 class="role">Monitor, <span class="date">Fen Library | '
                          '2022-01 – Present</span></h3>',
-                         '<li class="bullet skills">• Planning</li>',
+                         '<li class="bullet skills"><span class="mark">•</span> Planning</li>',
                          '<p class="paragraph skills">Scheduling</p>',
-                         '<li class="bullet">• Certificate</li>'):
+                         '<li class="bullet"><span class="mark">•</span> Certificate</li>'):
             self.assertIn(fragment, html)
 
     def test_uses_only_source_text_and_keeps_line_numbers(self):
@@ -126,8 +126,8 @@ class TitleLineTest(unittest.TestCase):
         self.assertLess(page.index("Fen Monitor | Records"), page.index("mira@example.invalid"))
         markup = build.render_html(lines)
         self.assertLess(markup.index("<header>"), markup.index('<p class="title">Fen Monitor'))
-        self.assertLess(markup.index('<p class="title">'), markup.index("<p>mira@"))
-        self.assertLess(markup.index("<p>mira@"), markup.index("</header>"))
+        self.assertLess(markup.index('<p class="title">'), markup.index('<span class="contact">mira@'))
+        self.assertLess(markup.index('<span class="contact">mira@'), markup.index("</header>"))
         self.assertIn(".title {", markup)
         self.assertNotIn(".title", build.render_html(build.parse_source(SOURCE)))
 
@@ -371,6 +371,26 @@ class BuildOutputTest(unittest.TestCase):
                            environ=self.child_env)
         self.assertEqual(result.exit_code, 0, result.text + result.error)
         self.assertNotIn("Next:", result.text)
+
+    def test_build_passes_no_source(self):
+        said = "Built a well-known tool."
+        self.source.write_text(SOURCE.replace("Writes the weekly schedule.", said),
+                               encoding="utf-8")
+        head = "Mira Tern\nmira@example.invalid\nExperience\nSkills\n"
+
+        def read(_path, layout):
+            return head + ("Built a well-\nknown tool.\n" if layout
+                           else "Built a wellknown tool.\n")
+
+        with patch.object(parse, "_read", side_effect=read):
+            result = build.run(source=self.source, out=self.out, max_pages=None, force=False,
+                               environ=self.child_env)
+            self.assertIn('extracted text reads "wellknown" (finding)', result.text,
+                          result.error)
+            # The same PDF with that source would be cleared, so build did not pass it.
+            _status, lines = parse.check_file(str(self.out), "Mira Tern", [], [], 1,
+                                              source_raw=self.source.read_text(encoding="utf-8"))
+        self.assertIn('(source has "well-known", not a finding)', "\n".join(lines))
 
     def test_a_written_pdf_with_a_failed_check_says_not_to_send_it(self):
         folder = self.out.parent

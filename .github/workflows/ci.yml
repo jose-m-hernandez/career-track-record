@@ -30,3 +30,10 @@ jobs:
         run: brew install poppler
       - run: python3 -m pip install --force-reinstall --no-deps --require-hashes -r ci/requirements-build.txt
       - run: python3 ci/run_shards.py --shards 4
+      # Names the two version-boundary tests in the log, so the release can show they ran.
+      # always(): it still prints when the suite step above failed.
+      - name: Print pdfinfo version and the version-boundary tests by name
+        if: always() && runner.os == 'Linux'
+        run: |
+          pdfinfo -v
+          PYTHONPATH=src python3 -B -m unittest -v tests.test_barred_links.VersionBoundaryCase

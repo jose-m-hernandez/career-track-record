@@ -2296,5 +2296,41 @@ class CompanyOnTheFirstLine(FirstRun):
                                                     "--role", "Inventory Clerk")
         self.assertEqual(code, 0, out + err)
 
+
+class LongNamesInStatus(FirstRun):
+    """status prints a folder name and the files to send whole, so they can be copied."""
+
+    COMPANY = "Brindlecombe Seed Cooperative"
+    ROLE = "Inventory Coordinator"
+
+    def long_application(self):
+        code, out, err = self.run_cli("start", "--resume", self.write("cv.txt", RESUME),
+                                      "--posting", self.write("posting.txt", POSTING),
+                                      "--company", self.COMPANY, "--role", self.ROLE,
+                                      "--folder", os.path.join(self.dir, "record"))
+        self.assertEqual(code, 0, out + err)
+        apps = os.path.join(self.dir, "record", "applications")
+        return os.path.join(apps, os.listdir(apps)[0])
+
+    def test_a_long_application_folder_name_is_whole_in_the_list(self):
+        name = os.path.basename(self.long_application())
+        self.assertGreater(len(name), 60)
+        code, out, err = self.run_cli("status")
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("| %s | " % name, out)
+
+    def test_long_file_names_to_send_are_whole_for_one_application(self):
+        app = self.long_application()
+        names = ["Avery-Quintal-%s-Brindlecombe-Seed-Cooperative-v1.pdf" % kind
+                 for kind in ("Letter", "Resume")]
+        for name in names:
+            self.write(os.path.join(app, "final", name), "invented\n")
+        cell = ", ".join(names)
+        self.assertGreater(len(cell), 60)
+        code, out, err = self.run_cli("status", app)
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("| %s |" % cell, out)
+
+
 if __name__ == "__main__":
     unittest.main()

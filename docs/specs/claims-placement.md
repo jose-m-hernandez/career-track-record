@@ -1,8 +1,8 @@
 # Is each approved sentence under the right job: behaviour spec
 
-Status: signed by the owner, 2026-12-22 (sha256 179526a269a1f9c7b7dd67ec923b936f4ed884d04cf5419c8f4f850f328dde8f, taken with this line reading `Status: draft, not signed.`).
+Status: signed by the owner, 2026-12-22 (sha256 179526a269a1f9c7b7dd67ec923b936f4ed884d04cf5419c8f4f850f328dde8f, taken with this line reading `Status: draft, not signed.`). Revision 2 signed by the owner, 2026-12-22 (sha256 5fa4fdc774ea31fa5246b508e2bec506dadc429ca72aa6359aab1b7a63735a11, of the file as it then read marked draft; the status words changed after are not in it).
 
-Revision: 1.
+Revision: 2. `start` and `setup` write a declaration (section 2) (signed 2026-12-22). Revision 1.
 
 This is the public copy of the maintainer's spec, with the command form `claims --placement`. The owner signed it on 2026-12-22; the Status line has the hash.
 
@@ -16,7 +16,7 @@ It is this command only when `--placement` is the first argument after `claims`,
 
 ## 2. Inputs
 
-The declaration has the syntax of the `gather evidence` declaration. It takes the scalar keys `label`, `claims`, `facts` and `jobs`, all required, and the list key `neutral-headings`, optional. Table paths are relative to the declaration's folder.
+The declaration has the syntax of the `gather evidence` declaration. It takes the scalar keys `label`, `claims`, `facts` and `jobs`, all required, and the list key `neutral-headings`, optional. Table paths are relative to the declaration's folder. `start` and `setup` write such a declaration as `record/roles.txt` in the record folder, with no `neutral-headings` ([storage.md](storage.md) section 2). (signed 2026-12-22)
 
 | Table | Columns |
 |---|---|

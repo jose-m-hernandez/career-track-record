@@ -2,7 +2,7 @@
 
 Some claims are claims of absence: a term appears nowhere in a set of files. A search that finds nothing proves that only if it could see the place where the term would be, read every file it was given, and says which files it left out. `absence` runs that search and shows the evidence for each of those three.
 
-It uses the list file that `barred` uses: one term per line, with an optional `word` flag after a tab, read exactly as `barred` reads it. Output names a term by its entry number only. It never prints a term, a matched text or the control phrase.
+It uses the list file that `barred` uses: one term per line, with an optional `word` flag after a tab, read exactly as `barred` reads it. It also matches a term split by a control character, as `barred` does ([barred](barred.md)), and takes no control phrase from such a reading. Output names a term by its entry number only. It never prints a term, a matched text or the control phrase.
 
 You give it one declaration file. The declaration names everything the run depends on, so the same file can be run again and cited. The output starts with the declaration's sha256.
 

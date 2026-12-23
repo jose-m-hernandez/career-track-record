@@ -134,6 +134,7 @@ def run(words, not_in, folder, environ):
     matchers = [_matcher(word) for word in words]
     if folder is None:
         folder = application.default_folder(environ)[0]
+    storage.refuse_newer_holding(folder)
     if not os.path.isdir(folder):
         raise CannotRun("there is no record folder at %s" % folder)
     storage.layout_version(folder)

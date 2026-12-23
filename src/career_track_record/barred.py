@@ -514,7 +514,7 @@ def _link_hits(links, entries):
     hits = {}
     for page, raw in links:
         for reading in set(_readings(raw)):
-            for entry in _name_hits(reading, entries):
+            for entry in _name_hits(reading, entries, _is_link_control):
                 hits[entry.number] = min(page, hits.get(entry.number, page))
     return hits
 
@@ -569,11 +569,43 @@ def printed_path(path):
     return "".join(out)
 
 
-def _name_hits(name, entries):
+# ---------------------------------------------------------------- split readings
+
+# Which control characters (Cc) a split reading removes or spaces (spec section 4). A file's
+# text uses _is_removed_control, those that are not whitespace; a file name and a link address
+# use these.
+
+def _is_name_control(ch):
+    return unicodedata.category(ch) == "Cc"
+
+
+def _is_link_control(ch):
+    return ch not in "\r\n" and unicodedata.category(ch) == "Cc"
+
+
+def _split_forms(text, splits):
+    """The forms of the two split readings of a text, the characters ``splits`` accepts removed
+    and each turned into one space, both before and after the soft-hyphen rule; none for a text
+    that holds no such character. No line number moves."""
+    # One LF for each break first, so that removing a character cannot join a CR to an LF.
+    text = _LINE_BREAK.sub("\n", text)
+    if not any(splits(ch) for ch in text):
+        return ()
+    removed = "".join(ch for ch in text if not splits(ch))
+    spaced = "".join(" " if splits(ch) else ch for ch in text)
+    forms = ()
+    for reading in (removed, spaced):
+        forms += _forms(reading) + _forms(_line_end_soft_hyphens(reading))
+    return forms
+
+
+def _name_hits(name, entries, splits=_is_name_control):
     forms = _forms(name)
     rule_forms = _forms(_line_end_soft_hyphens(name))
+    split_forms = _split_forms(name, splits)
     return [e for e in entries
-            if _match(e, forms)[0] > 0 or _match(e, rule_forms)[0] > 0]
+            if _match(e, forms)[0] > 0 or _match(e, rule_forms)[0] > 0
+            or _match(e, split_forms)[0] > 0]
 
 
 def _check_file(position, path, entries, controls, strip, min_chars, list_path, captured,
@@ -588,11 +620,14 @@ def _check_file(position, path, entries, controls, strip, min_chars, list_path, 
         try:
             text = _read_text(path, strip, captured, require_regular=True)
             joined, rejoined, kept = _forms(text)
+            split_forms = _split_forms(text, _is_removed_control)
+            split_layout = ()
             read, links = True, []
             if path.lower().endswith(".pdf"):
                 layout = (_read_layout_text(path, require_regular=True) if captured is None
                           else _pdf_from_bytes(captured[path], layout=True))
                 extra_forms = _forms(_line_end_soft_hyphens(layout))
+                split_layout = _split_forms(layout, _is_removed_control)
                 read, links = _read_links(path, captured, new_enough)
                 if links_required and not read:
                     raise _Dead("links not read")
@@ -616,6 +651,12 @@ def _check_file(position, path, entries, controls, strip, min_chars, list_path, 
         count = max(count, extra_count)
         if line is None:
             line = extra_line
+        # A split reading never moves a line that was found without one (spec section 4).
+        for forms in (split_forms, split_layout):
+            split_count, split_line = _match(entry, forms)
+            count = max(count, split_count)
+            if line is None:
+                line = split_line
         if count > 0:
             found.append((entry.number, line, count))
     linked = _link_hits(links, entries)

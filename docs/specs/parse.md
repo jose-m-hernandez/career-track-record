@@ -2,7 +2,7 @@
 
 Status: accepted.
 Date: 2026-11-19.
-Revision: 6. Adds the pdftotext fallback sentence (the last section). Revision 5. The signed public edition (sha256 90800e13a23122829da577aec6f3559f8d5a96f2b7e97688896e1b36138dd7ae) is reproduced below verbatim. Its owner signed it. It is the first signed text of this command in this repository.
+Revision: 7. Adds `--source` for a split word that stands in the source (the last section). Revision 6. Adds the pdftotext fallback sentence (the section 'Revision 6'). Revision 5. The signed public edition (sha256 90800e13a23122829da577aec6f3559f8d5a96f2b7e97688896e1b36138dd7ae) is reproduced below verbatim. Its owner signed it. It is the first signed text of this command in this repository.
 
 ## Signed spec
 
@@ -261,8 +261,19 @@ Two tiers, as in spec (2) § 10.
 - The release's usual reads have passed before the push.
 <!-- signed spec ends -->
 
-## Revision 6 (draft, not signed): the pdftotext fallback
+## Revision 6 (signed 2026-12-22): the pdftotext fallback
 
 Written on 2026-12-19 from the shipped code (`pdf_text.py`), not from a new decision. Nothing above is edited. For the project's own PDFs `pdf_text` falls back to `pdf_read` when `pdftotext` is missing; the exit 2 applies to any other PDF.
 
 This sentence qualifies § 5 reason 3 (first words: "The default read: `pdftotext` not found").
+
+## Revision 7 (signed 2026-12-22): a split word that stands in the source
+The signed text above is left as signed. These sentences change it.
+Synopsis (§ 2, line 25; present: "[--min-page-chars N] FILE..."): "[--min-page-chars N] [--source FILE] FILE..." In the help, before line 46, "  -h, --help           show this summary and exit", add the two lines "  --source FILE        the UTF-8 text the PDF was made from; a split word that" and "                       stands in it, with or without the hyphen, is not a finding".
+Usage errors (§ 2, line 55; present: "Errors 4 to 9 are then checked in the order listed."): "Errors 4 to 10 are then checked in the order listed." Errors 2 and 3 cover `--source`. Error 10 is a source that cannot be used, with the five lines and order of `wrapped-compounds.md` revision 8. `--source` joins the value options: a next argument that is exactly one of them is not a value, so `--name --source resume.md` is `cannot run: --name needs a value` (today `--source` is read as the name).
+§ 4.6 (line 148; present: "with the two raw texts."): "with the two raw texts, and with the source's raw text when `--source` is given."
+§ 4.6 (line 148; present: "The build names it `find_wrapped_compounds(default_raw, layout_raw)`."): "The build names it `find_wrapped_compounds(default_raw, layout_raw, source_raw=None)`."
+§ 4.6 (line 148; present: "the joined token or none, and one of the three markers of spec (2) § 6."): "the joined token or none, one of the four markers of spec (2) § 6 as its revision 8 gives them, and the source word the fourth marker prints, or none."
+"A word the PDF splits at a line end after a hyphen matches the page's word with or without that hyphen." Here "the page's word" is a whole word of the source named by `--source`, read as `wrapped-compounds.md` revision 8 says.
+§ 4.6 (line 150; present: "A `(note: …)` or `(no join found, not a finding)` hit does not."): "A `(note: …)`, `(source has …)` or `(no join found, not a finding)` hit does not."
+`build` passes no source: its `parse` block is as before.

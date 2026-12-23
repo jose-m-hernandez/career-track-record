@@ -163,6 +163,66 @@ class SpecPdfCases(PdfCase):
                               "can be selected\n" % path)
 
 
+class SourcePdfCases(PdfCase):
+    """Revision 8: the two invented pages, one split word right and one wrong."""
+
+    TOP = ["Ada Example", "Experience", "Example Corp, 2019 - 2022"]
+    END = ["Skills", "Planning and written reports"]
+    TAIL = ("  next: reword or change the layout so the word does not break at its hyphen, "
+            "export the PDF again, and run this again\n")
+
+    def setUp(self):
+        super().setUp()
+        bodies = {"held.pdf": ["The team shipped a well-", "known reporting tool."],
+                  "typo.pdf": ["The team ran a cross-", "tema review each week."]}
+        for name, body in bodies.items():
+            with open(os.path.join(self.tmp, name), "wb") as handle:
+                handle.write(self.m.one_page_pdf(self.TOP + body + self.END))
+        said = ["The team shipped a well-known reporting tool.",
+                "The team ran a cross-team review each week."]
+        with open(os.path.join(self.tmp, "resume.md"), "w", encoding="utf-8") as handle:
+            handle.write("\n".join(self.TOP + said + self.END) + "\n")
+
+    def both(self, command, *args):
+        with mock.patch.dict(os.environ, env(), clear=True):
+            return support_cli.run_cli([command] + list(args), cwd=self.tmp)
+
+    def test_no_source_output_is_unchanged(self):
+        def parsed(name, word):
+            return ("FAIL  %s: 1 finding; fix them in the document the PDF was made from, make "
+                    "the PDF again, and run this again\n"
+                    "  text: 1 page, 1 with text\n"
+                    "  name: page 1\n"
+                    "  sections: experience found (page 1 line 2: Experience), skills found "
+                    "(page 1 line 5: Skills)\n"
+                    "  dates: 1 format (YYYY 2)\n" % name
+                    + hit(1, 4, word, word.replace("-", "")))
+
+        for name, word in (("held.pdf", "well-known"), ("typo.pdf", "cross-tema")):
+            with self.subTest(name=name):
+                self.assertEqual(self.both("parse", "--name", "Ada Example", name),
+                                 (1, parsed(name, word), ""))
+        # A source changes nothing for the wrong word: the same bytes as without one.
+        self.assertEqual(
+            self.both("parse", "--name", "Ada Example", "--source", "resume.md", "typo.pdf"),
+            (1, parsed("typo.pdf", "cross-tema"), ""))
+
+    def test_source_pdf_both_cases(self):
+        held = ('  wrapped compounds: page 1 line 4: "well-known" is split across lines; '
+                'extracted text reads "wellknown" (source has "well-known", not a finding)\n')
+        wrong = hit(1, 4, "cross-tema", "crosstema")
+        self.assertEqual(
+            self.both("wrapped-compounds", "--control", "Ada Example", "--source=resume.md",
+                      "held.pdf", "typo.pdf"),
+            (1, ok_line("held.pdf", 1) + held + "FAIL  typo.pdf: 1 finding(s); lines marked "
+             "\"finding\" need a fix, other lines are for information\n" + wrong + self.TAIL, ""))
+        self.assertEqual(
+            self.both("parse", "--name", "Ada Example", "--source", "resume.md", "held.pdf"),
+            (0, "OK    held.pdf\n  text: 1 page, 1 with text\n  name: page 1\n"
+             "  sections: experience found (page 1 line 2: Experience), skills found "
+             "(page 1 line 5: Skills)\n  dates: 1 format (YYYY 2)\n" + held, ""))
+
+
 class ControlCases(PdfCase):
     def test_one_control_found_is_enough(self):
         path = self.w2()

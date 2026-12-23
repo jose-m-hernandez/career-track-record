@@ -13,6 +13,8 @@ What it checks, in this order:
 - Date formats: it counts the formats your date ranges use, and more than one format is a finding.
 - Wrapped compounds: a hyphenated word split across two lines, as the [wrapped-compounds](wrapped-compounds.md) check finds it.
 
+With `--source FILE` you give the UTF-8 text the PDF was made from, such as the Markdown that `build` reads. A split word then passes when a program reads it as the joined word or the hyphenated word and either stands in that text, and its line ends `(source has "well-known", not a finding)`. [wrapped-compounds](wrapped-compounds.md) says how, and which files are refused. `build` passes no source to this check.
+
 The command reads no configuration and writes nothing. Its only inputs are its arguments and the files they name. The runs below use `examples/good.pdf`, a made-up résumé that ships with the repository, and are run from the repository root.
 
 An OK run:
@@ -48,7 +50,7 @@ When a wrapped-compounds line is marked `(finding)`, this is the next step:
 
     next: reword or change the layout so the word does not break at its hyphen, export the PDF again, and run this again
 
-`parse` does not print that line inside its block, so it is given here. It applies only when a wrapped-compounds line is marked `(finding)`. A line marked `(note: ...)` or `(no join found, not a finding)` needs nothing.
+`parse` does not print that line inside its block, so it is given here. It applies only when a wrapped-compounds line is marked `(finding)`. A line marked `(note: ...)`, `(source has ...)` or `(no join found, not a finding)` needs nothing.
 
 ## Exit codes
 
@@ -67,6 +69,10 @@ A DEAD line gives its reason after the path:
 - It cannot tell a page header or footer region from the body of the page.
 - It does not check reading order in a page with several columns. It reports what `pdftotext` gives and says nothing about the order.
 - It knows English section names only.
+- With `--source`, a split word the source holds passes even when a program reads it as one word, such as `wellknown`; to check for that, run without `--source`.
+- The word may stand anywhere in the source, a link address or a comment included.
+- A text file extracted from the PDF is not a source; the command cannot tell, and such a file can pass a fault.
+- A word split over three lines stays a finding.
 - A date range must sit on one line. A range whose two dates are on different lines is not counted.
 - Day-first dates are misread: `03/02/2019` meant as 3 February is read as March 2, and `13/02/2019` is not counted at all.
 - Phone numbers match only as written: `(555) 010-0000` does not match `555-010-0000`.

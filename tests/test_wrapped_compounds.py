@@ -85,7 +85,165 @@ def spec_synopsis():
         text = handle.read()
     start = text.index("\n## 2. Synopsis\n")
     fence = text.index("```text\n", start) + len("```text\n")
-    return text[fence:text.index("\n```", fence)] + "\n"
+    signed = text[fence:text.index("\n```", fence)] + "\n"
+    # The two changes of revision 8 to the signed block.
+    return signed.replace(
+        "[--control TEXT]... FILE...", "[--control TEXT]... [--source FILE] FILE...").replace(
+        "  -h, --help      show",
+        "  --source FILE   the UTF-8 text the PDF was made from; a split word that\n"
+        "                  stands in it, with or without the hyphen, is not a finding\n"
+        "  -h, --help      show")
+
+
+def with_source(layout, default, source):
+    """(marker, held) of each hit, with the text of a source."""
+    return [(h.marker, h.held) for h in wc.find_wrapped_compounds(default, layout, source)]
+
+
+# ---------------------------------------------------------------- the source (revision 8)
+
+class SourceTextCases(unittest.TestCase):
+    def test_source_hyphenated_word_passes(self):
+        hits = wc.find_wrapped_compounds("wellknown\n", "well-\nknown\n", "A well-known tool.\n")
+        self.assertEqual([(h.marker, h.held) for h in hits], [("held", "well-known")])
+        self.assertEqual(wc.hit_line(hits[0]),
+                         '  wrapped compounds: page 1 line 1: "well-known" is split across '
+                         'lines; extracted text reads "wellknown" (source has "well-known", '
+                         'not a finding)')
+
+    def test_source_joined_word_passes(self):
+        self.assertEqual(with_source("manage-\nment\n", "management\n", "Management plans.\n"),
+                         [("held", "management")])
+
+    def test_word_not_in_source_fails(self):
+        self.assertEqual(with_source("cross-\ntema\n", "crosstema\n", "a cross-team review\n"),
+                         [("finding", None)])
+
+    def test_source_needs_whole_word(self):
+        for source in ("wellknownness\n", "a well-known-brand\n", "well-\nknown\n",
+                       "wellk\nnown\n"):
+            with self.subTest(source=source):
+                self.assertEqual(with_source("well-\nknown\n", "wellknown\n", source),
+                                 [("finding", None)])
+
+    def test_extracted_token_must_be_the_word(self):
+        self.assertEqual(with_source("well-\nknown results\n", "wellknownresults\n",
+                                     "well-known results, wellknown\n"),
+                         [("finding", None)])
+
+    def test_right_half_is_the_whole_word(self):
+        self.assertEqual(with_source("team-\nbased-work\n", "teambased-work\n",
+                                     "our team-based-work.\n"),
+                         [("held", "team-based-work")])
+
+    def test_three_line_split_still_fails(self):
+        self.assertEqual(with_source("the well-\nknown-\nbrand here\n",
+                                     "the wellknownbrand here\n",
+                                     "the well-known-brand, well-known\n"),
+                         [("finding", None), ("nojoin", None)])
+
+    def test_three_line_split_read_apart_is_a_finding_and_exit_1(self):
+        texts = {True: "the well-\nknown-\nbrand here\n", False: "the wellknown brand here\n"}
+        with Workspace() as workspace:
+            for name, data in (("cv.pdf", "invented\n"), ("cv.md", "a well-known brand\n")):
+                with open(os.path.join(str(workspace.root), name), "w",
+                          encoding="utf-8") as handle:
+                    handle.write(data)
+            with mock.patch.object(wc, "_read", lambda path, layout: texts[layout]):
+                code, out, err = run_cli(["--control", "here", "--source", "cv.md", "cv.pdf"],
+                                         cwd=str(workspace.root))
+        self.assertEqual((code, err), (1, ""))
+        self.assertIn('page 1 line 1: "well-known" is split across lines; extracted text '
+                      'reads "wellknown" (finding)\n', out)
+
+    def test_two_line_split_ending_in_a_hyphen_with_no_further_line_clears(self):
+        texts = {True: "the well-\nknown-\n", False: "the wellknown\n"}
+        with Workspace() as workspace:
+            for name, data in (("cv.pdf", "invented\n"), ("cv.md", "a well-known brand\n")):
+                with open(os.path.join(str(workspace.root), name), "w",
+                          encoding="utf-8") as handle:
+                    handle.write(data)
+            with mock.patch.object(wc, "_read", lambda path, layout: texts[layout]):
+                code, out, err = run_cli(["--control", "the", "--source", "cv.md", "cv.pdf"],
+                                         cwd=str(workspace.root))
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn('page 1 line 1: "well-known" is split across lines; extracted text '
+                      'reads "wellknown" (source has "well-known", not a finding)\n', out)
+
+    def test_source_with_both_words_names_the_hyphenated_one(self):
+        self.assertEqual(with_source("well-\nknown\n", "wellknown\n",
+                                     "wellknown, or well-known\n"),
+                         [("held", "well-known")])
+
+    def test_note_and_no_join_unchanged_with_source(self):
+        self.assertEqual(with_source("manage-\nment\fmanagement\f", "management\fmanagement\f",
+                                     "management\n"),
+                         [("note", None)])
+        self.assertEqual(with_source("well-\nknown\n", "well-known\n", "well-known\n"),
+                         [("nojoin", None)])
+
+
+class SourceOptionCases(unittest.TestCase):
+    def setUp(self):
+        workspace = Workspace().__enter__()
+        self.addCleanup(workspace.__exit__, None, None, None)
+        self.root = str(workspace.root)
+
+    def file(self, name, data):
+        path = os.path.join(self.root, name)
+        with open(path, "wb") as handle:
+            handle.write(data)
+        return path
+
+    def test_source_errors(self):
+        good = self.file("good.md", b"well-known\n")
+        folder = os.path.join(self.root, "folder")
+        os.mkdir(folder)
+        over = "--source is over 1 MiB"
+        a_pdf = "--source is a PDF; give the text it was made from"
+        cases = [
+            (["--source"], "--source needs a value"),
+            (["--source", good, "--source", good], "--source given twice"),
+            (["--source", os.path.join(self.root, "absent.md")], "cannot read --source"),
+            (["--source", folder], "--source is not a regular file"),
+            (["--source", self.file("big.md", b"a" * (1024 * 1024 + 1))], over),
+            (["--source", self.file("text.PDF", b"words\n")], a_pdf),
+            (["--source", self.file("renamed.md", b"%PDF-1.4\n")], a_pdf),
+            (["--source", self.file("latin.md", b"caf\xe9\n")], "--source is not UTF-8"),
+        ]
+        commands = {"wrapped-compounds": ["--control", "x", "absent.pdf"],
+                    "parse": ["--name", "Ada Example", "absent.pdf"]}
+        for command, rest in commands.items():
+            for args, reason in cases:
+                with self.subTest(command=command, reason=reason):
+                    self.assertEqual(run_cli(rest + args, command=command),
+                                     (2, "", "cannot run: %s\n" % reason))
+        # A next argument that is one of the options is not a value.
+        self.assertEqual(run_cli(["--control", "--source", good, "absent.pdf"]),
+                         (2, "", "cannot run: --control needs a value\n"))
+        self.assertEqual(run_cli(["--name", "--source", good, "absent.pdf"], command="parse"),
+                         (2, "", "cannot run: --name needs a value\n"))
+        self.assertEqual(run_cli(["--source", "--control", "x", "absent.pdf"]),
+                         (2, "", "cannot run: --source needs a value\n"))
+
+    def test_source_of_exactly_1_mib_is_read(self):
+        path = self.file("edge.md", b"a" * (1024 * 1024))
+        self.assertEqual(len(wc.read_source(path)), 1024 * 1024)
+
+    def test_source_help_lines(self):
+        wrapped = run_cli(["--help"])[1]
+        self.assertIn("usage: track-record wrapped-compounds --control TEXT [--control TEXT]... "
+                      "[--source FILE] FILE...\n", wrapped)
+        self.assertIn("  --source FILE   the UTF-8 text the PDF was made from; a split word that\n"
+                      "                  stands in it, with or without the hyphen, is not a "
+                      "finding\n  -h, --help      show this summary and exit\n", wrapped)
+        parse_help = run_cli(["--help"], command="parse")[1]
+        self.assertIn("                          [--min-page-chars N] [--source FILE] FILE...\n",
+                      parse_help)
+        self.assertIn("  --source FILE        the UTF-8 text the PDF was made from; a split word "
+                      "that\n                       stands in it, with or without the hyphen, is "
+                      "not a finding\n  -h, --help           show this summary and exit\n",
+                      parse_help)
 
 
 # ---------------------------------------------------------------- the spec's text cases
@@ -354,14 +512,15 @@ class DeadCases(unittest.TestCase):
 
 
 class ReturnShapeCases(unittest.TestCase):
-    def test_the_return_value_is_a_list_of_five_field_hits_in_order(self):
+    def test_the_return_value_is_a_list_of_six_field_hits_in_order(self):
         hits = find("well-\nknown\n", "wellknown\n")
         self.assertIsInstance(hits, list)
         self.assertEqual(len(hits), 1)
-        self.assertEqual(wc.Hit._fields, ("page", "line", "compound", "token", "marker"))
-        self.assertEqual(hits[0]._fields, ("page", "line", "compound", "token", "marker"))
-        self.assertEqual(tuple(hits[0]), (1, 1, "well-known", "wellknown", "finding"))
-        self.assertEqual(len(tuple(hits[0])), 5)
+        fields = ("page", "line", "compound", "token", "marker", "held")
+        self.assertEqual(wc.Hit._fields, fields)
+        self.assertEqual(hits[0]._fields, fields)
+        self.assertEqual(tuple(hits[0]), (1, 1, "well-known", "wellknown", "finding", None))
+        self.assertEqual(len(tuple(hits[0])), 6)
 
     def test_the_token_is_none_when_nothing_joined(self):
         self.assertIsNone(find("well-\nknown\n", "well-known\n")[0].token)
@@ -660,7 +819,7 @@ class SourceCases(unittest.TestCase):
     def test_the_spec_file_names_its_revision_and_carries_the_signed_block(self):
         with open(SPEC, encoding="utf-8") as handle:
             text = handle.read()
-        self.assertRegex(text, re.compile(r"^Revision: 7\. ", re.M))
+        self.assertRegex(text, re.compile(r"^Revision: 8\. ", re.M))
         self.assertIn("signed by the method owner", text)
         self.assertEqual(text.count("<!-- signed spec begins: sha256 "), 1)
         self.assertEqual(text.count("<!-- signed spec ends -->"), 1)

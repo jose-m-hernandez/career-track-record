@@ -1,7 +1,7 @@
 # Series file: behaviour spec
 
 Date: 2026-11-18.
-Revision: 2. Adds the signed Packet rows revision below. The public edition of revision 1 (signed by the method owner; text sha256 aca76ec47091352ab291613a861e0efaacffcf0e00a562cc19639da400a8a037) is reproduced below verbatim. Revision 1 added the keys `series` and `series-note` without changing `reader-ab.md` revision 4.
+Revision: 3. Adds the signed Packet rows and CSV series revisions below. The public edition of revision 1 (signed by the method owner; text sha256 aca76ec47091352ab291613a861e0efaacffcf0e00a562cc19639da400a8a037) is reproduced below verbatim. Revision 1 added the keys `series` and `series-note` without changing `reader-ab.md` revision 4.
 
 In the signed text, `tie-spec-r1.7.md` is this repository's `docs/specs/reader-ab-aa-band.md`, and `series-row-spec-r1.md` is `docs/specs/series.md`.
 
@@ -269,3 +269,22 @@ In packet.md case R8, “the series row for the round” means the round's serie
 ### What is recorded
 
 A stopped run writes no series entry, at `run` or at any later `score`. A dead run, a run with a failed read and a run cut by the spend ceiling are recorded with the verdicts they gave.
+
+## CSV series revision (signed 2026-12-22)
+
+- series.md:4 now begins: "Revision: 2. Adds the signed Packet rows revision below."
+  New, on signing: "Revision: 3. Adds the signed Packet rows and CSV series revisions below." The rest of the line stays.
+- series.md:30 now: "the series file: one TSV per series, its columns and its rules (section 3);"
+  New: "The series file is one table per series, TSV or CSV."
+- series.md:45 now: "UTF-8 text, no byte-order mark, LF line breaks only (a CR anywhere is refused), tab-separated, no quoting, no comment lines, no blank lines."
+  New: "A series file whose first line, after an optional byte-order mark, holds no tab and reads as CSV to the nine column names in order is CSV: UTF-8, an optional byte-order mark, LF or CRLF line ends, one line per row, no cell holding a tab or a line break, no comment or blank lines, and a formula guard of one apostrophe as in storage.md. Every other series file is TSV: UTF-8 text, no byte-order mark, LF line breaks only (a CR anywhere is refused), tab-separated, no quoting, no comment lines, no blank lines."
+- series.md:51 now: "Every later line has exactly nine fields, so a row with empty cells at its end still ends with its tabs."
+  New: "Every later line has exactly nine fields, so a row with empty cells at its end still ends with its tabs, or in a CSV its commas."
+- series.md:102 now: "The line is the nine cells joined by tabs and ended by one LF."
+  New: "The line is the nine cells in the file's form: joined by tabs and ended by one LF in a TSV; written as one CSV row with the header line's ending in a CSV."
+- series.md:130 now: "is UTF-8, has the exact header, ends with a line break, holds no CR, and every line has nine fields"
+  New: "is UTF-8, has the exact header, ends with a line break, holds no CR except, in a CSV, before a line feed, and every line has nine fields"
+- In section 3, the header block is the TSV header; a CSV's first line holds the same nine names in the same order, comma-separated.
+- In section 7, a CSV series file is declared with the format `csv`.
+- In section 9, the CR and byte-order mark cases of SR10 are for a TSV series file; a CSV series file may hold a byte-order mark and CRLF line ends, and is refused for a CR not followed by a line feed.
+- In step 3 of 'How the file is written', for a CSV series file every other line keeps its bytes; the row whose `result` cell grows is written again as one CSV row and may gain quotes.
