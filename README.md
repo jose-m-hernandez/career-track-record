@@ -47,7 +47,7 @@ If you don't have Python, or a step fails, the [install page](docs/install.md) h
 
 `start` copies your résumé into a first version you can edit, and saves the posting beside it. `status` alone lists your applications. With an application's name after it, `status` shows what is done and what is left for that one. If a file name has spaces, put quotes around it. On Windows, type `track-record.cmd` in place of `./track-record`.
 
-The [start guide](docs/guides/start.md) goes through each command, down to `finish`, which makes the files to send. The commands keep and check your words. They don't write any: the letter and any new lines come from you, or from you and an AI app.
+The [start guide](docs/guides/start.md) goes through each command, down to `finish`, which makes the files to send. With no letter to send, `./track-record finish APPLICATION --no-letter` makes the résumé files only. The commands keep and check your words. They don't write any: the letter and any new lines come from you, or from you and an AI app.
 
 ## See it catch a line
 

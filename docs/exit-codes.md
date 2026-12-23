@@ -34,6 +34,7 @@ What each number means for each tool, in the order of [the commands](commands.md
 - `track-record claims`: Exit 0 means every file is OK. Exit 1 means a sentence is not approved, with `--stale-check` an approved entry no file uses, with `--check-sources` an approved quote not found, with `--require-local-sources` an approved quote it could not check or an approved entry with no source, or with `--require-approval-record` an approved sentence with no approval row or with its approval withdrawn. Exit 2 means a file is DEAD, with `--check-sources` an approved entry's source cannot be read, or the gate couldn't run. With `--placement`, exit 0 means no sentence was found under the wrong job, 1 means at least one was, or its facts name no job, and 2 means DEAD or the check couldn't run.
 - `track-record find-lines`: Exit 0 means the search ran, whether or not a line matched, 1 means a versions file or a version could not be read, so "used in" may be incomplete, and 2 means it cannot run.
 - `track-record record`: Exit 0 means every check is OK (or, with `--report-only`, none is DEAD), 1 means a check found a problem, and 2 means a check is DEAD or the check couldn't run.
+- `track-record roles`: Exit 0 means the file was written, 1 means it was written with at least one `MISSING MONTH` or `NOT STATED`, and 2 means it cannot run or, without `--form`, no approved sentence is linked to a job.
 
 ## Aim at one posting
 

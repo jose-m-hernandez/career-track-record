@@ -34,6 +34,7 @@ You can ask your AI app in plain words, and it picks the command. Each question 
 | `track-record claims` | Is every sentence in this file one I approved? | [claims](guides/claims.md) |
 | `track-record find-lines` | Which of my approved lines hold this word, and which saved versions used each one? | [find-lines](guides/find-lines.md) |
 | `track-record record` | Do the tables of my record still point at each other? With `--ingest`: which proposed facts have their quote in the source they name? Add `--yes` to file those in your facts table. | [record](guides/record.md) |
+| `track-record roles` | What goes in each box of a form's work history? | [roles](specs/roles.md) |
 
 The approved list that `claims` reads can come from your old résumés: `approve` shows each sentence it can offer beside the old text it quotes and records your yes or no, and `claims --require-local-sources --require-approval-record` then fails an approved sentence with no source, one whose quote's source is not a file, and one with no yes on record.
 

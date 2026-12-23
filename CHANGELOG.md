@@ -6,6 +6,22 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.41.0] - 2026-12-22
+
+### Added
+
+- `track-record finish APPLICATION --no-letter` makes the résumé files only and prints `letter: none, by --no-letter`. Without the option a missing, empty or unapproved letter still stops the run. When the application has no letter version, `status` then leaves the letter steps out and counts `files to send` as done once the résumé's files are there; a letter version added later brings the letter steps back. When a letter version already exists, drafted or approved, `status` keeps the letter steps and lists `files to send` as left ([start](docs/guides/start.md)).
+- `track-record roles DECLARATION --out FILE [--form [--dates STYLE]]` writes your approved sentences by job, or one line for each box of an application form. It takes the declaration `claims --placement` takes, and an optional `city` column in the jobs table. It follows docs/specs/roles.md, signed by the owner on 2026-12-22 (DEV-20261215-45).
+
+### Changed
+
+- `track-record find-lines` says what to do when no line is approved: the first line reads `0 of 0 approved lines hold: <words>`, and one more line says to approve one, then search again ([find-lines.md](docs/specs/find-lines.md) revision 2).
+- `track-record authorship` with several repositories no longer stops counting a repository that lacks one of your addresses: it says which by position and counts the others. A repository with none of them says so and shows no share. The run is DEAD (exit 2) only when an address matches no repository in the whole run, and then prints no count for any repository (DEV-20261222-47).
+
+### Fixed
+
+- When `start` writes the contact placeholder, a second note says to replace it in an edited copy and add that with `track-record version`, not in `resume.md`.
+
 ## [0.40.0] - 2026-12-22
 
 ### Added

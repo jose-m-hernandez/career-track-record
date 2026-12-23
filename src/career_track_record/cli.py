@@ -15,7 +15,7 @@ from career_track_record import (ab, absence, answers, application, approve, aut
                                  gather_mine, keyword_count, keywords, page_budget, packet,
                                  panel, parse, placement, polish, reader_harness, ready,
                                  posting_file, record_check,
-                                 record_ingest, save_posting, setup_cmd, storage,
+                                 record_ingest, roles, save_posting, setup_cmd, storage,
                                  tables, tone, trail, trail_report, try_cmd, write_guard,
                                  wrapped_compounds)
 from career_track_record import __version__
@@ -187,6 +187,9 @@ def _build_parser():
                    add_help=False)
     top.add_parser("save-posting",
                    help="write the sidecar for a saved posting, so keywords can read it",
+                   add_help=False)
+    # Listed for --help only: main() hands "roles" to _main_roles.
+    top.add_parser("roles", help="write role facts for application forms",
                    add_help=False)
     # Listed for --help only: main() hands "setup" to its own parser (_parse_setup).
     top.add_parser("setup", help="choose your record folder", add_help=False)
@@ -1992,6 +1995,80 @@ def _main_find_lines(args, environ):
     return code
 
 
+_ROLES_HELP = """\
+usage: track-record roles DECLARATION --out FILE [--form [--dates STYLE]]
+
+Role facts for application forms, from the declaration claims --placement takes.
+Jobs are listed newest start first.
+
+  --out FILE         a new file: each job's approved sentences under a heading
+  --form             with --out: write one line for each form box instead
+  --dates STYLE      with --form: MM/YYYY (default), MMYYYY or "Mon YYYY"
+  -h, --help         show this summary and exit
+
+exit, --out: 0 written, 1 written with a MISSING MONTH or NOT STATED, 2 cannot
+    run, or (without --form) no approved sentence is linked to a job
+"""
+
+_ROLES_OPTIONS = ("--out", "--dates")
+
+
+def _parse_roles(args):
+    """(declaration, {option: value}); ``--form`` maps to True. Raises _OptionError."""
+    plain, found = [], {}
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        i += 1
+        if arg == "--":
+            plain.extend(args[i:])
+            break
+        if not arg.startswith("-") or arg == "-":
+            plain.append(arg)
+            continue
+        name, equals, value = arg.partition("=")
+        if name == "--form" and not equals:
+            value = True
+        elif name not in _ROLES_OPTIONS:
+            raise _OptionError("roles takes no option %s" % barred.printed_path(arg))
+        elif not equals:
+            if i >= len(args) or args[i].partition("=")[0] in _ROLES_OPTIONS + ("--form",):
+                raise _OptionError("%s needs a value" % name)
+            value = args[i]
+            i += 1
+        if name in found:
+            raise _OptionError("%s given twice" % name)
+        if not value:
+            raise _OptionError("%s needs a value" % name)
+        found[name] = value
+    if len(plain) != 1:
+        raise _OptionError("roles needs one DECLARATION")
+    if "--out" not in found:
+        raise _OptionError("roles needs --out FILE")
+    if "--dates" in found:
+        if "--form" not in found:
+            raise _OptionError("--dates goes with --form")
+        if found["--dates"] not in roles.STYLES:
+            raise _OptionError("--dates is MM/YYYY, MMYYYY or Mon YYYY")
+    return plain[0], found
+
+
+def _main_roles(args, environ):
+    if _asks_for_help(args, _ROLES_OPTIONS, _ROLES_OPTIONS + ("--form",)):
+        _out(_ROLES_HELP)
+        return 0
+    try:
+        declaration, found = _parse_roles(args)
+    except _OptionError as exc:
+        _err("cannot run: %s\n" % exc)
+        return 2
+    refused = _write_refused([found["--out"]], environ)
+    if refused is not None:
+        return refused
+    return _finish_written(roles.export(declaration, found["--out"], form="--form" in found,
+                                        style=found.get("--dates", roles.STYLES[0])))
+
+
 _APPLICATION_COMMANDS = ("start", "status", "version", "finish", "take-back", "upgrade")
 
 
@@ -2028,7 +2105,10 @@ def _application_parser(command):
             "checked. Run it once the person has approved both documents."))
         parser.add_argument("application", help="application folder or name")
         parser.add_argument("--resume-version", help="a résumé version other than the latest")
-        parser.add_argument("--letter-version", help="a letter version other than the latest")
+        letter = parser.add_mutually_exclusive_group()
+        letter.add_argument("--letter-version", help="a letter version other than the latest")
+        letter.add_argument("--no-letter", action="store_true",
+                            help="make the résumé files only; the letter is not read")
         parser.add_argument("--resume-pages", type=_page_limit, default=2,
                             help="most pages for the résumé (default 2)")
         parser.add_argument("--letter-pages", type=_page_limit, default=1,
@@ -2081,7 +2161,7 @@ def _main_application(command, args, environ):
                 options.application,
                 versions={"resume": options.resume_version, "letter": options.letter_version},
                 max_pages={"resume": options.resume_pages, "letter": options.letter_pages},
-                environ=environ)
+                environ=environ, no_letter=options.no_letter)
         elif command == "take-back":
             text = application.take_back(options.application, options.edited, options.document,
                                          options.change, environ)
@@ -3095,6 +3175,8 @@ def _main(argv, environ):
     # docs/specs/cli.md section 4.
     if argv and argv[0] == "find-lines":
         return _main_find_lines(argv[1:], os.environ if environ is None else environ)
+    if argv and argv[0] == "roles":
+        return _main_roles(argv[1:], os.environ if environ is None else environ)
     if argv and argv[0] == "try":
         return _main_try(argv[1:], os.environ if environ is None else environ)
     if argv and argv[0] == "ready":
