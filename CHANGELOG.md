@@ -6,6 +6,17 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.45.0] - 2026-12-23
+
+### Changed
+
+- `upgrade`, with or without `--yes`, now refuses a linked `record/claims.csv` or `README.md` in a folder it would upgrade, and changes nothing (DEV-20261223-09).
+- `approve --proposals` now prints its warnings for an entry with a quote also when the entry has a statement line (DEV-20261223-09).
+
+### Fixed
+
+- `upgrade` now refuses a `record/` folder that leads outside the record folder also when there is no `claims.csv` in it, and `upgrade --yes` reads `claims.csv` again just before it writes it, so a row added meanwhile is kept. A write that lands between that last read and the write itself can still be lost (DEV-20261223-09).
+
 ## [0.44.0] - 2026-12-23
 
 ### Added

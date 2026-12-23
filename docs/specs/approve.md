@@ -2,7 +2,7 @@
 
 Status: accepted. The maintainer signed it on 2026-12-11 (sha256 6fb6f68b2016cd143ce49618a150b8ed84a3eee4027f0e96b5c9446f96da285a, taken with this line reading `Status: draft, not signed.`) and twice on 2026-12-22: first sha256 25c0044496fc5b8240be5a647dd0b49e5c42ce9dbd126d9972fe5f1be36d59df, of the file as it then read, and later sha256 bf2c7015a4ebb2dd0130ada6e2a2f2a7c3aeb76cdb986903942ead312dbde33e, of the file as it then read; the status words changed after are not in it. He signed the wording of the sentences for a line not offered (sections 4 and 12) on 2026-12-22. He signed the wording of the two refusals that say what to do next (`--yes` or `--no` without `--shown`, and a proposals file that cannot be read; sections 2, 5, 9 and 12) on 2026-12-22 and it was applied after, so it is in no file hash. Signed by the owner on 2026-12-22 (sha256 9587b95edcaee057cb9471c1d45ae13c6519096522648dbd51d9288e69021003, of the file as it then read; the status words changed after are not in it). Revision 5 signed by the owner on 2026-12-22 (sha256 baa3058aa28015a23a8a24c0a959627a44033c74d883554b15c8040cf37a1185, of the file as it then read marked draft; the status words changed after are not in it). Revision 6 signed by the owner on 2026-12-23 (sha256 852959815f1ffa37c19e40ac4fc654743001858b7d6d30402048097a466dc669, of the file as it then read marked draft; the status words changed after are not in it). Revision 7 signed by the owner on 2026-12-23 (sha256 1f6d9898e3910cf8906c56455d1820971c99efec8c2f92ee62422c5e7bf6d6a8, of the file as it then read marked draft; the status words changed after are not in it). Revision 8 signed by the owner on 2026-12-23 (sha256 cd086ab255e47cd65fee0db81b3cec13a9f95e82380a2eafb960db1e5bb85303, of the file as it then read marked draft; the status words changed after are not in it).
 Date: 2026-12-11.
-Revision: 8. Adds the statement line: a line can rest on the person's word, with or without a quote (the section at the end; signed 2026-12-23). Revision 7. Replaces the sentence of section 6 that begins "Without `--require-approval-record`, `claims` still passes" and ends "reads `approvals.tsv`.", and says which `claims` section 1 means (the section at the end; signed 2026-12-23). Revision 6 adds warning lines to the listing; see the section of that name (signed 2026-12-23). Revision 5. `approve` writes nothing when `approvals.csv` repeats a column the tool reads (the section at the end; signed 2026-12-22). Revision 4. A `--shown` value that does not match the listing gets its own words, in section 5 and in rows 12.12, 12.16 and 12.38; a change during the run keeps the earlier words (section 5). (signed 2026-12-22) Revision 3. A title line, as section 3 defines it, is offered at any length (sections 3 and 11, rows 12.44 to 12.47). Revision 2. Adds the file names and CSV form of the claims list and approval record in a record folder with the new layout, and the claim ids `approve` assigns (the section 'Revision 2'). Revision 1 was signed on 2026-12-11.
+Revision: 9. Warnings are printed beside a statement too (the section at the end; signed 2026-12-23). Revision 8. Adds the statement line: a line can rest on the person's word, with or without a quote (the section at the end; signed 2026-12-23). Revision 7. Replaces the sentence of section 6 that begins "Without `--require-approval-record`, `claims` still passes" and ends "reads `approvals.tsv`.", and says which `claims` section 1 means (the section at the end; signed 2026-12-23). Revision 6 adds warning lines to the listing; see the section of that name (signed 2026-12-23). Revision 5. `approve` writes nothing when `approvals.csv` repeats a column the tool reads (the section at the end; signed 2026-12-22). Revision 4. A `--shown` value that does not match the listing gets its own words, in section 5 and in rows 12.12, 12.16 and 12.38; a change during the run keeps the earlier words (section 5). (signed 2026-12-22) Revision 3. A title line, as section 3 defines it, is offered at any length (sections 3 and 11, rows 12.44 to 12.47). Revision 2. Adds the file names and CSV form of the claims list and approval record in a record folder with the new layout, and the claim ids `approve` assigns (the section 'Revision 2'). Revision 1 was signed on 2026-12-11.
 
 `approve` is a working name until the owner settles it. So are the file names `proposals.txt` and `approvals.tsv`, and the option `--shown`. `track-record` is the command name this release uses.
 
@@ -727,3 +727,40 @@ The place is the file and line at commit 5b95b5a3. No signed sentence is edited 
 Where this section and the sections above disagree, this section governs.
 
 An offered entry that has a statement line, or no quote, gets no warning line. Warning lines are not among the lines `shown:` is computed from, and where this revision says an entry prints as it did before, a warning line is not counted. The fixed words that section 10 names as printed include the warning words of revision 6.
+
+## Revision 9 (signed 2026-12-23)
+
+Nothing above is edited.
+
+### Warnings beside a statement
+
+An offered entry with a quote gets the warning lines of revision 6 whether or not it has a statement line. They stand after the last `line <n>:` line of the block, before the `your own words` or `confirmed wording` line. A word the statement holds can still be warned as not in your source, because only the quote's source sentence is compared. The proposed sentence is compared with the source sentence of the quote only, by the rules of R6.2; the statement is not compared and keeps no word. An offered entry with no quote gets no warning line. A warning still changes nothing else: not what is offered, its number, the `shown:` value, what a decision writes or the exit status.
+
+### Changed sentences
+
+| # | Place | Old | New |
+|---|---|---|---|
+| W1 | approve.md:729, end of revision 8 | "An offered entry that has a statement line, or no quote, gets no warning line." | "An offered entry with no quote gets no warning line. An offered entry with a quote gets the warning lines of revision 6 whether or not it has a statement line." |
+
+| # | Case | Expected |
+|---|---|---|
+| W-K1 | the entry below | `warning: dropped qualifier: helped` between `line 1:` and `your own words, beside the document:` |
+| W-K2 | the same entry with no statement line | the same warning, as today |
+| W-K3 | the same statement and no quote | no warning line |
+| W-K4 | the listing of W-K1 | the same `shown:` value and the same key as 0.44.0 gives for the same files |
+
+The entry (invented). `sources/old.txt`, one line:
+
+    Helped migrate the example billing database.
+
+`sources/answers/2026-12-23-example.md`, one line:
+
+    I moved the example billing database with two others.
+
+Proposal (the fields are separated by tabs in the file):
+
+    proposed  Migrated the example billing database.  sources/old.txt
+    quote     migrate the example billing database
+    statement your own words: I moved the example billing database with two others  sources/answers/2026-12-23-example.md
+
+Where this section and the sections above disagree, this section governs.

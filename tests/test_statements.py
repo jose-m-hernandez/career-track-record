@@ -7,6 +7,7 @@ import io
 import os
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from unittest import mock
 
 from tests.test_approve import Case as _Case
 
@@ -71,6 +72,15 @@ K1_LISTING = (
 DIGEST_1 = "c7a10e80593141801fa464c51598a2faf4da890fdfaffcfe0eaab5a2a35a2008"
 DIGEST_2 = "5343905c543ac340d851a9f0a322fc6c547832bc0bf3c364812d0532a9bdd3aa"
 SHORT_2 = "6b809e3960ede2e2191deabe0227fb9b1050c43e82ad31d8b63a175d40e3ae06"
+
+# The entry of approve.md revision 9. W_SHOWN and W_DIGEST are what 85853ff2 gives for these files.
+W_NAME = "sources/answers/2026-12-23-example.md"
+W_SENTENCE = "Migrated the example billing database."
+W_QUOTE = "migrate the example billing database"
+W_WORDS = OWN + "I moved the example billing database with two others"
+W_WARNING = "    warning: dropped qualifier: helped\n"
+W_SHOWN = "d6b38ab4a6fabb5fdd38a6e421d1dabfab13a1e6356f0fe3cbb3ae90de44cc7e"
+W_DIGEST = "9104a767a4ad571c40b521119fe7eb9b7ae878ea336d0c782d25b0e24aadaec5"
 
 
 def proposal(sentence, statement=None, file=F_NAME, source="", quote=None):
@@ -209,6 +219,13 @@ class Listing(Case):
                               quote="cut intake time"),
                      "    figures on your word alone: 40 percent\n")
 
+    def test_k7_the_block_ends_with_the_figures_line(self):
+        out = self.offered(proposal("Cut intake time by 40 percent.",
+                                    OWN + "I cut intake time by 40 percent", source=D_NAME,
+                                    quote="cut intake time"))
+        self.assertTrue(out.split(QUESTION)[0].endswith(
+            "    figures on your word alone: 40 percent\n"), "the block does not end as expected")
+
     def test_k9_answers_file_as_source(self):
         reason = "source is under sources/answers/; put it on a statement line"
         self.not_offered(proposal(RAN_OWN + ".", source=F_NAME, quote=RAN_OWN), reason)
@@ -248,7 +265,7 @@ class Listing(Case):
                                     quote=RAN_OWN))
         self.assertTrue("nothing else backs" not in out, "not as expected")
 
-    def test_no_warning_lines_with_a_statement(self):
+    def test_warning_lines_with_a_statement(self):
         self.write("record/sources/old.txt", "Helped migrate the example billing database.\n")
         quote = "migrate the example billing database"
         sentence = "Migrated the example billing database."
@@ -256,7 +273,44 @@ class Listing(Case):
         self.assertTrue("    warning: " in plain, "not as expected")
         stated = self.block(proposal(sentence, OWN + "I ran the Example importer from plan to "
                                      "launch", source="sources/old.txt", quote=quote))
-        self.assertTrue(stated.startswith("offered #1\n") and "    warning: " not in stated, "not as expected")
+        self.assertTrue(stated.startswith("offered #1\n") and W_WARNING in stated,
+                        "not as expected")
+
+    def wk(self, statement=True, quoted=True):
+        """The entry of approve.md revision 9, and its listing."""
+        self.write("record/sources/old.txt", "Helped migrate the example billing database.\n")
+        self.write("record/" + W_NAME,
+                   "I moved the example billing database with two others.\n")
+        return self.block(proposal(W_SENTENCE, W_WORDS if statement else None, W_NAME,
+                                   "sources/old.txt" if quoted else "",
+                                   W_QUOTE if quoted else None))
+
+    def test_wk1_warning_between_the_line_and_the_statement(self):
+        self.assertTrue("    line 1: Helped migrate the example billing database.\n" + W_WARNING
+                        + "    your own words, beside the document: " in self.wk(),
+                        "the three lines are not in a row")
+
+    def test_wk2_no_statement_warns_the_same(self):
+        out = self.wk(statement=False)
+        self.assertTrue(W_WARNING in out, "the warning is missing")
+        self.assertTrue(out.count("warning: ") == 1, "not exactly one warning")
+
+    def test_wk3_no_quote_no_warning(self):
+        out = self.wk(quoted=False)
+        self.assertTrue(out.startswith("offered #1\n"), "not as expected")
+        self.assertTrue("warning: " not in out, "a warning with no quote")
+
+    def test_wk4_shown_and_key_as_before(self):
+        out = self.wk()
+        self.assertTrue(out.splitlines()[-1] == "shown: " + W_SHOWN, "not the shown: value")
+        self.assertTrue(claims.record_key(claims.prepare(W_SENTENCE), "sources/old.txt", W_QUOTE,
+                                          (W_WORDS, W_NAME)) == W_DIGEST, "not the key")
+        code, _out, err = self.approve("--proposals", self.path("record", "proposals.txt"),
+                                       "--shown", W_SHOWN, "--yes", "1")
+        self.assertEqual(code, 0, "the yes did not exit 0")
+        self.assertTrue(err == "", "the yes printed on stderr")
+        self.assertTrue([row["key"] for row in self.csv("approvals.csv")] == [W_DIGEST],
+                        "not the one row with that key")
 
     def test_reader_refusals(self):
         line = "statement\t" + OWN + "Python, SQL\t" + F_NAME + "\n"
@@ -449,6 +503,91 @@ class LayoutOne(Case):
         after = self.snapshot()
         self.assertTrue((upgrade("--yes")) == ((0, "%s already follows layout 2; nothing to do\n" % folder)), "the two values differ")
         self.assertTrue(self.snapshot() == after, "not as expected")
+
+    def upgrade_run(self, *extra):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = cli.main(["upgrade", "--folder", self.record] + list(extra), environ=self.env)
+        return code, out.getvalue(), err.getvalue()
+
+    def test_upgrade_refuses_a_record_folder_that_leads_outside(self):
+        outside = self.path("outside")
+        os.mkdir(outside)
+        inner = self.path("record", "record")
+        os.rmdir(inner)
+        os.symlink(outside, inner)
+        message = ("%s is a link that leads outside the record folder %s, so nothing is "
+                   "written there. Make it a plain folder inside the record folder, then try "
+                   "again" % (inner, self.record))
+        for extra in ((), ("--yes",)):
+            code, out, err = self.upgrade_run(*extra)
+            self.assertTrue(code == 2 and message in err and out == "", "not refused as expected")
+            self.assertTrue(os.listdir(outside) == [], "something was written outside")
+            with open(self.path("record", "layout.txt"), "rb") as handle:
+                self.assertTrue(handle.read() == b"record folder layout 1\n",
+                                "the layout changed")
+
+    def test_upgrade_refuses_a_record_folder_that_leads_outside_with_no_layout_file(self):
+        outside = self.path("outside")
+        os.mkdir(outside)
+        inner = self.path("record", "record")
+        os.rmdir(inner)
+        os.symlink(outside, inner)
+        os.remove(self.path("record", "layout.txt"))
+        message = ("%s is a link that leads outside the record folder %s, so nothing is "
+                   "written there. Make it a plain folder inside the record folder, then try "
+                   "again" % (inner, self.record))
+        earlier = self.path("record", "claims-list.txt")
+        for with_earlier_list in (False, True):
+            if with_earlier_list:
+                with open(earlier, "wb") as handle:
+                    handle.write(b"# an invented earlier list with no entry\n")
+            before = sorted(os.listdir(self.record))
+            for extra in ((), ("--yes",)):
+                with self.subTest(with_earlier_list=with_earlier_list, extra=extra):
+                    code, out, err = self.upgrade_run(*extra)
+                    self.assertTrue(code == 2 and message in err and out == "",
+                                    "not refused as expected")
+                    self.assertTrue(os.listdir(outside) == [], "something was written outside")
+                    self.assertTrue(sorted(os.listdir(self.record)) == before,
+                                    "something was made in the record folder")
+
+    def upgrade_with_a_write_in_between(self, rows):
+        """Run upgrade --yes while another writer saves claims.csv holding ``rows``, once, just
+        after upgrade has built its new table. Returns the table left."""
+        path = self.path("record", "record", "claims.csv")
+        real = tables.data
+        other = real(list(claims.LIST_COLUMNS), rows)
+        written = []
+
+        def build(header, cells):
+            made = real(header, cells)
+            if not written:
+                written.append(True)
+                with open(path, "wb") as handle:
+                    handle.write(other)
+            return made
+
+        with mock.patch.object(tables, "data", build):
+            code, _out, _err = self.upgrade_run("--yes")
+        self.assertTrue(written, "the other write was not made")
+        self.assertTrue(code == 0, "upgrade did not exit 0")
+        return tables.read(path)
+
+    def test_upgrade_keeps_a_row_added_while_it_runs(self):
+        first = ["approved", "Line number 1 here.", "", "", "", "c1", ""]
+        added = ["approved", "Line number 2 here.", "", "", "", "c2", ""]
+        with open(self.path("record", "record", "claims.csv"), "wb") as handle:
+            handle.write(tables.data(list(claims.LIST_COLUMNS), [first]))
+        header, found = self.upgrade_with_a_write_in_between([first, added])
+        self.assertTrue(header == list(claims.LAYOUT_COLUMNS), "the two columns are not there")
+        self.assertTrue(found == [first + ["", ""], added + ["", ""]], "a row was lost")
+
+    def test_upgrade_keeps_a_claims_file_made_while_it_runs(self):
+        added = ["approved", "Line number 1 here.", "", "", "", "c1", ""]
+        header, found = self.upgrade_with_a_write_in_between([added])
+        self.assertTrue(header == list(claims.LAYOUT_COLUMNS), "the two columns are not there")
+        self.assertTrue(found == [added + ["", ""]], "a row was lost")
 
 
 class Figures(unittest.TestCase):

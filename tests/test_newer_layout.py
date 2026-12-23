@@ -391,7 +391,7 @@ class NewerFallback(unittest.TestCase):
         self.refused("status", "Stopped: " + MESSAGE)
 
     def test_a_layout_1_my_record_is_not_refused(self):
-        self.in_current_folder(2)
+        self.in_current_folder(1)
         code, out, err = self.run_cli("status")
         self.assertTrue((code, err) == (0, "") and self.name in out, "refused")
 
