@@ -447,5 +447,15 @@ class RealFinish(SendsCase):
         self.assertTrue(os.path.isfile(self.path(app, *row[4].split("/"))))
 
 
+class NoSendRecorded(SendsCase):
+    def test_a_count_of_no_sends_says_how_to_record_one(self):
+        self.application(APP1)
+        code, out, err = self.sends()
+        self.assertEqual((code, err), (0, ""), out)
+        self.assertEqual(out, 'To record a send, add a "## send" section with its "version:" and '
+                              '"date:" lines at the end of resume.md or letter.md '
+                              '(docs/guides/drafts.md).\n'
+                              "applications 1; versions files 2; sends 0; faults 0\n")
+
 if __name__ == "__main__":
     unittest.main()

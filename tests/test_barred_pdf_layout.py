@@ -7,7 +7,8 @@ spec's sections 10.1 to 10.9 named in LAYOUT_ROWS below. They are written by
 tests/fixtures/barred/make_fixtures.py, whose one_page_pdf also builds the PDFs that
 section B writes at run time. Tests that need the real pdftotext go through one gate:
 they run where it is installed, fail in CI where it is not, and skip elsewhere. Sections C
-and E put a stand-in pdftotext first on PATH instead. No test reads a real list:
+and E put a stand-in pdftotext first on PATH instead, with a stand-in pdfinfo that lists no
+link beside it. No test reads a real list:
 BARRED_STRINGS_PATH and BARRED_STRINGS are removed from every environment passed.
 """
 
@@ -16,6 +17,7 @@ import os
 import re
 import shutil
 import stat
+import subprocess
 import sys
 import unicodedata
 import unittest
@@ -54,6 +56,37 @@ def pdftotext_gate(found, environ):
     if environ.get("GITHUB_ACTIONS") == "true":
         return "fail"
     return "skip"
+
+
+NOT_READ = "; link addresses NOT READ"
+
+
+def real_pdfinfo_is_new_enough():
+    """Whether the pdfinfo on PATH is 26.07.0 or later, asked here rather than of the code
+    under test (spec section 3.5)."""
+    program = shutil.which("pdfinfo")
+    if program is None:
+        return False
+    done = subprocess.run([program, "-v"], stdin=subprocess.DEVNULL, capture_output=True,
+                          timeout=60)
+    found = re.match(rb"pdfinfo version ([0-9]+)\.([0-9]+)\.([0-9]+)\n", done.stderr)
+    return (done.returncode == 0 and found is not None
+            and tuple(int(part) for part in found.groups()) >= (26, 7, 0))
+
+
+def as_if_links_were_read(result):
+    """A run with the real programs, as a new enough pdfinfo gives it. With an older one every
+    PDF's status line ends NOT READ (spec section 10, revision 11): that is checked here, and
+    the words are then taken off."""
+    code, out, err = result
+    if real_pdfinfo_is_new_enough():
+        return result
+    lines = out.split("\n")
+    for index, line in enumerate(lines):
+        if re.match(r"(?:OK    |FAIL  )[^:]*\.pdf: ", line, re.IGNORECASE):
+            assert line.endswith(NOT_READ), "a PDF's line does not say NOT READ"
+            lines[index] = line[:-len(NOT_READ)]
+    return code, "\n".join(lines), err
 
 
 def clean_env(extra=None):
@@ -118,6 +151,11 @@ def load_make_fixtures():
     return module
 
 
+def run_real(args, cwd=FX):
+    """run_cli with the real programs, the NOT READ words of an older pdfinfo aside."""
+    return as_if_links_were_read(run_cli(args, cwd=cwd))
+
+
 class GateCase(unittest.TestCase):
     def test_the_gate_runs_fails_or_skips(self):
         self.assertEqual(pdftotext_gate(True, {}), "run")
@@ -159,7 +197,7 @@ class RealPdftotextCase(GatedCase):
 
     def test_a2_both_halves_of_the_wrap_match_as_words(self):
         self.need_pdftotext()
-        self.assertEqual(run_cli(["--list", L4] + CTRL + ["hyphmid.pdf"]),
+        self.assertEqual(run_real(["--list", L4] + CTRL + ["hyphmid.pdf"]),
                          (1, "FAIL  hyphmid.pdf: 2 entries\nhyphmid.pdf:13: entry #1 (1 x)\n"
                              "hyphmid.pdf:14: entry #2 (1 x)\n", ""))
 
@@ -167,13 +205,13 @@ class RealPdftotextCase(GatedCase):
         self.need_pdftotext()
         layout = pdf_text.pdf_text(fx("twocol.pdf"), layout=True)
         self.assertNotIn("turnkey synergy", " ".join(layout.split()))
-        self.assertEqual(run_cli(["--list", L1] + CTRL + ["twocol.pdf"]),
+        self.assertEqual(run_real(["--list", L1] + CTRL + ["twocol.pdf"]),
                          (1, fail_one("twocol.pdf", 13), ""))
 
     # Known limit: in a page set in columns, a wrap at a hyphen with another column's text beside it is not matched (spec section 3.2).
     def test_a4_a_wrap_beside_another_column_is_missed(self):
         self.need_pdftotext()
-        code, out, err = run_cli(["--list", L3] + CTRL + ["twocol.pdf"])
+        code, out, err = run_real(["--list", L3] + CTRL + ["twocol.pdf"])
         self.assertEqual((code, err), (0, ""))
         self.assertRegex(out, r"\AOK    twocol\.pdf: 0 of 1 entries \(control found; "
                               r"[0-9]+ chars\)\n\Z")
@@ -184,17 +222,17 @@ class RealPdftotextCase(GatedCase):
         with Workspace() as workspace:
             tmp = str(workspace.root)
             listing = self.across_columns_list(tmp)
-            self.assertEqual(run_cli(["--list", listing] + CTRL + ["twocol.pdf"]),
+            self.assertEqual(run_real(["--list", listing] + CTRL + ["twocol.pdf"]),
                              (1, fail_one("twocol.pdf", 13), ""))
 
     def test_a6_a_soft_hyphen_at_a_line_end_counts_as_a_hyphen(self):
         self.need_pdftotext()
-        self.assertEqual(run_cli(["--list", L1] + CTRL + ["softhyph.pdf"]),
+        self.assertEqual(run_real(["--list", L1] + CTRL + ["softhyph.pdf"]),
                          (1, fail_one("softhyph.pdf", 13), ""))
 
     def test_a7_a_wrap_at_a_page_break_still_matches(self):
         self.need_pdftotext()
-        self.assertEqual(run_cli(["--list", L3] + CTRL + ["pagewrap.pdf"]),
+        self.assertEqual(run_real(["--list", L3] + CTRL + ["pagewrap.pdf"]),
                          (1, fail_one("pagewrap.pdf", 13), ""))
 
     def test_a8_a_match_found_only_in_the_layout_text_has_its_line(self):
@@ -206,7 +244,7 @@ class RealPdftotextCase(GatedCase):
         self.assertIsNotNone(layout_line)
         self.assertIsNotNone(default_line)
         self.assertNotEqual(layout_line, default_line)
-        self.assertEqual(run_cli(["--list", L3] + CTRL + ["page3wrap.pdf"]),
+        self.assertEqual(run_real(["--list", L3] + CTRL + ["page3wrap.pdf"]),
                          (1, fail_one("page3wrap.pdf", layout_line), ""))
 
     def test_a9_no_run_prints_an_entry_or_a_list_path(self):
@@ -220,7 +258,7 @@ class RealPdftotextCase(GatedCase):
             checks = L1_ENTRIES + L3_ENTRIES + L4_ENTRIES + [(ACROSS_COLUMNS, False)]
             for listing, name in runs:
                 with self.subTest(listing=os.path.basename(listing), name=name):
-                    _code, out, err = run_cli(["--list", listing] + CTRL + [name])
+                    _code, out, err = run_real(["--list", listing] + CTRL + [name])
                     captured = (out + err).lower()
                     for entry, word in checks:
                         self.assertFalse(contains_entry(captured, entry, word), entry)
@@ -286,7 +324,7 @@ class LayoutKnownAnswersCase(GatedCase):
                         exception = (0, PDF_EXCEPTIONS[(stem, listing)], "")
                         self.assertNotEqual(want, exception)
                         want = exception
-                    self.assertEqual(run_cli(args + [stem + ".pdf"], cwd=tmp), want)
+                    self.assertEqual(run_real(args + [stem + ".pdf"], cwd=tmp), want)
         self.assertEqual(used, set(PDF_EXCEPTIONS))
 
 
@@ -324,10 +362,17 @@ class StandInCase(unittest.TestCase):
             handle.write(b"not really a pdf\n")
 
     def stand_in(self, body):
-        path = os.path.join(self.bin, "pdftotext")
-        with open(path, "w", encoding="utf-8") as handle:
-            handle.write("#!/bin/sh\n" + body)
-        os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR | stat.S_IRUSR)
+        """Write the stand-in pdftotext, and beside it a stand-in pdfinfo that says it is
+        26.07.0 and lists no link (spec section 10.11): the real one could not read these
+        files."""
+        for name, script in (("pdftotext", body),
+                             ("pdfinfo", 'if [ "$1" = "-v" ]; then '
+                                         "echo 'pdfinfo version 26.07.0' >&2; exit 0; fi\n"
+                                         "echo 'Page  Type          URL'\n")):
+            path = os.path.join(self.bin, name)
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write("#!/bin/sh\n" + script)
+            os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR | stat.S_IRUSR)
 
     def run_with(self, default, layout):
         """default and layout are each a text to print or an int exit status."""
@@ -574,8 +619,8 @@ class ReadErrorCase(GatedCase):
         with Workspace() as workspace:
             with open(str(workspace.path("x.pdf")), "wb") as handle:
                 handle.write(two_page_pdf(second))
-            return run_cli(["--list", fx(L1)] + CTRL + ["x.pdf"],
-                           cwd=str(workspace.path(".")))
+            return run_real(["--list", fx(L1)] + CTRL + ["x.pdf"],
+                            cwd=str(workspace.path(".")))
 
     def test_d1_an_unreadable_page_is_never_ok(self):
         self.assertEqual(self.check(BROKEN_PAGE), (2, "DEAD  x.pdf: pdftotext failed\n", ""))

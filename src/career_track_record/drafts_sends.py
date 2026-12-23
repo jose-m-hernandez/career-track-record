@@ -19,6 +19,8 @@ _COLUMNS = ("event", "document", "version", "day", "pdf", "pdf-sha256")
 _HEADER = ["Application", "Document", "Version", "Send section added", "PDF", "Check"]
 _NOTE = ("OK means the PDF on disk matches the row finish wrote. It is not proof of what was "
          "sent.")
+_HOW_TO_SEND = ('To record a send, add a "## send" section with its "version:" and "date:" '
+                'lines at the end of resume.md or letter.md (docs/guides/drafts.md).')
 
 
 class _Stop(Exception):
@@ -173,6 +175,8 @@ def _run(apps, environ):
     if rows:
         out.append(application.table_text(_HEADER, rows, whole=range(len(_HEADER))))
         out.append(_NOTE + "\n")
+    elif found:
+        out.append(_HOW_TO_SEND + "\n")
     out.append("applications %d; versions files %d; sends %d; faults %d\n"
                % (len(found), files, len(rows), faults))
     code = 2 if not found else 1 if faults else 0

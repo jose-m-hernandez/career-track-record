@@ -70,7 +70,7 @@ The approved list that `claims` reads can come from your old résumés: `approve
 | `track-record page-budget` | Is my PDF within the pages and bullet lengths I set? | [page-budget](guides/page-budget.md) |
 | `track-record ready` | Does each pre-send check on my sheet have a recorded result or a stated skip? | [ready](guides/ready.md) |
 
-[Review before you send](review.md) sets the order of these checks. `barred` does not check the web address behind a link in a PDF: read the addresses that `build` and `finish` print ([links](guides/build.md#links)).
+[Review before you send](review.md) sets the order of these checks. `barred` also reads the web address of the links `pdfinfo` lists in a PDF; where a PDF's line ends `link addresses NOT READ` ([barred](guides/barred.md)), read the addresses that `build` and `finish` print ([links](guides/build.md#links)).
 
 ## Test on readers
 

@@ -52,7 +52,7 @@ What each number means for each tool, in the order of [the commands](commands.md
 ## Check before you send
 
 - `track-record change-page`: Exit 0 means the page is written and every sentence in the draft is approved, 1 means the page is written and the claims check found a problem, and 2 means no page is written. 2 is not a pass.
-- `track-record barred`: Exit 0 means every file is OK, 1 means a match, and 2 means the check couldn't vouch for a file, or couldn't run. An OK does not cover the web address behind a link in a PDF, which `barred` does not check.
+- `track-record barred`: Exit 0 means every file is OK, 1 means a match, and 2 means the check couldn't vouch for a file, or couldn't run. An OK on a line that ends `link addresses NOT READ` does not cover the web addresses behind the links in that PDF.
 - `track-record tone`: Exit 0 means no errors (warnings allowed), 1 means at least one error, and 2 means the check couldn't run.
 - `track-record absence`: Exit 0 means CLEAN, 1 means a term was found, and 2 means the search is DEAD or the command could not run. 2 is not a pass. A list entry that occurs inside one of the verdict words (`CLEAN`, `FOUND`, `DEAD`, `control found`) is refused unless it has the `word` flag and does not match there as a whole word.
 - `track-record parse`: Exit 0 means every file is OK, 1 means at least one finding and no file is DEAD, and 2 means a file is DEAD or the command could not run. 2 is not a pass.

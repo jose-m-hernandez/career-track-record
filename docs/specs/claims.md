@@ -1,8 +1,8 @@
 # Claim gate: behaviour spec
 
-Status: accepted; signed by the owner on 2026-12-22 (sha256 8c93e821212448239900ba1a3d94291d6560540af0e353e815959ec41688f8e7, of the file as it then read; the status words changed after are not in it).
+Status: accepted; signed by the owner on 2026-12-22 (sha256 8c93e821212448239900ba1a3d94291d6560540af0e353e815959ec41688f8e7, of the file as it then read; the status words changed after are not in it). Revision 8 signed by the owner on 2026-12-22 (sha256 0531874d97ed168e76f683b8d1a0220601e2d6af1291bf8730fca9a47488cb86, of the file as it then read marked draft; the status words changed after are not in it).
 Date: 2026-12-11.
-Revision: 7. Says that `claims --placement` runs under claims-placement.md (the last section). Revision 6. Adds the CSV claims list `record/claims.csv` and the approval record `approvals.csv` (the section before the last). Revision 5. The signed spec (sha256 2bf488738fc0aaa18836905498feedb6ff079535e4c585f3e5be48162ad91a6a) is reproduced below verbatim. The maintainer signed it on 2026-12-10. It is revision 3's signed text (sha256 501ba425adf6270ac0578ab7ff625a87ff2dce6115cf7cd96f1842aa13b54837) with the changes its own Revision line lists. On 2026-12-10 the maintainer also signed the addition of `--control "build"` to row 9.51; the previous signed hash of revision 4 was 718bcc7be098ed39c85c6b501f69010cfac5ff3efb6eace873de4ac0826ce2b7. The whole of this file before this revision has sha256 8cf1bbc15a4b68501538fb27fe2e270819fb87ff11b97b879a7f6069cdf24691. The build readings of revision 1 follow the signed spec and still apply.
+Revision: 8. Adds R8.1: a claims list in CSV that repeats a column the tool reads is refused (the section at the end; signed 2026-12-22). Revision 7. Says that `claims --placement` runs under claims-placement.md (the last section). Revision 6. Adds the CSV claims list `record/claims.csv` and the approval record `approvals.csv` (the section before the last). Revision 5. The signed spec (sha256 2bf488738fc0aaa18836905498feedb6ff079535e4c585f3e5be48162ad91a6a) is reproduced below verbatim. The maintainer signed it on 2026-12-10. It is revision 3's signed text (sha256 501ba425adf6270ac0578ab7ff625a87ff2dce6115cf7cd96f1842aa13b54837) with the changes its own Revision line lists. On 2026-12-10 the maintainer also signed the addition of `--control "build"` to row 9.51; the previous signed hash of revision 4 was 718bcc7be098ed39c85c6b501f69010cfac5ff3efb6eace873de4ac0826ce2b7. The whole of this file before this revision has sha256 8cf1bbc15a4b68501538fb27fe2e270819fb87ff11b97b879a7f6069cdf24691. The build readings of revision 1 follow the signed spec and still apply.
 
 ## Signed spec
 
@@ -463,3 +463,7 @@ The help summary of section 3.4, as revision 5 gives it, changes only as follows
 
       --placement      with a declaration and a résumé: is each approved sentence
                        under its job's heading
+
+## Revision 8 (signed 2026-12-22)
+
+**R8.1 A repeated column (signed 2026-12-22).** A claims list in CSV whose header names one of the seven columns of R6.1 more than once is refused, and the run cannot go ahead: `cannot run: claims.csv has the <column> column more than once`, naming the column. Header names are compared as they are read, with the surrounding spaces and the formula guard taken off. A column outside those seven may repeat. `approvals.csv` is not covered: a repeated column there is not refused, and of the cells under one name the last is read. (signed 2026-12-22)

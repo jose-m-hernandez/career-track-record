@@ -143,6 +143,11 @@ def _csv_cells(data, columns, what):
     for column in columns[:2]:
         if column not in header:
             raise ListError("%s has no %s column" % (what, column))
+    if what == "claims.csv":
+        # Only one cell of a repeated column is read, so an edit in the other would go unseen.
+        for column in columns:
+            if header.count(column) > 1:
+                raise ListError("%s has the %s column more than once" % (what, column))
     rows = []
     for number, fields in table.rows:
         if len(fields) != len(header):

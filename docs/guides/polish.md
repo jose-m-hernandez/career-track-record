@@ -50,6 +50,8 @@ A source is read only when it is inside your record folder, with every symbolic 
 
 The lock holds hashes, the claim numbers, the fact identifiers, how many there are of each and the day, and a lock made with `--supersedes` also holds your reason as you typed it. It holds no claim, fact or line of your text, but someone who guesses a short claim or fact can confirm the guess from its hash, so keep the lock beside your record and out of anything shared or synced.
 
+A lock made by 0.36.0 to 0.39.0 from a list with a quote row (or a first data row whose status is only U+FEFF, or U+FEFF then `#`) must be made again: with such a lock, `compare` can report a claim as changed when it is not, and can still miss a change.
+
 ## Polish once, then compare
 
 Keep this order:
