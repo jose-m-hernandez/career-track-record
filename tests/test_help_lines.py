@@ -54,6 +54,18 @@ ADDED = {
          "unverified\n        or an approved entry with no source;\n"
          "    with --require-approval-record, also 1 an approved entry with no approval record\n"
          "        or withdrawn\n"),
+        # claims.md revision 11 names the statement in these lines.
+        ("also check each quote against the source file it cites\n",
+         "also check each quote and statement against the file it cites\n"),
+        ("fail an approved quote it could not check\n"
+         "                   or an approved entry with no source\n",
+         "fail an approved quote or statement it could not check\n"
+         "                   or an approved entry with no source and no statement\n"),
+        ("also 1 a quote not found, 2 a source that cannot be read;\n",
+         "also 1 a quote or statement not found, 2 a file cited that cannot be read;\n"),
+        ("also 1 an approved quote unverified\n        or an approved entry with no source;\n",
+         "also 1 an approved quote or statement unverified\n"
+         "        or an approved entry with no source and no statement;\n"),
     ),
 }
 _TOP_HEAD = "usage: track-record [-h] [--version] command ...\n\npositional arguments:\n  command\n"

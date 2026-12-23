@@ -1,7 +1,7 @@
 label: evidence-demo
-sources: sources.tsv
-facts: facts.tsv
-jobs: jobs.tsv
+sources: sources.csv
+facts: facts.csv
+jobs: jobs.csv
 grades:
   A
   B

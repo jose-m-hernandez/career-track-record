@@ -1,8 +1,8 @@
 # Keyword counter and polish comparison: behaviour spec
 
-Status: signed by the owner, 2026-12-21 (sha256 3f31b389c5815f19ca4742a490b0c3db0ba912cf1cc399e383e3c82ce700bfab, taken before this file's status words were changed to say signed). Signed by the owner on 2026-12-22 (sha256 55bcf59bae7830a2524673a9abcf9dfc182ebe69d02210f2c5a5c408fe1f2bc3, of the file as it then read; the status words changed after are not in it).
+Status: signed by the owner, 2026-12-21 (sha256 3f31b389c5815f19ca4742a490b0c3db0ba912cf1cc399e383e3c82ce700bfab, taken before this file's status words were changed to say signed). Signed by the owner on 2026-12-22 (sha256 55bcf59bae7830a2524673a9abcf9dfc182ebe69d02210f2c5a5c408fe1f2bc3, of the file as it then read; the status words changed after are not in it). Revision 10 signed by the owner on 2026-12-23 (sha256 c332741234145f7523e793c3a5060b4b6e40276d5ebf96b9969ba1430d0955eb, of the file as it then read marked draft; the status words changed after are not in it).
 Date: 2026-12-20.
-Revision: 9. Signed 2026-12-22. Revision 9 changes `polish compare`, on the owner's ruling: it shows the difference by default and first, and the typed reading step is removed (sections 3.1, 3.3 to 3.6, 4, 5 and 6). The `compare` in this tree is built as this revision says.
+Revision: 10. Says what `polish` opens for a statement (the section at the end; signed 2026-12-23). Revision 9. Signed 2026-12-22. Revision 9 changes `polish compare`, on the owner's ruling: it shows the difference by default and first, and the typed reading step is removed (sections 3.1, 3.3 to 3.6, 4, 5 and 6). The `compare` in this tree is built as this revision says.
 
 `track-record` is the command name. All examples are invented: Alex Rivera and Ada Quill are invented people, and the clerk posting and résumé are made up.
 
@@ -478,3 +478,29 @@ The CISO then read revision 5 and asked for four more edits, applied in revision
 The CISO read revision 6 and closed the question of a lone U+000D on 2026-12-21, "refuse", applied in revision 7 (2.3; 2.6, case 11).
 
 Listed as owed before a build, and since written: the guide pages for both commands (the polish guide says that a person with `XDG_CONFIG_HOME` set has to unset it to run `polish`), the changelog line and the placement edits to method-rules.md. The revision of cli.md that lists the commands was proposed in its own file, [cli-revision-keyword-polish.md](cli-revision-keyword-polish.md); [cli.md](cli.md) now lists them. Those pages, the walking skill, the README, the help text, cli.md and the `polish` tests describe revision 9, as `compare` is built.
+
+## Revision 10 (signed 2026-12-23)
+
+Nothing above is edited.
+
+### 3.9 What `polish` opens
+
+`polish lock` and `polish compare` run `claims`, which opens the statement file of each approved or proposed entry that has a statement line.
+
+- **The source rule holds for a statement file** (ruling 16): it is read only if its resolved real path is inside the record root, it is followed one part at a time, and outside the root it is `statement file unverified`, nothing there is looked up and nothing is opened. This test comes before the `sources/answers/` test of section 3.4.
+- As for a source, an approved entry whose statement file is `unverified` fails the gate.
+- An entry's sha256 in a lock covers its statement line, as it covers its quote. So a label, a statement or a statement file changed after the lock is `claim <n> changed`. An entry with no statement hashes as in 0.43.0, so a lock made before stays good.
+
+### Changed sentences
+
+The place is the file and line at commit 5b95b5a3. No signed sentence is edited in place: each spec keeps its signed text, and the New words of each row are written in the new section of the spec that holds its place (section 5.1), which governs.
+
+| # | Place | New |
+|---|---|---|
+| P1 | keyword-polish-checks.md:221 | "Those options open files that the command line does not name: the approval record beside the claims list, the source cited by each entry that has a quote line (claims.md, section 3.5), and the statement file of each entry that has a statement line (claims.md, revision 11)." |
+| P2 | keyword-polish-checks.md:223 | "A source is read only if its resolved real path is inside the record root. A statement file is held to the same rule: what sections 3.2 to 3.5 say of a source holds for it too." |
+| P3 | keyword-polish-checks.md:291 | "The claims check cannot finish: it is DEAD, or an approved entry's source or statement file is there and cannot be read." |
+| P4 | keyword-polish-checks.md:298 | "They read the files named on the command line, the config file at its default location (3.2) that names the record root, and, through the claims check of 3.2, three more kinds of file: the approval record beside the claims list, each cited source, and each statement file, with the source option opening cited files inside the record root only (3.2)." |
+| P5 | keyword-polish-checks.md:298 | "a run can show whether a quote or a statement is found or not found in a file inside the person's own record root," |
+
+Where this section and the sections above disagree, this section governs.

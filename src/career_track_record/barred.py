@@ -21,6 +21,7 @@ import os
 import re
 import stat
 import sys
+import threading
 import traceback
 import unicodedata
 
@@ -305,14 +306,50 @@ def _match(entry, forms):
 
 # ---------------------------------------------------------------- the list
 
+# How long a named-pipe list is waited for until a writer opens it (spec, revision 13). There is
+# deliberately no option or variable for it: only the tests shorten it, in their own process.
+_PIPE_WAIT_SECONDS = 60
+
+
+def _open_list(path):
+    """The list file, open for reading bytes.
+
+    Opening a named pipe blocks until a writer opens it, so that one open is made in a thread
+    and given up after _PIPE_WAIT_SECONDS; the read that follows is not limited. The pipe behind
+    ``<(command)`` or ``/dev/stdin`` already has its two ends and opens at once. A non-blocking
+    open cannot stand in: it cannot tell "no writer yet" from a writer that came and left.
+
+    A thread that was given up stays blocked until the process ends. Revisit that if a
+    long-running process ever reads lists."""
+    if not stat.S_ISFIFO(os.stat(path).st_mode):
+        return open(path, "rb")
+    opened = []
+
+    def wait_for_writer():
+        try:
+            opened.append((open(path, "rb"), None))
+        except Exception as error:
+            opened.append((None, error))
+
+    waiting = threading.Thread(target=wait_for_writer, daemon=True)
+    waiting.start()
+    waiting.join(_PIPE_WAIT_SECONDS)
+    if not opened:
+        raise ListError("the list file cannot be read")
+    handle, error = opened[0]
+    if error is not None:
+        raise error
+    return handle
+
+
 def load_list(path, *, require_regular=False):
     """Read the list file; return its entries. Raises ListError with a safe message."""
     def open_nonblocking(name, flags):
         return os.open(name, flags | os.O_NONBLOCK)
 
     try:
-        opener = open_nonblocking if require_regular else None
-        with open(path, "rb", opener=opener) as handle:
+        with (open(path, "rb", opener=open_nonblocking) if require_regular
+              else _open_list(path)) as handle:
             if require_regular and not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
                 raise ListError("the list file cannot be read")
             data = handle.read()

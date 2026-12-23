@@ -135,7 +135,19 @@ def _read_list_and_sources(path):
     return _parse_list(data)
 
 
+STATEMENT_COLUMNS = ("own-statement", "statement-file")
 LIST_COLUMNS = ("status", "sentence", "source", "quote", "note", "id", "facts")
+# The claims.csv of a folder that can hold a statement (storage spec revision 10).
+LAYOUT_COLUMNS = LIST_COLUMNS + STATEMENT_COLUMNS
+LABELS = ("your own words: ", "confirmed wording: ")
+
+
+def split_label(labelled):
+    """(label without its colon, the words) of a labelled statement, or (None, the whole)."""
+    for label in LABELS:
+        if labelled.startswith(label):
+            return label[:-2], labelled[len(label):]
+    return None, labelled
 RECORD_COLUMNS = ("date", "decision", "key", "shown")
 
 
@@ -152,13 +164,15 @@ def _csv_cells(data, columns, what):
         if column not in header:
             raise ListError("%s has no %s column" % (what, column))
     check_repeated(header, columns, what)
+    # The statement columns are read only when the header has both (claims.md revision 11).
+    unread = () if all(c in header for c in STATEMENT_COLUMNS) else STATEMENT_COLUMNS
     rows = []
     for number, fields in table.rows:
         if len(fields) != len(header):
             raise ListError("%s line %d has %d cells where the header has %d"
                             % (what, number, len(fields), len(header)))
         cells = {name: tables.unguard(cell) for name, cell in zip(header, fields)
-                 if name in columns}
+                 if name in columns and name not in unread}
         for column in columns:
             value = cells.get(column, "")
             if "\t" in value or "\n" in value or "\r" in value:
@@ -178,19 +192,21 @@ def check_repeated(header, columns, what):
 
 def csv_list_bytes(data):
     """The claims list in its tab-separated form, made from ``claims.csv`` (columns status,
-    sentence, source, quote, note). The id and facts stay in the CSV. Entry
+    sentence, source, quote, note, own-statement, statement-file). The id and facts stay in the CSV. Entry
     numbers are the table's rows in order.
 
     Known limit: a list line number reported for a CSV list counts the lines of that form, not
     the CSV file's lines."""
     out = []
-    for row in _csv_cells(data, LIST_COLUMNS, "claims.csv"):
+    for row in _csv_cells(data, LAYOUT_COLUMNS, "claims.csv"):
         fields = [row["status"], row["sentence"], row["source"]]
         if row["note"] != "":
             fields.append(row["note"])
         out.append("\t".join(fields))
         if row["quote"] != "":
             out.append("quote\t" + row["quote"])
+        if row["own-statement"] != "" or row["statement-file"] != "":
+            out.append("statement\t%s\t%s" % (row["own-statement"], row["statement-file"]))
     return "".join(line + "\n" for line in out).encode("utf-8")
 
 
@@ -209,8 +225,8 @@ def _source_folder(list_path):
     return os.path.dirname(list_path)
 
 
-def _parse_list(data):
-    """(entries, quotes, unsourced, sentences, sources) of a list already read, so that a
+def _parse_list(data, proposals=False):
+    """(entries, quotes, unsourced, sentences, sources, statements) of a list already read, so that a
     caller which also hashes the file or reads more from it can do all of that on the same
     bytes.
 
@@ -220,7 +236,10 @@ def _parse_list(data):
     (number, status, list line) for each entry whose trimmed source is empty, in entry order;
     the list line counts every line of the list from 1, comments and blank lines included.
     ``sentences`` maps each entry number to its sentence field as written, and ``sources`` maps
-    each to its trimmed third field, empty when it has none.
+    each to its trimmed third field, empty when it has none. ``statements`` maps the number of an
+    entry with a statement line to (labelled statement as written, statement file trimmed);
+    an entry with one is not in ``unsourced``. With ``proposals``, a statement with no label is
+    left for ``approve`` to report.
 
     A quote is a line of its own, ``quote<TAB>text``, under the entry it belongs to, and not a
     fourth field of the entry: anything after an entry's third tab has always been a note, so a
@@ -236,6 +255,7 @@ def _parse_list(data):
     entries = []
     sources = {}
     quoted = {}
+    statements = {}
     where = {}
     sentences = {}
     for line_number, line in enumerate(_LINE_BREAK.split(text), 1):
@@ -257,6 +277,23 @@ def _parse_list(data):
                 raise ListError("entry #%d has an empty quote" % owner)
             quoted[owner] = fields[1]
             continue
+        if status == "statement":
+            owner = len(entries)
+            if owner == 0:
+                raise ListError("a statement line comes before the first entry")
+            if owner in statements:
+                raise ListError("entry #%d has two statement lines" % owner)
+            labelled = fields[1] if len(fields) > 1 else ""
+            label, words = split_label(labelled)
+            if not _has_letter_or_digit(prepare(words)):
+                raise ListError("entry #%d has an empty statement" % owner)
+            name = fields[2].strip() if len(fields) > 2 else ""
+            if name == "":
+                raise ListError("entry #%d has a statement but no statement file" % owner)
+            if label is None and not proposals:
+                raise ListError("entry #%d has a statement with no label" % owner)
+            statements[owner] = (labelled, name)
+            continue
         if status not in _STATUSES:
             raise ListError("unknown status in entry #%d" % number)
         prepared = prepare(fields[1]) if len(fields) > 1 else ""
@@ -275,8 +312,9 @@ def _parse_list(data):
     quotes = [(number, status, sources[number], quoted[number])
               for number, status, _prepared in entries if number in quoted]
     unsourced = [(number, status, where[number])
-                 for number, status, _prepared in entries if sources[number] == ""]
-    return entries, quotes, unsourced, sentences, sources
+                 for number, status, _prepared in entries
+                 if sources[number] == "" and number not in statements]
+    return entries, quotes, unsourced, sentences, sources, statements
 
 
 # ---------------------------------------------------------------- the approval record
@@ -287,13 +325,15 @@ _KEY = re.compile(r"[0-9a-f]{64}")
 _NO_RECORD = "cannot read " + _RECORD_NAME
 
 
-def record_key(prepared, source, quote):
+def record_key(prepared, source, quote, statement=None):
     """The key of an entry in ``approvals.tsv`` (approve.md section 8).
 
     It covers the source and the quote too, so an approval does not carry over to an entry whose
     evidence changed. ``approve`` writes its records with this function; a change to what it
-    computes stops every record already written from matching."""
-    return hashlib.sha256("\t".join((prepared, source, quote)).encode("utf-8")).hexdigest()
+    computes stops every record already written from matching. An entry with a statement adds
+    ``statement``, its (labelled statement, statement file): five values in place of three."""
+    values = (prepared, source, quote) + tuple(statement or ())
+    return hashlib.sha256("\t".join(values).encode("utf-8")).hexdigest()
 
 
 def _read_record(path):
@@ -339,15 +379,28 @@ def _read_record(path):
     return rows
 
 
-def _latest_decisions(list_path):
-    """{key: decision} of the approval record beside the list: the last ``approved`` or
-    ``withdrawn`` row for a key decides. A ``refused`` row decides nothing: only a withdrawal
-    undoes an approval (claims.md, R5.4)."""
-    latest = {}
-    for decision, key in _read_record(record_path(list_path)):
+def _decider(list_path):
+    """A function of (prepared, source, quote, statement) that gives the decision of the approval
+    record beside the list: ``approved``, ``withdrawn`` or None. The last ``approved`` or
+    ``withdrawn`` row for the entry's key decides; a ``refused`` row decides nothing, because only a
+    withdrawal undoes an approval (claims.md, R5.4). For an entry with a statement, a
+    ``withdrawn`` row with its three-value key counts too (revision 11)."""
+    latest, withdrawn = {}, {}
+    for place, (decision, key) in enumerate(_read_record(record_path(list_path))):
         if decision != "refused":
-            latest[key] = decision
-    return latest
+            latest[key] = (place, decision)
+        if decision == "withdrawn":
+            withdrawn[key] = place
+
+    def decide(prepared, source, quote, statement=None):
+        own = latest.get(record_key(prepared, source, quote, statement))
+        if statement:
+            place = withdrawn.get(record_key(prepared, source, quote))
+            if place is not None and (own is None or place > own[0]):
+                return "withdrawn"
+        return None if own is None else own[1]
+
+    return decide
 
 
 def current_entries(list_path):
@@ -358,29 +411,39 @@ def current_entries(list_path):
 
 def current_entries_and_sentences(list_path):
     """(``current_entries``, {entry number: its sentence as written}), from one read."""
-    entries, quotes, _unsourced, sentences, sources = _read_list_and_sources(list_path)
-    latest = _latest_decisions(list_path)
+    entries, quotes, _unsourced, sentences, sources, statements = \
+        _read_list_and_sources(list_path)
+    decide = _decider(list_path)
     quoted = dict((number, quote) for number, _status, _source, quote in quotes)
     found = []
     for number, status, prepared in entries:
-        key = record_key(prepared, sources[number], quoted.get(number, ""))
-        if status == "approved" and latest.get(key) == "withdrawn":
+        decision = decide(prepared, sources[number], quoted.get(number, ""),
+                          statements.get(number))
+        if status == "approved" and decision == "withdrawn":
             status = "withdrawn"
         found.append((number, status, prepared))
     return found, sentences
 
 
-def _unrecorded(list_path, entries, quotes, sources):
+def withdrawn_numbers(list_path, entries, quotes, sources, statements):
+    """The numbers of the approved entries whose approval the record says was withdrawn."""
+    lines = _unrecorded(list_path, entries, quotes, sources, statements)
+    return set(number for number, status, _prepared in entries
+               if status == "approved" and "approval withdrawn, entry #%d" % number in lines)
+
+
+def _unrecorded(list_path, entries, quotes, sources, statements):
     """One line for each approved entry whose record does not stand, in entry order.
 
-    ``_latest_decisions`` says which row decides. A line names the entry by number only."""
-    latest = _latest_decisions(list_path)
+    ``_decider`` says which row decides. A line names the entry by number only."""
+    decide = _decider(list_path)
     quoted = dict((number, quote) for number, _status, _source, quote in quotes)
     lines = []
     for number, status, prepared in entries:
         if status != "approved":
             continue
-        decision = latest.get(record_key(prepared, sources[number], quoted.get(number, "")))
+        decision = decide(prepared, sources[number], quoted.get(number, ""),
+                          statements.get(number))
         if decision is None:
             lines.append("approved, entry #%d: no approval record" % number)
         elif decision == "withdrawn":
@@ -657,13 +720,14 @@ def entry_links(data):
     ``id`` cell, or the row number where the list has no ``id`` column or the cell is blank."""
     found = {}
     number = 0
-    for row_number, row in enumerate(_csv_cells(data, LIST_COLUMNS, "claims.csv"), 1):
+    for row_number, row in enumerate(_csv_cells(data, LAYOUT_COLUMNS, "claims.csv"), 1):
         # The rows ``_parse_list`` passes over take no entry number.
         line = "\t".join((row["status"], row["sentence"], row["source"], row["note"]))
         if row_number == 1 and line.startswith("\ufeff"):
             line = line[1:]  # the one BOM ``_parse_list`` drops: the listed text's first
         stripped = line.strip()
-        if stripped == "" or stripped[0] == "#" or row["status"].strip().lower() == "quote":
+        if (stripped == "" or stripped[0] == "#"
+                or row["status"].strip().lower() in ("quote", "statement")):
             continue
         number += 1
         found[number] = (row["id"].strip() or str(row_number), row["facts"])
@@ -893,7 +957,7 @@ def _follow(source, folder, root):
     return here
 
 
-def _check_one_source(list_path, source, quote, root=None):
+def _check_one_source(list_path, source, quote, root=None, answers=False):
     """(result, reason) for one quote: found, not found, unreadable with a reason, or unverified.
 
     The source is a path relative to the source base folder, looked up without following a final
@@ -914,7 +978,10 @@ def _check_one_source(list_path, source, quote, root=None):
     run says nothing about a file outside, not even whether it is there. Where that ends is what
     is looked up and opened; unless it is below the root, on a component boundary, the quote is
     unverified. The path as written must open that same file, since a source that cannot be
-    opened as cited is not a source."""
+    opened as cited is not a source.
+
+    With ``answers``, ``source`` is a statement file: one that does not lead below
+    ``sources/answers/`` is unverified. The root test above comes first."""
     # quote_check imports this module, so it is imported here, when a run needs it.
     from career_track_record import quote_check
     written = resolved = os.path.join(_source_folder(list_path), source)
@@ -940,6 +1007,10 @@ def _check_one_source(list_path, source, quote, root=None):
         return _QUOTE_UNREADABLE, "cannot read"
     except ValueError:
         return _QUOTE_UNVERIFIED, ""
+    if answers:
+        from career_track_record import statements
+        if not statements.is_answers(resolved, _source_folder(list_path)):
+            return _QUOTE_UNVERIFIED, ""
     try:
         st = os.stat(resolved)
     except (OSError, ValueError):
@@ -954,8 +1025,8 @@ def _check_one_source(list_path, source, quote, root=None):
     return _QUOTE_UNREADABLE, reason
 
 
-def _check_sources(list_path, quotes, unsourced, require, root=None):
-    """The source lines, the four count lines, and what the sources do to the exit status.
+def _check_sources(list_path, entries, quotes, unsourced, statements, require, root=None):
+    """The source and statement lines, the count lines, and what the sources do to the exit status.
 
     Lines name an entry only by its number, and for an entry with no source its list line; no
     quote, source or source text is printed. Refused entries are never checked or reported. A
@@ -965,11 +1036,19 @@ def _check_sources(list_path, quotes, unsourced, require, root=None):
     counts = {"approved": [0, 0, 0, 0], "proposed": [0, 0, 0, 0]}
     order = (_QUOTE_FOUND, _QUOTE_NOT_FOUND, _QUOTE_UNREADABLE, _QUOTE_UNVERIFIED)
     least = 0
+    from career_track_record.statements import is_answers
+    base = _source_folder(list_path)
+    answered = {"approved": 0, "proposed": 0}
     for number, status, source, quote in quotes:
         if status not in counts:
             continue
         result, reason = _check_one_source(list_path, source, quote, root)
         counts[status][order.index(result)] += 1
+        # An unverified source is not looked at again: nothing outside a root is looked up.
+        # Nor, under a root, is one the walk could not follow.
+        if (result != _QUOTE_UNVERIFIED and (root is None or result != _QUOTE_UNREADABLE)
+                and is_answers(os.path.join(base, source), base)):
+            answered[status] += 1
         if result == _QUOTE_NOT_FOUND:
             lines.append("%s, entry #%d: quote not found" % (status, number))
             if status == "approved":
@@ -982,6 +1061,33 @@ def _check_sources(list_path, quotes, unsourced, require, root=None):
             lines.append("%s, entry #%d: source unverified" % (status, number))
             if status == "approved" and require:
                 least = max(least, 1)
+    stated = {"approved": [0, 0, 0, 0], "proposed": [0, 0, 0, 0]}
+    quoted = set(number for number, _status, _source, _quote in quotes)
+    alone = {"approved": 0, "proposed": 0}
+    no_document = []
+    for number, status, _prepared in entries:
+        if status not in stated or number not in statements:
+            continue
+        labelled, name = statements[number]
+        label, words = split_label(labelled)
+        result, reason = _check_one_source(list_path, name, words, root, answers=True)
+        stated[status][order.index(result)] += 1
+        if number not in quoted:
+            alone[status] += 1
+            no_document.append("%s, entry #%d: %s, no document" % (status, number, label))
+        if result == _QUOTE_NOT_FOUND:
+            lines.append("%s, entry #%d: statement not found" % (status, number))
+            if status == "approved":
+                least = max(least, 1)
+        elif result == _QUOTE_UNREADABLE:
+            lines.append("%s, entry #%d: statement file unreadable (%s)"
+                         % (status, number, reason))
+            if status == "approved":
+                least = 2
+        elif result == _QUOTE_UNVERIFIED:
+            lines.append("%s, entry #%d: statement file unverified" % (status, number))
+            if status == "approved" and require:
+                least = max(least, 1)
     missing = {"approved": 0, "proposed": 0}
     for number, status, line_number in unsourced:
         if status not in missing:
@@ -990,11 +1096,20 @@ def _check_sources(list_path, quotes, unsourced, require, root=None):
         lines.append("%s, entry #%d (list line %d): no source" % (status, number, line_number))
         if status == "approved" and require:
             least = max(least, 1)
+    lines.extend(no_document)
     for status in ("approved", "proposed"):
         lines.append("quotes, %s: %d found, %d not found, %d unreadable, %d unverified"
                      % ((status,) + tuple(counts[status])))
     for status in ("approved", "proposed"):
         lines.append("sources, %s: %d no source" % (status, missing[status]))
+    if any(sum(found) for found in stated.values()):
+        for status in ("approved", "proposed"):
+            lines.append("statements, %s: %d found, %d not found, %d unreadable, %d unverified; "
+                         "%d with no document"
+                         % ((status,) + tuple(stated[status]) + (alone[status],)))
+    if any(answered.values()):
+        lines.append("quotes from your answers files, not documents: approved %d, proposed %d"
+                     % (answered["approved"], answered["proposed"]))
     return lines, least
 
 
@@ -1010,14 +1125,19 @@ def _run(list_path, files, controls, stale_check, check_sources, require_local_s
     if not list_path:
         return _cannot("no list (give --list)")
     try:
-        entries, quotes, unsourced, sentences, sources = _read_list_and_sources(list_path)
+        entries, quotes, unsourced, sentences, sources, statements = \
+            _read_list_and_sources(list_path)
         # Read before any file is checked, so a record that cannot be read prints nothing.
-        unrecorded = (_unrecorded(list_path, entries, quotes, sources)
+        unrecorded = (_unrecorded(list_path, entries, quotes, sources, statements)
                       if require_approval_record else [])
+        # A withdrawn entry is not offered as the closest approved sentence (revision 12).
+        withdrawn = (withdrawn_numbers(list_path, entries, quotes, sources, statements)
+                     if require_approval_record else set())
     except ListError as exc:
         return _cannot(str(exc))
     approved = [(number, _words(prepared), printed_path(" ".join(sentences[number].split())))
-                for number, status, prepared in entries if status == "approved"]
+                for number, status, prepared in entries
+                if status == "approved" and number not in withdrawn]
     by_sentence, longest, most_stops = _match_index(entries)
     lines = []
     kinds = set()
@@ -1053,7 +1173,7 @@ def _run(list_path, files, controls, stale_check, check_sources, require_local_s
         lines.extend(unrecorded)
         code = max(code, 1)
     if check_sources:
-        source_lines, least = _check_sources(list_path, quotes, unsourced,
+        source_lines, least = _check_sources(list_path, entries, quotes, unsourced, statements,
                                              require_local_sources, source_root)
         lines.extend(source_lines)
         code = max(code, least)

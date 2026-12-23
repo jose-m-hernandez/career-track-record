@@ -13,14 +13,17 @@ import os
 import re
 
 from career_track_record import (
-    approve, barred, claims, gather_evidence, quote_check, record_check, storage, write_guard,
+    approve, barred, claims, gather_evidence, quote_check, record_check, statements, storage,
+    write_guard,
 )
 from career_track_record import tables as table_files
 
 PROPOSED = ("id", "job", "statement", "fact-date", "source", "quote", "grade")
 _FACT_COLUMNS = ("id", "job", "statement", "fact-date", "cites", "grade", "recorded-date",
                  "confirmed")
-_REFUSED = ("BADROW", "TAKEN", "NOJOB", "NOSOURCE", "UNCHECKED", "NOQUOTE")
+_REFUSED = ("BADROW", "TAKEN", "NOJOB", "NOSOURCE", "ANSWERS", "UNCHECKED", "NOQUOTE")
+# What the ANSWERS result line ends with (record-ingest.md revision 4).
+_ANSWERS_SAYS = ": source is under sources/answers/; a fact needs a document source"
 # Only an id of this shape is printed: anything else may be a sentence or a path that an app
 # put in the wrong cell.
 _SHOWN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,39}\Z")
@@ -131,6 +134,12 @@ def _checked(folder, path, quote, snapshots):
     return None, True
 
 
+def _from_answers(folder, path):
+    """Whether ``path`` leads, links followed, to a file under ``sources/answers/``."""
+    found = approve._source_path(folder, path) if path else None
+    return found is not None and statements.is_answers(found[0], folder)
+
+
 def _judge(folder, proposals, jobs, sources, facts, grades, one_line):
     """([(line, result, row)], whether any source was opened). ``row`` is {column: cell}, with
     no key missing. ``one_line`` is true when the facts table cannot hold a tab or a break."""
@@ -163,6 +172,9 @@ def _judge(folder, proposals, jobs, sources, facts, grades, one_line):
             result = "NOJOB"
         elif row["source"] not in paths:
             result = "NOSOURCE"
+        elif key not in held and _from_answers(folder, paths[row["source"]]):
+            # Only a new fact is judged, and before the file is opened.
+            result = "ANSWERS"
         else:
             result, read = _checked(folder, paths[row["source"]], row["quote"], snapshots)
             opened = opened or read
@@ -259,8 +271,9 @@ def _locked_run(decl, base, facts_path, proposals, folder, add_column, yes, envi
     judged, opened = _judge(folder, proposed, tables["jobs"], tables["sources"], facts,
                             decl.grades, fmt == "tsv")
     name = barred.printed_path(os.path.basename(proposals))
-    lines = ["%s:%d: %s %s" % (name, number, result,
-                               row["id"] if _SHOWN_ID.match(row["id"]) else "?")
+    lines = ["%s:%d: %s %s%s" % (name, number, result,
+                                 row["id"] if _SHOWN_ID.match(row["id"]) else "?",
+                                 _ANSWERS_SAYS if result == "ANSWERS" else "")
              for number, result, row in judged]
     if not opened:
         lines.append("DEAD  no source was opened")

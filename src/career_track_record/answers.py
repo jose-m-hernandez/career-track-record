@@ -1,7 +1,8 @@
 """Standing answers check: read record/standing-answers.csv and count what it would fill.
 
-The behaviour is stated in docs/specs/standing-answers.md (revision 2, signed, and revision 3,
-a draft after it, not signed). In short: every row is checked against the rules. A row that breaks one is refused,
+The behaviour is stated in docs/specs/standing-answers.md (revision 2, signed, and revisions 3
+(signed) and 4 (signed 2026-12-23)). In short: every row is checked against the rules. A row that
+breaks one is refused,
 naming its line and key; so is a row whose key an earlier row already
 uses. Every other row is filled (approved by the person, in date, not
 a kind that is never filled, and, for a per_company row, keyed to the application's company),
@@ -29,7 +30,8 @@ ANSWER_TYPES = ("text", "yes_no", "number", "date", "choice")
 SCOPES = ("all", "per_company", "per_application", "per_claim")
 STATUSES = ("APPROVED", "CONFIRM", "OPEN", "PERSON")
 APPROVER = "person"
-NEVER_FILLED_WORDS = ("pay", "salary", "compensation", "referrer", "referral", "referred")
+NEVER_FILLED_WORDS = ("pay", "salary", "salaries", "payroll", "compensation", "referrer",
+                      "referral", "referred")
 _DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}\Z")
 _CLAIM_ID = re.compile(r"record/claims\.csv#[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 _WORD = re.compile(r"[^\W\d_]+")
@@ -49,13 +51,24 @@ def day(value):
         return None
 
 
+def _words(cell):
+    """The words of a cell (revision 4): its runs of letters in lower case, and the parts of
+    each run of the cell as written that is cut between a lower-case and an upper-case letter."""
+    words = set(_WORD.findall(cell.lower()))
+    for run in _WORD.findall(cell):
+        cuts = [i for i in range(1, len(run)) if run[i - 1].islower() and run[i].isupper()]
+        words.update(run[a:b].lower() for a, b in zip([0] + cuts, cuts + [len(run)]))
+    return words
+
+
 def _never_filled(cells):
     """True for a row that is never filled from the table (rule 5): anything per_application,
     anything OPEN, and any row whose key or question_pattern holds one of
-    NEVER_FILLED_WORDS as a whole word. Words are split at every character that is not a
-    letter, so expected_pay holds pay and payroll_system does not."""
-    words = set(_WORD.findall(cells["key"].lower())
-                + _WORD.findall(cells["question_pattern"].lower()))
+    NEVER_FILLED_WORDS as a whole word. Words are the runs of letters of the lower-cased
+    cell, as before, plus the parts of a run of the cell as written that is cut between a
+    lower-case and an upper-case letter: expected_pay and desiredSalary hold a word,
+    desiredsalary does not."""
+    words = _words(cells["key"]) | _words(cells["question_pattern"])
     return (cells["scope"] == "per_application" or cells["status"] == "OPEN"
             or any(word in words for word in NEVER_FILLED_WORDS))
 

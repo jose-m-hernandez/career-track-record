@@ -1,7 +1,8 @@
 """List proposed claims with the old text they quote, and record a yes or a no
 (``track-record approve``).
 
-The behaviour is stated in docs/specs/approve.md. A listing (``--proposals``) writes nothing. A
+The behaviour is stated in docs/specs/approve.md. A listing (``--proposals``) writes nothing. A proposal
+with a statement is checked as revision 8 of the spec says. Any other
 proposal is offered when its source is a file under the record folder's ``sources/`` folder, its
 quote is found there, its sentence is not in the claims list and both are at least three words
 long, or it is a title line of the source, which is offered at any length. The listing ends
@@ -31,8 +32,8 @@ import os
 import stat
 import unicodedata
 
-from career_track_record import (application, barred, claims, quote_check, record_check, storage,
-                                 tables, write_guard)
+from career_track_record import (application, approve_warnings, barred, claims, quote_check,
+                                 record_check, statements, storage, tables, write_guard)
 from career_track_record.barred import printed_path
 
 _UNREAD = "the list file cannot be read"
@@ -46,6 +47,15 @@ _FIX_AND_LIST = "For a line not offered, fix its entry in your proposals file an
     "docs/guides/approve.md says what each reason means."
 _NOT_A_SOURCE = "source is not a file under sources/"
 _NOT_FOUND = "quote not found"
+# The refusals of revision 8, for an entry with a statement and for a quote from an answers file.
+_ANSWERS_SOURCE = "source is under sources/answers/; put it on a statement line"
+_OLD_LAYOUT = "your record folder cannot hold a statement yet; run track-record upgrade"
+_NOT_AN_ANSWER = "statement file is not a file under sources/answers/"
+_STATEMENT_NOT_FOUND = "statement not found"
+_FIGURE_UNHELD = "a figure in the sentence is in neither the quote nor the statement"
+_QUESTION = ("Are these your own words, or wording you confirmed? If the label on a statement is "
+             "wrong, change it in your proposals file and list again; this command cannot tell "
+             "who wrote the words.")
 _CHANGED = "the proposals, your claims list or a source changed since they were shown; list " \
     "them again"
 # The refusal for a --shown value that is not this listing (spec section 5): it was copied wrong,
@@ -109,7 +119,8 @@ _DIR_FD = os.open in os.supports_dir_fd and hasattr(os, "O_NOFOLLOW")
 _NO_FILE = (errno.ENOENT, errno.ENOTDIR, errno.ELOOP, errno.ENAMETOOLONG, errno.EINVAL,
             errno.ENXIO, errno.EOPNOTSUPP)
 
-_Offered = collections.namedtuple("_Offered", "prepared sentence source quote")
+# statement: None, or (labelled statement, statement file).
+_Offered = collections.namedtuple("_Offered", "prepared sentence source quote statement")
 # text: the listing as printed; shown: H; offered: _Offered in offered-number order;
 # listed: the prepared sentences of the claims list; list_data: the bytes they came from,
 # None when there was no list.
@@ -226,7 +237,7 @@ def _read_contained(folder, path, under):
 
 
 def _rows(data):
-    """(entry number, whether it is a quote line, fields) for each line of a list the reader
+    """(entry number, "entry", "quote" or "statement", fields) for each line of a list the reader
     has accepted, which is why nothing is checked again; lines are told apart as it tells them.
 
     ``claims._parse_list`` does not return everything that is needed here: it drops a note field
@@ -241,35 +252,40 @@ def _rows(data):
         if stripped == "" or stripped[0] == "#":
             continue
         fields = line.split("\t")
-        is_quote = fields[0].strip().lower() == "quote"
-        if not is_quote:
+        kind = fields[0].strip().lower()
+        if kind not in ("quote", "statement"):
+            kind = "entry"
             entry += 1
-        yield entry, is_quote, fields
+        yield entry, kind, fields
 
 
 def _extra_fields(data):
-    """(entries with a note field, entries whose quote line has a third field), as numbers."""
+    """(entries with a note field, entries whose quote line has a third field, entries whose
+    statement line has a fourth field), as numbers."""
     noted = set()
     long_quotes = set()
-    for entry, is_quote, fields in _rows(data):
-        if is_quote and len(fields) > 2:
+    long_statements = set()
+    for entry, kind, fields in _rows(data):
+        if kind == "quote" and len(fields) > 2:
             long_quotes.add(entry)
-        elif not is_quote and len(fields) > 3:
+        elif kind == "statement" and len(fields) > 3:
+            long_statements.add(entry)
+        elif kind == "entry" and len(fields) > 3:
             noted.add(entry)
-    return noted, long_quotes
+    return noted, long_quotes, long_statements
 
 
 def _read_proposals(folder, path):
-    """(entries as (number, prepared sentence, sentence, source, quote), the file's bytes),
+    """(entries as (number, prepared sentence, sentence, source, quote, statement), the file's bytes),
     after the reader's refusals and then those of spec section 2, entry by entry."""
     try:
         data = _read_contained(folder, path, folder)
     except (OSError, ValueError):
         raise _Refused(_UNREAD_PROPOSALS)
-    entries, quotes, unsourced, sentences = claims._parse_list(data)[:4]
-    noted, long_quotes = _extra_fields(data)
-    quoted = dict((number, (source, quote)) for number, _status, source, quote in quotes)
-    no_source = set(number for number, _status, _line in unsourced)
+    entries, quotes, _unsourced, sentences, sources, stated = claims._parse_list(
+        data, proposals=True)
+    noted, long_quotes, long_statements = _extra_fields(data)
+    quoted = dict((number, quote) for number, _status, _source, quote in quotes)
     found = []
     for number, status, prepared in entries:
         if status != "proposed":
@@ -278,10 +294,13 @@ def _read_proposals(folder, path):
             raise _Refused("entry #%d has a note field" % number)
         if number in long_quotes:
             raise _Refused("entry #%d has a quote line with a third field" % number)
-        if number not in quoted:
+        if number in long_statements:
+            raise _Refused("entry #%d has a statement line with a fourth field" % number)
+        if number not in quoted and (sources[number] != "" or number not in stated):
             raise _Refused("entry #%d has no %s"
-                           % (number, "source" if number in no_source else "quote"))
-        found.append((number, prepared, sentences[number]) + quoted[number])
+                           % (number, "quote" if sources[number] != "" else "source"))
+        found.append((number, prepared, sentences[number], sources[number],
+                      quoted.get(number, ""), stated.get(number)))
     return found, data
 
 
@@ -311,10 +330,10 @@ def _claims_list(folder):
     since the text form leaves out claim ids and facts."""
     data = _list_bytes(folder)
     if data is None:
-        return [], [], {}, {}, None
+        return [], [], {}, {}, {}, None
     text = claims.csv_list_bytes(data) if _is_csv(_list_path(folder)) else data
-    entries, quotes, _unsourced, sentences, sources = claims._parse_list(text)
-    return entries, quotes, sentences, sources, data
+    entries, quotes, _unsourced, sentences, sources, stated = claims._parse_list(text)
+    return entries, quotes, sentences, sources, stated, data
 
 
 def _next_claim_number(data):
@@ -353,14 +372,15 @@ def _dots_leave(folder, source, root):
     return False
 
 
-def _source_path(folder, source):
+def _source_path(folder, source, under="sources"):
     """Spec section 3, condition 1: (resolved source, resolved ``sources/``), or None. Nothing
     is opened: links are followed by name only, ``sources/`` must be a folder inside the
-    record folder, and the source a regular file below it."""
+    record folder, and the source a regular file below it. A statement file is held to the
+    same test with ``under`` ``sources/answers`` (revision 8)."""
     if os.path.isabs(source):
         return None
     try:
-        root = os.path.realpath(os.path.join(folder, "sources"))
+        root = os.path.realpath(os.path.join(folder, *under.split("/")))
         if not (write_guard.inside(root, folder) and os.path.isdir(root)):
             return None
         if _dots_leave(folder, source, root):
@@ -398,46 +418,173 @@ def _read_source(folder, source, snapshots):
     return snapshots[resolved]
 
 
-def _source_lines(lines, runs):
-    """The ``line`` lines for the runs: every non-blank line of each run, with the nearest
-    non-blank line on each side of it, each line once and in file order (spec section 4)."""
+def _shown_numbers(lines, runs):
+    """For each run, the numbers of the lines shown for it: every non-blank line of the run,
+    with the nearest non-blank line on each side of it (spec section 4)."""
     filled = [number for number, line in enumerate(lines, 1) if line.strip() != ""]
-    shown = set()
+    shown = []
     for first, last in runs:
         low = bisect.bisect_left(filled, first)
         high = bisect.bisect_right(filled, last)
-        shown.update(filled[max(low - 1, 0):high + 1])
+        shown.append(filled[max(low - 1, 0):high + 1])
+    return shown
+
+
+def _source_lines(lines, shown):
+    """The ``line`` lines for what is shown of each run, each line once and in file order."""
     return ["    line %d: %s" % (number, printed_path(lines[number - 1].replace("\f", "")))
-            for number in sorted(shown)]
+            for number in sorted(set().union(*shown))]
 
 
-def _offer(folder, listed, prepared, source, quote, snapshots):
-    """(the source lines to show, "") for an offered entry, else (None, why it is not). The
-    conditions run in the spec's order, and none after the first that fails."""
-    data, reason = _read_source(folder, source, snapshots)
-    if data is None:
+def _lines_of(wanted, path, data):
+    """(the file's lines, the numbers shown for each run that holds ``wanted``, the rest of what
+    ``quote_check.matches`` found) or (None, why the lines cannot be shown)."""
+    found, reason = quote_check.matches(wanted, path, data=data)
+    if found is None:
         return None, reason
-    status, reason = quote_check.check_quote(quote, source, data=data)
-    if status == quote_check.NOT_FOUND:
-        return None, _NOT_FOUND
-    if status != quote_check.FOUND:
-        return None, _unreadable(reason)
+    text_lines, folded, where, spans = found
+    if not spans:
+        return None, ""
+    shown = _shown_numbers(text_lines, [(where[start], where[end - 1]) for start, end in spans])
+    return (text_lines, folded, where, spans, shown), ""
+
+
+def _is_title(prepared, quoted, source, data):
+    """A title line is offered at any length (spec section 3). The quote must be the sentence
+    itself, so that the person says yes to the title and nothing else."""
+    return quoted == prepared and application.source_holds_title(prepared, source, data=data)
+
+
+def _quoted_from_answers(folder, source):
+    """Whether ``source`` is a file under ``sources/`` that is under ``sources/answers/``. Asked
+    before the file is opened."""
+    found = _source_path(folder, source)
+    return found is not None and statements.is_answers(found[0], folder)
+
+
+def _old_layout(folder):
+    """Whether the record folder cannot hold a statement yet (revision 8)."""
+    try:
+        version = storage.layout_version(folder)
+    except storage.StorageError as exc:
+        raise _Refused(str(exc))
+    if version is not None and version < storage.LAYOUT_VERSION:
+        return True
+    path = _list_path(folder)
+    if _is_csv(path) and os.path.isfile(path):
+        table = record_check.load_table(path, "csv")
+        header = [] if table.reason is not None else [tables.unguard(cell).strip()
+                                                      for cell in table.header]
+        return not all(column in header for column in claims.STATEMENT_COLUMNS)
+    return False
+
+
+def _offer(folder, listed, prepared, sentence, source, quote, statement, snapshots):
+    """((the lines of the block after ``sentence:``/``quote:``, the warnings), "") for an offered
+    entry, else (None, why it is not). The conditions run in the spec's order, and none after
+    the first that fails."""
+    if source and _quoted_from_answers(folder, source):
+        return None, _ANSWERS_SOURCE
+    data = None
+    if source:
+        data, reason = _read_source(folder, source, snapshots)
+        if data is None:
+            return None, reason
+        status, reason = quote_check.check_quote(quote, source, data=data)
+        if status == quote_check.NOT_FOUND:
+            return None, _NOT_FOUND
+        if status != quote_check.FOUND:
+            return None, _unreadable(reason)
+    quoted = claims.prepare(quote)
+    if statement and source and len(quoted.split()) < 3 \
+            and not _is_title(prepared, quoted, source, data):
+        return None, "quote fewer than three words"
     if prepared in listed:
         return None, "already in the claims list"
-    quoted = claims.prepare(quote)
+    if statement:
+        return _offer_statement(folder, prepared, source, quote, statement, data, snapshots)
     short = ("fewer than three words" if len(prepared.split()) < 3 else
              "quote fewer than three words" if len(quoted.split()) < 3 else None)
-    # A title line is offered at any length (spec section 3). The quote must be the sentence
-    # itself, so that the person says yes to the title and nothing else.
-    if short and not (quoted == prepared
-                      and application.source_holds_title(prepared, source, data=data)):
+    if short and not _is_title(prepared, quoted, source, data):
         return None, short
-    found, reason = quote_check.places(quote, source, data=data)
+    found, reason = _lines_of(quote, source, data)
     if found is None:
-        return None, _unreadable(reason)
-    if not found[1]:
-        return None, _NOT_FOUND
-    return _source_lines(*found), ""
+        return None, _unreadable(reason) if reason else _NOT_FOUND
+    text_lines, folded, where, spans, shown = found
+    warnings = approve_warnings.warnings(
+        sentence, text_lines, folded, where, spans, [(n[0], n[-1]) for n in shown])
+    return (_source_lines(text_lines, shown), warnings), ""
+
+
+def _read_statement(folder, name, snapshots):
+    """(bytes, "") of a statement file, else (None, why the entry is not offered)."""
+    found = _source_path(folder, name, under=statements.ANSWERS)
+    if found is None:
+        return None, _NOT_AN_ANSWER
+    resolved, root = found
+    key = ("statement", resolved)
+    if key not in snapshots:
+        try:
+            snapshots[key] = (_read_contained(folder, resolved, root), "")
+        except OSError as error:
+            snapshots[key] = (None, _NOT_AN_ANSWER if error.errno in _NO_FILE
+                              else "statement file unreadable (cannot read)")
+    return snapshots[key]
+
+
+def _offer_statement(folder, prepared, source, quote, statement, data, snapshots):
+    """``_offer`` from the layout check on, for an entry with a statement. Such an entry gets no
+    warning line."""
+    if _old_layout(folder):
+        return None, _OLD_LAYOUT
+    labelled, name = statement
+    label, words = claims.split_label(labelled)
+    if label is None:
+        return None, statements.NO_LABEL
+    held, reason = _read_statement(folder, name, snapshots)
+    if held is None:
+        return None, reason
+    status, reason = quote_check.check_quote(words, name, data=held)
+    if status == quote_check.NOT_FOUND:
+        return None, _STATEMENT_NOT_FOUND
+    if status != quote_check.FOUND:
+        return None, "statement file unreadable (%s)" % reason
+    stated = claims.prepare(words)
+    text = quote_check._source_text(name, held)[0]
+    whole = stated == prepared and statements.whole_line(prepared, text)
+    quoted = claims.prepare(quote)
+    if not whole:
+        if len(prepared.split()) < 3 and not (
+                source and _is_title(prepared, quoted, source, data)):
+            return None, "fewer than three words"
+        if len(stated.split()) < 3:
+            return None, "statement fewer than three words"
+    figures = statements.figures(prepared)
+    if statements.unheld(figures, [quoted, stated]):
+        return None, _FIGURE_UNHELD
+    lines = []
+    if source:
+        found, reason = _lines_of(quote, source, data)
+        if found is None:
+            return None, _unreadable(reason) if reason else _NOT_FOUND
+        lines.extend(_source_lines(found[0], found[4]))
+    found, reason = _lines_of(words, name, held)
+    if found is None:
+        return None, "statement file unreadable (%s)" % reason if reason \
+            else _STATEMENT_NOT_FOUND
+    lines.append("    %s, %s: %s" % (label, "beside the document" if source else "no document",
+                                     printed_path(words)))
+    lines.append("    statement file: %s" % printed_path(name))
+    lines.extend("    statement " + line.lstrip() for line in _source_lines(found[0], found[4]))
+    alone = statements.unheld(figures, [quoted])
+    if alone:
+        lines.append("    figures on your word alone: %s" % printed_path(", ".join(alone)))
+    neither = statements.in_neither(prepared, figures, [quoted, stated])
+    if neither:
+        lines.append("    in neither: %s" % printed_path(", ".join(neither)))
+    if stated == prepared and not source:
+        lines.append("    nothing else backs this line: the statement is the sentence itself")
+    return (lines, []), ""
 
 
 def _listing(proposals, folder):
@@ -446,30 +593,39 @@ def _listing(proposals, folder):
     if not write_guard.inside(resolved, folder):
         raise _Refused("the proposals file is not inside the record folder")
     entries, data = _read_proposals(folder, resolved)
-    claim_entries, _quotes, _sentences, _sources, list_data = _claims_list(folder)
+    claim_entries, _quotes, _sentences, _sources, _stated, list_data = _claims_list(folder)
     listed = set(prepared for _number, _status, prepared in claim_entries)
     out = []
     refused = []
     hashed = ["%s %s" % (_sha(data), "none" if list_data is None else _sha(list_data))]
     offered = []
     snapshots = {}
-    for number, prepared, sentence, source, quote in entries:
-        lines, reason = _offer(folder, listed, prepared, source, quote, snapshots)
-        if lines is None:
+    stated = False
+    for number, prepared, sentence, source, quote, statement in entries:
+        found, reason = _offer(folder, listed, prepared, sentence, source, quote, statement,
+                               snapshots)
+        if found is None:
             refused.append("not offered, proposal entry #%d: %s" % (number, reason))
             continue
-        offered.append(_Offered(prepared, sentence, source, quote))
+        offered.append(_Offered(prepared, sentence, source, quote, statement))
+        stated = stated or statement is not None
         out.append("offered #%d" % len(offered))
         out.append("    sentence: %s" % printed_path(sentence))
-        out.append("    source: %s" % printed_path(source))
-        out.append("    quote: %s" % printed_path(quote))
+        if source:
+            out.append("    source: %s" % printed_path(source))
+            out.append("    quote: %s" % printed_path(quote))
+        lines, warnings = found
         out.extend(lines)
+        # Not part of the hash below: a warning changes nothing else (spec R6.1).
+        out.extend("    warning: %s" % warning for warning in warnings)
         context = _sha("".join(line + "\n" for line in lines).encode("utf-8"))
-        hashed.append("%d %s %s" % (len(offered), claims.record_key(prepared, source, quote),
-                                    context))
+        key = claims.record_key(prepared, source, quote, statement)
+        hashed.append("%d %s %s" % (len(offered), key, context))
     out.extend(refused)
     if refused:
         out.append(_FIX_AND_LIST)
+    if stated:
+        out.append(_QUESTION)
     shown = _sha("".join(line + "\n" for line in hashed).encode("utf-8"))
     out.append("shown: %s" % shown)
     return _Listed("".join(line + "\n" for line in out), shown, offered, listed, list_data)
@@ -510,25 +666,35 @@ def _decide(proposals, folder, shown, yes, no, environ):
     again = {}
     for number in sorted(offered[n] for n in numbers):
         item = listing.offered[number - 1]
-        if _offer(folder, listing.listed, item.prepared, item.source, item.quote,
-                  again)[0] is None:
+        if _offer(folder, listing.listed, item.prepared, item.sentence, item.source,
+                  item.quote, item.statement, again)[0] is None:
             raise _Refused(_CHANGED)
         claim_id = "" if next_id is None else "c%d" % (next_id + len(claim_cells))
+        labelled, name = item.statement or ("", "")
+        on = ""
         if str(number) in (yes or []):
             decision = "approved"
-            claim_lines.append("approved\t%s\t%s\nquote\t%s\n"
-                               % (item.sentence, item.source, item.quote))
-            claim_cells.append(["approved", item.sentence, item.source, item.quote, "", claim_id, ""])
+            line = "approved\t%s" % item.sentence
+            if item.source:
+                line += "\t%s\nquote\t%s" % (item.source, item.quote)
+            if item.statement:
+                line += "\nstatement\t%s\t%s" % (labelled, name)
+                label = claims.split_label(labelled)[0]
+                on = (", with %s beside the document" if item.source
+                      else ", on %s, no document") % label
+            claim_lines.append(line + "\n")
+            claim_cells.append(["approved", item.sentence, item.source, item.quote, "", claim_id,
+                                "", labelled, name])
         else:
             decision = "refused"
             claim_lines.append("refused\t%s\n" % item.sentence)
-            claim_cells.append(["refused", item.sentence, "", "", "", claim_id, ""])
-        key = claims.record_key(item.prepared, item.source, item.quote)
+            claim_cells.append(["refused", item.sentence, "", "", "", claim_id, "", "", ""])
+        key = claims.record_key(item.prepared, item.source, item.quote, item.statement)
         rows.append("%s\t%s\t%s\t%s\n" % (today, decision, key, shown))
         row_cells.append([today, decision, key, shown])
         entry += 1
-        out.append("%s, offered #%d, now entry #%d in your claims list\n"
-                   % (decision, number, entry))
+        out.append("%s, offered #%d, now entry #%d in your claims list%s\n"
+                   % (decision, number, entry, on))
 
     def list_unchanged():
         # The duplicate check and the entry numbers above stand on the listed bytes; a
@@ -537,7 +703,7 @@ def _decide(proposals, folder, shown, yes, no, environ):
             raise _Refused(_CHANGED)
 
     if _is_csv(list_path):
-        list_text = _csv_rows_text(list_path, claims.LIST_COLUMNS, claim_cells)
+        list_text = _csv_rows_text(list_path, claims.LAYOUT_COLUMNS, claim_cells)
         record_text = _csv_rows_text(approvals_path, claims.RECORD_COLUMNS, row_cells)
     else:
         list_text, record_text = "".join(claim_lines), "".join(rows)
@@ -547,7 +713,7 @@ def _decide(proposals, folder, shown, yes, no, environ):
 
 
 def _withdraw(folder, number, environ):
-    entries, quotes, sentences, sources, _data = _claims_list(folder)
+    entries, quotes, sentences, sources, stated, _data = _claims_list(folder)
     found = [(n, prepared) for n, status, prepared in entries
              if str(n) == number and status == "approved"]
     if not found:
@@ -555,13 +721,17 @@ def _withdraw(folder, number, environ):
     entry, prepared = found[0]
     source = sources[entry]
     quote = dict((n, text) for n, _status, _source, text in quotes).get(entry, "")
-    cells = [datetime.date.today().isoformat(), "withdrawn",
-             claims.record_key(prepared, source, quote), "none"]
+    today = datetime.date.today().isoformat()
+    keys = [claims.record_key(prepared, source, quote, stated.get(entry))]
+    if entry in stated:
+        # A second row under the three-value key, which an older version looks for.
+        keys.append(claims.record_key(prepared, source, quote))
+    cells = [[today, "withdrawn", key, "none"] for key in keys]
     approvals_path = _approvals_path(folder)
     if _is_csv(approvals_path):
-        row = _csv_rows_text(approvals_path, claims.RECORD_COLUMNS, [cells])
+        row = _csv_rows_text(approvals_path, claims.RECORD_COLUMNS, cells)
     else:
-        row = "\t".join(cells) + "\n"
+        row = "".join("\t".join(one) + "\n" for one in cells)
     _write(folder, [(approvals_path, row)], environ)
     return ("withdrawn, claims list entry #%d: %s\n"
             "still in your claims list; claims fails it only with --require-approval-record\n"

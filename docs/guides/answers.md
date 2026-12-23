@@ -9,7 +9,7 @@ Application forms ask the same questions again and again. Keep the answers you h
 
 Without a file, it reads `record/standing-answers.csv` in the record folder that `track-record setup` chose. `--today` checks the table as it would read on another day, to see what expires next. `--company` names the company you are applying to, so a `per_company` answer for that company can be offered again; without it, every `per_company` row is asked.
 
-The full rules are in [the spec](../specs/standing-answers.md): revision 2, signed by its owner, and revision 3 after it, a draft not yet signed.
+The full rules are in [the spec](../specs/standing-answers.md): revision 2, and revisions 3 and 4 after it, signed by its owner.
 
 ## The table
 
@@ -38,7 +38,7 @@ For the invented example, run on 20 December 2026, it prints one line and exits 
     answers tests/fixtures/standing-answers-example.csv: filled 7, asked 4, left open 1, expired 0, refused 0
 
 - **filled:** approved by you, in date, of a kind that may be offered again, and, for a `per_company` row, keyed to the company you named with `--company`.
-- **asked:** everything else that you answer or confirm: drafts, blanks, expired answers, anything for one application, any `per_company` row not keyed to the company you named, and any row whose key or question holds the word pay, salary, compensation, referrer, referral or referred.
+- **asked:** everything else that you answer or confirm: drafts, blanks, expired answers, anything for one application, any `per_company` row not keyed to the company you named, and any row whose key or question holds the word pay, salary, salaries, payroll, compensation, referrer, referral or referred. Where a lower-case letter is followed by a capital, each part also counts as a word, beside the whole, so `desiredSalary` holds salary.
 - **left open:** rows marked `OPEN`, which hold no answer until a source settles it.
 - **refused:** rows that break a rule. Each gets a `REFUSED line <n> "<key>": <reason>` line, and the run exits `1`. Fix the row and run it again.
 

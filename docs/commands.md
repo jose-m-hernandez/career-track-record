@@ -36,7 +36,7 @@ You can ask your AI app in plain words, and it picks the command. Each question 
 | `track-record record` | Do the tables of my record still point at each other? With `--ingest`: which proposed facts have their quote in the source they name? Add `--yes` to file those in your facts table. | [record](guides/record.md) |
 | `track-record roles` | What goes in each box of a form's work history? | [roles](specs/roles.md) |
 
-The approved list that `claims` reads can come from your old résumés: `approve` shows each sentence it can offer beside the old text it quotes and records your yes or no, and `claims --require-local-sources --require-approval-record` then fails an approved sentence with no source, one whose quote's source is not a file, and one with no yes on record.
+The approved list that `claims` reads can come from your old résumés: `approve` shows each sentence it can offer beside the old text it quotes, or the statement in your own words or confirmed wording, and records your yes or no, and `claims --require-local-sources --require-approval-record` then fails an approved sentence with no source, one whose quote's source is not a file, and one with no yes on record.
 
 `claims --placement` answers one more question: is each approved sentence under the heading of the job it happened in? You link your facts to jobs by hand first ([guide](guides/claims.md#is-each-sentence-under-the-right-job)).
 

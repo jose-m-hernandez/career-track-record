@@ -371,6 +371,19 @@ class Rules(CounterCase):
                 self.assertCannot(self.count(rows=whole.replace(header, changed)), word)
         self.assertCannot(self.count(rows=whole.split("\n", 2)[2]), "posting-sha256")
 
+    def test_a_comma_separated_table_is_told_it_must_be_tab_separated(self):
+        whole = table(*TC)
+        first = whole.split("\n", 1)[0]
+        for name, rows in (
+                ("commas in the header and rows", whole.replace("\t", ",")),
+                ("saved as CSV, first line padded",
+                 whole.replace("\t", ",").replace(first, first + "," * 10, 1))):
+            with self.subTest(name):
+                self.assertCannot(self.count(rows=rows), "tab-separated")
+        missing = whole.replace("\t".join(COLUMNS), "\t".join(COLUMNS[:-1]))
+        err = self.assertCannot(self.count(rows=missing), "lacks the column limit")
+        self.assertNotIn("tab-separated", err)
+
     def test_a_row_with_more_cells_than_columns_is_refused_and_a_short_one_is_read(self):
         whole = table(*TC)
         self.assertCannot(self.count(rows=whole.replace("replaced\t\n", "replaced\t\t9\n")),

@@ -174,13 +174,14 @@ def _title_of(line, titles):
     return None
 
 
-def _starts(titled, holding):
+def _starts(titled, holding, title_first=False):
     """The line each entry starts at, given the title lines and, for every line, the jobs
     whose employer it names. A page that names an employer in the three lines above its first
     title line is employer first: there an entry starts at the nearest such line above its
-    title, never at or above the title line before it."""
+    title, never at or above the title line before it. With ``title_first`` each entry starts at
+    its title line."""
     first = titled[0]
-    if not any(holding[max(0, first - 3):first]):
+    if title_first or not any(holding[max(0, first - 3):first]):
         return list(titled)
     starts = []
     for title, before in zip(titled, [-1] + titled[:-1]):
@@ -293,7 +294,7 @@ def _alike_by_title(roles):
     return groups
 
 
-def _check(roles, jobs, text, this_year):
+def _check(roles, jobs, text, this_year, title_first=False):
     """(output, exit code) for the pasted page. ``jobs`` are the roles as placement reads
     them, which is what finds an employer's name in a line."""
     lines = claims._LINE_BREAK.split(text)
@@ -306,7 +307,7 @@ def _check(roles, jobs, text, this_year):
     holding = [set(job.ident for job in placement._holding(placement._plain(line), jobs, "names"))
                for line in lines]
     entries = []
-    begins = _starts([index for index, _title in starts], holding)
+    begins = _starts([index for index, _title in starts], holding, title_first)
     ends = begins[1:] + [len(lines)]
     for (line, title), first, end in zip(starts, begins, ends):
         entries.append((line + 1, title, set().union(*holding[first:end]),
@@ -360,9 +361,9 @@ def export(declaration, out, form=False, style=STYLES[0]):
     return _guarded(lambda: _export(declaration, out, form, style))
 
 
-def check(declaration, paste):
+def check(declaration, paste, title_first=False):
     """Check one pasted page. Never raises."""
-    return _guarded(lambda: _checked(declaration, paste))
+    return _guarded(lambda: _checked(declaration, paste, title_first))
 
 
 def _export(declaration, out, form, style):
@@ -398,7 +399,7 @@ def _export(declaration, out, form, style):
     return result
 
 
-def _checked(declaration, paste):
+def _checked(declaration, paste, title_first):
     _label, paths, _neutral = placement._declaration(declaration)
     base = os.path.dirname(declaration)
     roles = _roles(base, paths["jobs"])
@@ -410,7 +411,7 @@ def _checked(declaration, paste):
         text = data.decode("utf-8-sig")
     except UnicodeDecodeError:
         raise placement._Stop("the pasted page is not valid UTF-8")
-    out, status = _check(roles, jobs, text, datetime.date.today().year)
+    out, status = _check(roles, jobs, text, datetime.date.today().year, title_first)
     result = barred.Result(status, True, text=out)
     result.wrote = None
     return result

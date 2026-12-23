@@ -13,7 +13,7 @@ import stat
 import tempfile
 
 from career_track_record import (barred, chrome_print, claims, config, page_budget, parse,
-                                 pdf_text, pdf_write, storage, write_guard)
+                                 pdf_text, pdf_write, statements, storage, write_guard)
 from career_track_record.gather_authors import _CREDENTIAL_WORDS
 
 
@@ -341,6 +341,15 @@ def _role_html(text):
     return escape(text)
 
 
+def _contact_dots(lines):
+    """{line number: what the page shows after a contact line}: a dot after each but the
+    last, and none after a line that already ends in one."""
+    contacts = [line for line in lines if line.kind == "contact"]
+    dot = chr(0xb7)
+    return {line.number: "" if line is contacts[-1] or line.text.endswith(dot) else " " + dot
+            for line in contacts}
+
+
 def render_html(lines, stylesheet=None, *, title=None, bold=(), found=None, fonts=()):
     """The page. bold is [(line number, term)] and found collects the numbers of the terms
     bolded; fonts is [(weight, type, bytes)]."""
@@ -366,7 +375,7 @@ def render_html(lines, stylesheet=None, *, title=None, bold=(), found=None, font
               style, "</style>", "<body>", "<header>"]
     previous = None
     skills = False
-    contacts = sum(line.kind == "contact" for line in lines)
+    dots = _contact_dots(lines)
     for line in lines:
         kind = line.kind
         if previous == "contact" and kind != "contact":
@@ -397,9 +406,7 @@ def render_html(lines, stylesheet=None, *, title=None, bold=(), found=None, font
             # One paragraph holds every contact line, so they share a row as in the PDF.
             if previous != "contact":
                 markup.append('<p class="contacts">')
-            contacts -= 1
-            dot = " " + chr(0xb7) if contacts and not line.text.endswith(chr(0xb7)) else ""
-            markup.append('<span class="contact">%s%s</span>' % (text, dot))
+            markup.append('<span class="contact">%s%s</span>' % (text, dots[line.number]))
             previous = kind
             continue
         markup.append("<%s%s>%s%s</%s>" % (tag, attrs, mark, text, tag))
@@ -482,6 +489,23 @@ def _publish(staged, target, source, force):
             temporary.unlink(missing_ok=True)
 
 
+def next_step_for(on_statement):
+    """The Next line of build and finish for a line not approved, without its closing words.
+    approve takes a proposals file and a line under three words only as a title line or a
+    statement (docs/guides/approve.md); ``on_statement`` says a failing line is that short and
+    the record folder can hold a statement."""
+    start = ("Next: approve a line with track-record approve --proposals FILE, which lists it, "
+             "then the same command with --shown and --yes (docs/guides/approve.md); ")
+    if on_statement:
+        return start + ("a line under three words can be proposed only as your Title: line, when "
+                        "a file under sources/ holds it as a Title: line, or on a statement, when "
+                        "it is a whole line of a file under sources/answers/, so reword any "
+                        "other into a longer line or drop it")
+    return start + ("a line under three words cannot be proposed, except your Title: line when "
+                    "a file under sources/ holds it as a Title: line, so reword any other into a "
+                    "longer line or drop it")
+
+
 def _check_claims(lines, defaults):
     if defaults is None:
         return 0, "claims: skipped (no configured claims list)\n"
@@ -495,23 +519,21 @@ def _check_claims(lines, defaults):
     # Imported here because application imports this module. The rule for a contact line is
     # the one version and finish use.
     from career_track_record.application import is_contact_line
-    findings = claims.check_source_lines(
-        list_path, ((line.number, line.text) for line in lines
-                    if not (line.kind == "contact" and is_contact_line(line.text))))
+    checked = [(line.number, line.text) for line in lines
+               if not (line.kind == "contact" and is_contact_line(line.text))]
+    findings = claims.check_source_lines(list_path, checked)
     if not findings:
-        return 0, "claims: OK, all source lines approved\n"
+        noted = statements.on_your_word(list_path, checked)
+        return 0, "claims: OK, all source lines approved\n" + (
+            "claims: %s\n" % noted if noted else "")
     report = ["claims: FAIL, source lines without approval"]
     for number, reason, text in findings:
         report.append("  line %d: %s: %s" % (number, reason, text))
-    # The one next step for an unapproved line. approve takes a proposals file, and a line
-    # under three words cannot be proposed (docs/guides/approve.md), so it is reworded or
-    # dropped; a title line that a file under sources/ holds is the one exception. Keep the
-    # wording in step with finish's Next line in application.py.
-    report.append("Next: approve a line with track-record approve --proposals FILE, which lists "
-                  "it, then the same command with --shown and --yes (docs/guides/approve.md); "
-                  "a line under three words cannot be proposed, except your Title: line when a "
-                  "file under sources/ holds it as a Title: line, so reword any other into a "
-                  "longer line or drop it.")
+    # The one next step for an unapproved line.
+    failing = set(number for number, _reason, _text in findings)
+    on_statement = (statements.any_short(text for number, text in checked if number in failing)
+                    and statements.can_hold(list_path))
+    report.append(next_step_for(on_statement) + ".")
     return 1, "\n".join(report) + "\n"
 
 
@@ -529,11 +551,12 @@ def render_pdf(lines, *, version_id="", title=None):
 
 def _page_words(lines):
     """Every line the page shows, in page order, a three-part job line as employer, dates,
-    title."""
+    title, and a contact line with the dot the page puts after it."""
     shown = []
+    dots = _contact_dots(lines)
     for line in lines:
         parts = _THREE_PART.fullmatch(line.text) if line.kind == "role" else None
-        shown.extend(parts.groups() if parts else (line.text,))
+        shown.extend(parts.groups() if parts else (line.text + dots.get(line.number, ""),))
     return [word for text in shown for word in _words(text)]
 
 

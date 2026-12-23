@@ -71,11 +71,11 @@ Make a new folder with the same layout, change only the `parts` block, and set `
 ## Keep a series of packet rounds
 
 Create a CSV or TSV with the columns below in the folder that holds your round folders ([the forms](ab.md#keep-a-series-of-drafts)). Add
-`series: ../garden-coordinator.series.tsv` to the first plan. An optional `series-note`
+`series: ../garden-coordinator.series.csv` to the first plan. An optional `series-note`
 sets the note on the first row. Keep both lines as written in your follow-up plans.
 
 ```text
-draft	parent	file_sha256	posting_sha256	round	plan_sha256	result	date	note
+draft,parent,file_sha256,posting_sha256,round,plan_sha256,result,date,note
 ```
 
 An actual run creates `manifest.tsv` in its round folder, with the role and hash of each

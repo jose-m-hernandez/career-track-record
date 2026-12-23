@@ -31,11 +31,33 @@ One config file, which names the record folder, and the folders below. The confi
 
 Besides the config, `setup` writes `layout.txt`, `README.md` and the six tables in `record/`, each with its header row and no other row, and `record/roles.txt`, the file `roles` and `claims --placement` read, and makes the three folders, as `start` does the first time it uses a folder. An existing file or table is not written again. The three at the end are the ones you make yourself, in the record folder, when you need them. `start` saves each application's posting in that application's `posting/` folder; `postings/` is for postings you save yourself to scan together with `keywords`.
 
-A folder that already holds things, such as `postings/`, `drafts/` and `plans/` from an earlier `setup`, a `.DS_Store` or files of your own, gains the layout beside them, and nothing there is moved. A record folder from an earlier version, one with `claims-list.txt`, `approvals.tsv` or `terms.tsv` at its top and no `layout.txt`, is left as it is: `setup` still records it, says `Config written; nothing was made in the record folder.` in place of `Setup done.`, and names `track-record upgrade --folder PATH`, which shows what would move.
+A folder that already holds things, such as `postings/`, `drafts/` and `plans/` from an earlier `setup`, a `.DS_Store` or files of your own, gains the layout beside them, and nothing there is moved. A record folder from an earlier version, one with `claims-list.txt`, `approvals.tsv` or `terms.tsv` at its top and no `layout.txt`, is left as it is: `setup` still records it, says `Config written; nothing was made in the record folder.` in place of `Setup done.`, and names `track-record upgrade --folder PATH`, which shows what would move. A folder at layout 1 keeps working; the same command moves it to layout 2, which holds lines that rest on your word, and after that a copy of track-record 0.43.0 refuses the folder.
 
 `approve` reads the files in `sources/` when it lists a proposal, so the old résumés and letters you keep there are the ones it quotes. See [the approve guide](approve.md).
 
 One more file is optional and is not in those lines: `ready-checks.txt`, which names the checks [`ready`](ready.md) requires in place of its default four.
+
+## Tab-separated files
+
+These are the files a person may read or edit that can hold tabs. **May be CSV** means the same table may be kept as CSV, with named columns in a header row; the other files say why not.
+
+| File | What reads it | CSV, or why not |
+| --- | --- | --- |
+| `proposals.txt` | `approve` | Tabs only, not converted yet: it is read like a tab-separated claims list ([approve spec § 2](../specs/approve.md#2-the-proposals-file)) |
+| your keyword table, such as `keywords.tsv` | `keyword-count`, `polish compare --keyword-table` | Tabs only, not converted yet ([spec § 2.2](../specs/keyword-polish-checks.md#22-the-table)) |
+| `barred-list.txt`, or any list you give `barred` or `absence` | `barred`, `absence`, `ready` | Not a table: one entry per line, and a tab only before the `word` flag ([barred spec § 3.1](../specs/barred.md#31-the-list-file)) |
+| claims list, `claims-list.txt` | `claims`, `approve`, and the other commands that check or pick lines from it, such as `build`, `change-page`, `polish`, `find-lines` and `roles` | May be CSV: `record/claims.csv` ([claims](claims.md)) |
+| approval table, `approvals.tsv` | `approve`, `claims --require-approval-record`, and every other command that checks or picks lines from your claims list, such as `build`, `change-page`, `polish`, `find-lines` and `roles`, so that a withdrawn yes does not count | May be CSV: `approvals.csv`, beside a `.csv` claims list |
+| term table, `terms.tsv` | `keywords`, `change-page` | May be CSV: `record/terms.csv`, the same columns in the same order ([keyword scan spec](../specs/keyword-scan.md#term-table-forms-signed-2026-12-22)) |
+| jobs, sources and facts tables | `gather evidence`, `claims --placement`, `roles`, `polish` (facts), `record --ingest` | May be CSV. `record --ingest` adds facts only to a CSV table ([record](record.md#proposed-facts-checked-against-their-source-quote)) |
+| proposed facts | `record --ingest` | May be CSV |
+| any table your record declaration names | `record` | May be CSV: give its format as `csv` |
+| series file | `ab`, `packet` | May be CSV ([ab](ab.md#keep-a-series-of-drafts)) |
+| the list `gather inventory` writes | `gather mine` | May be CSV: end the `output` name in `.csv` |
+| `manifest.tsv` in a packet round (written for you; do not edit) | `packet score` | Tabs only: one role, a tab and a hash on each line ([series spec, parts manifest](../specs/series.md#the-parts-manifest)) |
+| `key.txt` in a run folder (written for you; do not edit) | `ab score`, `panel score`, `packet score` | Tabs only, not converted yet |
+| a polish lock, such as `resume.lock` (written for you; do not edit) | `polish compare`, `polish lock --supersedes` | Tabs only in its claim and fact rows, not converted yet ([spec § 3.1](../specs/keyword-polish-checks.md#31-command-shape)) |
+| `tests/lens-evals/scores.tsv`, in a clone of the repository | `ci/lens_eval.py`, which adds rows ([lens cases](../../tests/lens-evals/README.md)) | Tabs only, not converted yet |
 
 ## What it changes for the other commands
 

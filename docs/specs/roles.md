@@ -1,8 +1,8 @@
 # Role facts for application forms: behaviour spec
 
-Status: signed by the owner on 2026-12-22 (sha256 4015317f300cdd25316be5b8db3d9d22c7cad2f3fc020bd3a32e2011732c4dbe, of the file as it then read marked draft; the status words changed after are not in it). Revision 2 signed by the owner on 2026-12-22 (sha256 dc69e310725334aec2f7c5bf55c8faf143d0bba0dce813d4196aec9aba12abd9, of the file as it then read marked draft; the status words changed after are not in it). Revision 3 signed by the owner on 2026-12-22 (sha256 1d97833f317042299308bc2ca3c5e264dd5b5bf15f7e1865c5c0b6ed076e8b98, of the file as it then read marked draft; the status words changed after are not in it). Every example is invented.
+Status: signed by the owner on 2026-12-22 (sha256 4015317f300cdd25316be5b8db3d9d22c7cad2f3fc020bd3a32e2011732c4dbe, of the file as it then read marked draft; the status words changed after are not in it). Revision 2 signed by the owner on 2026-12-22 (sha256 dc69e310725334aec2f7c5bf55c8faf143d0bba0dce813d4196aec9aba12abd9, of the file as it then read marked draft; the status words changed after are not in it). Revision 3 signed by the owner on 2026-12-22 (sha256 1d97833f317042299308bc2ca3c5e264dd5b5bf15f7e1865c5c0b6ed076e8b98, of the file as it then read marked draft; the status words changed after are not in it). Revision 4 signed by the owner on 2026-12-23 (sha256 7a4bea0f053b3e9a5e54a334787a909a11f06a1cbcf8dc7eb11d3622656e42da, of the file as it then read marked draft; the status words changed after are not in it). Every example is invented.
 
-Revision: 3. `start` and `setup` write the declaration (section 1); a blank `employer` or `title` is written `NOT STATED` (sections 2 and 3) (signed 2026-12-22). Revision 2. Adds `--check` (sections 5 to 7; signed 2026-12-22). Revision 1.
+Revision: 4. Adds `--title-first` to `--check` (section 8; signed 2026-12-23). Revision 3. `start` and `setup` write the declaration (section 1); a blank `employer` or `title` is written `NOT STATED` (sections 2 and 3) (signed 2026-12-22). Revision 2. Adds `--check` (sections 5 to 7; signed 2026-12-22). Revision 1.
 
 ## 1. Command (signed 2026-12-22)
 
@@ -89,3 +89,23 @@ Jobs as in section 4, with J1 `2021-03` to `2025-05` and J2 `2025-06` to `presen
 | year only, right | J1 is `2021` to `2023`, and so is the page | exit 0 |
 | year only, wrong | the same, the page starts `2022` | `DATE J1 ...: start`, exit 1 |
 | placeholder left | J1 is `2021` to `2023`, the page has `MISSING MONTH (2021)` | `LEFTOVER`, exit 1 |
+
+## 8. Revision 4: `--title-first` (signed 2026-12-23)
+
+`track-record roles DECLARATION --check PASTE.txt [--title-first]`
+
+This adds to sections 5 to 7. With `--title-first`, each entry starts at its title line, whether or not a line above the first title line names an employer, and this governs where section 5's first bullet and section 6's last bullet say otherwise. Nothing else in the check changes, and no printed line suggests the option. Without it, the check reads as sections 5 and 6 say. `--title-first` without `--check` is a usage error, exit `2`.
+
+What the option does not see, added to section 6. The option is for a page that puts each job title first; the tool does not tell which kind a page is.
+
+- A title-first entry runs to the next title line, so an employer's name, a date or `present` in its further lines can answer for one that is wrong or missing. A wrong page that is reported without the option can then report nothing and exit 0, a title-first page included.
+- On a page that puts the employer above the title, an entry read this way takes in the next job's employer line, when there is one, and leaves out its own. A correct page can be reported, and a wrong page can report nothing and exit 0, for example with a wrong employer, a missing employer line, a wrong title, or dates swapped between two jobs of the same title.
+
+Known answers, added to section 7 (its jobs). "Head" is `Work history: Quillmark Foods`.
+
+| Case | Paste | Expected |
+|---|---|---|
+| title first under a heading | head, then for each job title, employer, dates | with: exit 0, entries 2; without: `MISSING J1`, `UNMATCHED line 2`, exit 1 |
+| the same, wrong next date | J2 starting `07/2025` | with: `DATE J2 line 5: start`, exit 1 |
+| what is lost: a wrong employer | head, `Stock Clerk`, `Acme Orchard`, `03/2021 to 05/2025`, `Pellmoor Kettle Company counter`, `Inventory Analyst`, `Quillmark Foods`, `06/2025 to present`, `Quillmark Foods counter` | with: exit 0; without: `MISSING J1`, `UNMATCHED line 2`, exit 1 |
+| employer first given the option | for each job employer, title, dates | with: `MISSING J2`, `MISSING J1`, two `UNMATCHED`, exit 1; without: exit 0 |

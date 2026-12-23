@@ -157,13 +157,23 @@ def places(quote, path, data=None):
     the source's, without their line breaks; a run is (first line, last line), counted from 1,
     one for each place found, and there are none when the quote is not found. It raises as the
     reading and folding do, and the caller turns that into a refusal."""
+    found, reason = matches(quote, path, data)
+    if found is None:
+        return (None, reason)
+    lines, _folded, where, spans = found
+    return ((lines, [(where[start], where[end - 1]) for start, end in spans]), "")
+
+
+def matches(quote, path, data=None):
+    """``places`` with the text it searched: ((source lines, folded text, line of each folded
+    character, the (start, end) of each place in it), "") or (None, why the source is DEAD)."""
     text, reason = _source_text(path, data)
     if text is None:
         return (None, reason)
     q = claims.prepare(quote)
     s, where = _squash_with_lines(text)
-    runs = [(where[end - len(q) + 1], where[end]) for end in _match_ends(q, s)]
-    return ((claims._LINE_BREAK.split(text), runs), "")
+    spans = [(end - len(q) + 1, end + 1) for end in _match_ends(q, s)]
+    return ((claims._LINE_BREAK.split(text), s, where, spans), "")
 
 
 def searchable(path):

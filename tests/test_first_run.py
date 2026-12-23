@@ -924,9 +924,10 @@ class JobLines(FirstRun):
         self.assertIn("is not approved (unlisted): Excel, SQL\n", out)
         self.assertIn("Next: approve a line with track-record approve --proposals FILE, which "
                       "lists it, then the same command with --shown and --yes "
-                      "(docs/guides/approve.md); a line under three words cannot be proposed, "
-                      "except your Title: line when a file under sources/ holds it as a Title: "
-                      "line, so reword any other into a longer line or drop it, then add the "
+                      "(docs/guides/approve.md); a line under three words can be proposed only as "
+                      "your Title: line, when a file under sources/ holds it as a Title: line, or "
+                      "on a statement, when it is a whole line of a file under sources/answers/, "
+                      "so reword any other into a longer line or drop it, then add the "
                       "edited file with: track-record version %s resume --from FILE --change "
                       "\"what changed\"\n" % app, out)
 

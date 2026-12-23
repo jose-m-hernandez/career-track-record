@@ -272,19 +272,27 @@ def _worded(row, name, words):
                   % (row.number, name, " or ".join("'%s: '" % word for word in words)))
 
 
+# What a comma-separated table is told, beside the column or line it lacks.
+_TABS = " (the table is tab-separated: put a tab between cells, not a comma)"
+
+
 def _table_rows(text):
     """(the posting's sha256, the rows) of the table's text."""
     lines = split_lines(text)
     match = _SHA_LINE.match(lines[0]) if lines else None
     if match is None:
-        raise Refusal("the table's first line is not 'posting-sha256: ' and 64 hex characters")
+        first = lines[0] if lines else ""
+        raise Refusal("the table's first line is not 'posting-sha256: ' and 64 hex characters"
+                      + (_TABS if first.startswith("posting-sha256: ") and "," in first else ""))
     numbered = [(number, line) for number, line in enumerate(lines[1:], 2)
                 if not blank(line)]
     header = [cell.strip(" ") for cell in numbered[0][1].split("\t")] if numbered else []
+    commas = len(header) == 1 and "," in header[0]
     for name in COLUMNS:
         if header.count(name) != 1:
-            raise Refusal("the table %s the column %s"
-                          % ("lacks" if name not in header else "names twice", name))
+            raise Refusal("the table %s the column %s%s"
+                          % ("lacks" if name not in header else "names twice", name,
+                             _TABS if commas else ""))
     if tuple(header) != COLUMNS:
         raise Refusal("the table's columns are not, in this order: %s" % ", ".join(COLUMNS))
     rows = []

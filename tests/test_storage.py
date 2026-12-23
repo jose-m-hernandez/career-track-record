@@ -599,7 +599,7 @@ class Withdrawn(StorageCase):
         app = self.approved_then_withdrawn()
         listing = Path(self.dir, "record", "record", "claims.csv")
         header, rows = tables.read(listing)
-        rows.append(["approved", "Led the night count.", "", "", "", "", ""])
+        rows.append(["approved", "Led the night count."] + [""] * (len(header) - 2))
         listing.write_bytes(tables.data(header, rows))
         page = PAGE.replace(self.BULLET, "Led the night count. " + self.BULLET)
         storage.add_version(os.path.join(app, "resume.md"), page, "page form")
@@ -1039,7 +1039,7 @@ class Upgrade(StorageCase):
     def test_a_retry_keeps_what_an_earlier_attempt_wrote(self):
         folder = os.path.join(self.dir, "old")
         self.write("old/claims-list.txt", "approved\tRan counts.\n")
-        converted = tables.data(list(claims.LIST_COLUMNS),
+        converted = tables.data(list(claims.LAYOUT_COLUMNS),
                                 application._legacy_claims_rows(
                                     os.path.join(folder, "claims-list.txt")))
         os.makedirs(os.path.join(folder, "record"))
@@ -1047,7 +1047,7 @@ class Upgrade(StorageCase):
             handle.write(converted)
         code, _out, _err = self.run_cli("upgrade", "--folder", folder, "--yes")
         self.assertEqual(code, 0, "the retry did not finish")
-        self.assertTrue(storage.layout_version(folder) == 1, "the folder has no layout")
+        self.assertTrue(storage.layout_version(folder) == 2, "the folder has no layout")
 
 
 class SynthesisHeader(StorageCase):

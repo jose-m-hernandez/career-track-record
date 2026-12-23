@@ -57,7 +57,7 @@ The first line is the claims check's own status line, the second is the keyword 
 - **Searched terms the postings use that the draft does not say** lists the gaps. A gap is a term family that `keywords report` found in at least 30% of the postings and that the draft either does not use at all or uses only in sentences you have not approved. The first kind is what `keywords report` prints as a gap. For the second kind, the page counts your term table's patterns in the sentences `claims` prints as not approved, and lists the family when every match in the draft is in one of them, with the line each of those sentences starts on. Such a family is a gap because using the draft as it stands would claim it with wording you have not approved. `keywords report`'s own summary line counts only the first kind, so it can name fewer gaps than the page.
 - **Terms searched** are the patterns `keywords report` prints from your term table.
 - **Placeholders** are your app's list, each marked as found in the draft or not.
-- **How old résumé lines were split into claims** comes from your claims list: each quote, with the sentences whose entries carry it.
+- **How old résumé lines were split into claims** comes from your claims list: each quote, with the sentences whose entries carry it. Entries with a statement are listed under `Statements, not quotes from a document`, each with its label and its words.
 - **What was approved** comes from `approvals.tsv`, each row matched to its entry on your claims list.
 
 ## Exit codes

@@ -13,7 +13,7 @@ from unittest.mock import patch
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
 
 from career_track_record import (application, build, chrome_print, claims, cli,  # noqa: E402
-                                 config, parse, pdf_read, pdf_write)
+                                 config, parse, pdf_read, pdf_write, tables)
 
 
 SOURCE = """\
@@ -346,6 +346,33 @@ class BuildOutputTest(unittest.TestCase):
         self.assertIn('replaced 1 arrow with "->" on line 3', result.text.splitlines(),
                       result.error)
 
+    def test_no_statement_sentence_without_a_short_line_or_in_layout_1(self):
+        folder = self.out.parent
+        (folder / "config.json").write_text(
+            json.dumps({"config-version": 1, "record-folder": str(folder)}), encoding="utf-8")
+        claims_list = folder / "claims-list.txt"
+
+        def built():
+            result = build.run(source=self.source, out=self.out, max_pages=None, force=True,
+                               environ=self.child_env)
+            self.assertEqual(result.exit_code, 1, result.error)
+            return result.text
+
+        # Every line under three words is approved, so no failing line is short.
+        claims_list.write_text("".join("approved\t%s\n" % text for text in (
+            "Mira Tern", "mira@example.invalid", "Experience")), encoding="utf-8")
+        text = built()
+        self.assertIn("Next: approve a line", text)
+        self.assertNotIn("statement", text)
+        # A layout 1 table has no statement columns, so it cannot hold one.
+        claims_list.unlink()
+        (folder / "record").mkdir()
+        (folder / "layout.txt").write_text("record folder layout 1\n", encoding="utf-8")
+        (folder / "record" / "claims.csv").write_bytes(tables.data(list(claims.LIST_COLUMNS), []))
+        text = built()
+        self.assertIn("a line under three words cannot be proposed", text)
+        self.assertNotIn("statement", text)
+
     def test_claims_failure_names_the_next_step_once(self):
         folder = self.out.parent
         (folder / "config.json").write_text(
@@ -354,9 +381,10 @@ class BuildOutputTest(unittest.TestCase):
         claims_list.write_text("approved\tOrganizes tools & supplies.\n", encoding="utf-8")
         next_step = ("Next: approve a line with track-record approve --proposals FILE, which "
                      "lists it, then the same command with --shown and --yes "
-                     "(docs/guides/approve.md); a line under three words cannot be proposed, "
-                     "except your Title: line when a file under sources/ holds it as a Title: "
-                     "line, so reword any other into a longer line or drop it.")
+                     "(docs/guides/approve.md); a line under three words can be proposed only as "
+                     "your Title: line, when a file under sources/ holds it as a Title: line, or "
+                     "on a statement, when it is a whole line of a file under sources/answers/, "
+                     "so reword any other into a longer line or drop it.")
         result = build.run(source=self.source, out=self.out, max_pages=None, force=False,
                            environ=self.child_env)
         self.assertEqual(result.exit_code, 1, result.error)

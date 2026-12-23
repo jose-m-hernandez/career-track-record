@@ -74,6 +74,45 @@ class RecordCase(unittest.TestCase):
         self.assertTrue(got == (code, out, err), "the run did not give the expected result")
 
 
+class WithdrawnClosestLine(RecordCase):
+    """claims.md revision 12: with the flag, a withdrawn entry is not offered as the closest
+    approved sentence."""
+
+    NEAR = "Led fifty engineers."
+    NONE = ("    closest approved sentence: none (more than half the words differ from every "
+            "approved sentence)\n")
+    METHOD = ("closest approved sentence: the approved entry with the fewest changed words, ties "
+              "to the lower entry; shown only, it approves nothing\n")
+    FAIL = ("FAIL  f.txt: 1 of 1 sentences not approved\n"
+            "f.txt:1: unlisted: Led fifty engineers.\n")
+
+    def test_r12_2_the_withdrawn_entry_is_not_offered(self):
+        self.write("approvals.tsv", rows("approved", "withdrawn"))
+        self.write("f.txt", self.NEAR + "\n")
+        self.gives(self.claims(), 1, self.FAIL + self.NONE + self.METHOD + WITHDRAWN)
+
+    def test_the_next_close_entry_is_offered(self):
+        other = "Led forty other engineers."
+        self.write("L5", L5 + "approved\t%s\n" % other)
+        self.write("approvals.tsv", rows("approved", "withdrawn"))
+        self.write("f.txt", self.NEAR + "\n")
+        out = self.claims()[1]
+        self.assertTrue("closest approved sentence, entry #2 " in out
+                        and "entry #1 (" not in out, "the withdrawn entry was offered")
+
+    def test_an_entry_approved_again_is_offered(self):
+        self.write("approvals.tsv", rows("approved", "withdrawn", "approved"))
+        self.write("f.txt", self.NEAR + "\n")
+        self.assertTrue("closest approved sentence, entry #1 " in self.claims()[1],
+                        "an entry approved again was not offered")
+
+    def test_without_the_flag_it_is_offered(self):
+        self.write("approvals.tsv", rows("approved", "withdrawn"))
+        self.write("f.txt", self.NEAR + "\n")
+        self.assertTrue("closest approved sentence, entry #1 " in self.claims(extra=())[1],
+                        "without the flag the entry was left out")
+
+
 class KnownAnswers(RecordCase):
     def test_r5_1_an_approval_row_passes_with_the_output_of_a_run_without_the_flag(self):
         self.write("approvals.tsv", rows("approved"))

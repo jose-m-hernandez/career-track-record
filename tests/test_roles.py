@@ -36,7 +36,7 @@ neutral-headings:
 
 HELP = """\
 usage: track-record roles DECLARATION --out FILE [--form [--dates STYLE]]
-       track-record roles DECLARATION --check PASTE.txt
+       track-record roles DECLARATION --check PASTE.txt [--title-first]
 
 Role facts for application forms, from the declaration claims --placement takes.
 Jobs are listed newest start first.
@@ -46,6 +46,8 @@ Jobs are listed newest start first.
   --dates STYLE      with --form: MM/YYYY (default), MMYYYY or "Mon YYYY"
   --check PASTE.txt  paste in only the work-history part of the review page;
                      checks each job is there once, with its months and years
+  --title-first      with --check: for a page that puts each job title first;
+                     each entry starts at its title line
   -h, --help         show this summary and exit
 
 exit, --out: 0 written, 1 written with a MISSING MONTH or NOT STATED, 2 cannot
@@ -55,6 +57,30 @@ exit, --check: 0 no finding, 1 findings, 2 cannot run or no entry found
 
 E1 = "Stock Clerk\nPellmoor Kettle Company\n03/2021 to 05/2025\n"
 E2 = "Inventory Analyst\nQuillmark Foods\n06/2025 to present\n"
+
+
+def _pages(*lines):
+    return "".join(line + "\n" for line in lines)
+
+
+HEADED = _pages("Work history: Quillmark Foods", "Stock Clerk", "Pellmoor Kettle Company",
+                "03/2021 to 06/2025", "Inventory Analyst", "Quillmark Foods", "06/2025 to present")
+HEADED_WRONG = HEADED.replace("06/2025 to present", "07/2025 to present")
+PLAIN_WRONG = HEADED_WRONG.split("\n", 1)[1]
+CITY = _pages("Work history: Quillmark Foods", "Stock Clerk", "Harbury",
+              "Pellmoor Kettle Company", "03/2021 to 06/2025", "Inventory Analyst", "Harbury",
+              "Quillmark Foods", "06/2025 to present")
+EMPLOYER_FIRST = _pages("Pellmoor Kettle Company", "Stock Clerk", "03/2021 to 06/2025",
+                        "Quillmark Foods", "Inventory Analyst", "06/2025 to present")
+LOST = _pages("Work history: Quillmark Foods", "Stock Clerk", "Acme Orchard",
+              "03/2021 to 05/2025", "Pellmoor Kettle Company counter", "Inventory Analyst",
+              "Quillmark Foods", "06/2025 to present", "Quillmark Foods counter")
+CHECK3_JOBS = (["J1", "Quillmark Foods", "Planner", "2015-10", "present", ""],
+               ["J2", "Pellmoor Kettle Company", "Buyer", "2015-01", "2015-10", ""])
+CHECK3 = _pages("Work history: Pellmoor Kettle Company", "Planner", "Quillmark Foods",
+                "10/2015 to present", "Quillmark Foods shop floor", "Buyer",
+                "Pellmoor Kettle Company", "01/2015 to 10/2015",
+                "Pellmoor Kettle Company counter")
 
 
 class RolesCase(unittest.TestCase):
@@ -402,6 +428,104 @@ class MoreChecks(RolesCase):
                                + "City: NOT STATED\n"), 1,
                     "LEFTOVER line 7: NOT STATED\njobs 2, entries 2, findings 1\n")
         self.clean(E1.replace("03/2021 to 05/2025", "2021 to 2023") + E2 + "salary not stated\n")
+
+
+class TitleFirst(RolesCase):
+    """Section 8: the option `--title-first`. The outputs without it are pinned from base."""
+
+    def setUp(self):
+        super().setUp()
+        self.jobs(J1[:4] + ["2025-06"] + J1[5:], J2)
+
+    def titled(self, text):
+        self.write("paste.txt", text)
+        return self.roles("roles.txt", "--check", "paste.txt", "--title-first")
+
+    def both(self, page, with_it, without):
+        self.expect(self.titled(page), *with_it)
+        self.expect(self.paste(page), *without)
+
+    def test_without_the_option_every_page_reads_as_on_base(self):
+        unmatched = (1, "MISSING J1\nUNMATCHED line 2\njobs 2, entries 2, findings 2\n")
+        for page, status, out in (
+                (HEADED, ) + unmatched,
+                (HEADED_WRONG, ) + unmatched,
+                (PLAIN_WRONG, 1, "DATE J2 line 4: start\njobs 2, entries 2, findings 1\n"),
+                (CITY, ) + unmatched,
+                (EMPLOYER_FIRST, 0, "jobs 2, entries 2, findings 0\n"),
+                (LOST, ) + unmatched,
+                (CHECK3, 0, "jobs 2, entries 2, findings 0\n")):
+            with self.subTest(page=page):
+                if page is CHECK3:
+                    self.jobs(*CHECK3_JOBS)
+                self.expect(self.paste(page), status, out)
+
+    def test_title_first_under_a_heading_is_clean(self):
+        self.expect(self.titled(HEADED), 0, "jobs 2, entries 2, findings 0\n")
+
+    def test_title_first_reports_the_next_wrong_date(self):
+        self.expect(self.titled(HEADED_WRONG), 1,
+                    "DATE J2 line 5: start\njobs 2, entries 2, findings 1\n")
+        self.expect(self.titled(PLAIN_WRONG), 1,
+                    "DATE J2 line 4: start\njobs 2, entries 2, findings 1\n")
+
+    def test_title_first_with_city_at_label_or_date_before_the_employer(self):
+        for page in (CITY,
+                     HEADED.replace("Pellmoor Kettle Company\n", "at: Pellmoor Kettle Company\n"),
+                     HEADED.replace("Pellmoor Kettle Company\n03/2021 to 06/2025\n",
+                                    "03/2021 to 06/2025\nPellmoor Kettle Company\n")):
+            with self.subTest(page=page):
+                self.expect(self.titled(page), 0, "jobs 2, entries 2, findings 0\n")
+
+    def test_title_first_without_check_is_a_usage_error(self):
+        for args in (("roles.txt", "--out", "out.md", "--title-first"),
+                     ("roles.txt", "--out", "out.md", "--form", "--title-first"),
+                     ("roles.txt", "--title-first")):
+            with self.subTest(args=args):
+                self.expect(self.roles(*args), 2, "",
+                            "cannot run: --title-first goes with --check\n")
+                self.absent()
+
+    def test_check_with_title_first_in_either_order(self):
+        self.write("paste.txt", HEADED)
+        clean = "jobs 2, entries 2, findings 0\n"
+        self.expect(self.roles("roles.txt", "--title-first", "--check", "paste.txt"), 0, clean)
+        self.expect(self.roles("--title-first", "roles.txt", "--check=paste.txt"), 0, clean)
+
+    def test_title_first_given_twice_is_refused(self):
+        self.write("paste.txt", HEADED)
+        self.expect(self.roles("roles.txt", "--check", "paste.txt", "--title-first",
+                               "--title-first"),
+                    2, "", "cannot run: --title-first given twice\n")
+
+    def test_title_first_on_an_employer_first_page_reports(self):
+        self.both(EMPLOYER_FIRST,
+                  (1, "MISSING J2\nMISSING J1\nUNMATCHED line 2\nUNMATCHED line 5\n"
+                      "jobs 2, entries 2, findings 4\n"),
+                  (0, "jobs 2, entries 2, findings 0\n"))
+
+    def test_title_first_loses_what_section_8_says(self):
+        clean = (0, "jobs 2, entries 2, findings 0\n")
+        unmatched = (1, "MISSING J1\nUNMATCHED line 2\njobs 2, entries 2, findings 2\n")
+        # the wrong employer row of section 8, on the jobs of section 7
+        self.jobs(J1, J2)
+        self.both(LOST, clean, unmatched)
+        # check 3's page: J1's own further line answers for the employer
+        self.jobs(*CHECK3_JOBS)
+        self.both(CHECK3, clean, clean)
+        for page in (CHECK3.replace("Planner\nQuillmark Foods\n", "Planner\nAcme Orchard\n"),
+                     CHECK3.replace("Planner\nQuillmark Foods\n", "Planner\n")):
+            with self.subTest(page=page):
+                self.both(page, clean, unmatched)
+        # dates swapped between two employer-first jobs of one title
+        self.jobs(J1, ["J2", "Quillmark Foods", "Stock Clerk", "2025-06", "present", ""])
+        swapped = ("Quillmark Foods\nStock Clerk\n03/2021 to 05/2025\n"
+                   "Pellmoor Kettle Company\nStock Clerk\n06/2025 to present\n"
+                   "Quillmark Foods shop floor\n")
+        self.expect(self.paste(swapped), 1,
+                    "TWICE J2: 2 entries\nDATE J2 line 2: start\nDATE J2 line 2: end\n"
+                    "DATE J1 line 5: start\nDATE J1 line 5: end\njobs 2, entries 2, findings 5\n")
+        self.expect(self.titled(swapped), *clean)
 
 
 class Usage(RolesCase):

@@ -445,7 +445,7 @@ _APPROVE_HELP = """\
 usage: track-record approve --proposals FILE [--shown H [--yes LIST] [--no LIST]]
        track-record approve --withdraw N
 
-Show proposed claims with the old text they quote, and record your yes or no.
+Show proposed claims with the old text or the statement behind them, and record your yes or no.
 
   --proposals FILE  the proposals to list or decide
   --shown H         the hash the listing ended with
@@ -468,10 +468,10 @@ Fail on any sentence your claims list has not approved.
   --list FILE      the claims list (required unless claims-list.txt is in your record folder)
   --control TEXT   a string each file must hold (repeatable, any one counts)
   --stale-check    also report approved entries no file uses
-  --check-sources  also check each quote against the source file it cites
+  --check-sources  also check each quote and statement against the file it cites
   --require-local-sources
-                   like --check-sources, and fail an approved quote it could not check
-                   or an approved entry with no source
+                   like --check-sources, and fail an approved quote or statement it could not check
+                   or an approved entry with no source and no statement
   --require-approval-record
                    fail an approved entry with no approval record, or with its approval withdrawn
   --placement      with a declaration and a résumé: is each approved sentence
@@ -479,9 +479,9 @@ Fail on any sentence your claims list has not approved.
   -h, --help       show this summary and exit
 
 exit: 0 every sentence approved, 1 a sentence not approved, 2 a DEAD file or cannot run;
-    with --check-sources, also 1 a quote not found, 2 a source that cannot be read;
-    with --require-local-sources, also 1 an approved quote unverified
-        or an approved entry with no source;
+    with --check-sources, also 1 a quote or statement not found, 2 a file cited that cannot be read;
+    with --require-local-sources, also 1 an approved quote or statement unverified
+        or an approved entry with no source and no statement;
     with --require-approval-record, also 1 an approved entry with no approval record
         or withdrawn
 """
@@ -494,7 +494,7 @@ usage: track-record record [--report-only] DECLARATION
 Check the tables of your record against the rules you declare.
 
   --report-only  report findings but exit 0 for them
-  --ingest       file each proposed fact whose quote is in its source;
+  --ingest       file each proposed fact whose quote is in its source document;
                  without --yes, only show what would be added
   --add-column   with --ingest: add the quote column to the facts table
   --yes          with --ingest: write the facts table
@@ -2088,7 +2088,7 @@ def _main_find_lines(args, environ):
 
 _ROLES_HELP = """\
 usage: track-record roles DECLARATION --out FILE [--form [--dates STYLE]]
-       track-record roles DECLARATION --check PASTE.txt
+       track-record roles DECLARATION --check PASTE.txt [--title-first]
 
 Role facts for application forms, from the declaration claims --placement takes.
 Jobs are listed newest start first.
@@ -2098,6 +2098,8 @@ Jobs are listed newest start first.
   --dates STYLE      with --form: MM/YYYY (default), MMYYYY or "Mon YYYY"
   --check PASTE.txt  paste in only the work-history part of the review page;
                      checks each job is there once, with its months and years
+  --title-first      with --check: for a page that puts each job title first;
+                     each entry starts at its title line
   -h, --help         show this summary and exit
 
 exit, --out: 0 written, 1 written with a MISSING MONTH or NOT STATED, 2 cannot
@@ -2106,10 +2108,11 @@ exit, --check: 0 no finding, 1 findings, 2 cannot run or no entry found
 """
 
 _ROLES_OPTIONS = ("--out", "--dates", "--check")
+_ROLES_FLAGS = ("--form", "--title-first")
 
 
 def _parse_roles(args):
-    """(declaration, {option: value}); ``--form`` maps to True. Raises _OptionError."""
+    """(declaration, {option: value}); a flag maps to True. Raises _OptionError."""
     plain, found = [], {}
     i = 0
     while i < len(args):
@@ -2122,12 +2125,12 @@ def _parse_roles(args):
             plain.append(arg)
             continue
         name, equals, value = arg.partition("=")
-        if name == "--form" and not equals:
+        if name in _ROLES_FLAGS and not equals:
             value = True
         elif name not in _ROLES_OPTIONS:
             raise _OptionError("roles takes no option %s" % barred.printed_path(arg))
         elif not equals:
-            if i >= len(args) or args[i].partition("=")[0] in _ROLES_OPTIONS + ("--form",):
+            if i >= len(args) or args[i].partition("=")[0] in _ROLES_OPTIONS + _ROLES_FLAGS:
                 raise _OptionError("%s needs a value" % name)
             value = args[i]
             i += 1
@@ -2139,8 +2142,10 @@ def _parse_roles(args):
     if len(plain) != 1:
         raise _OptionError("roles needs one DECLARATION")
     if "--check" in found:
-        if len(found) > 1:
+        if set(found) - {"--check", "--title-first"}:
             raise _OptionError("--check takes no --out, --form or --dates")
+    elif "--title-first" in found:
+        raise _OptionError("--title-first goes with --check")
     elif "--out" not in found:
         raise _OptionError("roles needs --out FILE or --check PASTE.txt")
     if "--dates" in found:
@@ -2152,7 +2157,7 @@ def _parse_roles(args):
 
 
 def _main_roles(args, environ):
-    if _asks_for_help(args, _ROLES_OPTIONS, _ROLES_OPTIONS + ("--form",)):
+    if _asks_for_help(args, _ROLES_OPTIONS, _ROLES_OPTIONS + _ROLES_FLAGS):
         _out(_ROLES_HELP)
         return 0
     try:
@@ -2163,7 +2168,8 @@ def _main_roles(args, environ):
     if _newer_given(declaration, found.get("--check"), found.get("--out")):
         return 2
     if "--check" in found:
-        return _finish_written(roles.check(declaration, found["--check"]))
+        return _finish_written(roles.check(declaration, found["--check"],
+                                           title_first="--title-first" in found))
     refused = _write_refused([found["--out"]], environ)
     if refused is not None:
         return refused

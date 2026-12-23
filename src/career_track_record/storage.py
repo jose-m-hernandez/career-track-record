@@ -26,7 +26,7 @@ import unicodedata
 from career_track_record import __version__, drafts, series, tables
 
 LAYOUT_FILE = "layout.txt"
-LAYOUT_VERSION = 1
+LAYOUT_VERSION = 2
 LAYOUT_TEXT = ("record folder layout %d\n"
                "Written by track-record. README.md says what every file and column is.\n"
                % LAYOUT_VERSION)

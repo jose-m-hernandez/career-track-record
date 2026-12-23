@@ -537,5 +537,119 @@ class CannotRun(IngestCase):
         self.same(self.bytes(), before)
 
 
+class WhatAnIngestedRowCanDo(IngestCase):
+    """docs/specs/record-ingest.md, Revision 3."""
+
+    SENTENCE = "Counted the stock every week"
+    PLACEMENT = "label: demo\nclaims: record/claims.csv\nfacts: record/facts.csv\njobs: %s\n"
+
+    def setUp(self):
+        super().setUp()
+        self.write("placement.txt", self.PLACEMENT % "record/jobs.csv")
+        self.table("record/jobs.csv", [["id", "employer", "title", "start", "end", "note"],
+                                       ["J1", "Quillmark Foods", "Inventory Analyst", "2026",
+                                        "", ""],
+                                       ["J2", "Pellmoor Kettle Company", "Stock Clerk", "2021",
+                                        "2025", ""]])
+        self.proposals([proposal()])
+
+    def claims_list(self, facts, status="approved"):
+        self.table("record/claims.csv",
+                   [["status", "sentence", "source", "quote", "note", "id", "facts"],
+                    [status, self.SENTENCE, "", "", "", "c1", facts]])
+
+    def page(self, employer):
+        self.write("resume.md", "## %s, 2026\n\n- %s\n" % (employer, self.SENTENCE))
+
+    def command(self, *args):
+        with empty_environment(self.variables):
+            return run_cli(list(args), cwd=self.folder)
+
+    def placement(self, declaration="placement.txt"):
+        return self.command("claims", "--placement", declaration, "resume.md")
+
+    def test_it_approves_no_line(self):
+        self.claims_list("F2", status="proposed")
+        self.write("record/approvals.csv", "date,decision,key,shown\n")
+        self.page("Quillmark Foods")
+        before = (self.bytes("record/claims.csv"), self.bytes("record/approvals.csv"))
+        self.same(self.ingest("--yes")[0], 0)
+        self.same((self.bytes("record/claims.csv"), self.bytes("record/approvals.csv")), before)
+        self.same(self.command("claims", "--list", "record/claims.csv", "--control", "stock",
+                               "resume.md")[0], 1)
+
+    def test_claims_and_ready_look_up_no_fact(self):
+        self.claims_list("F1")
+        self.write("resume.md", "- %s\n" % self.SENTENCE)
+        self.write("sheet.md", "# Dana Example, Example Corp.\n\n## Checks\n\n- Claims: passed\n"
+                   "- Wording: passed\n- Keywords: passed\n- Fresh reader: passed\n")
+        runs = [("claims", "--list", "record/claims.csv", "--control", "stock", "resume.md"),
+                ("ready", "sheet.md")]
+        before = [self.command(*args) for args in runs]
+        self.same([result[0] for result in before], [0, 0])
+        os.remove(self.path("record/facts.csv"))
+        os.mkdir(self.path("record/facts.csv"))
+        self.same([self.command(*args) for args in runs], before)
+
+    def test_a_filed_row_gives_a_dangling_id_its_job(self):
+        self.claims_list("F2")
+        for employer, wanted in (("Quillmark Foods", 0), ("Pellmoor Kettle Company", 1)):
+            with self.subTest(employer):
+                self.facts(HEADER, [F1 + ["earlier words"]])
+                self.page(employer)
+                self.same(self.placement()[0], 2)
+                self.same(self.ingest("--yes")[0], 0)
+                self.same(self.rows()[-1]["confirmed"], "no")
+                self.same(self.placement()[0], wanted)
+
+    def test_an_entry_with_every_id_there_gets_no_new_job(self):
+        self.claims_list("F1")
+        self.page("Quillmark Foods")
+        before = self.placement()
+        self.same(before[0], 0)
+        self.same(self.ingest("--yes")[0], 0)
+        self.same(self.placement(), before)
+
+    def test_another_jobs_table_without_the_job_cannot_run(self):
+        self.claims_list("F2")
+        self.page("Pellmoor Kettle Company")
+        self.same(self.ingest("--yes")[0], 0)
+        self.table("record/other-jobs.csv",
+                   [["id", "employer", "title", "start", "end", "note"],
+                    ["J2", "Pellmoor Kettle Company", "Stock Clerk", "2021", "2025", ""]])
+        self.write("other.txt", self.PLACEMENT % "record/other-jobs.csv")
+        self.same(self.placement("other.txt")[0], 2)
+
+
+class AnswersRefused(IngestCase):
+    """record-ingest.md revision 4 (K40 and K41): no new fact from a file under sources/answers/."""
+
+    def setUp(self):
+        super().setUp()
+        os.makedirs(self.path("sources/answers"))
+        self.write("sources/answers/a.md", "I ran the Example importer from plan to launch.\n")
+        self.sources([["S1", "sources/offer-letter.txt", "offer"],
+                      ["S2", "sources/answers/a.md", "answer"]])
+        self.answer = proposal("F9", source="S2",
+                               quote="ran the Example importer from plan to launch")
+
+    def test_k40_the_answers_quote_is_refused(self):
+        self.proposals([proposal("F2"), self.answer])
+        code, out, _err = self.ingest("--yes")
+        self.same(code, 1)
+        self.holds("proposals.csv:2: ADD F2\n", out)
+        self.holds("proposals.csv:3: ANSWERS F9: source is under sources/answers/; a fact needs "
+                   "a document source\n", out)
+        self.holds("ADD 1, HAVE 0, refused 1\n", out)
+
+    def test_k41_a_filed_fact_is_still_have(self):
+        self.facts(HEADER, [["F1", "J1", "Statement of F9", "2026-03", "S2", "C", "2026-01-05",
+                             "no", "", "", "ran the Example importer"]])
+        self.proposals([self.answer])
+        code, out, _err = self.ingest("--yes")
+        self.holds("proposals.csv:2: HAVE F9\n", out)
+        self.same(code, 0)
+
+
 if __name__ == "__main__":
     unittest.main()

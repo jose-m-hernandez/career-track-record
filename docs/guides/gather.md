@@ -20,12 +20,12 @@ The files are made up. Make a folder, and inside it a folder `old-work` with the
     label: old-work
     folders:
       old-work
-    output: inventory.tsv
+    output: inventory.csv
 
 Then run:
 
     track-record gather inventory inventory.txt
-    declaration sha256 c77bb73cc8270eea1e2cf2b8319275781152b2167c9b94e2a6dceaea79767350
+    declaration sha256 a586d8bc3509364be5b880231982f95c9907e8692502bba2d6147103efe10ff4
     hashed 3
     credential 1
     placeholder 0
@@ -39,7 +39,7 @@ Then run:
 
 The output is counts only: no file name and nothing a file holds. The first line is the declaration's sha256, so you can tell later which declaration a count came from.
 
-`inventory.tsv`, the list, is tab-separated; an `output` name ending `.csv` gives a CSV list with the same columns. These are its columns, with the rows of the example (the sha256 values are cut short here, and your times will differ):
+`inventory.csv`, the list, is CSV because the `output` name ends `.csv`; a name with another ending gives a tab-separated list with the same columns. These are its columns, with the rows of the example (the sha256 values are cut short here, and your times will differ):
 
 | bucket | path | size | modified | sha256 | copy-group |
 | --- | --- | --- | --- | --- | --- |
@@ -138,7 +138,7 @@ The files are made up. A folder `records` holds these five:
     label: records
     folders:
       records
-    output: records.tsv
+    output: records.csv
     names:
       Avery Quill
     bylines:
@@ -151,7 +151,7 @@ Run `inventory` to write the list, then `mine`:
 
     track-record gather inventory records.txt
     track-record gather mine records.txt
-    declaration sha256 0955ab214d60b4cf6a7a18a9b4eb9aeaae52140e93fb26cbe69efd104ace996e
+    declaration sha256 837c2039d26416c76d7f914accf31b7cebe3760c87a95c91c81b3bbef4399e5b
     list sha256 f2debaa6b126820986391e0e5eec01dfda706f5e811aa894aca12483249ca2e1
     candidate records/case-study.txt: bylines #1, addresses #1
     candidate records/offer-letter.txt: names #1
@@ -288,8 +288,8 @@ The same syntax as `gather inventory` and `gather mine`: `key: value` lines, and
 The files are made up, and are in [examples/gather-evidence](../../examples/gather-evidence/). The declaration is `evidence.txt`, and it is run from that folder:
 
     track-record gather evidence evidence.txt
-    declaration sha256 3595e69df97476ffa48fd7bcef59d36f268d60c48c47e171b3cc427e869abe8c
-    FAIL  facts.tsv:5: grade is above the lowest grade, and every cited source is testimony
+    declaration sha256 640058dd0fb62b7243d97a0f8e65c5ee5624514227244f2353aeefce9ca35090
+    FAIL  facts.csv:5: grade is above the lowest grade, and every cited source is testimony
     jobs 2
     sources 3
     facts 4
