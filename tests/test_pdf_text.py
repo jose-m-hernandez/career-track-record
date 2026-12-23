@@ -261,10 +261,12 @@ class PdfSeamCase(unittest.TestCase):
 
 class RealPdftotextCase(unittest.TestCase):
     def test_real_pdftotext_reads_the_sample(self):
+        from tests.test_barred_pdf_layout import as_if_links_were_read
         if shutil.which("pdftotext") is None:
             self.skipTest("pdftotext is not installed")
-        code, out, err = run_cli(["--list", "list-l1.txt"] + CTRL + ["sample.pdf"], FX,
-                                 os.environ.get("PATH", ""))
+        result = run_cli(["--list", "list-l1.txt"] + CTRL + ["sample.pdf"], FX,
+                         os.environ.get("PATH", ""))
+        code, out, err = as_if_links_were_read(result)
         self.assertEqual((code, out, err), (1, "FAIL  sample.pdf: 1 entries\n"
                                                 "sample.pdf:13: entry #1 (1 x)\n", ""))
 
