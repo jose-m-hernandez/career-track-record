@@ -17,7 +17,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | LICENSE | not recorded | not recorded | not recorded |
 | LICENSE-COMMERCIAL.md | not recorded | not recorded | not recorded |
 | METHOD.md | claude-code, codex | claude-fable-5-1, claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-22 |
-| README.md | claude-code, codex | claude-fable-5-1, claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-22 |
+| README.md | claude-code, codex | claude-fable-5-1, claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-23 |
 | SECURITY.md | not recorded | not recorded | not recorded |
 | SUPPORT.md | claude-code | claude-sonnet-5-5 | 2026-11-20 |
 | ci/__init__.py | not recorded | not recorded | not recorded |
@@ -94,7 +94,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | docs/guides/save-posting.md | claude-code | claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-22 |
 | docs/guides/scoring.md | claude-code | claude-sonnet-5-5 | 2026-11-20 |
 | docs/guides/setup.md | claude-code | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5 | 2026-12-15 |
-| docs/guides/start.md | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-22 |
+| docs/guides/start.md | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-23 |
 | docs/guides/structure-read.md | claude-code | claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-22 |
 | docs/guides/tailoring.md | claude-code | claude-haiku-5-5, claude-sonnet-5-5 | 2026-12-14 |
 | docs/guides/testing-a-review.md | claude-code | claude-sonnet-5-5 | 2026-11-20 |
@@ -107,7 +107,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | docs/install.md | not recorded | not recorded | not recorded |
 | docs/lead-visual.svg | not recorded | not recorded | not recorded |
 | docs/mapping-visual.svg | not recorded | not recorded | not recorded |
-| docs/provenance.md | claude-code, codex | claude-fable-5-1, claude-fable-5-2, claude-haiku-5-5, claude-opus-5-5, claude-opus-5-6, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-22 |
+| docs/provenance.md | claude-code, codex | claude-fable-5-1, claude-fable-5-2, claude-haiku-5-5, claude-opus-5-5, claude-opus-5-6, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-23 |
 | docs/readme-visual.svg | claude-code, codex | claude-haiku-5-5, gpt-6 | 2026-12-12 |
 | docs/record-model.md | claude-code | claude-sonnet-5-5 | 2026-11-16 |
 | docs/review-readme-built-stages.md | not recorded | not recorded | not recorded |

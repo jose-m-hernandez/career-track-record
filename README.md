@@ -6,7 +6,7 @@ An AI app can write you a good résumé quickly. It can also add things you neve
 
 ![In an invented example, you wrote 'Trained 4 new hires' and the AI draft adds 'Led a team of 12', which you never approved, so you approve it or cut it.](docs/lead-visual.svg)
 
-It is free and open source, it runs on your own computer, and everything it saves is a plain file you keep. Want to look before you download? See [one invented application, start to finish](docs/showcase.md).
+It is free and open source, it runs on your own computer, and everything it saves is a plain file you keep. Want to look before you download? See [one invented résumé, checked and corrected](docs/showcase.md).
 
 ## How it works
 
@@ -33,7 +33,9 @@ You need Python 3.9 or later, and an AI app that can open a folder on your compu
         Start with my old résumé my-old-resume.docx and the job posting posting.txt.
         Ask me to approve each line, and make the résumé and cover letter.
 
-Your app makes a first draft, shows you which of the posting's words your résumé already uses, and starts asking you questions. You can stop at any point and pick it up later.
+Your app copies your old résumé into a first version you can edit, shows you which of the posting's words it already uses, and starts asking you questions. You can stop at any point and pick it up later.
+
+Everything is saved in a folder named `my-record`, inside the folder you unzipped, unless you choose another place. The files to send go in `my-record/applications`, in that job's own folder, under `final`. If you download a newer version later, it goes on using the same `my-record`, so keep the folder it is in.
 
 If you don't have Python, or a step fails, the [install page](docs/install.md) helps.
 
@@ -41,8 +43,11 @@ If you don't have Python, or a step fails, the [install page](docs/install.md) h
 
     ./track-record start --resume my-old-resume.docx --posting posting.txt --company "Company Name" --role "Job Title"
     ./track-record status
+    ./track-record status 2026-12-23-company-name-job-title
 
-`start` makes the first draft, and `status` shows what is done and what is left. On Windows, type `track-record.cmd` in place of `./track-record`. The [start guide](docs/guides/start.md) has every step, down to `finish`, which makes the files to send.
+`start` copies your résumé into a first version you can edit, and saves the posting beside it. `status` alone lists your applications. With an application's name after it, `status` shows what is done and what is left for that one. If a file name has spaces, put quotes around it. On Windows, type `track-record.cmd` in place of `./track-record`.
+
+The [start guide](docs/guides/start.md) goes through each command, down to `finish`, which makes the files to send. The commands keep and check your words. They don't write any: the letter and any new lines come from you, or from you and an AI app.
 
 ## See it catch a line
 
