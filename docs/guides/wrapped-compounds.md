@@ -22,9 +22,21 @@ From a clone, in the repository's own test fixtures (`tests/fixtures/barred/`), 
 
 `hyphmid.pdf` has `zebra-` at the end of a line and `word` at the start of the next, so it fails and the line says where. `sample.pdf` has no split hyphenated word, so it is OK. The run exits 1 because of the first file.
 
-## What the three markers mean
+## Giving the text the PDF was made from
 
-Each line about a split word ends in one of three markers.
+With `--source FILE` you give the UTF-8 text the PDF was made from, such as the Markdown that `build` reads:
+
+    track-record wrapped-compounds --control "Your Name" --source resume.md resume.pdf
+
+A split word then passes when a program reads it as the joined word or the hyphenated word, and either stands as a whole word in that text. One source serves every PDF in the run. The command never looks for a source itself, and without the option nothing changes. A source that cannot be used stops the run with exit 2: the file cannot be read, is not a regular file, is over 1 MiB, is a PDF, or is not UTF-8.
+
+## What the four markers mean
+
+Each line about a split word ends in one of four markers.
+
+    wrapped compounds: page 1 line 4: "well-known" is split across lines; extracted text reads "wellknown" (source has "well-known", not a finding)
+
+Not a finding: you gave `--source`, and the word stands in it, with or without its hyphen. A program may still read it as one word.
 
     wrapped compounds: page 1 line 14: "well-known" is split across lines; extracted text reads "wellknown" (finding)
 
@@ -61,5 +73,9 @@ It checks only hyphenated words split at the end of a line, in PDFs. It does not
 - Only the hyphen-minus is read, with its fullwidth and small forms. Other dashes are not.
 - **Soft hyphens are invisible here.** A word broken at a soft hyphen (U+00AD) is not reported. This differs from `barred`, which reads a soft hyphen at the end of a line as a hyphen. Turn off automatic hyphenation to avoid both.
 - A right half shorter than 3 letters joins on its whole length, so a short prefix can join the wrong word on a crowded page.
+- With `--source`, a split word the source holds passes even when a program reads it as one word, such as `wellknown`; to check for that, run without `--source`.
+- The word may stand anywhere in the source, a link address or a comment included.
+- A text file extracted from the PDF is not a source; the command cannot tell, and such a file can pass a fault.
+- A word split over three lines stays a finding.
 
 Spec: [docs/specs/wrapped-compounds.md](../specs/wrapped-compounds.md).

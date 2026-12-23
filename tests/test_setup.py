@@ -32,6 +32,7 @@ ENTRIES = LAYOUT + ("layout.txt", "README.md")
 TABLES = ["approvals.csv", "claims.csv", "facts.csv", "jobs.csv", "sources.csv", "terms.csv"]
 NEXT = ("next: start an application with track-record start (docs/guides/start.md), or list "
         "the folders you want to gather from (docs/guides/gather.md)\n")
+MADE = "made the file that roles and claims --placement read: %s\n"
 SUMMARY_TAIL = (
     "  layout.txt     which layout this record folder uses\n"
     "  README.md      what every file and column is\n"
@@ -241,20 +242,26 @@ class SetupCase(unittest.TestCase):
     def repo(self, name="repo", ignore=None):
         return make_repo(self.p(name), ignore=ignore)
 
-    def summary(self, folder, old=None):
-        text = "Setup done.\nconfig: %s\nrecord folder: %s\n" % (self.cfg, folder) + SUMMARY_TAIL
+    def summary(self, folder, old=None, made=True):
+        """``made``: True for a run that writes the declaration and prints its full path,
+        False for a run that finds one already there."""
+        tail = SUMMARY_TAIL
+        if made:
+            tail = tail.replace(NEXT, MADE % os.path.join(folder, "record", "roles.txt") + NEXT)
+        text = "Setup done.\nconfig: %s\nrecord folder: %s\n" % (self.cfg, folder) + tail
         if old is not None:
             text += "The old folder is unchanged: %s\n" % old
         return text
 
-    def assertDone(self, done, folder, old=None):
+    def assertDone(self, done, folder, old=None, made=True):
         self.assertEqual((done.code, done.err), (0, ""), done.err)
-        self.assertEqual(done.out, self.summary(folder, old))
+        self.assertEqual(done.out, self.summary(folder, old, made))
 
     def assertLayout(self, folder):
         for name in LAYOUT:
             self.assertTrue(os.path.isdir(os.path.join(folder, name)), name)
-        self.assertEqual(sorted(os.listdir(os.path.join(folder, "record"))), TABLES)
+        self.assertEqual(sorted(os.listdir(os.path.join(folder, "record"))),
+                         sorted(TABLES + ["roles.txt"]))
         with open(os.path.join(folder, "layout.txt"), encoding="utf-8") as handle:
             self.assertTrue(handle.read().startswith("record folder layout 1"))
 
@@ -672,9 +679,10 @@ class SummaryCases(SetupCase):
             "  barred-list.txt   your barred wording list (barred)\n"
             "  tone-rules.json   your tone rules (tone; the shipped rules are used without "
             "it)\n"
+            "made the file that roles and claims --placement read: %s\n"
             "next: start an application with track-record start (docs/guides/start.md), or "
             "list the folders you want to gather from (docs/guides/gather.md)\n"
-        ) % (self.cfg, folder))
+        ) % (self.cfg, folder, os.path.join(folder, "record", "roles.txt")))
 
     def test_s42_the_next_line_points_at_a_guide_that_exists(self):
         for guide in ("gather.md", "start.md"):
@@ -736,7 +744,7 @@ class RerunCases(SetupCase):
         done = self.run_setup(tty="\n", writes=[folder])
         self.assertEqual(done.code, 0, done.err)
         self.assertEqual(done.err, "Record folder: %s\nKeep it? [Y/n] " % folder)
-        self.assertEqual(done.out, self.summary(folder))
+        self.assertEqual(done.out, self.summary(folder, made=False))
         self.assertEqual(self.cfg_bytes(), before)
         self.assertTrue(os.path.isdir(os.path.join(folder, "applications")))
         with open(mine) as handle:
@@ -754,7 +762,7 @@ class RerunCases(SetupCase):
         before = self.cfg_bytes()
         os.rmdir(os.path.join(folder, "applications"))
         done = self.run_setup("--folder", folder, writes=[folder])
-        self.assertDone(done, folder)
+        self.assertDone(done, folder, made=False)
         self.assertEqual(self.cfg_bytes(), before)
         self.assertTrue(os.path.isdir(os.path.join(folder, "applications")))
 

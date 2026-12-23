@@ -7,13 +7,15 @@ prints no item, control phrase or file text, and writes nothing. A candidate is 
 of authorship: a file that names you may be somebody else's.
 """
 
+import csv
 import errno
 import hashlib
 import os
 import re
 import stat
 
-from career_track_record import (absence, barred, gather_inventory, record_check, write_guard)
+from career_track_record import (absence, barred, gather_inventory, record_check, tables,
+                                 write_guard)
 
 # Openings of files that are not text this command can search: a zip (which .docx, .xlsx and
 # .pptx are), a gzip, and a PDF not named .pdf. A NUL byte says the same of other formats.
@@ -49,18 +51,36 @@ def _unescape(shown):
         return None
 
 
-def _list_rows(data):
-    """[(bucket, path)] of a list file, or None when ``gather inventory`` did not write it."""
+def _csv_cells(line):
+    """The cells of one CSV line with the formula guard taken off, or [] when the line is not
+    one whole row."""
+    if "\r" in line or "\n" in line:
+        return []
     try:
-        lines = data.decode("utf-8").split("\n")
+        rows = list(csv.reader([line], strict=True))
+    except csv.Error:
+        return []
+    return [tables.unguard(cell) for cell in rows[0]] if len(rows) == 1 else []
+
+
+def _list_rows(data):
+    """[(bucket, path)] of a list file, or None when ``gather inventory`` did not write it. The
+    header line says whether it is CSV or tabs, never the file's name."""
+    as_csv = False
+    body = data[len(gather_inventory._BOM):] if data.startswith(gather_inventory._BOM) else data
+    if body.split(b"\r\n", 1)[0] == ",".join(gather_inventory._HEADER).encode("ascii"):
+        as_csv, data = True, body
+    try:
+        lines = data.decode("utf-8").split("\r\n" if as_csv else "\n")
     except UnicodeDecodeError:
         return None
     # The last line's end is required, so that a list cut short does not pass for a whole one.
-    if lines[0] != "\t".join(gather_inventory._HEADER) or lines[-1] != "":
+    header = ("," if as_csv else "\t").join(gather_inventory._HEADER)
+    if lines[0] != header or lines[-1] != "":
         return None
     rows = []
     for line in lines[1:-1]:
-        cells = line.split("\t")
+        cells = _csv_cells(line) if as_csv else line.split("\t")
         if len(cells) != len(gather_inventory._HEADER) or cells[0] not in _BUCKET_NAMES:
             return None
         path = _unescape(cells[1])
@@ -123,8 +143,10 @@ def _search(base, path, patterns):
         if pdf and not text.strip():
             return "unsearched", "no text in the PDF"
         second = barred._pdf_from_bytes(data, layout=True) if pdf else text
+        texts = (text, second) if pdf else (text,)
+        split = sum((barred._split_forms(each, barred._is_removed_control) for each in texts), ())
         return "searched", (barred._forms(text),
-                            barred._forms(barred._line_end_soft_hyphens(second)))
+                            barred._forms(barred._line_end_soft_hyphens(second)), split)
     except barred._Dead as dead:
         return "unsearched", dead.args[0]
     except Exception:
@@ -239,7 +261,8 @@ def _run(declaration):
                               % (_shown(path, number, loose, control), detail))
         if term != "searched":
             continue
-        if control is not None and _holds(control, detail):
+        # The control is not taken from a split reading (barred.md section 4).
+        if control is not None and _holds(control, detail[:2]):
             control_found = True
         matched = ["%s #%d" % (key, position)
                    for (key, position, _text), entry in zip(items, words)

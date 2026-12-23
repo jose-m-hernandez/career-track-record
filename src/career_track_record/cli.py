@@ -271,6 +271,22 @@ def _config_paths(environ, names):
     return found, False
 
 
+def _newer_given(*paths, start="cannot run"):
+    """True after the one line that refuses a command given a file or folder that lies in a
+    record folder with a newer layout (storage.refuse_newer_holding). Each command passes
+    here the values it will open or write as paths, and no other words; None is an option that
+    was not given."""
+    for path in paths:
+        if path is None or path == "":
+            continue
+        try:
+            storage.refuse_newer_holding(str(path))
+        except storage.NewerLayoutError as exc:
+            _err("%s: %s\n" % (start, exc))
+            return True
+    return False
+
+
 def _write_refused(targets, environ):
     """None when a write to ``targets`` (complete output paths) may go ahead. Otherwise the
     refusal's one line is on standard error and the result is the exit code to end with."""
@@ -308,7 +324,7 @@ exit: 0 all clean, 1 barred wording found, 2 a DEAD file or cannot run
 """
 
 _WRAPPED_HELP = """\
-usage: track-record wrapped-compounds --control TEXT [--control TEXT]... FILE...
+usage: track-record wrapped-compounds --control TEXT [--control TEXT]... [--source FILE] FILE...
 
 Checks a PDF for hyphenated words (such as well-known) that are split across
 two lines. Some programs that read a PDF's text join the two halves into one
@@ -320,6 +336,8 @@ word needs a fix. It checks nothing else about the file.
   --control TEXT  text that must appear in the file, such as your name;
                   repeatable; if none appears the file is reported DEAD
                   (it could not be checked), never OK
+  --source FILE   the UTF-8 text the PDF was made from; a split word that
+                  stands in it, with or without the hyphen, is not a finding
   -h, --help      show this summary and exit
 
 exit: 0 no finding, 1 a finding, 2 no verdict (a file is DEAD, or the command
@@ -341,8 +359,9 @@ bullet may go on past a header, a wide space or a piece at the right edge. It
 can still miss a few such shapes; docs/guides/page-budget.md lists them.
 
   --control TEXT         text that must appear in the file, such as your name;
-                         repeatable; if none appears the file is reported DEAD
-                         (it could not be checked), never OK
+                         letter case is ignored; repeatable; if none appears
+                         the file is reported DEAD (it could not be checked),
+                         never OK
   --max-pages N          more pages than N is a finding
   --max-bullet-lines N   a bullet of more than N lines is a finding
   --warn-bullet-lines N  list a bullet of N lines or more that is not a
@@ -358,7 +377,7 @@ exit: 0 within the limits, 1 over a limit, 2 no verdict (a file is DEAD, or
 
 _PARSE_HELP = """\
 usage: track-record parse --name TEXT [--contact TEXT]... [--sections LIST]
-                          [--min-page-chars N] FILE...
+                          [--min-page-chars N] [--source FILE] FILE...
 
 Shows what a program that reads a PDF's text gets from your résumé: whether
 there is text on every page, whether your name and contact details are on
@@ -379,6 +398,8 @@ pass here and still be misread by one.
                        education, skills, summary, projects, certifications
   --min-page-chars N   a page with fewer letters or digits than this is
                        reported as having little or no text (default 20)
+  --source FILE        the UTF-8 text the PDF was made from; a split word that
+                       stands in it, with or without the hyphen, is not a finding
   -h, --help           show this summary and exit
 
 exit: 0 no finding, 1 a finding, 2 no verdict (a file is DEAD, or the command
@@ -956,9 +977,13 @@ def _main_barred(args, environ):
     if opts.get("help"):
         _out(_BARRED_HELP)
         return 0
+    if _newer_given(opts["list"], *opts["files"]):
+        return 2
     list_path = opts["list"]
     if list_path is None:
-        list_path = environ.get("BARRED_STRINGS_PATH") or None
+        list_path, refused = _list_from_variable(environ)
+        if refused:
+            return 2
     if list_path is None:
         found, failed = _config_paths(environ, ("barred-list.txt",))
         if failed:
@@ -974,14 +999,20 @@ def _main_barred(args, environ):
     return result.exit_code
 
 
+_WRAPPED_VALUE_OPTIONS = ("--control", "--source")
+
+
 def _parse_wrapped(args):
     """Parse the options of ``wrapped-compounds`` as ``barred``'s are parsed. Raises
-    _OptionError on any problem; an unknown option outranks a missing value."""
-    if _asks_for_help(args, ("--control",), ("--control",)):
+    _OptionError on any problem; an unknown option outranks a missing value, then
+    ``--control`` without one, then ``--source`` without one, then a second ``--source``."""
+    if _asks_for_help(args, _WRAPPED_VALUE_OPTIONS, _WRAPPED_VALUE_OPTIONS):
         return {"help": True}
     controls = []
+    sources = []
     files = []
-    missing = None
+    missing = set()
+    given = 0
     i = 0
     while i < len(args):
         arg = args[i]
@@ -993,18 +1024,26 @@ def _parse_wrapped(args):
             files.append(arg)
             continue
         name, equals, value = arg.partition("=")
-        if name != "--control":
+        if name not in _WRAPPED_VALUE_OPTIONS:
             raise _OptionError("unknown option")
+        if name == "--source":
+            given += 1
         if not equals:
-            if i >= len(args) or args[i] == "--control":
-                missing = missing or _OptionError("--control needs a value")
+            if i >= len(args) or args[i] in _WRAPPED_VALUE_OPTIONS:
+                missing.add(name)
                 continue
             value = args[i]
             i += 1
-        controls.append(value)
-    if missing is not None:
-        raise missing
-    return {"controls": controls, "files": files}
+        (controls if name == "--control" else sources).append(value)
+    for name in _WRAPPED_VALUE_OPTIONS:
+        if name in missing:
+            raise _OptionError("%s needs a value" % name)
+    if given > 1:
+        raise _OptionError("--source given twice")
+    found = {"controls": controls, "files": files}
+    if sources:
+        found["source"] = sources[0]
+    return found
 
 
 def _main_wrapped(args):
@@ -1017,7 +1056,8 @@ def _main_wrapped(args):
     if opts.get("help"):
         _out(_WRAPPED_HELP)
         return 0
-    result = wrapped_compounds.run(files=opts["files"], controls=opts["controls"])
+    result = wrapped_compounds.run(files=opts["files"], controls=opts["controls"],
+                                   source=opts.get("source"))
     if not result.ran:
         _err(result.error + "\n")
         return result.exit_code
@@ -1085,6 +1125,8 @@ def _main_authorship(args):
     if opts.get("help"):
         _out(_AUTHORSHIP_HELP)
         return 0
+    if _newer_given(*opts["repos"]):
+        return 2
     result = authorship.run(**opts)
     if not result.ran:
         _err(result.error + "\n")
@@ -1141,6 +1183,8 @@ def _main_page_budget(args):
     if opts.get("help"):
         _out(_PAGE_BUDGET_HELP)
         return 0
+    if _newer_given(*opts["files"]):
+        return 2
     result = page_budget.run(**opts)
     if not result.ran:
         _err(result.error + "\n")
@@ -1263,13 +1307,28 @@ def _main_build(args, environ):
                              "Chrome or Chromium")
     parser.add_argument("--stylesheet", metavar="FILE",
                         help="apply local CSS with --renderer chrome (UTF-8, up to 64 KiB)")
+    parser.add_argument("--title-hash", action="store_true",
+                        help="add the first 8 hex digits of the source file's SHA-256 to the "
+                             "PDF title")
+    parser.add_argument("--font", metavar="FONT",
+                        help="with --stylesheet, embed this font as the family ctr-font (.ttf, "
+                             ".otf, .woff or .woff2, up to 5 MiB, in the stylesheet's folder or "
+                             "below)")
+    parser.add_argument("--font-bold", metavar="FONT",
+                        help="with --font, the bold weight of ctr-font")
+    parser.add_argument("--bold", metavar="LIST",
+                        help="with --stylesheet, bold the terms of this .txt file, one a line, "
+                             "in bullets and paragraphs")
     try:
         opts = parser.parse_args(args)
     except SystemExit as exc:
         return exc.code
+    if _newer_given(opts.source, opts.out, opts.stylesheet):
+        return 2
     result = build.run(source=opts.source, out=opts.out, max_pages=opts.max_pages,
                        force=opts.force, environ=environ, renderer=opts.renderer,
-                       stylesheet=opts.stylesheet)
+                       stylesheet=opts.stylesheet, title_hash=opts.title_hash, font=opts.font,
+                       font_bold=opts.font_bold, bold=opts.bold)
     if result.text:
         _out(result.text)
     if result.error:
@@ -1323,13 +1382,17 @@ def _main_ready(args, environ):
     if opts.get("help"):
         _out(_READY_HELP)
         return 0
+    if _newer_given(opts["sheet"]):
+        return 2
     try:
         defaults = config.load_defaults(environ)
     except config.ConfigError as exc:
         _err(exc.line() + "\n")
         return 2
     names = None
-    list_path = environ.get("BARRED_STRINGS_PATH") or None
+    list_path, refused = _list_from_variable(environ)
+    if refused:
+        return 2
     if defaults is not None:
         if ready.held(defaults.path(ready.NAMES_FILE)):
             names = defaults.path(ready.NAMES_FILE)
@@ -1443,7 +1506,7 @@ def _main_answers(args, environ):
     return result.exit_code
 
 
-_PARSE_VALUE_OPTIONS = ("--name", "--contact", "--sections", "--min-page-chars")
+_PARSE_VALUE_OPTIONS = ("--name", "--contact", "--sections", "--min-page-chars", "--source")
 
 
 def _parse_options(args):
@@ -1452,7 +1515,7 @@ def _parse_options(args):
     if _asks_for_help(args, _PARSE_VALUE_OPTIONS, _PARSE_VALUE_OPTIONS):
         return {"help": True}
     found = {"name": None, "contacts": [], "sections": None, "min_page_chars": None,
-             "files": []}
+             "source": None, "files": []}
     seen = set()
     i = 0
     while i < len(args):
@@ -1492,8 +1555,11 @@ def _main_parse(args):
     if opts.get("help"):
         _out(_PARSE_HELP)
         return 0
+    if _newer_given(opts["source"], *opts["files"]):
+        return 2
     result = parse.run(files=opts["files"], name=opts["name"], contacts=opts["contacts"],
-                       sections=opts["sections"], min_page_chars=opts["min_page_chars"])
+                       sections=opts["sections"], min_page_chars=opts["min_page_chars"],
+                       source=opts["source"])
     if not result.ran:
         _err(result.error + "\n")
         return result.exit_code
@@ -1573,6 +1639,8 @@ def _main_approve(args, environ):
     if opts.get("help"):
         _out(_APPROVE_HELP)
         return 0
+    if _newer_given(opts["proposals"]):
+        return 2
     # No "using" line: a refusal is one line on standard error (approve.md section 9).
     try:
         defaults = config.load_defaults(environ)
@@ -1650,6 +1718,8 @@ def _main_claims(args, environ):
     # with a hyphen, -h and --help included, leaves the line to the parser below.
     if (len(args) == 3 and args[0] == "--placement"
             and not any(arg.startswith("-") for arg in args[1:])):
+        if _newer_given(args[1], args[2]):
+            return 2
         result = placement.run(args[1], args[2])
         if not result.ran:
             _err(result.error + "\n")
@@ -1664,6 +1734,8 @@ def _main_claims(args, environ):
     if opts.get("help"):
         _out(_CLAIMS_HELP)
         return 0
+    if _newer_given(opts["list"], *opts["files"]):
+        return 2
     list_path = opts["list"]
     if list_path is None:
         found, failed = _config_paths(environ, ("claims-list.txt",))
@@ -1745,6 +1817,8 @@ def _main_ingest(args, environ):
     except _OptionError as exc:
         _err("cannot run: %s\n" % exc)
         return 2
+    if _newer_given(opts["declaration"], opts["proposals"]):
+        return 2
     try:
         defaults = config.load_defaults(environ)
     except config.ConfigError as exc:
@@ -1776,6 +1850,8 @@ def _main_record(args, environ):
     if opts.get("help"):
         _out(_RECORD_HELP)
         return 0
+    if _newer_given(opts["declaration"]):
+        return 2
     result = record_check.run(opts["declaration"], report_only=opts["report_only"])
     if not result.ran:
         _err(result.error + "\n")
@@ -1816,6 +1892,8 @@ def _main_absence(args, environ):
     if opts.get("help"):
         _out(_ABSENCE_HELP)
         return 0
+    if _newer_given(opts["declaration"]):
+        return 2
     result = absence.run(opts["declaration"], environ)
     if not result.ran:
         _err(result.error + "\n")
@@ -1877,6 +1955,8 @@ def _main_change_page(args, environ):
     if opts.get("help"):
         _out(_CHANGE_PAGE_HELP)
         return 0
+    if _newer_given(*opts["drafts"], *(opts[name] for name in _CHANGE_PAGE_SINGLE)):
+        return 2
     result = change_page.run(
         draft=opts["drafts"][0], list_path=opts["--list"], controls=opts["controls"],
         postings=opts["--postings"], terms=opts["--terms"],
@@ -1917,6 +1997,10 @@ def _main_try(args, environ):
         options = parser.parse_args(args)
     except SystemExit as exc:
         return exc.code
+    if _newer_given(options.resume, options.posting, options.out, options.letter,
+                    options.alternate, options.strong_anchor, options.weak_anchor,
+                    options.lenses):
+        return 2
     try:
         return try_cmd.run(options, environ, _out, _err_strict)
     except write_guard.Refusal as exc:
@@ -2076,6 +2160,8 @@ def _main_roles(args, environ):
     except _OptionError as exc:
         _err("cannot run: %s\n" % exc)
         return 2
+    if _newer_given(declaration, found.get("--check"), found.get("--out")):
+        return 2
     if "--check" in found:
         return _finish_written(roles.check(declaration, found["--check"]))
     refused = _write_refused([found["--out"]], environ)
@@ -2107,6 +2193,9 @@ def _application_parser(command):
         parser = _Parser(prog="track-record status",
                          description="List your applications, or show one's checklist.")
         parser.add_argument("application", nargs="?", help="application folder or name")
+        parser.add_argument("--versions", action="store_true",
+                            help="list every saved version of the application's résumé and "
+                                 "letter, with its id and date")
     elif command == "version":
         parser = _Parser(prog="track-record version", description=(
             "Add a version of the résumé or letter and check it. Earlier versions stay."))
@@ -2176,8 +2265,15 @@ def _main_application(command, args, environ):
         options = parser.parse_args(args)
         if command == "finish" and options.folder is not None:
             parser.say(_finish_folder_refusal(options.application, options.folder))
+        if command == "status" and options.versions and options.application is None:
+            parser.say("--versions needs an application")
     except SystemExit as exc:
         return exc.code
+    # The application and record folders are checked where application.py resolves them.
+    files = {"start": ("resume", "posting"), "version": ("source",), "take-back": ("edited",)}
+    if _newer_given(*(getattr(options, name) for name in files.get(command, ())),
+                    start="Stopped"):
+        return 2
     code = 0
     try:
         if command == "start":
@@ -2186,7 +2282,8 @@ def _main_application(command, args, environ):
                                      role=options.role, url=options.url, name=options.name,
                                      environ=environ)
         elif command == "status":
-            text = application.status(options.application, environ)
+            show = application.version_list if options.versions else application.status
+            text = show(options.application, environ)
         elif command == "version":
             text = application.add_version(options.application, options.document,
                                            options.source, options.change, environ)
@@ -2345,6 +2442,8 @@ def _main_gather(args, environ):
         _out(_GATHER_HELP)
         return 0
     command = opts.pop("subcommand")
+    if _newer_given(opts["folder"] if command == "authors" else opts["declaration"]):
+        return 2
     try:
         module = _GATHER_SUBCOMMANDS[command]
         if command == "authors":
@@ -2439,6 +2538,22 @@ def _err_strict(text):
 
 
 def _main_drafts(args, environ):
+    # ``drafts after-send APP`` runs under drafts-sends.md too, with exactly one APP.
+    if args[:1] == ["after-send"] and not _asks_for_help(args):
+        options = [arg for arg in args[1:] if arg.startswith("-")]
+        if options:
+            _err("cannot run: unknown option %s\n"
+                 % barred.printed_path(options[0].partition("=")[0]))
+            return 2
+        if len(args) != 2:
+            _err("cannot run: drafts after-send takes one APP\n")
+            return 2
+        result = drafts_sends.after_send(args[1], environ)
+        if not result.ran:
+            _err(result.error + "\n")
+            return result.exit_code
+        _out(result.text)
+        return result.exit_code
     # ``drafts sends [APP ...]`` runs under drafts-sends.md. It takes no option of its own:
     # -h and --help leave the line to the parser below, which writes the drafts summary.
     if args[:1] == ["sends"] and not _asks_for_help(args):
@@ -2461,6 +2576,8 @@ def _main_drafts(args, environ):
     if opts.get("help"):
         _out(_DRAFTS_HELP)
         return 0
+    if _newer_given(opts["file"], opts["earlier"], opts["out"]):
+        return 2
     if opts["sub"] == "check":
         result = drafts.check(opts["file"], opts["earlier"])
     elif opts["sub"] == "journey":
@@ -2552,6 +2669,8 @@ def _main_tone(args, environ):
             return 2
         _out(text)
         return 0
+    if _newer_given(opts["rules"], *opts["files"]):
+        return 2
     rules_path = opts["rules"]
     if rules_path is None:
         try:
@@ -2657,6 +2776,8 @@ def _main_plan_command(command, args, environ):
     if "help" in opts:
         _out(helps[opts["help"]])
         return 0
+    if _newer_given(opts["plan"]):
+        return 2
     if opts["sub"] != "check":
         records = (packet.RUN_RECORD, packet.MANIFEST) if command == "packet" else ()
         refused = _write_refused(
@@ -2833,6 +2954,8 @@ def _main_note(args, environ):
     except _OptionError as exc:
         _err("cannot run: %s\n" % exc)
         return 2
+    if _newer_given(found.get("evidence")):
+        return 2
     places = _trail_application(plain[0], environ)
     if places is None:
         return 2
@@ -2925,11 +3048,11 @@ The Evidence cell shows a file inside the record folder as its path from the
 application folder. Text with no /, \\, ~ or $ shows as written. Anything else,
 a sentence or a web address included, shows as "evidence is not a file inside
 this record folder; see trail.csv". A file's path shows only when APP is at
-its real place, applications/NAME in a record folder that has its layout.txt;
-otherwise the other two rules apply. The other columns show as typed.
-Known limit: a folder holding layout.txt and applications/ is taken for your
-record, so an APP copied or moved into another such folder can show folder
-names inside it.
+its real place, applications/NAME in a record folder that has its layout.txt,
+record/claims.csv and record/approvals.csv; otherwise the other two rules
+apply. The other columns show as typed.
+Known limit: a folder holding all of those is taken for your record, so an APP
+copied or moved into another record folder can show the paths of files in it.
 
 exit: 0 written, 1 refused (the trail has no rows, is damaged or cannot be
 read; no page is written), 2 it cannot run
@@ -2950,6 +3073,8 @@ def _main_report(args, environ):
     except _OptionError as exc:
         _err("cannot run: %s\n" % exc)
         return 2
+    if _newer_given(found.get("out")):
+        return 2
     places = _trail_application(plain[0], environ)
     if places is None:
         return 2
@@ -2967,8 +3092,8 @@ def _main_report(args, environ):
     except trail.TrailError as exc:
         _err("refused: %s\n" % exc)
         return 1
-    except (storage.StorageError, tables.TableError, application.ApplicationError, OSError,
-            UnicodeError) as exc:
+    except (storage.StorageError, tables.TableError, application.ApplicationError,
+            claims.ListError, OSError, UnicodeError) as exc:
         _err("cannot run: %s\n" % exc)
         return 2
     _out("wrote %s\n" % _command_path(written))
@@ -3151,6 +3276,10 @@ def _main_polish(args, environ):
     except _OptionError as exc:
         _err("cannot run: %s\n" % exc)
         return 2
+    if _newer_given(*plain, *(found.get(option) for option in
+                              ("--claims", "--facts", "--out", "--supersedes", "--tells",
+                               "--keyword-table", "--posting"))):
+        return 2
     shared = {"list_path": found["--claims"], "facts": found["--facts"],
               "controls": found["--control"], "environ": environ}
     if locking:
@@ -3161,6 +3290,19 @@ def _main_polish(args, environ):
         lock_path=plain[0], parent=plain[1], result=plain[2], decision=found["--decision"],
         tells=found["--tells"], table=found.get("--keyword-table"),
         posting=found.get("--posting"), **shared))
+
+
+def _list_from_variable(environ):
+    """(the list BARRED_STRINGS_PATH names, or None; False), or (None, True) after the line
+    that refuses a list kept in a record folder with a newer layout."""
+    list_path = environ.get("BARRED_STRINGS_PATH") or None
+    if list_path is not None:
+        try:
+            storage.refuse_newer_holding(list_path)
+        except storage.NewerLayoutError as exc:
+            _err("cannot run: %s\n" % exc)
+            return None, True
+    return list_path, False
 
 
 def main(argv=None, environ=None):
@@ -3298,6 +3440,9 @@ def _main_keywords(argv, environ):
     args, failed, notices = _keywords_args(argv, environ)
     if failed:
         return failed
+    if _newer_given(args.terms, getattr(args, "postings", None), getattr(args, "out", None),
+                    *getattr(args, "copy", ()), *getattr(args, "files", ())):
+        return 2
     if args.mode == "demand":
         for notice in notices:
             _err(notice)

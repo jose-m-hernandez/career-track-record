@@ -23,10 +23,11 @@ leave a blank line between paragraphs. Write plain text inside each item.
 | --- | --- |
 | `# Mira Tern` on the first nonblank line | Your name |
 | `Title: Volunteer Coordinator \| Tool Libraries` directly after your name | A title line under your name, without the `Title:` marker |
-| `Contact: mira.tern@example.invalid` after your name, or after the title line | One contact detail per line, without the `Contact:` marker |
-| `Contact: [www.example.invalid/mira](https://www.example.invalid/mira)` among the contact lines | A contact line that shows the label and opens the address when clicked ([links](#links)) |
+| `Contact: mira.tern@example.invalid` after your name, or after the title line | One contact detail per line, without the `Contact:` marker. Consecutive contact lines print on one row, with `·` between them |
+| `Contact: [www.example.invalid/mira](https://www.example.invalid/mira)` among the contact lines | A contact line that shows the label and opens the address when clicked ([links](#links)). It shares the row with the others |
 | `## Experience` | A section heading |
 | `### Volunteer Coordinator, Larkfen Tool Library \| 2022-04 – Present` below a section heading | A role line with its title and dates |
+| `### Larkfen Tool Library \| 2022-04 – Present \| Volunteer Coordinator` below a section heading | A job line in three parts: employer, dates, title ([job lines](#three-part-job-lines)) |
 | `- Wrote a shift handover checklist.` | A bullet in a single-level list |
 | An ordinary line of text | A paragraph |
 
@@ -48,6 +49,23 @@ control characters. The subset excludes other Markdown constructs such as links
 other than a [contact link](#links), images, emphasis, numbered lists, nested lists, tables, block quotes, code and inline
 HTML. A source error names its original line number.
 
+## Three-part job lines
+
+A job line may be written `### Employer | Dates | Title`. Employer and title are not empty
+and hold no `|`, and the dates take the forms above. With `--stylesheet` the bars are not
+printed: the parts are separate elements, `.employer`, `.date` and `.role-title`, in that
+order, and the title is on a line of its own unless your stylesheet lays the job line out
+otherwise. Without a stylesheet, and in the files `finish` makes, the line prints as written.
+The claims check reads the whole line.
+
+A date at the right edge often fails the order check; move it beside the employer.
+This stylesheet keeps the date there, puts the title on the next line and sizes the bullet mark:
+
+```css
+.role-title { display: block; }
+.mark { font-size: 9pt; margin-right: 4pt; }
+```
+
 ## Links
 
 A `Contact:` line can be one link, `[label](address)`, when the link is its whole value.
@@ -57,16 +75,16 @@ A link on any other line, or with other text or a second link beside it, is refu
   bracket or parenthesis.
 - The label follows the rules for any contact value.
 
-The page shows the label alone, and both renderers make it clickable. After writing the
+The page shows the label alone, and both renderers make it clickable. A link covers its own
+label, not the `·` after it; a label too long for one row has a link on each piece. After writing the
 PDF, `build` prints `link: label -> address` for each link. `finish` prints the same for each
 link in a PDF it lists, naming the document: `resume link: label -> address` or
 `letter link: label -> address`. Read those lines: a label does not have to match where it
 points. Neither command opens the address.
 
-`build`, `start`, `version` and `finish` judge the line by its label. `build` compares
-the label with your claims list, as it does every visible line. For `start`, `version` and
-`finish`, a label that is a contact detail, such as `www.example.invalid/mira`, needs no
-approval, and a label such as `GitHub` needs approval. `approve` cannot propose a line under three
+`build`, `start`, `version` and `finish` judge the line by its label. A label that is a
+contact detail, such as `www.example.invalid/mira`, needs no approval, and a label such as
+`GitHub` needs approval. `approve` cannot propose a line under three
 words.
 `change-page`, `polish` and `track-record claims` run directly on the Markdown file are
 different: they check the file as written, so they read the link with its address and treat
@@ -83,7 +101,9 @@ body { font-family: Georgia, serif; }
 ```
 
 Use `.name`, `.title`, `.contact`, `.section`, `.role`, `.bullet` and `.paragraph` to
-style each kind of line. In a role, `.date` covers the text after the last comma if it contains
+style each kind of line. Each bullet's mark is `.mark`: `font-size` sets its size and
+`margin-right` its gap. A three-part job line has the elements named above. In a two-part
+role line, `.date` covers the text after the last comma if it contains
 a four-digit year or the word Present. In the example, that includes the library
 name. Bullets and paragraphs under a Skills heading also match `.skills`.
 
@@ -97,11 +117,57 @@ regardless of case. This is a convenience check only. The page’s
 Content-Security-Policy (`default-src 'none'`) stops the stylesheet from
 fetching anything.
 
+## Bold terms
+
+`--bold terms.txt`, with `--stylesheet`, bolds the terms of a UTF-8 `.txt` file of at most
+64 KiB, one term a line. Empty lines and lines starting `#` are skipped. A term is bolded in
+bullets and paragraphs only, where the case matches and no letter or digit touches it; longer
+terms are taken first, and a match that overlaps bold text is passed over. The words do not
+change. `build` prints `bold: N of M terms found` and, for each term bolded nowhere,
+`bold: line L of the list matched nothing`. It prints no term, and a miss does not change
+the exit status.
+
+## Your own font
+
+`--font FONT`, with `--stylesheet`, declares the family `ctr-font`, and `--font-bold FONT`
+adds its bold weight. Name the family in your stylesheet to use it:
+
+```css
+body { font-family: ctr-font; }
+```
+
+A font is a `.ttf`, `.otf`, `.woff` or `.woff2` file of at most 5 MiB, in the folder that holds
+the stylesheet (links followed) or in a folder below it. Its name holds no credential word and
+its first bytes are those of the kind the name says. `build` places the font's data in the
+page, so the PDF, and the HTML kept after a failed print, carry it: you need the right to
+embed it. `build` does not check that the browser accepted the font. A font decides what
+each letter looks like, and every check reads the text, so use only a font you trust.
+
+## PDF title
+
+`--title-hash` makes the PDF title `Name (xxxxxxxx)`, the first 8 hex digits of the SHA-256
+of the source file's bytes, so you can tell which source a PDF came from. It works with both
+renderers.
+
+## Order check
+
+With `--stylesheet`, `build` compares the words and punctuation `pdftotext` reads with the
+page's, in order, ignoring case and bullet marks. It prints `order: OK, N words in page order`
+or the first difference, which exits `1`. Rules that move text (`float`, flex or grid,
+`order`, positioning, columns), hide it or add it (`display: none`, `content:`), or set two
+pieces far apart can fail it. Ligatures in some fonts may too. Without `pdftotext` it prints
+`order: cannot run: pdftotext not found` and the run exits `2`.
+
 ## Output and checks
 
 The PDF uses one column and US Letter pages with 0.65in margins. Text is near black, the
 contact lines are grey, section headings are brown, and a thin brown rule runs under the
-contact lines. The built-in renderer uses the standard
+contact lines. Consecutive contact lines print on one row, in order, each but the last
+followed by `·` (a line that already ends in `·` gets no second one). A line that does not
+fit in what is left of the row starts the next row, and only a line wider than a whole row
+is broken. A line that fits a row but not with its `·` stays whole, and the `·` starts the
+next row. A program that reads the PDF line by line gets several details in one line,
+told apart by the `·`. The built-in renderer uses the standard
 PDF fonts Helvetica and Helvetica-Bold, which every PDF reader has, so nothing is
 embedded. They print English and most Western European accented letters (the
 Windows-1252 set); a character outside that set, such as a Polish ł or any non-Latin
@@ -136,9 +202,10 @@ result. The PDF stays available for review when a check finds a problem.
 
 If your configured record folder has a claims list, `record/claims.csv`, or
 `claims-list.txt` in an earlier folder, the command compares
-each visible source line, including headings and contact details, with the approved
+each visible source line, including headings, with the approved
 entries using the [claims matching rules](../specs/claims.md). Matching happens within
-each line. Findings give the original line number and distinguish unlisted text from
+each line. A contact line made wholly of contact details (an email or web address, a phone
+number, a place or a street address) is not compared, linked or not. Findings give the original line number and distinguish unlisted text from
 proposed or refused entries. The command reads the list without checking source
 quotes or approval records. Without a configured list, the claims check is skipped.
 

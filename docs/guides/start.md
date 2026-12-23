@@ -31,7 +31,8 @@ When it cannot tell one of them, it stops, writes nothing and names the option t
 - keeps your résumé unchanged in `sources/`. For a Word résumé, it also saves extracted body text in a file such as `sources/old-resume-text.txt` and prints the path to cite in `approve`;
 - saves the posting in a new folder under `applications/`, named by the date, company and role;
 - makes résumé version v1: your résumé turned into Markdown, a first draft to correct, not a finished page. Only a known section name, such as `EXPERIENCE` or `KEY SKILLS`, becomes a heading; for another heading of yours, put `## ` in front of it. A bullet whose next line, with no blank line between, starts in lower case is joined to it as one line with one space; this applies to the new v1 only, and a version already stored is never changed. An `&` or `_`, as in `R&D` or `snake_case`, is kept where the page format takes the line with it. `start` names each other line it had to change, except that lines which lost only bold, italic or code marks are counted (one that lost underscores from a web address or file path is named);
-- prints a first look: each line the posting lists, and which of its words your résumé already uses. That counts words only; it does not say whether you meet a requirement.
+- prints a first look: each line the posting lists, and which of its words your résumé already uses. That counts words only; it does not say whether you meet a requirement;
+- asks whether the employer limits the use of AI in writing an application. It prints the question and takes no answer: your app asks you, and if the answer is yes or not sure, you write the lines.
 
 A posting's listed lines are its bulleted lines. When no line of the posting is bulleted, `start` reads its plain lines as the duties instead: the lines under a heading such as `Responsibilities:` up to the next heading, or, with no such heading, the lines after the first line, leaving out `Label: value` header lines. It reads at most 20, in file order. When any line is bulleted, only the bulleted lines are read.
 
@@ -62,6 +63,8 @@ That leaves out headings only, not job lines. `start` makes a job line in your r
 
 The first lists your applications. The second prints one application's checklist: posting saved, research, requirement map, verdict, lines approved for each document, letter structure, reader test, files to send. The reader test is done only when a run folder under the application's `tests/` holds reads by a real reader: a run with `--reader fake` is not a test, and neither is a preview that read nothing, nor a run whose reader failed the blindness check, whose scores `try` marks not counted, so `status` names such a run and leaves the step open.
 
+To list every saved version of one application's résumé and letter, with its id and date, add `--versions`: `./track-record status 2026-12-14-quillmark-foods-inventory-analyst --versions`. It prints tab-separated lines and writes nothing. The id is the one written into a finished PDF. If a file that holds versions is damaged or cannot be read, it prints no list and says why.
+
 ## 4. Finish
 
 When you have approved both documents as a whole:
@@ -80,7 +83,7 @@ Copy the Markdown file out of `final/` and edit the copy in any text editor. Bri
 
     ./track-record take-back 2026-12-14-quillmark-foods-inventory-analyst Rowan-Ilsley-Letter-Quillmark-Foods-v1.md
 
-Your edit becomes a new version, the claim check runs on it again, and nothing in `final/` changes. Approve any changed line, then run `finish` again: the new files take the new version in their name, and the files you were given before stay as they were. Word output is not made yet.
+Your edit becomes a new version, the claim check runs on it again, and nothing in `final/` changes. If a later version brings back a line you removed this way, or drops one you wrote, the command says which, within the limits in the [storage spec](../specs/storage.md). Approve any changed line, then run `finish` again: the new files take the new version in their name, and the files you were given before stay as they were. Word output is not made yet.
 
 ## Where your files live
 

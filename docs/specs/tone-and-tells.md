@@ -334,7 +334,7 @@ These readings are not part of the accepted spec above and change none of its se
 
 1. **The barred check's PDF limit.** Since barred.md revision 7 the barred check reads each PDF a second time with `-layout` and finds a hyphenated entry wrapped inside a page; the tone check keeps the default read and the limit stated in § 3.2.
 
-## Revision 7 (draft, not signed)
+## Revision 7 (signed 2026-12-22)
 
 Written on 2026-12-19 from the shipped code (`pdf_text.py`), not from a new decision. Nothing above is edited. For the project's own PDFs `pdf_text` falls back to `pdf_read` when `pdftotext` is missing; the exit 2 applies to any other PDF.
 

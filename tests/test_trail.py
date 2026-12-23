@@ -1292,6 +1292,30 @@ class ReportEvidence(TrailCase):
         os.rename(self.app, moved)
         self.proves_nothing(moved)
 
+    def test_report_in_a_folder_with_only_the_layout_file_and_applications_shows_the_line(self):
+        # Such a folder, a home folder for one, is not a record folder: it has no tables.
+        # Known limit: a folder that also holds record/claims.csv and record/approvals.csv
+        # counts as one, so report shows paths of files in it.
+        shutil.copy(os.path.join(self.record, storage.LAYOUT_FILE), self.home)
+        copy = self.job(self.home, "applications", "job")
+        shutil.copytree(self.app, copy)
+        own = os.path.join(self.private, "offer.pdf")
+        Path(own).write_text("invented", encoding="utf-8")
+        ident = trail.append(copy, "check", "Read it", evidence=own, clock=fixed_clock)
+        code, _out, err = self.run_cli("report", copy, "--html")
+        self.assertEqual(code, 0, err)
+        text = Path(copy, trail_report.FILE).read_text(encoding="utf-8")
+        self.assertFalse("zz-private" in text or "../" in text,
+                         "report names a folder outside the record folder")
+        self.assertTrue(ident in text and self.LINE in text, "the row is not on the page")
+
+    def test_one_missing_approval_table_proves_nothing(self):
+        for name in (storage.CLAIMS_CSV, storage.APPROVALS_CSV):
+            path = os.path.join(self.record, name)
+            os.rename(path, path + ".away")
+            self.shows(os.path.join(self.record, "sources", "inside.txt"), self.LINE)
+            os.rename(path + ".away", path)
+
     def test_report_under_applications_with_no_layout_file_shows_the_line(self):
         copy = self.job(self.home, "applications", "job")
         shutil.copytree(self.app, copy)
@@ -1319,6 +1343,7 @@ class ReportEvidence(TrailCase):
         os.makedirs(os.path.join(second, "sources"))
         os.makedirs(os.path.join(second, "applications"))
         shutil.copy(os.path.join(self.record, storage.LAYOUT_FILE), second)
+        shutil.copytree(os.path.join(self.record, "record"), os.path.join(second, "record"))
         Path(second, "sources", "own.txt").write_text("invented", encoding="utf-8")
         return second
 

@@ -44,7 +44,7 @@ version: v3
 date: 2026-03-07
 ```
 
-There are four commands. `track-record drafts check FILE [--earlier COPY]` checks the file. `track-record drafts extract FILE ID --out OUT [--earlier COPY] [--facts-only]` checks it and then writes version `ID`'s text, and nothing else, to the new file `OUT`, so that you can hand it to `track-record ab`, `panel`, `barred` or `claims`. `--earlier COPY` names a copy of the file from before your latest additions; the check then proves that the copy is still, byte for byte, the start of the file, so nothing already in it was edited. A blank line removed from the part the copy holds is an edit. `track-record drafts journey`, described below, writes the changes between versions to one page. `track-record drafts sends`, described under [Is the sent file still the file that was made?](#is-the-sent-file-still-the-file-that-was-made), says whether each sent PDF is still the file that was made.
+There are five commands. `track-record drafts check FILE [--earlier COPY]` checks the file. `track-record drafts extract FILE ID --out OUT [--earlier COPY] [--facts-only]` checks it and then writes version `ID`'s text, and nothing else, to the new file `OUT`, so that you can hand it to `track-record ab`, `panel`, `barred` or `claims`. `--earlier COPY` names a copy of the file from before your latest additions; the check then proves that the copy is still, byte for byte, the start of the file, so nothing already in it was edited. A blank line removed from the part the copy holds is an edit. `track-record drafts journey`, described below, writes the changes between versions to one page. `track-record drafts sends`, described under [Is the sent file still the file that was made?](#is-the-sent-file-still-the-file-that-was-made), says whether each sent PDF is still the file that was made. `track-record drafts after-send APP`, described under [What to record after a send](#what-to-record-after-a-send), prints what to write in your tracker.
 
 From a clone, in a copy of the repository's own test fixtures (`tests/fixtures/drafts/`) made in a folder outside the clone, with the run folder the example cites, the check gives:
 
@@ -113,3 +113,20 @@ track-record drafts sends
 ```
 
 It reads every application in your record folder, or only the ones you name (`track-record drafts sends APP ...`), and writes nothing. For each send section it takes the row `finish` added to `versions.csv` for that version, hashes the PDF the row names, and lists one of `OK`, `NOFINISH`, `LATER`, `AMBIGUOUS`, `NOFILE`, `CHANGED` or `SECOND` (a second send section in one file). `OK` means the PDF on disk matches that row. It is not proof of what was sent. A row whose path is a drive, network or absolute path, or leads out of the application folder, also through a link, is not opened and reads `NOFILE`. The date shown is the one typed in the send section; a row's date is in UTC, so a row dated the next day still counts. Exit 0 means every send is `OK` or there is none, 1 means another result, and 2 means it could not run, for example because it found no application (`DEAD`). Spec: [docs/specs/drafts-sends.md](../specs/drafts-sends.md).
+
+## What to record after a send
+
+```sh
+track-record drafts after-send APP
+```
+
+`APP` is one application folder, or its name. The command prints a checklist: what it finds for the résumé and the letter, checked as `drafts sends` checks them, then the field names to record. It sends nothing, writes nothing, does not read your tracker, and every box is empty. The date it shows is the day you added the send section, not a time of sending. For a résumé send it also prints the version id, and when the check is `OK` the PDF's path and sha256.
+
+To add rows of your own after the three default ones, make `record/send-checklist.csv` in your record folder with the columns `row` and `fields`; `fields` holds names separated by spaces:
+
+```text
+row,fields
+follow-up reminder,application_id due_at note
+```
+
+A row name is 1 to 60 letters, digits, spaces, `-` or `_`; a field name starts with a letter and holds a to z, 0 to 9 and `_`. Exit 0 means there is at least one send section and every one is `OK`, 1 means there is none or another result (the checklist is still printed), and 2 means it could not run.

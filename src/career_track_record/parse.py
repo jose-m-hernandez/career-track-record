@@ -238,7 +238,8 @@ def _section_lines(pages, headings, required):
     return "  sections:" + (" " + ", ".join(shown) if shown else ""), missing
 
 
-def _check(path, default_raw, get_layout, name, contacts, sections, min_page_chars, headings):
+def _check(path, default_raw, get_layout, name, contacts, sections, min_page_chars, headings,
+           source_raw):
     shown_path = barred.printed_path(path)
     default = wrapped_compounds._normalise(default_raw)
     pages = wrapped_compounds._pages(default)
@@ -261,7 +262,7 @@ def _check(path, default_raw, get_layout, name, contacts, sections, min_page_cha
     except _Dead as reason:
         return dead(reason.args[0])
     try:
-        hits = wrapped_compounds.find_wrapped_compounds(default_raw, layout_raw)
+        hits = wrapped_compounds.find_wrapped_compounds(default_raw, layout_raw, source_raw)
     except wrapped_compounds.Dead as reason:
         return dead(reason.reason)
 
@@ -302,14 +303,14 @@ def _check(path, default_raw, get_layout, name, contacts, sections, min_page_cha
 
 
 def check_text(default_raw, layout_raw, name, contacts, sections, min_page_chars,
-               path="x.pdf", headings=None):
+               path="x.pdf", headings=None, source_raw=None):
     """Check the two raw texts of one file. Returns (status, lines) with status one of
     ``OK``, ``FAIL`` or ``DEAD`` and ``lines[0]`` the status line. ``sections`` is the list
     of required family names; ``headings`` is the loaded list (the shipped one if None)."""
     if headings is None:
         headings = load_headings()
     return _check(path, default_raw, lambda: layout_raw, name, list(contacts),
-                  list(sections), min_page_chars, headings)
+                  list(sections), min_page_chars, headings, source_raw)
 
 
 # ---------------------------------------------------------------- one file
@@ -329,7 +330,8 @@ def _read(path, layout):
         raise _Dead("cannot read")
 
 
-def check_file(path, name, contacts, sections, min_page_chars, headings=None):
+def check_file(path, name, contacts, sections, min_page_chars, headings=None,
+               source_raw=None):
     """Read one PDF and check it. Returns (status, lines) as ``check_text`` does."""
     if headings is None:
         headings = load_headings()
@@ -340,7 +342,7 @@ def check_file(path, name, contacts, sections, min_page_chars, headings=None):
     except _Dead as reason:
         return "DEAD", ["DEAD  %s: %s" % (barred.printed_path(path), reason.args[0])]
     return _check(path, default_raw, lambda: _read(path, True), name, list(contacts),
-                  list(sections), min_page_chars, headings)
+                  list(sections), min_page_chars, headings, source_raw)
 
 
 # ---------------------------------------------------------------- the run
@@ -349,18 +351,18 @@ def _cannot(message):
     return barred.Result(2, False, text="", error="cannot run: " + message)
 
 
-def run(*, files, name, contacts, sections, min_page_chars):
-    """Check the options (usage errors 4 to 9 of the spec, in order), then every file.
+def run(*, files, name, contacts, sections, min_page_chars, source=None):
+    """Check the options (usage errors 4 to 10 of the spec, in order), then every file.
 
     ``name`` is the given text or None; ``sections`` and ``min_page_chars`` are the given
-    text or None for the default."""
+    text or None for the default; ``source`` is the path given with ``--source``, or None."""
     try:
-        return _run(list(files), name, list(contacts), sections, min_page_chars)
+        return _run(list(files), name, list(contacts), sections, min_page_chars, source)
     except Exception:
         return barred.internal_error(_cannot("internal error"))
 
 
-def _run(files, name, contacts, sections, min_page_chars):
+def _run(files, name, contacts, sections, min_page_chars, source):
     if not files:
         return _cannot("no input file")
     if name is None:
@@ -392,10 +394,15 @@ def _run(files, name, contacts, sections, min_page_chars):
         headings = load_headings()
     except ListError:
         return _cannot("the shipped section list is missing or damaged; reinstall")
+    try:
+        source_raw = None if source is None else wrapped_compounds.read_source(source)
+    except wrapped_compounds.SourceError as exc:
+        return _cannot(str(exc))
     out = []
     kinds = set()
     for path in files:
-        kind, lines = check_file(path, name, contacts, required, minimum, headings)
+        kind, lines = check_file(path, name, contacts, required, minimum, headings,
+                                 source_raw)
         kinds.add(kind)
         out.extend(lines)
     code = 2 if "DEAD" in kinds else (1 if "FAIL" in kinds else 0)

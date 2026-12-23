@@ -8,7 +8,7 @@ Those numbers are an example, not a default. There is no default limit.
 
 ## Options
 
-- `--control TEXT`: text that must be in the file, such as your name. Every run needs one, so a file read as blank or garbled can't pass as clean. You can give it more than once; finding any one is enough.
+- `--control TEXT`: text that must be in the file, such as your name; letter case is ignored. Every run needs one, so a file read as blank or garbled can't pass as clean. You can give it more than once; finding any one is enough.
 - `--max-pages N`: more pages than N is a finding.
 - `--max-bullet-lines N`: a bullet of more than N lines is a finding.
 - `--warn-bullet-lines N`: a bullet of N lines or more that is not a finding is listed as a warning. The exit code does not change.

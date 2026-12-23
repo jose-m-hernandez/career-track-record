@@ -26,9 +26,10 @@ One config file, which names the record folder, and the folders below. The confi
       postings/         job postings you save to scan together (keywords reads them by default)
       barred-list.txt   your barred wording list (barred)
       tone-rules.json   your tone rules (tone; the shipped rules are used without it)
+    made the file that roles and claims --placement read: /home/you/my-record/record/roles.txt
     next: start an application with track-record start (docs/guides/start.md), or list the folders you want to gather from (docs/guides/gather.md)
 
-Besides the config, `setup` writes `layout.txt`, `README.md` and the six tables in `record/`, each with its header row and no other row, and makes the three folders, as `start` does the first time it uses a folder. An existing file or table is not written again. The three at the end are the ones you make yourself, in the record folder, when you need them. `start` saves each application's posting in that application's `posting/` folder; `postings/` is for postings you save yourself to scan together with `keywords`.
+Besides the config, `setup` writes `layout.txt`, `README.md` and the six tables in `record/`, each with its header row and no other row, and `record/roles.txt`, the file `roles` and `claims --placement` read, and makes the three folders, as `start` does the first time it uses a folder. An existing file or table is not written again. The three at the end are the ones you make yourself, in the record folder, when you need them. `start` saves each application's posting in that application's `posting/` folder; `postings/` is for postings you save yourself to scan together with `keywords`.
 
 A folder that already holds things, such as `postings/`, `drafts/` and `plans/` from an earlier `setup`, a `.DS_Store` or files of your own, gains the layout beside them, and nothing there is moved. A record folder from an earlier version, one with `claims-list.txt`, `approvals.tsv` or `terms.tsv` at its top and no `layout.txt`, is left as it is: `setup` still records it, says `Config written; nothing was made in the record folder.` in place of `Setup done.`, and names `track-record upgrade --folder PATH`, which shows what would move.
 

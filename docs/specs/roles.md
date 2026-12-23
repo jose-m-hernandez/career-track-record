@@ -1,14 +1,14 @@
 # Role facts for application forms: behaviour spec
 
-Status: signed by the owner on 2026-12-22 (sha256 4015317f300cdd25316be5b8db3d9d22c7cad2f3fc020bd3a32e2011732c4dbe, of the file as it then read marked draft; the status words changed after are not in it). Revision 2 signed by the owner on 2026-12-22 (sha256 dc69e310725334aec2f7c5bf55c8faf143d0bba0dce813d4196aec9aba12abd9, of the file as it then read marked draft; the status words changed after are not in it). Every example is invented.
+Status: signed by the owner on 2026-12-22 (sha256 4015317f300cdd25316be5b8db3d9d22c7cad2f3fc020bd3a32e2011732c4dbe, of the file as it then read marked draft; the status words changed after are not in it). Revision 2 signed by the owner on 2026-12-22 (sha256 dc69e310725334aec2f7c5bf55c8faf143d0bba0dce813d4196aec9aba12abd9, of the file as it then read marked draft; the status words changed after are not in it). Revision 3 signed by the owner on 2026-12-22 (sha256 1d97833f317042299308bc2ca3c5e264dd5b5bf15f7e1865c5c0b6ed076e8b98, of the file as it then read marked draft; the status words changed after are not in it). Every example is invented.
 
-Revision: 2. Adds `--check` (sections 5 to 7; signed 2026-12-22). Revision 1.
+Revision: 3. `start` and `setup` write the declaration (section 1); a blank `employer` or `title` is written `NOT STATED` (sections 2 and 3) (signed 2026-12-22). Revision 2. Adds `--check` (sections 5 to 7; signed 2026-12-22). Revision 1.
 
 ## 1. Command (signed 2026-12-22)
 
 `track-record roles DECLARATION --out FILE [--form [--dates STYLE]]`
 
-The declaration is the one `claims --placement` takes ([claims-placement.md](claims-placement.md) section 2): `label`, `claims`, `facts`, `jobs`; its optional `neutral-headings` is accepted and not used. The command reads only, except for the one new file `--out` names, which must not exist. Jobs are listed newest `start` first (a sort this command adds; placement keeps table order). `names` is optional, as in placement. A `start` is `YYYY` or `YYYY-MM`; an `end` is the same or `present`. Code today accepts any text, so another value is this command's own `NOT STATED`.
+The declaration is the one `claims --placement` takes ([claims-placement.md](claims-placement.md) section 2): `label`, `claims`, `facts`, `jobs`; its optional `neutral-headings` is accepted and not used. The command reads only, except for the one new file `--out` names, which must not exist. Jobs are listed newest `start` first (a sort this command adds; placement keeps table order). `names` is optional, as in placement. A `start` is `YYYY` or `YYYY-MM`; an `end` is the same or `present`. Code today accepts any text, so another value is this command's own `NOT STATED`. `start` and `setup` write one as `record/roles.txt` in the record folder ([storage.md](storage.md) section 2). (signed 2026-12-22)
 
 ## 2. By role (signed 2026-12-22)
 
@@ -17,6 +17,8 @@ With no `--form`: for each job a heading `<title>, <employer>, <start> - <end>`,
 ## 3. Form rows (signed 2026-12-22)
 
 With `--form`: for each job, one line per form box, then a blank line: `employer:`, `title:`, `start:`, `end:`, and `city:` when the cell is filled. **This spec adds `city` to the jobs table as an optional column**; [storage.md](storage.md) section 4, which lists the columns, gains it. No description. `STYLE` is `MM/YYYY` (default), `MMYYYY` or `Mon YYYY`. An `end` of `present` is written `present`. A date with no month is written `MISSING MONTH (<year>)`; a blank date `NOT STATED`. The tool never invents a month.
+
+A blank `employer` or `title` cell is written `NOT STATED` where it would stand, in section 2's heading and in these boxes, and makes the exit `1`. (signed 2026-12-22)
 
 Exit, sections 2 and 3: `0` written; `1` written, with at least one `MISSING MONTH` or `NOT STATED`; `2` cannot run, or (section 2 only) no approved sentence is linked to any job.
 

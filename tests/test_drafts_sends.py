@@ -8,6 +8,7 @@ import hashlib
 import io
 import json
 import os
+import socket
 import sys
 import tempfile
 import unittest
@@ -456,6 +457,183 @@ class NoSendRecorded(SendsCase):
                               '"date:" lines at the end of resume.md or letter.md '
                               '(docs/guides/drafts.md).\n'
                               "applications 1; versions files 2; sends 0; faults 0\n")
+
+class AfterSend(SendsCase):
+    """``drafts after-send APP`` on one application: resume v1 finished and sent."""
+
+    DATA = b"invented pdf"
+    HEAD = ["After-send checklist for " + APP1, "Found in your record folder:"]
+    DEFAULTS = [
+        "  [ ] send record: role_id, sent_at, channel, resume_version_id, evidence, "
+        "evidence_tier",
+        "  [ ] first stage of the application: application_id, at, stage, evidence",
+        "  [ ] resume version entry: state, recipient, sent_at, sent_channel, "
+        "sent_receipt_path, send_copy_path, pdf_sha256",
+    ]
+    NOT_DONE = ("Not done by track-record: it sent nothing and wrote nothing. It does not read "
+                "your tracker, so it cannot tell which of these you have written:")
+
+    def setUp(self):
+        super().setUp()
+        self.application(APP1)
+        self.finished(APP1, "2026-03-02")
+        self.pdf = self.path(APP1, "final", "Resume.pdf")
+
+    def sent(self, day="2026-03-02"):
+        self.send(APP1, "resume", "v1", day)
+
+    def after(self, *args):
+        return self.run_cli("drafts", "after-send", *(args or (APP1,)))
+
+    def checklist(self, status, *args):
+        """The output's lines, with nothing on standard error."""
+        code, out, err = self.after(*args)
+        self.assertEqual((code, err), (status, ""), out + err)
+        self.assertTrue(out.endswith("\n"), out)
+        return out.split("\n")[:-1]
+
+    def identity(self):
+        text = storage.versions(self.path(APP1, "resume.md"))[0][1]
+        return storage.version_id(self.path(APP1), "resume", "v1", text)
+
+    def resume_lines(self, day="2026-03-02"):
+        return ["  resume v1: send section added %s, PDF check OK" % day,
+                "    resume_version_id: " + self.identity(),
+                "    send_copy_path: final/Resume.pdf",
+                "    pdf_sha256: " + hashlib.sha256(self.DATA).hexdigest()]
+
+    def rows_file(self, data):
+        self.write(os.path.join(self.record, "record", "send-checklist.csv"), data)
+
+    def test_after_send_prints_the_three_default_rows_exactly(self):
+        self.sent()
+        expected = (self.HEAD + self.resume_lines() + ["  letter: no send section", NOTE,
+                    self.NOT_DONE] + self.DEFAULTS
+                    + ["send sections 1; faults 0; rows 3, 0 from your file"])
+        self.assertEqual(self.checklist(0), expected)
+        self.assertEqual(self.checklist(0, self.path(APP1)), expected)
+
+    def test_after_send_writes_nothing_and_opens_no_socket(self):
+        self.sent()
+        self.rows_file("row,fields\nfollow-up reminder,due_at\n")
+
+        def everything():
+            folders = sorted(folder for folder, _dirs, _names in os.walk(self.dir))
+            return folders, self.snapshot()
+
+        before = everything()
+        refused = AssertionError("a socket was opened")
+        with mock.patch.object(socket, "socket", side_effect=refused) as opened, \
+                mock.patch.object(socket, "create_connection", side_effect=refused) as made:
+            self.checklist(0)
+        self.assertEqual((opened.call_count, made.call_count), (0, 0))
+        self.assertEqual(everything(), before, "the run wrote something")
+
+    def test_values_come_only_from_an_ok_resume_send(self):
+        self.sent()
+        self.finished(APP1, "2026-03-02", data=b"letter pdf", name="Letter.pdf",
+                      document="letter")
+        self.send(APP1, "letter", "v1", "2026-03-02")
+        lines = self.checklist(0)
+        self.assertEqual(lines[2:7], self.resume_lines()
+                         + ["  letter v1: send section added 2026-03-02, PDF check OK"])
+        self.assertEqual(lines[7], NOTE)
+        for check, spoil in (("CHANGED", lambda: self.write(self.pdf, b"invented pdF")),
+                             ("NOFILE", lambda: os.remove(self.pdf))):
+            with self.subTest(check=check):
+                spoil()
+                lines = self.checklist(1)
+                self.assertEqual(lines[2:5], [
+                    "  resume v1: send section added 2026-03-02, PDF check " + check,
+                    "    resume_version_id: " + self.identity(),
+                    "  letter v1: send section added 2026-03-02, PDF check OK"])
+                self.assertEqual(lines[5], NOTE)
+        self.sent("2026-03-03")
+        lines = self.checklist(1)
+        self.assertEqual(lines[4:6], [
+            "  resume v1: send section added 2026-03-03, PDF check SECOND",
+            "  letter v1: send section added 2026-03-02, PDF check OK"])
+
+    def test_send_date_is_never_offered_as_sent_at(self):
+        self.sent("2026-03-09")
+        lines = self.checklist(0)
+        self.assertEqual([line for line in lines if "2026-03-09" in line],
+                         ["  resume v1: send section added 2026-03-09, PDF check OK"])
+        self.assertEqual([line for line in lines if "sent_at" in line],
+                         [self.DEFAULTS[0], self.DEFAULTS[2]])
+
+    def test_no_send_section_exits_1_and_says_how(self):
+        lines = self.checklist(1)
+        how = ('To record a send, add a "## send" section with its "version:" and "date:" lines '
+               'at the end of resume.md or letter.md (docs/guides/drafts.md).')
+        self.assertEqual(lines, self.HEAD + ["  resume: no send section",
+                         "  letter: no send section", how, self.NOT_DONE] + self.DEFAULTS
+                         + ["send sections 0; faults 0; rows 3, 0 from your file"])
+
+    def test_changed_pdf_exits_1_and_still_lists_rows(self):
+        self.sent()
+        self.write(self.pdf, b"invented pdF")
+        lines = self.checklist(1)
+        self.assertIn("  resume v1: send section added 2026-03-02, PDF check CHANGED", lines)
+        self.assertEqual(lines[-4:-1], self.DEFAULTS)
+        self.assertEqual(lines[-1], "send sections 1; faults 1; rows 3, 0 from your file")
+
+    def test_your_rows_follow_the_defaults(self):
+        self.sent()
+        self.rows_file("row,fields\n")
+        self.assertEqual(self.checklist(0)[-1],
+                         "send sections 1; faults 0; rows 3, 0 from your file")
+        self.rows_file(tables.data(["note", "fields", "row"], [
+            ["x", "due_at  note", "follow-up reminder"], ["y", "mine", "send record"]]))
+        lines = self.checklist(0)
+        self.assertEqual(lines[-6:], self.DEFAULTS + [
+            "  [ ] follow-up reminder: due_at, note (send-checklist.csv)",
+            "  [ ] send record: mine (send-checklist.csv)",
+            "send sections 1; faults 0; rows 5, 2 from your file"])
+
+    def test_bad_rows_file_is_refused_with_nothing_printed(self):
+        self.sent()
+        escape = chr(27)
+        columns = "send-checklist.csv needs each of these columns once: row, fields"
+        good = "row,fields\ngood,at\n"
+        cases = [
+            ("row\ngood\n", columns),
+            ("row,fields,row\na,b,c\n", columns),
+            (good + "bad" + escape + "[2J,at\n", "send-checklist.csv row 2: bad row name"),
+            (good + "n" * 61 + ",at\n", "send-checklist.csv row 2: bad row name"),
+            (good + ",at\n", "send-checklist.csv row 2: bad row name"),
+            (good + "other,at " + escape + "x\n", "send-checklist.csv row 2: bad field name"),
+            (good + "other,1st\n", "send-checklist.csv row 2: bad field name"),
+            (good + "other,Due\n", "send-checklist.csv row 2: bad field name"),
+            (good + "other, \n", "send-checklist.csv row 2: no field names"),
+            (good + "other\n", "send-checklist.csv line 3 has 1 cells where the header has 2"),
+        ]
+        for data, message in cases:
+            with self.subTest(data=data):
+                self.rows_file(data)
+                self.assertEqual(self.after(), (2, "", "cannot run: %s\n" % message))
+        self.rows_file(b"\xff\xfe")
+        self.assertEqual(self.after(),
+                         (2, "", "cannot run: send-checklist.csv cannot be read: not UTF-8\n"))
+
+    def test_after_send_prints_no_version_text_or_note(self):
+        self.sent()
+        self.send(APP1, "letter", "v1", "2026-03-02")
+        code, out, err = self.after()
+        self.assertEqual((code, err), (1, ""), out)
+        self.assertIn("  letter v1: send section added 2026-03-02, PDF check NOFINISH\n", out)
+        self.assertNotIn(SECRET_TEXT, out)
+        self.assertNotIn(SECRET_NOTE, out)
+
+    def test_after_send_takes_exactly_one_app(self):
+        self.sent()
+        one = (2, "", "cannot run: drafts after-send takes one APP\n")
+        self.assertEqual(self.run_cli("drafts", "after-send"), one)
+        self.assertEqual(self.after(APP1, APP1), one)
+        self.assertEqual(self.after(APP1, "--all"),
+                         (2, "", "cannot run: unknown option --all\n"))
+        self.assertEqual(self.after("--help"), self.run_cli("drafts", "--help"))
+
 
 if __name__ == "__main__":
     unittest.main()

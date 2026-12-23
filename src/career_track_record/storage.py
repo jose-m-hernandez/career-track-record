@@ -57,6 +57,10 @@ class StorageError(Exception):
     names the next step."""
 
 
+class NewerLayoutError(StorageError):
+    """A record folder whose layout number is higher than this version knows."""
+
+
 # ------------------------------------------------------------------ the layout
 
 def layout_version(folder):
@@ -79,9 +83,34 @@ def layout_version(folder):
                            "\"record folder layout %d\"" % (path, LAYOUT_VERSION))
     number = int(match.group(1))
     if number > LAYOUT_VERSION:
-        raise StorageError("this record folder uses layout %d, newer than this copy of "
-                           "track-record knows; download the latest version" % number)
+        raise NewerLayoutError("this record folder uses layout %d, newer than this copy of "
+                               "track-record knows; download the latest version" % number)
     return number
+
+
+def refuse_newer_holding(path):
+    """Raise NewerLayoutError when the nearest layout line at or above ``path``, as written or
+    with links followed, says a newer layout. A layout 1 folder inside a newer one keeps
+    working. A layout.txt that cannot be read or holds no layout line says nothing about the
+    layout, so the search goes on above it."""
+    try:
+        places = (os.path.abspath(path), os.path.realpath(path))
+    except (OSError, ValueError):
+        return
+    for place in places:
+        while True:
+            if os.path.isfile(os.path.join(place, LAYOUT_FILE)):
+                try:
+                    if layout_version(place) is not None:
+                        break
+                except NewerLayoutError:
+                    raise
+                except StorageError:
+                    pass
+            parent = os.path.dirname(place)
+            if parent == place:
+                break
+            place = parent
 
 
 def claims_paths(folder):

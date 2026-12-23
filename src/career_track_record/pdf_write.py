@@ -10,6 +10,7 @@ The file carries a version id in its document information (``/Subject`` and
 ``/CTRVersionId``), never on the page, and names this module as its ``/Producer`` so that
 ``pdf_read`` knows it may read the file back without pdftotext."""
 
+import itertools
 import json
 import os
 import zlib
@@ -168,6 +169,84 @@ def _info_string(text):
         return b"<FEFF" + text.encode("utf-16-be").hex().upper().encode("ascii") + b">"
 
 
+_DOT = bytes([0xB7])  # the middle dot, in WinAnsi
+
+
+def _contact_pieces(text, number, separated, usable):
+    """One contact item as its printed pieces, how many bytes at the end of the last piece are
+    the dot after it and its space, and whether that dot is left to start the next row: an item
+    that fits a row, but not with its dot, stays whole without it. An item wider than a whole
+    row wraps."""
+    style, size = STYLE["contact"][:2]
+    data = encode(text, number)
+    suffix = b" " + _DOT if separated and not data.endswith(_DOT) else b""
+    if text_width(data + suffix, style, size) <= usable:
+        return [data + suffix], len(suffix), False
+    if text_width(data, style, size) <= usable:
+        return [data], 0, True
+    pieces = wrap(text, style, size, usable, usable, number)
+    if text_width(pieces[-1] + suffix, style, size) <= usable:
+        pieces[-1] += suffix
+        return pieces, len(suffix), False
+    # The end of the item moves down with the dot: its last word, or else its last letter.
+    last = pieces.pop()
+    head, space, tail = last.rpartition(b" ")
+    if not space or text_width(tail + suffix, style, size) > usable:
+        head, tail = last[:-1], last[-1:]
+    return pieces + [head, tail + suffix], len(suffix), False
+
+
+def _contact_rows(items, links, usable):
+    """The rows of consecutive contact lines, each (offset, bytes, spans). An item goes on the
+    current row when it and its dot fit inside the margins, and is never split to fill one.
+    A dot left over by the item above starts the next row, alone when the item does not fit
+    after it. Each span is (address, bytes before the label on its row, label bytes), so a link covers
+    its own label only."""
+    style, size = STYLE["contact"][:2]
+    rows = []
+    carried = False
+    for index, (number, text) in enumerate(items):
+        pieces, tail, carry = _contact_pieces(text, number, index + 1 < len(items), usable)
+        address = links.get(number)
+        for offset, piece in enumerate(pieces):
+            label = piece[:len(piece) - tail] if offset + 1 == len(pieces) else piece
+            joined = rows[-1][1] + b" " + piece if rows else piece
+            # A wrapped item starts its own row, and so does each of its later pieces.
+            if carried and not offset:
+                before = _DOT + b" "
+                if text_width(before + piece, style, size) > usable:
+                    rows.append([0.0, _DOT, []])
+                    before = b""
+                rows.append([0.0, before + piece, []])
+            elif rows and len(pieces) == 1 and text_width(joined, style, size) <= usable:
+                before = rows[-1][1] + b" "
+                rows[-1][1] = joined
+            else:
+                before = b""
+                rows.append([0.0, piece, []])
+            if address:
+                rows[-1][2].append((address, before, label))
+        carried = carry
+    return rows
+
+
+def _placed(number, kind, text, address, usable):
+    """The printed rows of one source line, each (offset, bytes, spans) as in
+    ``_contact_rows``."""
+    style, size = STYLE[kind][:2]
+    if kind == "bullet":
+        indent = 6.5
+        hang = text_width(encode(BULLET, number), style, size)
+        pieces = wrap(BULLET + text, style, size, usable - indent, usable - indent - hang,
+                      number)
+        offsets = [indent] + [indent + hang] * (len(pieces) - 1)
+    else:
+        pieces = wrap(text, style, size, usable, usable, number)
+        offsets = [0.0] * len(pieces)
+    return [(offset, piece, [(address, b"", piece)] if address else [])
+            for offset, piece in zip(offsets, pieces)]
+
+
 def _is_label(blocks, index):
     """Is ``blocks[index]`` a group label: a paragraph that printed as one line, with a bullet
     straight after it? The source has no mark for a label, so shape is all there is to go by.
@@ -208,26 +287,26 @@ def layout(lines, links=None, areas=None):
     """Place each source line. ``lines`` are (number, kind, text) in page order. Returns the
     pages, each a list of (kind, x, baseline y, bytes) drawn from the top. ``links`` maps a
     line number to its address; each printed piece of such a line is added to ``areas`` as
-    (page index, address, kind, x, baseline y, bytes)."""
+    (page index, address, kind, x, baseline y, bytes). Two or more contact lines in a row
+    share printed rows, a dot after each but the last."""
     usable = PAGE_WIDTH - 2 * MARGIN
     bottom = MARGIN
     pages = [[]]
     y = PAGE_HEIGHT - MARGIN
     first = True
     blocks = []
-    for number, kind, text in lines:
+    links = links or {}
+    for kind, group in itertools.groupby(lines, key=lambda line: line[1]):
+        group = list(group)
         style, size, leading, before, after = STYLE[kind]
-        if kind == "bullet":
-            mark = BULLET + text
-            indent = 6.5
-            hang = text_width(encode(BULLET, number), style, size)
-            pieces = wrap(mark, style, size, usable - indent, usable - indent - hang, number)
-            placed = [(indent if i == 0 else indent + hang, piece)
-                      for i, piece in enumerate(pieces)]
-        else:
-            pieces = wrap(text, style, size, usable, usable, number)
-            placed = [(0.0, piece) for piece in pieces]
-        blocks.append((kind, style, size, leading, before, after, placed))
+        if kind == "contact" and len(group) > 1:
+            rows = _contact_rows([(number, text) for number, _kind, text in group], links,
+                                 usable)
+            blocks.append((kind, style, size, leading, before, after, rows))
+            continue
+        for number, _kind, text in group:
+            blocks.append((kind, style, size, leading, before, after,
+                           _placed(number, kind, text, links.get(number), usable)))
     for index, (kind, style, size, leading, before, after, placed) in enumerate(blocks):
         if not first:
             y -= _space_before(blocks, index)
@@ -246,15 +325,15 @@ def layout(lines, links=None, areas=None):
         if not first and y - need < bottom:
             pages.append([])
             y = PAGE_HEIGHT - MARGIN
-        address = (links or {}).get(lines[index][0])
-        for offset, piece in placed:
+        for offset, piece, spans in placed:
             if y - leading < bottom and pages[-1]:
                 pages.append([])
                 y = PAGE_HEIGHT - MARGIN
             baseline = y - size
             pages[-1].append((kind, MARGIN + offset, baseline, piece))
-            if address:
-                areas.append((len(pages) - 1, address, kind, MARGIN + offset, baseline, piece))
+            for address, lead, label in spans:
+                areas.append((len(pages) - 1, address, kind,
+                              MARGIN + offset + text_width(lead, style, size), baseline, label))
             y -= leading
         y -= after
         first = False

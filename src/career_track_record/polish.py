@@ -26,7 +26,7 @@ try:
 except ImportError:  # Windows has no user database, so ``polish`` refuses there.
     pwd = None
 
-from career_track_record import change_page, claims, config, keyword_count, tables
+from career_track_record import change_page, claims, config, keyword_count, storage, tables
 from career_track_record.barred import Result, _cannot, printed_path
 from career_track_record.keyword_count import Refusal, blank, read_text, split_lines
 from career_track_record.record_check import parse_table
@@ -114,6 +114,10 @@ def record_root():
         root = os.path.realpath(folder)
     except (config.ConfigError, OSError, ValueError):
         raise Refusal(NO_RECORD)
+    try:
+        storage.refuse_newer_holding(root)
+    except storage.NewerLayoutError as exc:
+        raise Refusal(str(exc))
     if _above_or_at(home, root):
         raise Refusal(TOO_BROAD)
     return root

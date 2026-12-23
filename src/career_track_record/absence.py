@@ -16,7 +16,7 @@ import hashlib
 import os
 import stat
 
-from career_track_record import barred, reader_harness, record_check
+from career_track_record import barred, reader_harness, record_check, storage
 
 _SCALAR_KEYS = ("label", "list", "place", "control")
 _LIST_KEYS = ("search", "exclusions")
@@ -239,8 +239,8 @@ def _collect(items, base):
 
 
 def _read_forms(opened):
-    """(forms, soft-hyphen-rule forms) of a file, as ``barred`` reads it, or None when the
-    file cannot be read."""
+    """(forms, soft-hyphen-rule forms, split-reading forms) of a file, as ``barred`` reads it,
+    or None when the file cannot be read."""
     try:
         if not stat.S_ISREG(os.stat(opened).st_mode):
             return None
@@ -249,9 +249,12 @@ def _read_forms(opened):
         if opened.lower().endswith(".pdf"):
             layout = barred._read_layout_text(opened)
             extra = barred._forms(barred._line_end_soft_hyphens(layout))
+            texts = (text, layout)
         else:
             extra = barred._forms(barred._line_end_soft_hyphens(text))
-        return forms, extra
+            texts = (text,)
+        split = sum((barred._split_forms(each, barred._is_removed_control) for each in texts), ())
+        return forms, extra, split
     except Exception:
         return None
 
@@ -316,6 +319,11 @@ def _run(declaration, environ):
     list_path = os.path.join(base, decl.list) if decl.list is not None else None
     if list_path is None:
         list_path = environ.get("BARRED_STRINGS_PATH") or None
+        if list_path is not None:
+            try:
+                storage.refuse_newer_holding(list_path)
+            except storage.NewerLayoutError as exc:
+                return _cannot(str(exc))
     if list_path is None:
         return _cannot(_NO_LIST)
     try:
@@ -357,7 +365,8 @@ def _run(declaration, environ):
         path.readable = forms is not None
         if forms is not None:
             for entry in entries:
-                count = _count(entry, forms[0], forms[1])
+                count = max(_count(entry, forms[0], forms[1]),
+                            barred._match(entry, forms[2])[0])
                 if count > 0:
                     path.counts[entry.number] = count
             path.has_control = _count(control, forms[0], forms[1]) > 0

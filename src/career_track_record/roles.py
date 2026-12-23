@@ -112,7 +112,7 @@ def _sentences(base, paths, roles):
 # ---------------------------------------------------------------- writing the two pages
 
 def _by_role(roles, sentences):
-    """(text, a date was NOT STATED)."""
+    """(text, an employer, title or date was NOT STATED)."""
     blocks, missing = [], False
     for role in roles:
         dates = []
@@ -122,8 +122,10 @@ def _by_role(roles, sentences):
                 missing = True
             else:
                 dates.append(role.cells[column])
+        missing = missing or not (role.title and role.cells["employer"])
         lines = ["## %s, %s, %s - %s"
-                 % (role.title, role.cells["employer"], dates[0], dates[1])]
+                 % (role.title or _NOT_STATED, role.cells["employer"] or _NOT_STATED,
+                    dates[0], dates[1])]
         bullets = ["- " + sentence for sentence, jobs in sentences if role.ident in jobs]
         blocks.append("\n".join(lines + ([""] + bullets if bullets else [])) + "\n")
     return "\n".join(blocks), missing
@@ -145,13 +147,14 @@ def _boxed(date, style):
 
 
 def _form(roles, style):
-    """(text, a date box was MISSING MONTH or NOT STATED)."""
+    """(text, a box was MISSING MONTH or NOT STATED)."""
     lines, missing = [], False
     for role in roles:
         start, no_start = _boxed(role.start, style)
         end, no_end = _boxed(role.end, style)
-        missing = missing or no_start or no_end
-        lines += ["employer: " + role.cells["employer"], "title: " + role.title,
+        missing = missing or no_start or no_end or not (role.title and role.cells["employer"])
+        lines += ["employer: " + (role.cells["employer"] or _NOT_STATED),
+                  "title: " + (role.title or _NOT_STATED),
                   "start: " + start, "end: " + end]
         if role.cells.get("city"):
             lines.append("city: " + role.cells["city"])

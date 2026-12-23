@@ -14,7 +14,8 @@ import os
 import stat
 import time
 
-from career_track_record import (absence, barred, reader_harness, record_check, write_guard)
+from career_track_record import (absence, barred, reader_harness, record_check, tables,
+                                 write_guard)
 
 # One declaration serves every gather subcommand, so the keys only ``mine`` reads are accepted
 # here too and left alone by ``inventory``.
@@ -247,18 +248,24 @@ def _group(rows):
     return len(numbers)
 
 
-def _list_bytes(rows):
-    lines = ["\t".join(_HEADER)]
+def _list_bytes(rows, as_csv):
+    """The list's bytes: CSV with a byte-order mark, CRLF and the formula guard when
+    ``as_csv``, else tabs."""
+    cells = []
     for row in rows:
         size = "" if row.info is None else str(row.info.st_size)
         modified = "" if row.info is None else _modified(row.info)
         # printed_path escapes the tab, line ends and backslash that would break a row, and
         # also the control and format characters that would hide text in a name.
-        lines.append("\t".join((row.bucket, barred.printed_path(row.path), size, modified,
-                                row.digest, row.group)))
+        cells.append((row.bucket, barred.printed_path(row.path), size, modified,
+                      row.digest, row.group))
     # A name that is not UTF-8 is written with backslash escapes; a real backslash is
     # already doubled, so the two cannot be confused.
-    return "".join(line + "\n" for line in lines).encode("utf-8", errors="backslashreplace")
+    if as_csv:
+        start, text = _BOM, tables.text(_HEADER, cells)
+    else:
+        start, text = b"", "".join("\t".join(line) + "\n" for line in [_HEADER] + cells)
+    return start + text.encode("utf-8", errors="backslashreplace")
 
 
 def _write_list(out, data):
@@ -358,7 +365,7 @@ def _run(declaration, environ):
     if seen - counts["link"] - counts["special"] == 0:
         return dead("no file seen")
     groups = _group(rows)
-    if not _write_list(out, _list_bytes(rows)):
+    if not _write_list(out, _list_bytes(rows, decl.output.lower().endswith(".csv"))):
         return dead("the output cannot be written")
 
     lines = ["declaration sha256 " + digest]

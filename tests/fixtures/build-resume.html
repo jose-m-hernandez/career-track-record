@@ -11,6 +11,7 @@ header { break-inside: avoid; break-after: avoid;
          border-bottom: 1pt solid #8a542d; padding-bottom: 7pt; margin-bottom: 12pt; }
 h1 { font-size: 22pt; line-height: 26pt; margin: 0 0 6pt; }
 header p { font-size: 10pt; line-height: 14pt; color: #555; margin: 0 0 2pt; }
+.contacts .contact { display: inline-block; max-width: 100%; }
 h2 { font-size: 12pt; line-height: 15pt; color: #8a542d; margin: 16pt 0 6pt; }
 header + h2 { margin-top: 0; }
 h3 { font-size: 11pt; line-height: 14.3pt; margin: 8pt 0 3pt; }
@@ -24,7 +25,9 @@ li { margin: 0 0 2.5pt 0.23in; text-indent: -0.14in; }
 <body>
 <header>
 <h1>Mira Tern</h1>
-<p>mira.tern@example.invalid</p>
+<p class="contacts">
+<span class="contact">mira.tern@example.invalid</span>
+</p>
 </header>
 <h2>Summary</h2>
 <p>Operations coordinator with experience organizing volunteer schedules and maintaining shared records.</p>

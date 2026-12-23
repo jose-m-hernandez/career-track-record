@@ -2,7 +2,7 @@
 
 Status: accepted; signed by the owner on 2026-12-22 (sha256 313461658b4d6bed5ea245a300cc839487d834514bce7df2d62ac9f91355371b, of the file as it then read; the status words changed after are not in it).
 Date: 2026-11-14.
-Revision: 11. Says when link addresses are NOT READ (the last section; signed 2026-12-22). Revision 10. Adds the addresses of a PDF's links to the check. Revision 9. Adds the pdftotext fallback sentence (the section before the last). Revision 8. The signed spec (sha256 fa6f8d817514531bedb877e3d9913a31ef43e540120be7eecd4d850b0cc2a685) is reproduced below verbatim. Its owner signed it on 2026-11-14. It revises revision 7.1's signed text (sha256 db67afaad259587d96873c90207655a6c385f7a50ce7da5d5454b38de017c262) and adds the soft-hyphen rule: every input file that is not a PDF, and every file name, is also compared after a line-end soft hyphen that follows a word character becomes a hyphen.
+Revision: 12. Matches a listed word split by a control character (the last section). Revision 11. Says when link addresses are NOT READ (the section 'Revision 11'; signed 2026-12-22). Revision 10. Adds the addresses of a PDF's links to the check. Revision 9. Adds the pdftotext fallback sentence (the section 'Revision 9'). Revision 8. The signed spec (sha256 fa6f8d817514531bedb877e3d9913a31ef43e540120be7eecd4d850b0cc2a685) is reproduced below verbatim. Its owner signed it on 2026-11-14. It revises revision 7.1's signed text (sha256 db67afaad259587d96873c90207655a6c385f7a50ce7da5d5454b38de017c262) and adds the soft-hyphen rule: every input file that is not a PDF, and every file name, is also compared after a line-end soft hyphen that follows a word character becomes a hyphen.
 
 ## Signed spec
 
@@ -782,3 +782,52 @@ These are added, each against L1, for a file `x.pdf` whose text holds nothing li
 A `ready` run over a file whose links were not read prints that file's line with the words.
 
 **The version boundary.** Two real PDFs show it: `linkutf16.pdf` of 10.13 (list L2), and `linkzero.pdf`, whose one link address is `https://example.invalid/`, a zero byte, then `moonshot` (list L1). With poppler 26.07.0 each FAILs on its link. With Ubuntu 24.04's poppler (24.02.0) each file's line ends `; link addresses NOT READ`. Both results are run and read by name before release: the first on a machine with 26.07.0 itself, the second in CI.
+
+## Revision 12: a listed word split by a control character
+
+**This changes an answer:** a file, file name or link address where a control character split a listed word was OK and now FAILs, and a file with such a name is printed as `file #<i>`.
+
+Line 65, `an entry's count in a PDF is the largest of its counts in the six.` becomes:
+> an entry's count in a PDF is the largest of its counts in the six and in the split readings of section 4.
+
+Line 72, `An entry's count in the file is the largest of its counts in the six forms.` becomes:
+> An entry's count in the file is the largest of its counts in the six forms and in the split readings of section 4.
+
+Line 115, `So every file is compared in six forms, three of each text, and so is every file name (section 6).` becomes:
+> So every file is compared in six forms, three of each text, and so is every file name (section 6). Each is also compared in the split readings below.
+
+Line 126, `The count for an entry in a file is the largest of its match counts in the six forms of its two texts (section 3.2).` becomes:
+> The count for an entry in a file is the largest of its match counts in the six forms of its two texts (section 3.2) and in the same forms of their split readings.
+
+Add before line 128, `## 5. The minimum length`:
+> **Split readings.** A control character is a character of Unicode category Cc. Each text, each file name and each reading of a link address is also read twice more: with certain control characters removed, and with each of them turned into one space. Each such reading is compared in the three forms, before and after the soft-hyphen rule. In a file's text (both texts of a PDF) the characters are the control characters that are not whitespace, such as U+0000, U+0001 and U+007F. In a file name they are every control character, line feed and carriage return included; in a link address, every control character except line feed and carriage return; so in both also tab, U+000B, U+000C, U+001C to U+001F and U+0085. List entries and controls get no split reading, and the length and the control are not taken from one.
+>
+> **Known limit: split words.** A listed word is missed in a file's text when a line break, a tab, U+000B, U+000C, U+001C to U+001F or U+0085 splits it inside a word (a line-end hyphen is handled by forms 2 and 3); when control characters split it both inside a word and between two words; and, in a PDF's page text, when `pdftotext` drops what stood between two words (measured on 26.07.0: bytes 01, 09, 0A, 0B, 0C and 0D in a page's text string). To catch that, list the joined spelling as an entry of its own. In a file name, that two-places case is missed. This check finds listed words left in by accident; someone who sets out to hide a word from it can.
+
+After line 149's sentence `For every file, section 3.2 says which of its two texts the line is counted in.` add:
+> A match found only in a split reading never moves a line: if an entry matches without one, its line is as above. Otherwise it is the earliest line on which a match begins in a split reading, for a PDF of the default text if one matches there, else of the layout text.
+
+Line 134, `So does a path that matches in any of the three forms of the path after the soft-hyphen rule of section 3.2 (revision 8).` becomes:
+> So does a path that matches in any of the three forms of the path after the soft-hyphen rule of section 3.2 (revision 8), or in a split reading of it (section 4).
+
+Line 565, `folded as section 4 says, in its three forms and in the three forms after the soft-hyphen rule,` becomes:
+> folded as section 4 says, in its three forms and in the three forms after the soft-hyphen rule, and in the split readings of section 4,
+
+Line 570, ``A listed word is missed when the address holds a line break inside a listed word or between two of its words (`pdfinfo` writes `?` for a line break), a tab inside a word, or a control character such as byte 01 inside a word or between two, encodes it twice,`` becomes (the rest of the point is unchanged):
+> A listed word is missed when the address holds, as a raw byte inside a listed word or between two of its words, a character that `pdfinfo` writes as `?` (measured on 26.07.0: 07, 08, 0A to 0F, 1B and 7F, so line breaks, U+000B and U+000C among them), holds a `%`-escaped line break inside a listed word, holds control characters both inside a listed word and between two of its words, encodes it twice,
+
+### 10.14 Split words
+
+| # | Input | Expected | Fault it catches |
+|---|---|---|---|
+| 1 | text `quillback\x01harbor` | FAIL, entry 1, line 13 | no spaced reading |
+| 2 | text `moss\x01wick` | FAIL, entry 2 | no removed reading |
+| 3 | texts `moss\twick`, `moss\nwick`, `moss\x0bwick`, `moss\x0cwick` | OK each | whitespace removed from file text |
+| 4 | name `moss<TAB>wick.txt` | `file #1`, `(file name)` | names given only the text set; name printed |
+| 5 | name `moss<LF>wick.txt` | `file #1`, `(file name)` | a line break in a name left unread; name printed |
+| 6 | real PDF links (`pdfinfo` 26.07.0): raw 01 between, raw 00 inside, `%09` inside, `%0C` inside | FAIL, `link address, page 1` | links not split-read |
+| 7 | real PDF links `quillback?harbor=1`, `mailto:a@example.invalid?body=moss%0D%0Awick` | OK | `?` or line break treated as removable |
+| 8 | `moss\x01wick` on line 13, `mosswick` on line 15 | `:15: entry #2 (2 x)` | line moved; counts summed |
+| 9 | list entry and text both holding `moss\x01wick` | FAIL | split readings replacing today's |
+| 10 | `quill\x01back\x01harbor`; PDF page text `quillback\001harbor` | OK | a stated limit changing unnoticed |
+| 12 | PDF page text `quillback\001harbor`, with a fourth entry `quillbackharbor` | FAIL, entry 4 | the named way round not working |

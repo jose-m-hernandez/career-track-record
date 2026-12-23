@@ -160,7 +160,13 @@ def _keep_it(session, folder):
 
 def _check_folder(session, folder, asked):
     """Steps 3 and 4: it must not be a file, and git must not track it. ``asked`` is True
-    when setup asked its question, which changes the end of a refusal's line."""
+    when setup asked its question, which changes the end of a refusal's line. A record folder
+    with a newer layout, or a folder inside one that has no layout.txt of its own, is refused
+    before anything is written."""
+    try:
+        storage.refuse_newer_holding(folder)
+    except storage.NewerLayoutError as exc:
+        session.refuse(2, "cannot run: setup: %s" % exc)
     try:
         exists = os.path.lexists(folder)
         is_folder = os.path.isdir(folder)
@@ -202,7 +208,7 @@ def _create(session, folder):
         if not os.path.islink(os.path.join(folder, name)):
             _make_folder(session, os.path.join(folder, name))
     try:
-        said = application.ensure_folder(folder, session.environ)
+        said = application.ensure_folder(folder, session.environ, full_paths=True)
     except (application.ApplicationError, storage.StorageError, OSError) as exc:
         session.refuse(2, "cannot run: setup: %s" % exc)
     return True, [line for line in said if not line.startswith("made your record folder")]

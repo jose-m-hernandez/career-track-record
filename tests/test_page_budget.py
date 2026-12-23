@@ -39,8 +39,9 @@ bullet may go on past a header, a wide space or a piece at the right edge. It
 can still miss a few such shapes; docs/guides/page-budget.md lists them.
 
   --control TEXT         text that must appear in the file, such as your name;
-                         repeatable; if none appears the file is reported DEAD
-                         (it could not be checked), never OK
+                         letter case is ignored; repeatable; if none appears
+                         the file is reported DEAD (it could not be checked),
+                         never OK
   --max-pages N          more pages than N is a finding
   --max-bullet-lines N   a bullet of more than N lines is a finding
   --warn-bullet-lines N  list a bullet of N lines or more that is not a

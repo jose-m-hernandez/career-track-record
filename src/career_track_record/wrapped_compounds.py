@@ -5,12 +5,15 @@ layout text and its default text, find each line that ends in a hyphen inside a 
 report whether the default text joined the two halves into one word ("wellknown"). A file
 is called OK only when both texts were read and one control string was found.
 
-``find_wrapped_compounds(default_raw, layout_raw)`` is the pure function; ``run`` reads
+``find_wrapped_compounds(default_raw, layout_raw, source_raw=None)`` is the pure function;
+``read_source`` reads the text named by ``--source``; ``run`` reads
 the files and prints the status lines. Unlike barred, hit lines quote words from the
 user's own file (the compound and the joined token).
 """
 
+import os
 import re
+import stat
 import typing
 import unicodedata
 
@@ -21,17 +24,26 @@ _LINE_BREAK = re.compile(r"\r\n|\r|\n")
 FINDING = "finding"
 NOTE = "note"
 NOJOIN = "nojoin"
+HELD = "held"
+
+SOURCE_LIMIT = 1024 * 1024
 
 
 class Hit(typing.NamedTuple):
     """One wrap line: its page and line, the compound as printed, the joined token (or
-    None) and one marker of ``finding``, ``note`` or ``nojoin`` (spec section 6)."""
+    None), one marker of ``finding``, ``note``, ``nojoin`` or ``held`` (spec section 6 and
+    revision 8), and for ``held`` the word of the source, in the PDF's letters."""
 
     page: int
     line: int
     compound: str
     token: typing.Optional[str]
     marker: str
+    held: typing.Optional[str] = None
+
+
+class SourceError(Exception):
+    """The file named by ``--source`` cannot be used; the words follow ``cannot run: ``."""
 
 
 class Dead(Exception):
@@ -117,7 +129,10 @@ def _leading_letters(text):
 # ---------------------------------------------------------------- the wrap lines
 
 def _wrap_hits(layout_page):
-    """(line number, left half, right half) of each wrap line on one layout page."""
+    """(line number, left half, right half, whole right word) of each wrap line on one
+    layout page. The whole word is the word run that begins the next non-blank line, or
+    None when that line holds nothing after it but a hyphen and a further non-blank line
+    follows on the page: the word is split again."""
     lines = _lines(layout_page)
     found = []
     for index, line in enumerate(lines):
@@ -125,9 +140,14 @@ def _wrap_hits(layout_page):
         if len(body) < 2 or body[-1] != "-" or not _letter_flags(body[:-1])[-1]:
             continue
         following = None
+        further = False
         for later in lines[index + 1:]:
-            if later.strip() != "":
+            if later.strip() == "":
+                continue
+            if following is None:
                 following = later.lstrip()
+            else:
+                further = True
                 break
         if following is None:
             continue
@@ -139,7 +159,10 @@ def _wrap_hits(layout_page):
         if not runs or runs[-1][1] != len(before):
             continue
         left = before[runs[-1][0]:]
-        found.append((index + 1, left, right))
+        start, end = _word_runs(following)[0]
+        split_again = further and following[end:].rstrip() == "-"
+        whole = None if split_again else following[start:end]
+        found.append((index + 1, left, right, whole))
     return found
 
 
@@ -148,9 +171,29 @@ def _joins(token, left, right):
     return token.casefold().startswith(prefix.casefold())
 
 
-def find_wrapped_compounds(default_raw, layout_raw):
+def _source_words(source_raw):
+    """The case-folded word runs of the source, line by line."""
+    return {line[a:b].casefold() for line in _lines(_normalise(source_raw))
+            for a, b in _word_runs(line)}
+
+
+def _held_word(token, left, whole, words):
+    """The word of the source that clears a joined token, in the PDF's letters, or None.
+    The token must be the joined or the hyphenated word; the hyphenated one comes first."""
+    hyphenated = left + "-" + whole
+    joined = left + whole
+    if token.casefold() not in (joined.casefold(), hyphenated.casefold()):
+        return None
+    for word in (hyphenated, joined):
+        if word.casefold() in words:
+            return word
+    return None
+
+
+def find_wrapped_compounds(default_raw, layout_raw, source_raw=None):
     """The hits of one file, in page and line order. Arguments: the default text first,
-    then the layout text, both raw. Raises Dead for the reasons that arise here."""
+    then the layout text, then the text of the source when one was given, all raw. Raises
+    Dead for the reasons that arise here."""
     default = _normalise(default_raw)
     layout = _normalise(layout_raw)
     if not _has_letter_or_digit(default):
@@ -166,31 +209,65 @@ def find_wrapped_compounds(default_raw, layout_raw):
     page_tokens = []
     for page in default_pages:
         page_tokens.append([page[a:b] for a, b in _word_runs(page)])
+    words = set() if source_raw is None else _source_words(source_raw)
     joined = []
     for number, layout_page in enumerate(layout_pages, 1):
         taken = set()
-        for line, left, right in _wrap_hits(layout_page):
+        for line, left, right, whole in _wrap_hits(layout_page):
             token = None
             for position, candidate in enumerate(page_tokens[number - 1]):
                 if position not in taken and _joins(candidate, left, right):
                     taken.add(position)
                     token = candidate
                     break
-            joined.append((number, line, left + "-" + right, token))
+            joined.append((number, line, left + "-" + right, token, left, whole))
     every = [t.casefold() for tokens in page_tokens for t in tokens]
     hits = []
-    for number, line, compound, token in joined:
+    for number, line, compound, token, left, whole in joined:
+        held = None
         if token is None:
             marker = NOJOIN
         else:
             key = token.casefold()
-            used = sum(1 for _n, _l, _c, other in joined
+            used = sum(1 for other in (row[3] for row in joined)
                        if other is not None and other.casefold() == key)
             unwrapped = every.count(key) > used
             written = compound.casefold() in every
             marker = NOTE if unwrapped and not written else FINDING
-        hits.append(Hit(number, line, compound, token, marker))
+            if marker == FINDING and whole is not None:
+                held = _held_word(token, left, whole, words)
+                if held is not None:
+                    marker = HELD
+        hits.append(Hit(number, line, compound, token, marker, held))
     return hits
+
+
+# ---------------------------------------------------------------- the source
+
+def read_source(path):
+    """The text of the file named by ``--source``. Raises SourceError with the first of the
+    reasons of revision 8 that holds; no reason holds the path."""
+    unreadable = SourceError("cannot read --source")
+    irregular = SourceError("--source is not a regular file")
+    try:
+        if not stat.S_ISREG(os.stat(path).st_mode):
+            raise irregular
+        # Non-blocking, so a pipe put there after the look above cannot hang the run.
+        flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+        with os.fdopen(os.open(path, flags), "rb") as handle:
+            if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
+                raise irregular
+            data = handle.read(SOURCE_LIMIT + 1)
+    except (OSError, ValueError):
+        raise unreadable
+    if len(data) > SOURCE_LIMIT:
+        raise SourceError("--source is over 1 MiB")
+    if path.lower().endswith(".pdf") or data.startswith(b"%PDF-"):
+        raise SourceError("--source is a PDF; give the text it was made from")
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise SourceError("--source is not UTF-8")
 
 
 # ---------------------------------------------------------------- one file
@@ -218,12 +295,14 @@ def hit_line(hit):
     if hit.marker == NOJOIN:
         return head + "extracted text does not join it (no join found, not a finding)"
     tail = 'extracted text reads "%s" ' % hit.token
+    if hit.marker == HELD:
+        return head + tail + '(source has "%s", not a finding)' % hit.held
     if hit.marker == NOTE:
         return head + tail + '(note: "%s" also appears unwrapped, nothing to fix)' % hit.token
     return head + tail + "(finding)"
 
 
-def _check_file(path, controls):
+def _check_file(path, controls, source_raw):
     shown = barred.printed_path(path)
     try:
         if not path.lower().endswith(".pdf"):
@@ -236,7 +315,7 @@ def _check_file(path, controls):
         except Exception:
             raise _Dead("cannot read")
         try:
-            hits = find_wrapped_compounds(default_raw, layout_raw)
+            hits = find_wrapped_compounds(default_raw, layout_raw, source_raw)
         except Dead as dead:
             raise _Dead(dead.reason)
         joined = " ".join(barred.fold(default_raw).split())
@@ -257,9 +336,10 @@ def _check_file(path, controls):
 
 # ---------------------------------------------------------------- the run
 
-def run(*, files, controls):
+def run(*, files, controls, source=None):
+    """``source`` is the path given with ``--source``, or None."""
     try:
-        return _run(list(files), list(controls))
+        return _run(list(files), list(controls), source)
     except Exception:
         return barred.internal_error(
             barred.Result(2, False, text="", error="cannot run: internal error"))
@@ -269,7 +349,7 @@ def _cannot(message):
     return barred.Result(2, False, text="", error="cannot run: " + message)
 
 
-def _run(files, controls):
+def _run(files, controls, source):
     if not files:
         return _cannot("no input file")
     if not controls:
@@ -277,10 +357,14 @@ def _run(files, controls):
     prepared = [c for c in (barred.prepare(c) for c in controls) if c != ""]
     if not prepared:
         return _cannot("no usable --control given")
+    try:
+        source_raw = None if source is None else read_source(source)
+    except SourceError as exc:
+        return _cannot(str(exc))
     out = []
     kinds = set()
     for path in files:
-        kind, lines = _check_file(path, prepared)
+        kind, lines = _check_file(path, prepared, source_raw)
         kinds.add(kind)
         out.extend(lines)
     code = 2 if "DEAD" in kinds else (1 if "FAIL" in kinds else 0)

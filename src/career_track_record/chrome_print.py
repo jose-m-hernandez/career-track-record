@@ -7,6 +7,12 @@ import subprocess
 import tempfile
 
 
+# Seconds one print may take. The old limit, 30, killed a print on a loaded machine that would
+# have finished. 300 is ten times that: a page or two prints in seconds when idle, so this leaves
+# room for a heavily loaded machine, and a hung browser still ends the build within five minutes.
+PRINT_TIMEOUT = 300
+
+
 class PrintError(Exception):
     """The local browser could not produce a PDF."""
 
@@ -61,9 +67,10 @@ def _print(browser, profile, html_path, pdf_path):
     ]
     try:
         result = subprocess.run(args, stdin=subprocess.DEVNULL, capture_output=True,
-                                timeout=30, check=False)
+                                timeout=PRINT_TIMEOUT, check=False)
     except subprocess.TimeoutExpired:
-        raise PrintError("Chrome or Chromium timed out while printing") from None
+        raise PrintError("Chrome or Chromium timed out while printing (waited %d seconds)"
+                         % PRINT_TIMEOUT) from None
     except OSError as exc:
         raise PrintError("cannot start Chrome or Chromium (%s)" % exc.strerror) from None
     if result.returncode:

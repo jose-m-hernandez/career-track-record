@@ -58,6 +58,18 @@ class ConfigError(Exception):
             self.reason, fix_text())
 
 
+class NewerFolder(ConfigError):
+    """The config is usable, but its record folder has a newer layout than this version
+    knows. ``defaults`` is what the config says."""
+
+    def __init__(self, reason, defaults):
+        ConfigError.__init__(self, reason)
+        self.defaults = defaults
+
+    def line(self):
+        return "cannot run: %s" % self.reason
+
+
 class ConfigWriteError(Exception):
     """The config could not be written."""
 
@@ -190,13 +202,19 @@ class Defaults:
 def load_defaults(environ=None):
     """The Defaults of a valid config whose record folder is there, or None when there is no
     config file. Raises ConfigError for a config that is not usable and for a record folder
-    that is missing. Called only when a command needs a default, so a command given every
+    that is missing, and NewerFolder for one with a newer layout. Called only when a command needs a default, so a command given every
     path never reads the config."""
     config_file, folder = read_config(environ)
     if folder is None:
         return None
     require_record_folder(folder)
-    return Defaults(config_file, folder)
+    defaults = Defaults(config_file, folder)
+    from career_track_record import storage
+    try:
+        storage.refuse_newer_holding(folder)
+    except storage.NewerLayoutError as exc:
+        raise NewerFolder(str(exc), defaults)
+    return defaults
 
 
 def _encoded(folder):
