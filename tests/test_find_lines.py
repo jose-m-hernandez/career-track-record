@@ -173,6 +173,16 @@ class FindLinesCase(unittest.TestCase):
         os.remove(os.path.join(self.record, storage.CLAIMS_CSV))
         self.cannot("--word", "import")
 
+    def test_10_17_no_approved_line(self):
+        rows = [["proposed", ONE], ["refused", TWO]]
+        storage.write_new_or_replace(os.path.join(self.record, storage.CLAIMS_CSV),
+                                     tables.data(list(claims.LIST_COLUMNS),
+                                                 [[status, sentence, "", "", "", "", ""]
+                                                  for status, sentence in rows]))
+        self.check(["--word", "revenue"], [
+            "0 of 0 approved lines hold: revenue",
+            "no line is approved yet: approve one, then search again (docs/guides/approve.md)"])
+
     def test_10_16_no_file_changes(self):
         before = hashes(self.record)
         for args in (["--word", "import*"], ["--word", "import"], ["--word", "IMPORT"],

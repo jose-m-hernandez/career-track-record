@@ -177,31 +177,48 @@ def _surviving(root, mine):
             % (_share(sum(counts.values()), total), counts["code"], counts["docs"], counts["data"]))
 
 
+def _positions(emails, addresses):
+    return ", ".join(str(i) for i, a in enumerate(emails, 1) if a not in addresses)
+
+
 def run(repos, emails, listing):
     results = []
-    dead = False
-    for number, repo in enumerate(repos, 1):
-        label = "Repository %d" % number
-        try:
-            with tempfile.TemporaryDirectory() as root:
+    label = "Repository 1"
+    try:
+        with tempfile.TemporaryDirectory() as scratch:
+            read = []
+            # Every history is read first: an address is DEAD only if no repository has it.
+            for number, repo in enumerate(repos, 1):
+                label = "Repository %d" % number
+                root = os.path.join(scratch, str(number))
+                os.mkdir(root)
                 _isolate(os.path.abspath(repo), root)
                 history = _history(root)
-                addresses = {item[0] for item in history.values()}
+                read.append((label, root, history, {item[0] for item in history.values()}))
+            found = set().union(*(addresses for _, _, _, addresses in read))
+            nowhere = _positions(emails, found)
+            for label, root, history, addresses in read:
                 lines = [label]
+                missing = _positions(emails, addresses)
                 if listing:
                     lines.extend(barred.printed_path(a) for a in sorted(addresses))
-                elif set(emails) - addresses:
-                    dead = True
-                    lines.append("DEAD   no commit for --email number %s. Try --list-identities."
-                                 % ", ".join(str(i) for i, a in enumerate(emails, 1)
-                                             if a not in addresses))
+                elif not nowhere and not addresses.intersection(emails):
+                    lines.append("No commit here for any --email address, so no share is counted.")
                 else:
-                    mine = {sha for sha, item in history.items() if item[0] in emails}
-                    lines.extend(_commits(history, emails))
-                    lines.extend([_lines(root, mine), _surviving(root, mine)])
-                results.append("\n".join(lines + [LEFT_OUT, LIMITS]))
-        except (_CannotRun, record_folder._GitUnavailable) as exc:
-            return barred.Result(2, False, error="cannot run: %s: %s" % (label, exc))
-        except (OSError, ValueError, StopIteration):
-            return barred.Result(2, False, error="cannot run: %s: cannot read Git history" % label)
-    return barred.Result(2 if dead else 0, True, text="\n\n".join(results) + "\n")
+                    if missing:
+                        lines.append("No commit here for --email number %s." % missing)
+                    if not nowhere:
+                        mine = {sha for sha, item in history.items() if item[0] in emails}
+                        lines.extend(_commits(history, emails))
+                        lines.extend([_lines(root, mine), _surviving(root, mine)])
+                if not nowhere:
+                    lines.extend([LEFT_OUT, LIMITS])
+                results.append("\n".join(lines))
+    except (_CannotRun, record_folder._GitUnavailable) as exc:
+        return barred.Result(2, False, error="cannot run: %s: %s" % (label, exc))
+    except (OSError, ValueError, StopIteration):
+        return barred.Result(2, False, error="cannot run: %s: cannot read Git history" % label)
+    if nowhere:
+        results.append("DEAD   no commit in any repository for --email number %s. "
+                       "Try --list-identities." % nowhere)
+    return barred.Result(2 if nowhere else 0, True, text="\n\n".join(results) + "\n")

@@ -563,6 +563,17 @@ class ContactPlaceholder(FirstRun):
 
     REPLACE = "replace \"Contact: your email and phone\" with your own contact details"
 
+    def test_start_says_to_replace_the_placeholder_in_an_edited_copy(self):
+        out, versions = self.start_output(self.NO_CONTACT)
+        app = os.path.dirname(os.path.join(self.dir, "record", versions))
+        said = [line for line in out.split("\n") if self.REPLACE in line
+                and line.startswith("note: ")]
+        self.assertEqual(len(said), 1, out)
+        self.assertIn(self.REPLACE + " in an edited copy, then add it with: track-record "
+                      "version ", said[0])
+        self.assertTrue(said[0].endswith(os.path.basename(app) + " resume --from FILE "
+                                         "--change \"what changed\""), said[0])
+
     def test_the_placeholder_is_never_offered_for_approval(self):
         # A source that holds the same words, so that the line could be quoted.
         self.write("record/sources/note.txt", "your email and phone\n")

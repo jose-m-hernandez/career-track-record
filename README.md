@@ -41,7 +41,7 @@ Download the folder ([Install](#install)), save the job posting as a text file, 
 
     ./track-record start --resume my-old-resume.docx --posting posting.txt
 
-On Windows, use `track-record.cmd` in place of `./track-record`. Nothing needs setting up first. You get a record folder, your résumé kept unchanged, a first draft of your résumé as Markdown, and a first look at what the posting asks and which of its words your résumé already uses. Then ask your AI app to walk the method with you (the [walk-the-method skill](skills/walk-the-method/SKILL.md)); `./track-record status` shows what is done and what is left, and `./track-record finish` makes the résumé and letter files to send once you have approved both. [The start guide](docs/guides/start.md) has the whole path.
+On Windows, use `track-record.cmd` in place of `./track-record`. Nothing needs setting up first. You get a record folder, your résumé kept unchanged, a first draft of your résumé as Markdown, and a first look at what the posting asks and which of its words your résumé already uses. Then ask your AI app to walk the method with you (the [walk-the-method skill](skills/walk-the-method/SKILL.md)); `./track-record status` shows what is done and what is left, and `./track-record finish` makes the résumé and letter files to send once you have approved both. With no letter to send, `./track-record finish APPLICATION --no-letter` makes the résumé files only. [The start guide](docs/guides/start.md) has the whole path.
 
 track-record sends nothing anywhere and the project receives nothing. Your AI app sends what it reads to its model provider.
 
@@ -57,6 +57,7 @@ track-record sends nothing anywhere and the project receives nothing. Your AI ap
 | `track-record approve` | Which of these old résumé lines do I say yes to? | [approve](docs/guides/approve.md) |
 | `track-record find-lines` | Which of my approved lines hold this word, and which saved versions used each one? | [find-lines](docs/guides/find-lines.md) |
 | `track-record record` | Do the tables of my record still point at each other? | [record](docs/guides/record.md) |
+| `track-record roles` | What goes in each box of a form's work history? | [roles](docs/specs/roles.md) |
 | `track-record drafts` | Which version of this letter is the current one, and is the file that keeps them still in order? | [drafts](docs/guides/drafts.md) |
 | `track-record panel` | How does this one draft read to a recruiter, and to the hiring manager? | [panel](docs/guides/panel.md) |
 | `track-record try` | How does my redacted résumé read against this saved posting? | [try](docs/guides/try.md) |

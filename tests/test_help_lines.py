@@ -88,6 +88,8 @@ _RECORD_KEEPING_ROWS = (
 _SAVE_POSTING = "write the sidecar for a saved posting, so keywords can read it"
 # argparse wraps this one onto a second line on both interpreters.
 _SAVE_POSTING_LINES = ("write the sidecar for a saved posting, so keywords can", "read it")
+# roles (roles.md, a draft) stands before setup.
+_ROLES = "write role facts for application forms"
 # The application commands stand between build and setup (owner's MVP brief, 2026-12-14).
 _APPLICATION_ROWS = (
     ("start", "begin an application from your résumé and a posting"),
@@ -127,6 +129,7 @@ def _top_help(column, wrap, options):
                     for name, text in _RECORD_KEEPING_ROWS)
     rows += "    save-posting".ljust(column) + _SAVE_POSTING_LINES[0] + "\n"
     rows += " " * column + _SAVE_POSTING_LINES[1] + "\n"
+    rows += "    roles".ljust(column) + _ROLES + "\n"
     rows += "    setup".ljust(column) + "choose your record folder\n"
     return (_TOP_HEAD + rows + "\n" + options + ":\n" + "  -h, --help".ljust(column) +
             "show this help message and exit\n" + "  --version".ljust(column) +
@@ -316,6 +319,7 @@ class HelpLines(unittest.TestCase):
                  + "    polish    " + _POLISH + "\n"
                  + "".join("    " + name + "  " + text + "\n" for name, text in _RECORD_KEEPING_ROWS)
                  + "    save-posting " + _SAVE_POSTING + "\n"
+                 + "    roles     " + _ROLES + "\n"
                  + "    setup     choose your record folder\n")
         # absence stands between record and drafts, the seventh and eighth lines of the base.
         absence = "    absence   " + _ABSENCE + "\n"

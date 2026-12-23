@@ -16,6 +16,23 @@ All three views use the original addresses and ignore `.mailmap`. Each repositor
 gets a separate result, numbered in argument order. Only commits reachable
 from HEAD count. Uncommitted edits stay out.
 
+## Several repositories
+
+An address does not have to appear in every repository you name. A repository
+with no commit for one of them says which, by the position of its `--email`
+option, and counts the others:
+
+```text
+No commit here for --email number 2.
+```
+
+A repository with none of them, when each address is in another repository of
+the same run, shows this in place of its counts, and no share:
+
+```text
+No commit here for any --email address, so no share is counted.
+```
+
 ## Read the three views
 
 - **Commits** counts all commits and shows your share of non-merge commits.
@@ -49,8 +66,9 @@ imported history shows the rewrite or import, not the original work.
 ## Exit codes
 
 - **0** means a result or identity listing.
-- **2** means bad usage, a failed read or **DEAD**. DEAD identifies each
-  address by its position when it matches no commit in that repository.
+- **2** means bad usage, a failed read or **DEAD**. A run is DEAD when an
+  address matches no commit in any repository named. It prints no count, and
+  its last line names each such address by its position.
   A bare repository is refused (exit 2), because the command reads the repository with
   `safe.bareRepository=explicit`; clone it with a working tree to count it.
   Check `--list-identities` before interpreting any counts. It prints every author

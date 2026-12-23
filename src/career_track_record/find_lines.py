@@ -152,6 +152,9 @@ def run(words, not_in, folder, environ):
     listed = [number for number in held if left is None or number not in left[2]]
     out = ["%d of %d approved lines hold: %s"
            % (len(listed), len(approved), ", ".join(printed_path(word) for word in words))]
+    if not approved:
+        out.append("no line is approved yet: approve one, then search again "
+                   "(docs/guides/approve.md)")
     if held and left is not None:
         out.append("left out, already in %s resume %s: %d"
                    % (printed_path(left[0]), left[1], len(held) - len(listed)))
