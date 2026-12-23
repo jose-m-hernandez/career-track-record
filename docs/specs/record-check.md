@@ -1,8 +1,8 @@
 # Record check: behaviour spec
 
-Status: accepted. Signed by the owner on 2026-12-22 (sha256 36b0c7b15f33f8dc2b9e1ed1126c77e91a5083da600c4c855af81d4b7cf9bb4d, of the file as it then read; the status words changed after are not in it).
+Status: accepted. Signed by the owner on 2026-12-22 (sha256 36b0c7b15f33f8dc2b9e1ed1126c77e91a5083da600c4c855af81d4b7cf9bb4d, of the file as it then read; the status words changed after are not in it). Revision 4 signed by the owner on 2026-12-23 (sha256 b491a42b099ac3fda46c5847d00c92b680c3c383a25f063cd505b1b47bc6c450, of the file as it then read marked draft; the status words changed after are not in it).
 Date: 2026-11-14.
-Revision: 3. Adds the `record --ingest` lines to the help summary, in its own section after the signed text (signed 2026-12-22). Revision 2 is drafted after the signed text, in its own section headed `Revision 2 (signed 2026-12-22)`. Revision 1. The signed spec (sha256 faba1585b0407cf770b282276101c5f381bea78a419bb5c8ddd1706e95174a0a) is reproduced below verbatim. Its owner signed it on 2026-11-14.
+Revision: 4. Says in the `record --help` summary that `--ingest` reads a source document (the section at the end; signed 2026-12-23). Revision 3. Adds the `record --ingest` lines to the help summary, in its own section after the signed text (signed 2026-12-22). Revision 2 is drafted after the signed text, in its own section headed `Revision 2 (signed 2026-12-22)`. Revision 1. The signed spec (sha256 faba1585b0407cf770b282276101c5f381bea78a419bb5c8ddd1706e95174a0a) is reproduced below verbatim. Its owner signed it on 2026-11-14.
 
 ## Signed spec
 
@@ -371,3 +371,36 @@ exit: 0 all checks OK, 1 a check found a problem, 2 a DEAD check or cannot run;
 ```
 
 Nothing else in this file changes.
+
+## Revision 4 (signed 2026-12-23)
+
+Nothing above is edited.
+
+### Changed sentences
+
+The place is the file and line at commit 5b95b5a3. No signed sentence is edited in place: each spec keeps its signed text, and the New words of each row are written in the new section of the spec that holds its place (section 5.1), which governs.
+
+| # | Place | New |
+|---|---|---|
+| H1 | record-check.md:363 | "  --ingest       file each proposed fact whose quote is in its source document;" |
+
+`<cli> record --help` with row H1 writes exactly this, followed by a line break:
+
+```text
+usage: track-record record [--report-only] DECLARATION
+       track-record record --ingest DECLARATION PROPOSALS [--add-column] [--yes]
+
+Check the tables of your record against the rules you declare.
+
+  --report-only  report findings but exit 0 for them
+  --ingest       file each proposed fact whose quote is in its source document;
+                 without --yes, only show what would be added
+  --add-column   with --ingest: add the quote column to the facts table
+  --yes          with --ingest: write the facts table
+  -h, --help     show this summary and exit
+
+exit: 0 all checks OK, 1 a check found a problem, 2 a DEAD check or cannot run;
+    with --ingest, 0 every row ADD or HAVE, 1 a row refused, 2 DEAD or cannot run
+```
+
+Where this section and the sections above disagree, this section governs.

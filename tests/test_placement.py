@@ -8,11 +8,14 @@ import os
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 
+from career_track_record import claims as claims_module  # noqa: E402
+from career_track_record import cli, config, storage  # noqa: E402
 from tests.support.cli import run_cli  # noqa: E402
 
 C1 = "Wrote the reorder list the buyers used"
@@ -340,6 +343,59 @@ class Routing(PlacementCase):
             with self.subTest(args):
                 self.expect(run_cli(["claims"] + args), 2, "",
                             "cannot run: unknown option --placement\n")
+
+
+class TheRecordWithoutTheFlag(PlacementCase):
+    """Who reads the approval record with no flag (claims.md R10.1, approve.md R7.1), on a record
+    with one withdrawn entry. The rows are written by script with claims.record_key."""
+
+    def setUp(self):
+        super().setUp()
+        self.env = {"XDG_CONFIG_HOME": os.path.join(self.folder, "config")}
+        self.record([(C1, "approved"), (C1, "withdrawn"), (C2, "approved")])
+
+    def record(self, decisions):
+        self.table("record/approvals.csv", [["date", "decision", "key", "shown"]] + [
+            ["2026-01-05", decision,
+             claims_module.record_key(claims_module.prepare(sentence), "", ""), "none"]
+            for sentence, decision in decisions])
+
+    def plain_claims(self):
+        self.write("line.md", bullet(C1) + "\n")
+        return run_cli(["claims", "--list", "record/claims.csv", "--control", "reorder",
+                        "line.md"], cwd=self.folder)
+
+    def test_claims_without_the_flag_passes_a_withdrawn_sentence(self):
+        code, out, _err = self.plain_claims()
+        self.assertTrue(code == 0 and out.startswith("OK "), "plain claims did not pass it")
+
+    def test_find_lines_leaves_it_out_with_no_flag(self):
+        config.write_config(self.folder, self.env)
+        storage.write_new_or_replace(os.path.join(self.folder, storage.LAYOUT_FILE),
+                                     storage.LAYOUT_TEXT.encode("utf-8"))
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = cli.main(["find-lines", "--folder", self.folder, "--word", "reorder"],
+                            self.env)
+        self.assertTrue(code == 0 and "0 of 3 approved lines hold: reorder" in out.getvalue(),
+                        "find-lines counts a withdrawn approval")
+
+    def test_a_damaged_record_stops_placement_and_not_plain_claims(self):
+        self.write("record/approvals.csv", "date,decision\nbroken\n")
+        self.assertTrue(self.plain_claims()[0] == 0, "plain claims opens the record")
+        self.assertTrue(self.run_on(CASES["clean"])[0] == 2, "placement does not read it")
+
+    def test_placement_counts_a_withdrawn_line_as_another_line(self):
+        self.expect(self.run_on(CASES["clean"]), 0,
+                    summary(1, 1, other=1) + "run claims on this file for the other lines\n")
+
+    def test_placement_is_dead_when_the_only_sentence_with_a_job_is_withdrawn(self):
+        text = resume("## Experience", J1_LINE, bullet(C1))
+        code, out, err = self.run_on(text)
+        self.assertTrue(code == 2 and "no sentence with a job was found under a job" in out + err,
+                        "not DEAD")
+        self.record([(C1, "approved")])
+        self.assertTrue(self.run_on(text)[0] == 0, "the approved line is not placed")
 
 
 if __name__ == "__main__":

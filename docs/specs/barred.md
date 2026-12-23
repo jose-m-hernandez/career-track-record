@@ -1,8 +1,8 @@
 # Barred-wording check: behaviour spec
 
-Status: accepted; signed by the owner on 2026-12-22 (sha256 313461658b4d6bed5ea245a300cc839487d834514bce7df2d62ac9f91355371b, of the file as it then read; the status words changed after are not in it).
+Status: accepted; signed by the owner on 2026-12-22 (sha256 313461658b4d6bed5ea245a300cc839487d834514bce7df2d62ac9f91355371b, of the file as it then read; the status words changed after are not in it). Revision 13 signed by the owner on 2026-12-23 (sha256 31c05970068436126c42d21edaa2cb2bcc9f0ed019d5e31af13ca1931499198e, of the file as it then read; the status words changed after are not in it).
 Date: 2026-11-14.
-Revision: 12. Matches a listed word split by a control character (the last section). Revision 11. Says when link addresses are NOT READ (the section 'Revision 11'; signed 2026-12-22). Revision 10. Adds the addresses of a PDF's links to the check. Revision 9. Adds the pdftotext fallback sentence (the section 'Revision 9'). Revision 8. The signed spec (sha256 fa6f8d817514531bedb877e3d9913a31ef43e540120be7eecd4d850b0cc2a685) is reproduced below verbatim. Its owner signed it on 2026-11-14. It revises revision 7.1's signed text (sha256 db67afaad259587d96873c90207655a6c385f7a50ce7da5d5454b38de017c262) and adds the soft-hyphen rule: every input file that is not a PDF, and every file name, is also compared after a line-end soft hyphen that follows a word character becomes a hyphen.
+Revision: 13. Limits the wait for a list that is a named pipe (the section at the end; signed 2026-12-23). Revision 12. Matches a listed word split by a control character (the section 'Revision 12'). Revision 11. Says when link addresses are NOT READ (the section 'Revision 11'; signed 2026-12-22). Revision 10. Adds the addresses of a PDF's links to the check. Revision 9. Adds the pdftotext fallback sentence (the section 'Revision 9'). Revision 8. The signed spec (sha256 fa6f8d817514531bedb877e3d9913a31ef43e540120be7eecd4d850b0cc2a685) is reproduced below verbatim. Its owner signed it on 2026-11-14. It revises revision 7.1's signed text (sha256 db67afaad259587d96873c90207655a6c385f7a50ce7da5d5454b38de017c262) and adds the soft-hyphen rule: every input file that is not a PDF, and every file name, is also compared after a line-end soft hyphen that follows a word character becomes a hyphen.
 
 ## Signed spec
 
@@ -831,3 +831,11 @@ Line 570, ``A listed word is missed when the address holds a line break inside a
 | 9 | list entry and text both holding `moss\x01wick` | FAIL | split readings replacing today's |
 | 10 | `quill\x01back\x01harbor`; PDF page text `quillback\001harbor` | OK | a stated limit changing unnoticed |
 | 12 | PDF page text `quillback\001harbor`, with a fourth entry `quillbackharbor` | FAIL, entry 4 | the named way round not working |
+
+## Revision 13 (signed 2026-12-23)
+
+Nothing above is edited. Where this section and the sections above disagree, this section governs.
+
+**This changes an answer:** a named-pipe list whose first writer came after more than 60 seconds was read, and the run now exits `2`.
+
+**R13.1 A list that is a named pipe.** This adds to section 7, case 3. When the list is a named pipe that no program has opened for writing, `barred` waits at most 60 seconds for one. If none has, the run exits `2` with `cannot run: the list file cannot be read`. Once a writer has opened it, reading is not limited. A process substitution, such as `--list <(command)`, is read as before, however long the command takes. `absence`, which reads its list as `barred` does, waits the same way.

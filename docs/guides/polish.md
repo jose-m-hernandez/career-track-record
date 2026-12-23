@@ -18,6 +18,18 @@ You need:
 - your claims list, with every sentence of the extract approved through [`approve`](approve.md), and a source inside your record folder for each;
 - your facts table, whose first column is `id` ([gather](gather.md#gather-evidence)).
 
+### What is in the three files
+
+`polish` reads two files you name, `--claims` and `--facts`, and the approval table beside the claims list.
+
+- **Claims list**, `record/claims.csv`: the columns `status,sentence,source,quote,note,id,facts`. `status` and `sentence` must be there; the rest are read when present ([claims spec, revision 6](../specs/claims.md#revision-6-signed-2026-12-22)).
+- **Facts table**, `record/facts.csv`: `setup` writes `id,job,statement,fact-date,cites,grade,recorded-date,confirmed,note,corrects,quote`. `polish` needs `id` first and at least one more column, and reads it as tabs when the name ends `.tsv` and as CSV otherwise. It hashes every column, with the header ([spec § 3.1](../specs/keyword-polish-checks.md#31-command-shape)).
+- **Approval table**, `record/approvals.csv`, found beside a `.csv` claims list: `date,decision,key,shown`.
+
+[`approve`](approve.md) writes each approval row. Its `key` is the SHA-256 of the sentence, the source and the quote, prepared as [the approve spec](../specs/approve.md#8-approvalstsv) says, so a value you type in by hand does not match the entry: the claims check reports `no approval record` for it, and a `key` that is not 64 lower-case hex characters stops the run with `cannot read approvals.csv`. Change what a sentence says, its source or its quote, and the old row no longer matches either.
+
+**Where a quote row goes.** `approve` puts the quoted words in the `quote` cell of the entry's own row. A row of its own is also read: put it directly below the entry, with `quote` as its `status` and the words in its `sentence` cell. It takes no entry number.
+
 Run every command on this page from your record folder, the one that holds `record/claims.csv`, and keep the files named here in it. `track-record setup --show` prints where it is.
 
 ## Make the extract
@@ -30,7 +42,7 @@ Run every command on this page from your record folder, the one that holds `reco
     - Handled filing for three county offices.
     Skills: scheduling, front desk
 
-Its extract, `claim-lines.txt`, is the same file without the name line:
+Its extract, `claim-lines.txt`, is the same file without the name line. A bulleted line keeps its `- ` here; the sentence you put through `approve` leaves it out, since the claims check reads a bullet mark as the start of a line and not as part of the sentence, and a listed sentence that begins with `- ` does not match:
 
     Summary: Records clerk, six years of filing.
     - Provided assistance with the indexing of 40 folders.
@@ -46,7 +58,7 @@ Reword a copy of the extract, `claim-lines-polished.txt`, not the résumé or `c
 
 It runs [`claims`](claims.md) on the text with `--require-local-sources` and `--require-approval-record`, and writes the lock only when that is clean. `--control` is a phrase you know is in the text; give one that the polish will not change. Each one you give must be there.
 
-A source is read only when it is inside your record folder, with every symbolic link followed. One outside is reported as `source unverified`, whether or not it is there, and is not opened. So is one whose path does not exist as you cited it, such as a path through a missing folder. So is a cited path, or a link's target, that goes through a symbolic link outside your record folder, even when it ends inside. So is a path that runs into a loop of symbolic links, and in `compare` a `source unverified` on an approved entry is a finding that uses up the lock. A source file that another program swaps between the check and the reading is not detected.
+The statement file of an entry with a statement is opened too, under the same rule. A source is read only when it is inside your record folder, with every symbolic link followed. One outside is reported as `source unverified`, whether or not it is there, and is not opened. So is one whose path does not exist as you cited it, such as a path through a missing folder. So is a cited path, or a link's target, that goes through a symbolic link outside your record folder, even when it ends inside. So is a path that runs into a loop of symbolic links, and in `compare` a `source unverified` on an approved entry is a finding that uses up the lock. A source file that another program swaps between the check and the reading is not detected.
 
 The lock holds hashes, the claim numbers, the fact identifiers, how many there are of each and the day, and a lock made with `--supersedes` also holds your reason as you typed it. It holds no claim, fact or line of your text, but someone who guesses a short claim or fact can confirm the guess from its hash, so keep the lock beside your record and out of anything shared or synced.
 
@@ -96,6 +108,8 @@ Then come one `claim <n> added` line for each claim not in the lock, the claims 
 ### One pass for each lock
 
 `compare` writes a pass record, `resume.lock.pass`, whether the pass was clean or had findings, and a lock with a pass record cannot be used again. So a failed pass cannot be tried until it goes green. A run that exits `2` writes nothing and leaves the lock unspent.
+
+Each `compare` run that exits `0` or `1` therefore needs a lock of its own: four such runs need four locks, each written to a new `--out` name.
 
 After you correct a fact, you can allow a fresh pass with a new lock that names the old one and gives your reason, on one line of at most 80 characters:
 

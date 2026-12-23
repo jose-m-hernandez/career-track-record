@@ -1,11 +1,12 @@
 """The three-part job line, mark, bold, font, title hash and order check of build. Invented data."""
 
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from dataclasses import replace
 import hashlib
 import io
 import os
 from pathlib import Path
+import re
 import shutil
 import struct
 import subprocess
@@ -18,7 +19,7 @@ import zlib
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
 
 from career_track_record import (application, build, chrome_print, claims, cli,  # noqa: E402
-                                 pdf_text)
+                                 pdf_text, tables)
 from tests import test_placement  # noqa: E402
 
 HEAD = "# Mira Tern\nContact: mira.tern@example.invalid\n\n## Experience\n"
@@ -389,6 +390,28 @@ class OrderTest(Case):
         self.assertTrue(self.check(long, top + good + " Wrote a handover " + "b" * 60)
                         == (1, expected), "a long word is not cut")
 
+    def test_order_check_expects_the_dot_between_contacts(self):
+        dot = chr(0xb7)
+        mail, phone = "mira.tern@example.invalid", "555-010-2000"
+        source = HEAD.replace(mail, mail + "\nContact: " + phone) + "- Wrote a checklist.\n"
+        top, end = "Mira Tern ", " Experience Wrote a checklist."
+        typed = source.replace(mail, mail + " " + dot)
+        last = source.replace(phone, phone + " " + dot)
+        row = "%s %s %s" % (mail, dot, phone)
+        cases = (
+            (source, row, "OK, 9 words in page order"),
+            # A dot the person typed is the only one on the page, and it is still looked for.
+            (typed, row, "OK, 9 words in page order"),
+            (typed, mail + " " + phone,
+             "FAIL, word 4: expected '%s', the PDF has '%s'" % (dot, phone)),
+            (last, row + " " + dot, "OK, 10 words in page order"),
+            (last, row, "FAIL, word 6: expected '%s', the PDF has 'Experience'" % dot),
+        )
+        for page, contacts, report in cases:
+            with self.subTest(page=page, contacts=contacts):
+                said = self.check(page, top + contacts + end)[1]
+                self.assertTrue(said == "order: %s\n" % report, "not the expected report")
+
     def test_order_check_accepts_a_wrapped_hyphen(self):
         source = HEAD + "- Ran a self-service desk.\n"
         top = "Mira Tern mira.tern@example.invalid Experience Ran a "
@@ -481,6 +504,56 @@ class RealChromeTest(Case):
         self.assertEqual(code, 1, "a moved date passed")
         self.assertTrue("order: FAIL, word 8: expected '2022-04', the PDF has 'Volunteer'\n"
                         in result.text, "not the moved date")
+
+    def test_two_contacts_pass_and_a_moved_date_still_fails(self):
+        self.source.write_text(SOURCE.replace("\n\n", "\nContact: 555-010-2000\n\n"),
+                               encoding="utf-8")
+        self.css.write_text("body { color: #222; }\n", encoding="utf-8")
+        result = self.real()
+        self.assertTrue("order: OK, 18 words in page order\n" in result.text, "not in order")
+        self.css.write_text(FLEX, encoding="utf-8")
+        result = self.real()
+        code = result.exit_code
+        self.assertEqual(code, 1, "a moved date passed")
+        self.assertTrue("order: FAIL, word 10: expected '2022-04', the PDF has 'Volunteer'\n"
+                        in result.text, "not the moved date")
+
+    def test_three_contacts_build_then_version_then_finish(self):
+        # version and finish take no stylesheet: they print with the built-in renderer and
+        # check the PDF against the Markdown, on the record the styled build was made beside.
+        contacts = ("mira.tern@example.invalid", "555-010-2000", "Portland, OR 97201")
+        head = "# Mira Tern\n" + "".join("Contact: %s\n" % item for item in contacts)
+        job = "Coordinator, Larkfen Tool Library | 2022-04 – Present"
+        bullets = ["Wrote a handover checklist.", "Kept the tool shelf log."]
+        first = head + "\n## Experience\n### " + job + "\n- " + bullets[0] + "\n"
+        later = first + "- " + bullets[1] + "\n"
+        record = self.folder / "record"
+        env = browser_environ(self.folder / "config")
+
+        def run(*args):
+            out = io.StringIO()
+            with redirect_stdout(out), redirect_stderr(out):
+                code = cli.main([str(arg) for arg in args], env)
+            self.assertEqual(code, 0, "a step did not pass")
+            return out.getvalue()
+
+        posting = self.write("posting.md", b"Company: Larkfen\nRole: Coordinator\n\n"
+                             b"Keep the tool shelves in order.\n")
+        run("start", "--resume", self.write("first.md", first.encode("utf-8")),
+            "--posting", posting, "--folder", record)
+        (app,) = (record / "applications").iterdir()
+        (record / "record" / "claims.csv").write_bytes(tables.data(
+            list(claims.LIST_COLUMNS),
+            [["approved", line, "", "", "", "", ""] for line in ["Mira Tern", "Experience", job] + bullets]))
+        page = self.write("later.md", later.encode("utf-8"))
+        self.css.write_text("body { color: #222; }\n", encoding="utf-8")
+        said = run("build", page, "--out", self.folder / "styled.pdf", "--renderer", "chrome",
+                   "--stylesheet", self.css)
+        self.assertTrue("order: OK, 27 words in page order\n" in said, "not in order")
+        run("version", app, "resume", "--from", page, "--change", "one more bullet")
+        said = run("finish", app, "--no-letter")
+        self.assertTrue(re.search(r"PDF text matches the Markdown +\| OK ", said),
+                        "finish did not match the PDF")
 
     def test_escaped_file_address_loads_nothing(self):
         picture = self.write("probe.png", png()).as_uri()

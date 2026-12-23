@@ -1,8 +1,8 @@
 # `track-record approve`: behaviour spec
 
-Status: accepted. The maintainer signed it on 2026-12-11 (sha256 6fb6f68b2016cd143ce49618a150b8ed84a3eee4027f0e96b5c9446f96da285a, taken with this line reading `Status: draft, not signed.`) and twice on 2026-12-22: first sha256 25c0044496fc5b8240be5a647dd0b49e5c42ce9dbd126d9972fe5f1be36d59df, of the file as it then read, and later sha256 bf2c7015a4ebb2dd0130ada6e2a2f2a7c3aeb76cdb986903942ead312dbde33e, of the file as it then read; the status words changed after are not in it. He signed the wording of the sentences for a line not offered (sections 4 and 12) on 2026-12-22. He signed the wording of the two refusals that say what to do next (`--yes` or `--no` without `--shown`, and a proposals file that cannot be read; sections 2, 5, 9 and 12) on 2026-12-22 and it was applied after, so it is in no file hash. Signed by the owner on 2026-12-22 (sha256 9587b95edcaee057cb9471c1d45ae13c6519096522648dbd51d9288e69021003, of the file as it then read; the status words changed after are not in it). Revision 5 signed by the owner on 2026-12-22 (sha256 baa3058aa28015a23a8a24c0a959627a44033c74d883554b15c8040cf37a1185, of the file as it then read marked draft; the status words changed after are not in it).
+Status: accepted. The maintainer signed it on 2026-12-11 (sha256 6fb6f68b2016cd143ce49618a150b8ed84a3eee4027f0e96b5c9446f96da285a, taken with this line reading `Status: draft, not signed.`) and twice on 2026-12-22: first sha256 25c0044496fc5b8240be5a647dd0b49e5c42ce9dbd126d9972fe5f1be36d59df, of the file as it then read, and later sha256 bf2c7015a4ebb2dd0130ada6e2a2f2a7c3aeb76cdb986903942ead312dbde33e, of the file as it then read; the status words changed after are not in it. He signed the wording of the sentences for a line not offered (sections 4 and 12) on 2026-12-22. He signed the wording of the two refusals that say what to do next (`--yes` or `--no` without `--shown`, and a proposals file that cannot be read; sections 2, 5, 9 and 12) on 2026-12-22 and it was applied after, so it is in no file hash. Signed by the owner on 2026-12-22 (sha256 9587b95edcaee057cb9471c1d45ae13c6519096522648dbd51d9288e69021003, of the file as it then read; the status words changed after are not in it). Revision 5 signed by the owner on 2026-12-22 (sha256 baa3058aa28015a23a8a24c0a959627a44033c74d883554b15c8040cf37a1185, of the file as it then read marked draft; the status words changed after are not in it). Revision 6 signed by the owner on 2026-12-23 (sha256 852959815f1ffa37c19e40ac4fc654743001858b7d6d30402048097a466dc669, of the file as it then read marked draft; the status words changed after are not in it). Revision 7 signed by the owner on 2026-12-23 (sha256 1f6d9898e3910cf8906c56455d1820971c99efec8c2f92ee62422c5e7bf6d6a8, of the file as it then read marked draft; the status words changed after are not in it). Revision 8 signed by the owner on 2026-12-23 (sha256 cd086ab255e47cd65fee0db81b3cec13a9f95e82380a2eafb960db1e5bb85303, of the file as it then read marked draft; the status words changed after are not in it).
 Date: 2026-12-11.
-Revision: 5. Revision 5. `approve` writes nothing when `approvals.csv` repeats a column the tool reads (the section at the end; signed 2026-12-22). Revision 4. A `--shown` value that does not match the listing gets its own words, in section 5 and in rows 12.12, 12.16 and 12.38; a change during the run keeps the earlier words (section 5). (signed 2026-12-22) Revision 3. A title line, as section 3 defines it, is offered at any length (sections 3 and 11, rows 12.44 to 12.47). Revision 2. Adds the file names and CSV form of the claims list and approval record in a record folder with the new layout, and the claim ids `approve` assigns (the section 'Revision 2'). Revision 1 was signed on 2026-12-11.
+Revision: 8. Adds the statement line: a line can rest on the person's word, with or without a quote (the section at the end; signed 2026-12-23). Revision 7. Replaces the sentence of section 6 that begins "Without `--require-approval-record`, `claims` still passes" and ends "reads `approvals.tsv`.", and says which `claims` section 1 means (the section at the end; signed 2026-12-23). Revision 6 adds warning lines to the listing; see the section of that name (signed 2026-12-23). Revision 5. `approve` writes nothing when `approvals.csv` repeats a column the tool reads (the section at the end; signed 2026-12-22). Revision 4. A `--shown` value that does not match the listing gets its own words, in section 5 and in rows 12.12, 12.16 and 12.38; a change during the run keeps the earlier words (section 5). (signed 2026-12-22) Revision 3. A title line, as section 3 defines it, is offered at any length (sections 3 and 11, rows 12.44 to 12.47). Revision 2. Adds the file names and CSV form of the claims list and approval record in a record folder with the new layout, and the claim ids `approve` assigns (the section 'Revision 2'). Revision 1 was signed on 2026-12-11.
 
 `approve` is a working name until the owner settles it. So are the file names `proposals.txt` and `approvals.tsv`, and the option `--shown`. `track-record` is the command name this release uses.
 
@@ -432,3 +432,298 @@ Written on 2026-12-19 from the shipped code (`approve.py`, `claims.py`, `storage
 Nothing above is edited. Where this section and the sections above disagree, this section governs.
 
 **R5.1 A repeated column in the approval record.** Before `--yes`, `--no` or `--withdraw` writes to `record/approvals.csv`, its header is checked. If it names `date`, `decision`, `key` or `shown` more than once, the run exits `2` with `cannot run: approvals.csv has the <column> column more than once` (claims.md R9.1) and writes nothing to either file. A listing without `--yes` or `--no` does not read the approval record and is unchanged.
+
+## Revision 6 (signed 2026-12-23)
+
+**R6.1 Warnings.** After the last `line` line of an offered entry's block, one `warning:` line is printed for each word the rules of R6.2 find. A warning changes nothing else: not what is offered, its number, the `shown:` value, what a decision writes or the exit status. The fixed words that section 10 names as printed include the warning words of R6.2.
+
+**R6.2** The four output lines, one for each word found, ordered by kind as below and then by list order:
+
+    warning: dropped qualifier: <word>
+    warning: shifted subject: <word>
+    warning: absolute word not in your source: <word>
+    warning: reason not in your source: <word>
+
+List order is the order of the table rows, and then of the words in a row.
+
+Each is indented four spaces. `<word>` is always a listed word or phrase from the tables below (`co-` for a word that starts so), never other text from a file. One listed word is printed once for an entry. An entry with nothing found gets no line.
+
+**What is compared.** The proposed sentence against the **source sentence**, for each place the quote is found. It is taken only from the lines the listing shows for that place, so `shown:` already covers every byte a warning depends on. A line joins the line above it only when it starts with a lower-case letter; every other line break splits. The lower-case test is made on the line as written, after leading spaces and format characters, so a line that starts with a list marker does not join. The text also splits after `.`, `!`, `?` or `;` followed by a space, and at a blank line, even before a line that starts with a lower-case letter. The source sentence is every piece that holds part of the match. Both sides are folded as `claims.prepare` does. So a hyphen that ends a line inside a word joins it to the next word, even across a blank line, and nothing splits there. A quote is found in the source as `claims.md` section 3.5 finds it, with its word and number boundaries. The source is read as plain text: the text the quote check reads, with no markup removed.
+
+**Terms.**
+
+- A *word* is a run of letters, digits, apostrophes and hyphens that holds at least one letter or digit. A phrase is matched as whole words in order. Punctuation between the words does not count. A single quote mark, straight or curly, counts as an apostrophe, so one that touches a word is part of that word. `draft*` stands for any word that starts with `draft`.
+- A *past word* is a word of four letters or more that ends in `ed`, or one of: beat, began, bought, brought, built, chose, cut, did, drew, drove, found, gave, got, grew, held, hit, kept, led, made, met, put, ran, rebuilt, rewrote, sent, set, shut, sold, spoke, taught, took, won, wrote.
+- A *number* is a word that starts with a digit, or one of: two, three, four, five, six, seven, eight, nine, ten, eleven, twelve, fifteen, twenty, thirty, forty, fifty, sixty, seventy, eighty, ninety, hundred, thousand, million, dozen, half.
+- *Kept by*: when one of these words is on the other side, the row gives no warning. For a dropped qualifier or a shifted subject the other side is the proposed sentence; for an added word it is any source sentence of the entry. A row's own listed words always keep it too. A word that keeps a row keeps it for every listed word of that row. Row S2 is the exception: each of `desk`, `office`, `store`, `shop`, `branch` and `company`, with or without `'s`, keeps only the warning about that same noun, apart from the shared list under the shifted subject table ("Both rows are kept by"). The other nouns of row S2 (`team`, `crew`, `group`, `department`, `staff`, `committee`, `unit`, `squad`, `division`) are in that shared list, so any one of them in the proposed sentence keeps every warning of rows S1 and S2.
+
+**Dropped qualifier.** A listed word is in the source sentence, its condition holds, and nothing in the proposed sentence keeps it.
+
+| Row | Listed words | Counts only when | Also kept by |
+|---|---|---|---|
+| Q1 share | helped, helps, helping, help, assisted, assists, assisting, assist, contributed to, contributes to, contributing to | it leads its part and is not serving people (both below) | contribut*, supported, supporting, in support of, participat*, collaborat*, took part, part of, member of, worked with, working with, alongside, jointly, with the team, with a team, with my team, on the team, on a team, any word starting `co-` |
+| Q2 rough number | about, around, approximately, roughly, nearly, almost, close to, just under | the next word (or the one after it, when the next is `a`) is a number, and that number is in the proposed sentence; after nearly and almost, the next word may also be all, every or always | some, approx, estimated, or so |
+| Q3 upper limit | up to, as many as | the next word is a number, and that number is in the proposed sentence | maximum, at most, no more than |
+| Q4 portion | some of, most of, many of, much of, half of, several of, parts of, part of | the two words after it stand in the proposed sentence, together and in order; part of and parts of also need a past word directly before them | some, most, mostly, many, much, half, several, few, part, parts, partly, partially, portion, portions, section, sections, majority |
+| Q5 partly | partly, partially | the next word is in the proposed sentence | the words that keep Q4 |
+| Q6 draft | draft of, first draft, rough draft | always | draft*, first version, initial, outline* |
+| Q7 trial | pilot program, pilot programme, pilot project, pilot test, pilot of, prototype of | always | pilot*, prototyp*, trial*, test*, mock-up |
+| Q8 not done | attempted to, tried to, planned to | always | attempt*, try, trying, tried, planned, plan, plans, sought, aimed, effort, efforts |
+| Q9 stand-in | acting, interim, temporary | the next word, or the one after it, is one of manager, supervisor, director, lead, leader, head, chief, coordinator, principal, chair, editor, treasurer, secretary, president, officer, and that title word is in the proposed sentence | temporarily, covered, covering, filled in, filling in, stood in, standing in |
+| Q10 usual | usually, often, typically | it is the first word of the source sentence or directly after `I` or `we`, or the next word is in the proposed sentence | regularly, frequent*, normally, generally, mostly, most, sometimes, occasional* |
+| Q11 now and then | sometimes, occasionally | as Q10 | occasional, at times, from time to time, now and then, periodically, as needed, when needed |
+| Q12 shared | any word starting `co-` | the rest of that word, after `co-`, is a word of the proposed sentence | jointly, joint, together, alongside, shared, helped |
+
+For Q1 only, the source sentence is first cut into *parts*: a cut falls before `and`, or after a comma, when the next word after it (past an `and` that follows the comma) is a past word. Only a part that holds some of the match is read. The whole listed word or phrase stands in that part. A Q1 word *leads* its part when no word stands before it in the part, or when what stands directly before it, spaces aside, is a character other than a letter or digit, or is one of the words I, we, and, also, then, included, including. It is *serving people*, and does not count, when the next word (past `the`, `our` or a number) is one of customers, clients, patients, guests, visitors, students, pupils, callers, shoppers, residents, tenants, members, patrons, passengers, diners, donors, users, people, children, families, seniors. Any run of `the`, `our` and numbers is passed over. The words after a listed word are read from the whole source sentence, not only its part. `help` also does not count before desk, center, centre, line or page, and `helped` and `assisted` do not count before `by`.
+
+When the next word after `nearly` or `almost` is `all`, `every` or `always`, that word must be in the proposed sentence. With fewer than two words after a Q4 phrase, there is no warning.
+
+**Shifted subject.** The source sentence says a group did it and nothing in the proposed sentence names a group.
+
+| Row | Listed words | Counts only when |
+|---|---|---|
+| S1 | we | it is the first word of the source sentence, or that sentence starts with an opener and no `I` stands before the `we`; and in both cases no `I`, `I'd` or `I've` stands after it |
+| S2 | team, crew, group, department, staff, committee, unit, squad, division, desk, office, store, shop, branch, company | it ends a group phrase in one of the two places below, and the past word that follows is also in the proposed sentence |
+
+An *opener* is one of: after, as, at, before, during, each, every, in, last, later, on, that, then, when, while.
+
+A *group phrase* is `the`, `our`, `my`, `a` or `an`, then at most three other words, then a listed noun, then, if present, `of` and one or two words ("of six"). A phrase starts the source sentence when its first word is the sentence's first word. The two places are:
+
+- *As the subject.* The phrase starts the source sentence; or that sentence starts with an opener, no `I` stands before the phrase, and the word directly before the phrase is not after, as, at, before, by, during, for, from, in, of, on, to or with. The past word comes directly after the phrase.
+- *As a membership.* The phrase comes directly after member of, part of, one of, worked in, worked on, worked with, served on, sat on, was on, was in, joined or belonged to. After it come `that`, `who` or `which` and then, directly, the past word.
+
+Both rows are kept by: we, us, our, team*, crew*, group*, department*, staff, committee*, unit, squad, division, colleague*, coworker*, together, jointly, alongside, member, part of, any word starting `co-`, helped, helping, assisted, assisting, contributed, supported, collaborat*. A desk, office, store, shop, branch or company is also kept by its own word, with or without `'s`, but not by another of these six.
+
+**Absolute word.** A listed word is in the proposed sentence, its condition holds, and no source sentence keeps it.
+
+| Row | Listed words | Does not count when | Also kept by |
+|---|---|---|---|
+| A1 no exception | all, every, everyone, everything, entire, entirely, completely, always, without exception | `every` comes before a number, `other`, or a time word (below); `all` comes before a number that is in a source sentence, or before ages, kinds, sorts, types or levels | everybody, each, any, whole, complete, full, fully, both, total, never, no, none |
+| A2 steady | consistently | - | consistent, regularly, routinely, steadily, reliably, daily, weekly, monthly, and the words of A1 with what keeps them |
+| A3 no failure | never, zero, error-free, flawless, flawlessly, perfect, perfectly, guaranteed | - | no, none, not, without, 0, always, every, all, guarantee* |
+| A4 nobody else | the only, sole, solely, single-handed, single-handedly, personally, independently | - | only, alone, myself, on my own, own, one, independent, unsupervised, individually |
+
+A time word is one of: day, night, morning, afternoon, evening, weekday, weekend, week, month, quarter, season, spring, summer, fall, autumn, winter, year, hour, minute, Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday.
+
+**Reason.** A listed phrase is in the proposed sentence and no source sentence keeps it. Every row is kept by a source sentence that holds any of these words, whether or not it gives a reason or a result there: because, since, so, due to, in order to, thereby, thus, after, which, resulted in, resulting in, led to, leading to, or any listed phrase of R1 to R8.
+
+| Row | Listed phrases | Also kept by |
+|---|---|---|
+| R1 cause | because, due to, owing to, driven by, prompted by, as a result of; and `since` when it comes directly after a comma and not before a number or `then` | caused, prompted |
+| R2 answer | in response to | respon*, reply, replies, replied, answer* |
+| R3 link | so that, in order to, thereby, thus, resulting in, leading to, which led to | - |
+| R4 letting | enabling, allowing, ensuring, to enable, to ensure | enabl*, allow*, ensur*, let, lets, made sure, make sure, making sure |
+| R5 less | to reduce, to cut, to lower, to shorten, to minimize, to minimise, to save | reduc*, cut*, lower*, short*, minimi*, sav*, decreas*, drop*, trim*, fewer, less |
+| R6 more | to increase, to boost | increas*, boost*, grow*, grew, rais*, rise, rose, more, higher |
+| R7 better | to improve, to streamline, to speed | improv*, streamlin*, speed*, better, faster, quick*, simpl*, easier, short*, reduc* |
+| R8 avoid | to avoid, to prevent | avoid*, prevent*, stop*, reduc* |
+
+A dropped qualifier or shifted subject warns when any place of the quote has it. An added word, and the words that keep it, are looked for in every place: it warns only when no place has it.
+
+**R6.3** Duty 1 of section 2.1 is partly checked: the listing warns for the words of R6.2. A date range, a qualifier in other words and a merged sentence are not checked.
+
+**R6.4** The sentence goes further than the quote: not closed by a check. A warning names a listed qualifier, subject word, absolute word or reason. It does not compare verbs, numbers or dates. A faithful line can still be warned, because the rules read words and not meaning ('Wrote about 40 shops', where the shops are the topic). A listed word outside the conditions of R6.2 is not warned. No warning does not mean the sentence is faithful.
+
+**R6.5** A qualifier outside the source sentence is not warned about, and one on a line not shown is neither shown nor warned about. A wrapped line that starts with a capital ends the source sentence at the line break, so a qualifier on the line above it is not warned. Neither is a qualifier that governs only another part of the source sentence by the cut of R6.2. The person sees the lines shown and decides.
+
+**R6.6** Rows 12.48 to 12.82 below are known answers of this revision. In them a warning is named without its `warning:` prefix, `/` separates lines of the source file, and a quote that is not given is the source sentence asked about, without its final stop.
+
+| Row and test | Input | Expected | Fault it catches |
+|---|---|---|---|
+| 12.48 `helped_dropped` | source `Helped migrate the example billing database.`, quote `migrate the example billing database`, sentence `Migrated the example billing database.` | `dropped qualifier: helped` | no comparison, or quote only |
+| 12.49 `we_dropped` | source `We cut the example ticket backlog in half.`, quote `cut the example ticket backlog in half`, sentence `Cut the example ticket backlog in half.` | `shifted subject: we` | subject not read |
+| 12.50 `all_added` | source and quote `Updated the example runbooks`, sentence `Updated all the example runbooks.` | `absolute word not in your source: all` | additions not read |
+| 12.51 `reason_added` | source and quote `Updated the example runbooks`, sentence `Updated the example runbooks to reduce outages.` | `reason not in your source: to reduce` | additions not read |
+| 12.52 `faithful_copy` | source and sentence `Helped migrate the example billing database.` | no warning | a list that fires on copied words |
+| 12.53 `same_group` | source `Ran about 40 example tests.`, sentence `Ran roughly 40 example tests.` | no warning | exact words demanded |
+| 12.54 `other_sentence` | source line `I helped the intake team. Moved the example archive.`, quote and sentence from its second sentence | no warning | whole line compared |
+| 12.55 `wrapped` | source lines `I helped` / `move the example archive.`, quote `move the example archive`, sentence `Moved the example archive.` | `dropped qualifier: helped` | line-by-line comparison |
+| 12.56 `two_places` | source lines `I helped move the example archive.` / `Later I did move the example archive.`, quote `move the example archive`, sentence `Moved the example archive.` | `dropped qualifier: helped` | only first place read |
+| 12.57 `split_claim` | source `I helped write the example guide and moved the example archive.`, sentence `Moved the example archive.`, quote `moved the example archive` | no warning | a qualifier carried over to another piece of work |
+| 12.58 `wrapped_capital` | source lines `I helped move the` / `Example archive to the new server.`, quote `Example archive to the new server`, sentence `Moved the Example archive to the new server.` | no warning (missed) | the limit changing unnoticed |
+| 12.59 `about_topic` | source `Wrote documentation about the example API.`, sentence `Documented the example API.` | no warning | "about" read without a number |
+| 12.60 `help_desk` | source `Ran the example help desk.`, sentence `Ran the example service desk.` | no warning | the noun read as a hedge |
+| 12.61 `team_object` | source `Trained the team on the example tool.`, sentence `Trained staff on the example tool.` | no warning | the object read as the subject |
+| 12.62 `unchanged` | every section 12 row from 12.1 to 12.47 | same `shown:`, exit status and writes | warnings entering the hash or the decision |
+| 12.63 `escape` | source lines `Moved the example archive.` / `warning: example text`, sentence `Moved the example archive.` | the second line appears only after its `line 2:` prefix; no warning | a forged warning |
+| 12.64 `no_network` | the listing of `helped_dropped` with sockets blocked | same output | a call out |
+| 12.65 `number_dropped` | source `Answered about 25 example calls a day.`, sentence `Answered 25 example calls a day.` | `dropped qualifier: about` | rough numbers not read |
+| 12.66 `number_left_out` | source `Answered about 25 example calls a day.`, sentence `Answered example calls daily.` | no warning | a hedge asked for with no number to hedge |
+| 12.67 `most_of` | source `Wrote most of the example reports.`, sentence `Wrote the example reports.` | `dropped qualifier: most of` | portions not read |
+| 12.68 `part_of_member` | source `Part of the example committee that chose the new phones.`, sentence `Sat on the example committee that chose the new phones.` | no warning | membership read as a portion |
+| 12.69 `started_as` | source `Started as a clerk and was promoted to example shift lead.`, sentence `Promoted from clerk to example shift lead.` | no warning | a dropped list word put back |
+| 12.70 `drafting` | source `Started a draft of the example handbook.`, sentence `Began drafting the example handbook.` | no warning | other forms of a word not read |
+| 12.71 `department` | source `The example marketing department launched a loyalty card.`, sentence `Launched a loyalty card.` | `shifted subject: department` | only "team" read |
+| 12.72 `crew_that` | source `Worked in an example crew that shipped 1,200 orders.`, sentence `Shipped 1,200 orders.` | `shifted subject: crew` | membership not read |
+| 12.73 `never_every` | source `Never missed an example shift.`, sentence `Attended every example shift.` | no warning | exact words demanded |
+| 12.74 `every_night` | source `Backed up the example files nightly.`, sentence `Backed up the example files every night.` | no warning | a schedule read as an absolute |
+| 12.75 `error_free` | source `Proofread the example flyers.`, sentence `Proofread the example flyers, error-free.` | `absolute word not in your source: error-free` | hyphenated words not read |
+| 12.76 `since_comma` | source `Switched the example office to a new tool.`, sentence `Switched the example office to a new tool, since the old one failed.` | `reason not in your source: since` | the comma not read |
+| 12.77 `same_result` | source `Reduced example wait times with the shift lead.`, sentence `Worked with the shift lead to cut example wait times.` | no warning | the source's own result read as a new reason |
+| 12.78 `reason_reworded` | source `Rewrote the example policy because customers were confused.`, sentence `Rewrote the example policy, since customers were confused.` | no warning | exact words demanded |
+| 12.79 `under_senior` | source `Trained example staff under a senior agent.`, sentence `Trained example staff.` | no warning (missed) | the limit changing unnoticed |
+| 12.80 `whole_quote` | source `Helped write the example guide and moved the example archive.`, sentence `Moved the example archive.` | `dropped qualifier: helped` (false) | the limit changing unnoticed |
+| 12.81 `co_ordinated` | source `Co-ordinated the example fair.`, sentence `Organized the example fair.` | no warning | a spelling read as shared work |
+| 12.82 `we_then_i` | source `We ran an example shop where I kept the books.`, sentence `Kept the books of an example shop.` | no warning | the group's work confused with the person's own |
+
+## Revision 7 (signed 2026-12-23)
+
+Nothing above is edited. Where this section and the sections above disagree, this section governs.
+
+**R7.1 A withdrawn sentence without the flag.** This replaces the sentence of section 6 that begins "Without `--require-approval-record`, `claims` still passes" and ends "reads `approvals.tsv`." Without `--require-approval-record`, `claims FILE...` still passes a withdrawn sentence whose line is on the claims list, but some other commands read the approval record with no flag and do not count a withdrawn approval.
+
+**R7.2 What "by default" covers.** In section 1, "by default `claims` checks only that an approved sentence is still on the list" is about `claims FILE...`, not `claims --placement` (claims-placement.md).
+
+## Revision 8 (signed 2026-12-23)
+
+Nothing above is edited.
+
+### 3.1 The proposals file and an earlier `claims-list.txt`
+
+A new line kind, `statement`, under its entry. Fields are separated by a tab:
+
+```text
+proposed<TAB>Ran the Example importer from plan to launch in 2021.<TAB>sources/importer-history.txt
+quote<TAB>2021-03-04 Alex Rivera: Ship the Example importer
+statement<TAB>your own words: I ran the Example importer from plan to launch<TAB>sources/answers/2026-12-22-example.md
+proposed<TAB>Python, SQL
+statement<TAB>your own words: Python, SQL<TAB>sources/answers/2026-12-22-example.md
+```
+
+- A statement line has three fields: `statement`, the labelled statement, and the statement file. The labelled statement is `your own words: ` or `confirmed wording: `, in exactly those letters, then the words. Where this spec says "the statement", the label is not part of it.
+- A statement line belongs to the nearest entry above it, takes no entry number, and may come before or after the quote line. An entry has at most one.
+- A statement-only entry has no source field and no quote line. An entry with a source still needs its quote.
+- `your own words` is only for words the person wrote or said. Words that an AI app or another person drafted are `confirmed wording`, however closely the person read them. **Not checked:** the tool cannot tell who wrote the words.
+- New refusals of the list reader, exit `2`: `a statement line comes before the first entry`; `entry #<N> has two statement lines`; `entry #<N> has an empty statement` (no letter or digit once the label is off and the rest is prepared); `entry #<N> has a statement but no statement file`. In a claims list, also `entry #<N> has a statement with no label`. In a proposals file, also `entry #<N> has a statement line with a fourth field`, asked straight after the check of the quote line's third field.
+
+### 3.2 What `approve` lists
+
+For the file above, with the files F and G of section 6, in a layout 2 folder with no claims list, the listing is exactly:
+
+```text
+offered #1
+    sentence: Ran the Example importer from plan to launch in 2021.
+    source: sources/importer-history.txt
+    quote: 2021-03-04 Alex Rivera: Ship the Example importer
+    line 1: 4f2a91c 2021-03-04 Alex Rivera: Ship the Example importer
+    your own words, beside the document: I ran the Example importer from plan to launch
+    statement file: sources/answers/2026-12-22-example.md
+    statement line 1: My own account, given 2026-12-22.
+    statement line 3: I ran the Example importer from plan to launch.
+    statement line 5: Python, SQL
+    in neither: in
+offered #2
+    sentence: Python, SQL
+    your own words, no document: Python, SQL
+    statement file: sources/answers/2026-12-22-example.md
+    statement line 3: I ran the Example importer from plan to launch.
+    statement line 5: Python, SQL
+    statement line 7: Warehouse Lead, Example Tool Library | 2022-04 - Present
+    nothing else backs this line: the statement is the sentence itself
+Are these your own words, or wording you confirmed? If the label on a statement is wrong, change it in your proposals file and list again; this command cannot tell who wrote the words.
+shown: 856ff58bddb9573b03dc92b1630477cde551ec3e873115f61bcdaa837949c8cd
+```
+
+- The first statement line of a block is `    <label>, beside the document: <statement>` when the entry has a quote, and `    <label>, no document: <statement>` when it has none. `<label>` is `your own words` or `confirmed wording`.
+- `statement line <n>` lines follow the rule of the `line <n>` lines: the run, and the nearest non-blank line on each side.
+- Then up to three lines, in this order, each only when it applies:
+  - `    figures on your word alone: <figures>`, the figures of the sentence that the quote does not hold, or all of them when there is no quote;
+  - `    in neither: <words>`, the words of the sentence that are part of no figure and are a word of neither the quote nor the statement. It is information, never a refusal. A word is a word of claims.md section 6. No list of small words is kept, so `in` is printed above;
+  - `    nothing else backs this line: the statement is the sentence itself`, when the prepared statement equals the prepared sentence and the entry has no quote.
+- The statement, its file and its `statement line` lines are escaped as the other fields and lines are.
+- Figures and words are printed as prepared (so in lower case), each once, in sentence order, separated by a comma and a space.
+- The line that starts `Are these your own words` is printed once, when at least one offered entry has a statement. It comes after any `not offered` lines and their advice line, directly before `shown:`.
+- An entry with no statement prints as in 0.43.0, byte for byte, with no `in neither:` line (ruling 13) and the same key. A listing keeps its `shown:` value when no entry has a statement and none quotes a file under `sources/answers/`. An entry that quotes such a file was offered by 0.43.0 and is not offered, so that listing changes.
+
+**What a figure is.** It is read from the prepared text, from left to right, the first of these that fits at a place. Each one ends where its last word or number ends, never part of the way into a longer one:
+
+1. a date with a four-digit year, printed whole: `2022-04`, `2022-04-01`, `04/2022`, `03/04/2022`, or a month name or its short form with a year and an optional day (`march 2021`, `3 march 2021`). A month in digits is 1 to 12 and a day is 1 to 31, both two digits long in the `2022-04` forms. Anything else is not a date: `2019-20` is `2019` and `20`, and `2022-13` is `2022` and `13`;
+2. a percentage, printed whole: a number or number words, then `%`, `percent` or `per cent` (`40 percent`);
+3. a number: a digit that starts a word, or a currency sign, with the letters, digits and inner `.` or `,` that run on from it, and a following `hundred`, `thousand`, `million`, `billion`, `trillion` or `dozen` (`$1,318.50`, `40k`, `3rd`, `3 million`);
+4. the number words of storage.md section 2, singular or plural, those joined by a space or a hyphen read as one (`forty-two`).
+
+A digit inside or at the end of a word that starts with a letter is not a figure, so `S3` and `Q4` are names and can appear only on the `in neither:` line. In `COVID-19`, the `19` starts a word and is a figure.
+
+**When a quote or a statement holds a figure.** When the same figure is read from it by the same rule, or when the figure is a four-digit year and a date there has that year. Nothing is converted: `12` and `twelve` differ, and so do `40%` and `40 percent`, `2022-04` and `April 2022`, and `318` and `1,318`.
+
+**What is not offered.** For an entry with a statement the checks run in the order of this table. The first that fails gives the reason after `not offered, proposal entry #<M>: `.
+
+| # | Reason | When |
+|---|---|---|
+| 1 | `source is under sources/answers/; put it on a statement line` | the `source` of a quote resolves to a file under `sources/answers/`. Asked with condition 1, before the file is opened, and also of an entry with no statement |
+| 2 | the reasons of conditions 1, 2 and 5 | as section 3 gives them, only for an entry with a quote |
+| 3 | `already in the claims list` | condition 3 |
+| 4 | `your record folder cannot hold a statement yet; run track-record upgrade` | `layout.txt` says a layout lower than 2, or an existing `claims.csv` lacks either column. A folder with no `layout.txt` and a `claims-list.txt` can hold one |
+| 5 | `the statement has no label; start it with "your own words: " or "confirmed wording: "` | the second field starts with neither |
+| 6 | `statement file is not a file under sources/answers/` | the containment test of condition 1, with that folder |
+| 7 | `statement not found`, `statement file unreadable (<r>)` | as for a quote |
+| 8 | `fewer than three words`, then `statement fewer than three words` | unless the prepared statement is exactly the prepared sentence and is a **whole line** of the statement file. The first is also not given for a title line, as section 3 says |
+| 9 | `a figure in the sentence is in neither the quote nor the statement` | as above |
+
+**A whole line.** A line of the file counts when, once these are taken off in this order, what is left, prepared, is the prepared sentence: its surrounding space; one list marker (a line marker of claims.md section 4: `-`, `*`, `+` or `•`, one to three digits with `.` or `)`, or one to six `#`, then a space); its paired bold and italic marks; a leading `Title:`. So a skills line written as a bullet, `- Forklift, inventory`, counts.
+
+On a yes, the output line says what the line rests on, after the words `now entry #<C> in your claims list`: `, on your own words, no document`; `, on confirmed wording, no document`; `, with your own words beside the document`; or `, with confirmed wording beside the document`. With no statement, and on a no, the line is as in 0.43.0.
+
+### 3.3 What the record stores
+
+`claims.csv` gains two columns after `facts`: `own-statement`, the labelled statement, and `statement-file`, the path. For the two entries above:
+
+| status | sentence | source | quote | note | id | facts | own-statement | statement-file |
+|---|---|---|---|---|---|---|---|---|
+| approved | Ran the Example importer from plan to launch in 2021. | sources/importer-history.txt | 2021-03-04 Alex Rivera: Ship the Example importer | | c1 | | your own words: I ran the Example importer from plan to launch | sources/answers/2026-12-22-example.md |
+| approved | Python, SQL | | | | c2 | | your own words: Python, SQL | sources/answers/2026-12-22-example.md |
+
+- The label is stored in the `own-statement` cell, in front of the words, so a person who opens the table reads it there. An `own-statement` cell with no label refuses the list (section 3.1).
+- A statement is never written to `source` or `quote`. A blank `quote` cell is how a reader sees that no document is quoted.
+- The two columns are read only when the header has both. A refused entry leaves both blank.
+- The **key** in `approvals.csv` covers the label, the words and the file. With a statement it is the sha256 of five values joined by tabs: prepared sentence, source, quote, labelled statement, statement file. Without one it is 0.43.0's three. The keys above are `c7a10e80593141801fa464c51598a2faf4da890fdfaffcfe0eaab5a2a35a2008` and `5343905c543ac340d851a9f0a322fc6c547832bc0bf3c364812d0532a9bdd3aa`. So changing the label or the words, or moving a statement into the quote column, leaves the entry with no approval record.
+- **Withdrawing.** `approve --withdraw N` on an entry with a statement appends two `withdrawn` rows in one write: one with the entry's five-value key, then one with 0.43.0's three-value key (prepared sentence, source, quote, the last two blank when there is no quote). Both have `none` in `shown`, and what the command prints does not change. For entry 2 above the second key is `6b809e3960ede2e2191deabe0227fb9b1050c43e82ad31d8b63a175d40e3ae06`. An entry with no statement gets one row, as in 0.43.0.
+- **Which rows count for an entry with a statement** (ruling 14): the rows with its five-value key, and every `withdrawn` row with its three-value key, whichever version wrote it. The last of these that is `approved` or `withdrawn` decides. An `approved` row with the three-value key never counts for it. `claims --require-approval-record`, `finish`, `build` and every other command that reads the record use this rule.
+- **Row order decides.** A yes that stands before the `withdrawn` row does not survive it. A yes for the entry's own five-value key that stands after it does.
+- **One withdrawal reaches every entry with the same sentence, source and quote**, with another statement, another label or no statement at all, until that entry has a new yes of its own. Such entries never stand in one list together, because two entries with one sentence refuse the list (claims.md:66). They follow one another: a line is withdrawn and deleted, and the same sentence comes back with other evidence. A yes that evidence got before the withdrawal does not count.
+- `approvals.csv` keeps its four columns. Its row does not say who gave the yes. The `facts` cell may still name facts of any kind.
+
+### Changed sentences
+
+The place is the file and line at commit 5b95b5a3. No signed sentence is edited in place: each spec keeps its signed text, and the New words of each row are written in the new section of the spec that holds its place (section 5.1), which governs.
+
+| # | Place | New |
+|---|---|---|
+| A1 | approve.md:11 | "`approve` lists sentences that an AI app has proposed from the person's documents or their statements, shows each one with the old text it quotes, the labelled statement it rests on, or both, and records the person's yes or no." |
+| A2 | approve.md:35 | "An entry line has at most three fields. A quote line has at most two: `quote`, then the quote. A statement line has three: `statement`, the labelled statement, then the file that holds it." |
+| A3 | approve.md:49 | "the entry has no source, no quote line and no statement line: `entry #<N> has no source`." |
+| A4 | approve.md:50 | "the entry has a source and no quote line: `entry #<N> has no quote`." |
+| A5 | approve.md:59 | "Every number, title, date and the leading verb of the proposed sentence appear inside the quote or, where the entry has one, the statement." |
+| A6 | approve.md:60 | "Sources are documents about the person's own work: earlier résumés, cover letters, profile exports, a code history saved as text, and things others wrote about them (a review, an offer letter). A file under `sources/answers/` is not a source in this sense: what it holds goes on a statement line, labelled as the person's own words or as wording they confirmed." |
+| A7 | approve.md:68 | "For each entry, in file order, `approve` checks the five conditions below in this order, and **offers** the entry when all five hold (conditions 4 and 5 do not apply to a title line, below). An entry with a statement is checked, and offered, as revision 8 says, and so is an entry whose source is under `sources/answers/`." |
+| A8 | approve.md:76 | "The two three-word conditions, 4 and 5, are a floor only: three words can match by chance. They do not apply to a title line, and condition 4 does not apply when the entry's statement is exactly the sentence and a whole line of its file (revision 8)." |
+| A9 | approve.md:84 | "It prints the offered entries first, in file order, then one `not offered` line for each entry not offered, in file order, then, when at least one entry was not offered, the line `For a line not offered, fix its entry in your proposals file and list again; docs/guides/approve.md says what each reason means.`, then, when at least one offered entry has a statement, the line `Are these your own words, or wording you confirmed? If the label on a statement is wrong, change it in your proposals file and list again; this command cannot tell who wrote the words.`, then the last line." |
+| A10 | approve.md:103 | "`context` is the lower-case hexadecimal sha256 of the UTF-8 bytes of the lines printed in that entry's block after its `quote:` line, or after its `sentence:` line when it has no quote, exactly as printed (section 4), each ending in one line feed;" |
+| A11 | approve.md:154 | "**`claims-list.txt`** receives, for each yes, the line `approved<TAB>sentence<TAB>source` (with no source, `approved<TAB>sentence`), then `quote<TAB>quote` when there is a quote, then `statement<TAB>labelled statement<TAB>statement file` when there is a statement; for each no, the line `refused<TAB>sentence`." |
+| A12 | approve.md:174 | "**`key`** is the lower-case hexadecimal sha256 of the UTF-8 bytes of three values joined with tab characters: the prepared sentence (`claims.prepare`), the source field, and the quote, each as the claims reader returns it. An entry with a statement has five values: those three, then the labelled statement, not trimmed, and the statement file, trimmed." |
+| A13 | approve.md:174 | "So a record approves one sentence with one set of evidence: one quote from one source, one statement with one label from one file, or both." |
+| A14 | approve.md:426 | "An approved entry is one row, not separate lines: its `status` and `sentence` cells are filled, `source` and `quote` when it quotes a document, `own-statement` and `statement-file` when it has a statement, and `note` and `facts` are blank." |
+| A15 | approve.md:408 | "Show proposed claims with the old text or the statement behind them, and record your yes or no." |
+| A16 | approve.md:27 | "An entry that quotes a document and has no statement is two lines (revision 8 gives the statement line):" |
+| A17 | approve.md:59 | "For an entry with a statement, that each figure is in the quote or the statement is **checked** (revision 8). Otherwise, that every number, title, date and the leading verb of the proposed sentence appear inside the quote or the statement is **not checked**; the person sees the lines around each (section 4) and decides." |
+| A18 | approve.md:159 | "On success, one line per decision, in number order, `approved, offered #<N>, now entry #<C> in your claims list`, followed for an entry with a statement by the words revision 8 gives, or `refused, offered #<N>, now entry #<C> in your claims list`; the run exits `0`." |
+| A19 | approve.md:196 | "Apart from the entry numbers, the `shown:` hash and the fixed not-offered reasons of section 3 and revision 8, nothing is printed that is not in the proposals file, the claims list or under `sources/`, apart from the fixed words of sections 4, 6 and 7 and of revision 8." |
+| A20 | approve.md:426 | "A refused entry is one row with `status` and `sentence`, and with `id` as R2.3 says; `source`, `quote`, `note`, `facts`, `own-statement` and `statement-file` are blank." |
+| A21 | approve.md:138 | "The command appends one `withdrawn` row with that entry's `key` to `approvals.tsv` (section 8), and for an entry with a statement a second `withdrawn` row with its three-value key (revision 8), prints two lines, `withdrawn, claims list entry #<N>: <sentence>` and `still in your claims list; claims fails it only with --require-approval-record`, and exits `0`." |
+| A22 | approve.md:138 | "Repeating the command appends the same row or rows again." |
+| A23 | approve.md:155 | "**`approvals.tsv`** (beside the claims list) receives one row per decision, section 8, and two for the withdrawal of an entry with a statement (revision 8)." |
+| A24 | approve.md:163 | "Four tab-separated fields, one row per decision (two for the withdrawal of an entry with a statement, revision 8), no header row." |
+| A25 | approve.md:25 | "`proposals.txt` is read with the claims-list reader of [claims.md](claims.md) section 3.1, with two differences, and for statement lines with those of revision 8." |
+| A26 | approve.md:45 | "For each entry the checks run in this order, with the one for a statement line where revision 8 puts it, and the first one the entry fails refuses the file:" |
+| A27 | approve.md:60 | "It checks only that the source is a file under `sources/` and not under `sources/answers/` (section 3, condition 1)." |
+| A28 | approve.md:70 | "1. the source resolves, after following links, to a regular file inside the record folder's `sources/` folder and outside its `sources/answers/` folder (revision 8 gives the reason for a file there)." |
+| A29 | approve.md:76 | "A title line is offered at any length when conditions 1 to 3 hold and, where the entry has a statement, the statement conditions of revision 8 hold too, and the person decides it like any offered entry." |
+| A30 | approve.md:86 | "Each offered entry is printed as a block. This is the block of an entry with a quote and no statement; revision 8 gives the lines a statement adds, and the block of an entry with no quote:" |
+| A31 | approve.md:98 | "After the `quote:` line in the block of each offered entry that has a quote, one `line <n>: <text>` line is printed for each source line shown for that entry (the block above shows one)." |
+| A32 | approve.md:128 | "- your claims list changes, or a chosen entry's source or statement file no longer passes the re-check, between the `--shown` check and the write:" |
+| A33 | approve.md:132 | "Otherwise it re-checks each quote, each statement, the `sources/` rule of section 3 and the `sources/answers/` rule of revision 8, then writes (section 7)." |
+| A34 | approve.md:217 | "Mitigated by the proposer's duty 1 (section 2.1), which the tool does not check, and by the three-word floors of section 3 (conditions 4 and 5), which do not hold a statement that is a whole line of its file (revision 8)" |
+
+Where this section and the sections above disagree, this section governs.
+
+An offered entry that has a statement line, or no quote, gets no warning line. Warning lines are not among the lines `shown:` is computed from, and where this revision says an entry prints as it did before, a warning line is not counted. The fixed words that section 10 names as printed include the warning words of revision 6.

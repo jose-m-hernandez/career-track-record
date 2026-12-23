@@ -263,7 +263,7 @@ class SetupCase(unittest.TestCase):
         self.assertEqual(sorted(os.listdir(os.path.join(folder, "record"))),
                          sorted(TABLES + ["roles.txt"]))
         with open(os.path.join(folder, "layout.txt"), encoding="utf-8") as handle:
-            self.assertTrue(handle.read().startswith("record folder layout 1"))
+            self.assertTrue(handle.read().startswith("record folder layout 2"))
 
     def assertRefused(self, done, code, err):
         self.assertEqual((done.code, done.out, done.err), (code, "", err + "\n"))

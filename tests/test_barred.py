@@ -404,6 +404,60 @@ class NotARegularFileCase(unittest.TestCase):
                          (2, "DEAD  device.md: cannot read\n", ""))
 
 
+# Runs the program in its own process with a shorter wait for a named pipe's writer. Only code
+# can set the limit, so no user can shorten it by accident.
+SHORT_WAIT = ("import sys; from career_track_record import barred, cli; "
+              "barred._PIPE_WAIT_SECONDS = %d; sys.exit(cli.main(sys.argv[1:]))")
+
+
+@unittest.skipUnless(hasattr(os, "mkfifo"), "needs a named pipe")
+class NamedPipeListCase(unittest.TestCase):
+    """A named-pipe list is waited for only until a writer opens it, and only for a limited
+    time; the read is not limited (spec revision 13)."""
+
+    def setUp(self):
+        self.workspace = Workspace().__enter__()
+        self.addCleanup(self.workspace.__exit__, None, None, None)
+        self.tmp = str(self.workspace.root)
+        write(os.path.join(self.tmp, "f.txt"), padded(["a turnkey synergy here"]))
+        self.found = (1, fail_lines("f.txt", [(13, 1, 1)]), "")
+
+    def command(self, wait, list_path):
+        return [sys.executable, "-c", SHORT_WAIT % wait, "barred", "--list", list_path] + CTRL \
+            + ["f.txt"]
+
+    def limited(self, command):
+        """(code, stdout, stderr); a run that waits for good fails the test by its limit."""
+        done = subprocess.run(command, cwd=self.tmp, env=clean_env({"HOME": self.tmp}),
+                              stdin=subprocess.DEVNULL, capture_output=True, timeout=20)
+        return done.returncode, done.stdout.decode("utf-8"), done.stderr.decode("utf-8")
+
+    def test_a_named_pipe_that_no_program_writes_to_cannot_run(self):
+        os.mkfifo(os.path.join(self.tmp, "pipe"))
+        self.assertEqual(self.limited(self.command(1, "pipe")),
+                         (2, "", "cannot run: the list file cannot be read\n"))
+
+    def test_a_writer_inside_the_limit_is_read_however_long_it_then_takes(self):
+        os.mkfifo(os.path.join(self.tmp, "pipe"))
+        # Opens after 1 second, inside the 4 second limit; writes 5 seconds later, past it.
+        writer = subprocess.Popen(
+            ["sh", "-c", 'sleep 1; exec 3>pipe; sleep 5; cat "$1" >&3', "sh",
+             os.path.join(FX, L1)], cwd=self.tmp)
+        self.addCleanup(writer.wait)
+        self.addCleanup(writer.kill)
+        self.assertEqual(self.limited(self.command(4, "pipe")), self.found)
+
+    @unittest.skipUnless(shutil.which("bash"), "needs bash for <(command)")
+    def test_a_process_substitution_slower_than_the_limit_is_read(self):
+        command = self.command(1, "@LIST@")
+        at = command.index("@LIST@")
+        script = ('list=$1; before=$2; shift 2; '
+                  '"${@:1:before}" <(sleep 3; cat "$list") "${@:before+1}"')
+        self.assertEqual(
+            self.limited(["bash", "-c", script, "bash", os.path.join(FX, L1), str(at)]
+                         + command[:at] + command[at + 1:]), self.found)
+
+
 class ListSourceCase(RunCase):
     def test_environment_variable_names_the_list(self):
         path = os.path.join(FX, L1)

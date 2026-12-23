@@ -32,6 +32,9 @@ def cli(args, today=TODAY, environ=None):
     return code, out.getvalue(), err.getvalue()
 
 
+ASKED_ONE = "filled 0, asked 1, left open 0, expired 0, refused 0"
+FILLED_ONE = "filled 1, asked 0, left open 0, expired 0, refused 0"
+
 class TableCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -382,7 +385,7 @@ class Rule5NeverFilled(TableCase):
                                  "refused 0" % (1 - left_open, left_open))
 
     def test_control_a_key_that_only_holds_the_letters_of_pay_is_filled(self):
-        for key in ("payroll_system", "prepaid_card", "city"):
+        for key in ("prepaid_card", "city"):
             with self.subTest(key=key):
                 code, out, _err = self.check(FILLED.replace("city,", key + ",", 1))
                 self.assertEqual(code, 0)
@@ -390,12 +393,52 @@ class Rule5NeverFilled(TableCase):
                                  "filled 1, asked 0, left open 0, expired 0, refused 0")
 
     def test_control_a_question_that_only_holds_the_letters_of_the_words_is_filled(self):
-        for question in ("payroll system used", "salaryman films", "referees for sports"):
+        for question in ("salaryman films", "referees for sports"):
             with self.subTest(question=question):
                 code, out, _err = self.check(FILLED.replace("current city", question))
                 self.assertEqual(code, 0)
                 self.assertEqual(self.counts(out),
                                  "filled 1, asked 0, left open 0, expired 0, refused 0")
+
+
+class Revision4(TableCase):
+    """Revision 4, part K: `salaries`, `payroll`, and the parts of a run cut at a capital."""
+
+    def assertCounts(self, row, counts):
+        code, out, _err = self.check(row)
+        self.assertEqual(code, 0)
+        self.assertEqual(self.counts(out), counts)
+
+    def keyed(self, key, counts):
+        with self.subTest(key=key):
+            self.assertCounts(FILLED.replace("city,", key + ",", 1), counts)
+
+    def test_a_camel_case_key_is_asked(self):
+        self.keyed("desiredSalary", ASKED_ONE)
+
+    def test_a_camel_case_question_is_asked(self):
+        self.assertCounts(FILLED.replace("current city", "desiredSalary"), ASKED_ONE)
+
+    def test_salaries_and_payroll_are_asked(self):
+        for key in ("salaries", "payroll_system"):
+            self.keyed(key, ASKED_ONE)
+
+    def test_the_whole_run_is_still_a_word_beside_its_parts(self):
+        for key in ("sAlary", "PaY", "reFerral"):
+            self.keyed(key, ASKED_ONE)
+
+    def test_no_cut_before_every_capital(self):
+        self.keyed("XPay", FILLED_ONE)
+
+    def test_no_substring_matches(self):
+        for key in ("desiredsalary", "salaryman films", "referrals", "paypal"):
+            self.keyed(key, FILLED_ONE)
+
+    def test_todays_words_are_those_of_the_lower_cased_cell(self):
+        self.keyed(chr(0x130) + "pay", ASKED_ONE)
+
+    def test_the_cut_knows_letters_beyond_a_to_z(self):
+        self.keyed("d" + chr(0xe9) + "j" + chr(0xe0) + "Pay", ASKED_ONE)
 
 
 class Rule6Approver(TableCase):

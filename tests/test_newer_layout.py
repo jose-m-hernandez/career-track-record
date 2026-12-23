@@ -15,7 +15,7 @@ from unittest import mock
 from career_track_record import application, claims, cli, storage, tables
 from tests import test_keyword_count, test_polish
 
-MESSAGE = ("this record folder uses layout 2, newer than this copy of track-record knows; "
+MESSAGE = ("this record folder uses layout 3, newer than this copy of track-record knows; "
            "download the latest version")
 LINE = "Counted 900 shelves each week."
 PAGE = """# Avery Quintal
@@ -171,17 +171,40 @@ class NewerLayout(unittest.TestCase):
         return "Stopped" if word in cli._APPLICATION_COMMANDS else "cannot run"
 
     def test_setup_folder(self):
-        self.layout(2)
+        self.layout(3)
         self.env = {"CTR_CONFIG_DIR": os.path.join(self.dir, "other-config")}
         self.refused("setup --folder {rec}", "cannot run: setup: " + MESSAGE)
 
     def test_setup_folder_inside(self):
-        self.layout(2)
+        self.layout(3)
         self.refused("setup --folder {rec}/inner", "cannot run: setup: " + MESSAGE)
+
+    def link_into_the_record(self):
+        """A link outside the newer record folder that leads to a folder inside it. No
+        layout.txt is at or above the path as written, so only following the link finds it."""
+        self.layout(3)
+        os.symlink(os.path.join(self.rec, "sources"), os.path.join(self.out, "link"))
+
+    def test_build_out_through_a_link(self):
+        # No config, so that only the look at the given path can refuse.
+        self.link_into_the_record()
+        self.refused("build {out}/page.md --out {out}/link/page.pdf", "cannot run: " + MESSAGE,
+                     env={"CTR_CONFIG_DIR": os.path.join(self.dir, "no-config")})
+
+    def test_approve_proposals_through_a_link(self):
+        self.link_into_the_record()
+        self.write("record-folder/sources/proposals.txt", LINE + "\n")
+        self.refused("approve --proposals {out}/link/proposals.txt", "cannot run: " + MESSAGE,
+                     env={"CTR_CONFIG_DIR": os.path.join(self.dir, "no-config")})
+
+    def test_setup_folder_through_a_link(self):
+        self.link_into_the_record()
+        self.env = {"CTR_CONFIG_DIR": os.path.join(self.dir, "other-config")}
+        self.refused("setup --folder {out}/link", "cannot run: setup: " + MESSAGE)
 
     def test_the_claims_list_of_a_newer_folder_is_not_read(self):
         # A declaration anywhere may name the list, so the reader of the list refuses it too.
-        self.layout(2)
+        self.layout(3)
         with self.assertRaises(claims.ListError) as caught:
             claims.current_entries(os.path.join(self.rec, "record", "claims.csv"))
         self.assertTrue(str(caught.exception) == MESSAGE, "the message is another one")
@@ -193,7 +216,7 @@ class NewerLayout(unittest.TestCase):
         os.rename(self.rec, os.path.join(outer, "nested"))
         self.rec = os.path.join(outer, "nested")
         self.app = os.path.join(self.rec, "applications", self.name)
-        self.write("outer/layout.txt", "record folder layout 2\n")
+        self.write("outer/layout.txt", "record folder layout 3\n")
         self.env = {"CTR_CONFIG_DIR": os.path.join(self.dir, "nested-config")}
 
     def test_a_layout_1_folder_inside_a_newer_one_is_not_refused(self):
@@ -227,12 +250,12 @@ class NewerLayout(unittest.TestCase):
                 self.refused(command, "%s: %s" % (start, MESSAGE))
 
     def test_start_with_the_configured_folder(self):
-        self.layout(2)
+        self.layout(3)
         self.refused("start --resume {out}/cv.txt --posting {out}/posting.txt",
                      "Stopped: " + MESSAGE)
 
     def test_start_elsewhere_keeps_the_usual_folder(self):
-        self.layout(2)
+        self.layout(3)
         config = os.path.join(self.env["CTR_CONFIG_DIR"], "config.json")
         with open(config, "rb") as handle:
             before = handle.read()
@@ -265,7 +288,7 @@ class NewerLayout(unittest.TestCase):
         self.assertEqual(code, 0, "claims did not exit 0")
 
     def test_a_layout_file_that_cannot_be_read_is_left_as_before(self):
-        self.layout(2)
+        self.layout(3)
         path = os.path.join(self.rec, "layout.txt")
         mode = os.stat(path).st_mode
         os.chmod(path, 0)
@@ -345,7 +368,7 @@ class NewerFallback(unittest.TestCase):
 
     def inside_a_newer_folder(self, *below):
         """The current folder is the newer record folder, or one inside it; no my-record."""
-        self.write("record-folder/layout.txt", "record folder layout 2\n")
+        self.write("record-folder/layout.txt", "record folder layout 3\n")
         self.fallback(os.path.join(self.dir, "installed"), os.path.join(self.rec, *below))
 
     def test_status_from_inside_a_newer_folder(self):
@@ -361,21 +384,21 @@ class NewerFallback(unittest.TestCase):
         self.refused("status", "Stopped: " + MESSAGE)
 
     def test_status_when_the_configured_folder_is_missing(self):
-        self.in_download_folder(2)
+        self.in_download_folder(3)
         self.env = {"CTR_CONFIG_DIR": os.path.join(self.dir, "gone")}
         self.write("gone/config.json", '{"config-version": 1, "record-folder": "%s"}'
                    % os.path.join(self.dir, "not-there"))
         self.refused("status", "Stopped: " + MESSAGE)
 
     def test_a_layout_1_my_record_is_not_refused(self):
-        self.in_current_folder(1)
+        self.in_current_folder(2)
         code, out, err = self.run_cli("status")
         self.assertTrue((code, err) == (0, "") and self.name in out, "refused")
 
 
 def _fallback(place, command):
     def test(self):
-        getattr(self, place)(2)
+        getattr(self, place)(3)
         self.refused(command, "%s: %s" % (self.start_of(command), MESSAGE))
     return test
 
@@ -396,7 +419,7 @@ class NewerOtherWays(unittest.TestCase):
     layout = NewerLayout.layout
 
     def listed(self, command):
-        self.layout(2)
+        self.layout(3)
         self.write("record-folder/barred-list.txt", "synergy\n")
         env = {"CTR_CONFIG_DIR": os.path.join(self.dir, "no-config"),
                "BARRED_STRINGS_PATH": os.path.join(self.rec, "barred-list.txt")}
@@ -410,7 +433,7 @@ class NewerOtherWays(unittest.TestCase):
 
     def test_absence_list_from_the_variable(self):
         self.write("out/place.md", "Avery\n")
-        self.layout(2)
+        self.layout(3)
         self.write("record-folder/barred-list.txt", "synergy\n")
         self.write("out/absence.json",
                    "label: names\nsearch:\n  page.md\n  place.md\nplace: place.md\ncontrol: Avery\n")
@@ -419,7 +442,7 @@ class NewerOtherWays(unittest.TestCase):
             "BARRED_STRINGS_PATH": os.path.join(self.rec, "barred-list.txt")})
 
     def other_file(self, folder, command, line):
-        self.layout(2)
+        self.layout(3)
         self.write("record-folder/%s/layout.txt" % folder, "page layout notes\n")
         self.refused(command, line)
 
@@ -438,14 +461,14 @@ class NewerOtherWays(unittest.TestCase):
 
 def _configured(command):
     def test(self):
-        self.layout(2)
+        self.layout(3)
         self.refused(command, "%s: %s" % (self.start_of(command), MESSAGE))
     return test
 
 
 def _named(command):
     def test(self):
-        self.layout(2)
+        self.layout(3)
         self.refused(command, "%s: %s" % (self.start_of(command), MESSAGE),
                      env={"CTR_CONFIG_DIR": os.path.join(self.dir, "no-config")})
     return test
@@ -503,7 +526,7 @@ class NewerCurrentFolder(unittest.TestCase):
             code, _out, _err = self.run_cli("setup --folder {rec}")
             self.assertEqual(code, 0, "setup did not exit 0")
         else:
-            self.write("outer/layout.txt", "record folder layout 2\n")
+            self.write("outer/layout.txt", "record folder layout 3\n")
         self.stand_in("outer")
 
     def test_words_with_the_record_outside(self):
@@ -628,7 +651,7 @@ class NewerEachPath(unittest.TestCase):
         return NewerLayout.run_cli(self, command, env)
 
     def test_each_path_on_its_own(self):
-        self.write("newer/layout.txt", "record folder layout 2\n")
+        self.write("newer/layout.txt", "record folder layout 3\n")
         for command in EACH_PATH:
             with self.subTest(command=command):
                 if command.startswith("setup"):
@@ -638,7 +661,7 @@ class NewerEachPath(unittest.TestCase):
                 self.refused(command, "%s: %s" % (start, MESSAGE))
 
     def test_parse_source_in_a_newer_folder(self):
-        self.write("newer/layout.txt", "record folder layout 2\n")
+        self.write("newer/layout.txt", "record folder layout 3\n")
         self.write("newer/source.txt", LINE + "\n")
         self.refused("parse --source {new}/source.txt {out}/line.txt", "cannot run: " + MESSAGE)
 
@@ -666,7 +689,7 @@ class NewerThroughTheFolder(unittest.TestCase):
                 self.refused(command, "%s: %s" % (self.start_of(command), MESSAGE))
 
     def newer(self):
-        self.write("newer/layout.txt", "record folder layout 2\n")
+        self.write("newer/layout.txt", "record folder layout 3\n")
         return os.path.join(self.dir, "newer")
 
     def test_a_configured_folder_inside_a_newer_one(self):
@@ -726,7 +749,7 @@ class NewerGivenFilesOnly(unittest.TestCase):
         if not _HOOKED:
             sys.addaudithook(_record_layout_opens)
             _HOOKED.append(True)
-        self.write("record-folder/layout.txt", "record folder layout 2\n")
+        self.write("record-folder/layout.txt", "record folder layout 3\n")
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(os.path.join(self.rec, "inside"))
         _LAYOUT_OPENS = opened = []
@@ -784,7 +807,7 @@ class NewerLayoutPolish(test_polish.PolishCase):
 
     def newer(self):
         with open(self.path("rec/layout.txt"), "w", encoding="utf-8") as handle:
-            handle.write("record folder layout 2\n")
+            handle.write("record folder layout 3\n")
 
     def refused_by_polish(self, got, not_written):
         code, out, err = got

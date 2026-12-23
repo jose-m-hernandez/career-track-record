@@ -27,7 +27,7 @@ from pathlib import Path
 
 from career_track_record import (barred, build, claims, config, docx_text, drafts, pdf_read,
                                  pdf_text, pdf_write, quote_check, record_check, record_folder,
-                                 setup_cmd, storage, tables, trail, write_guard)
+                                 setup_cmd, statements, storage, tables, trail, write_guard)
 from career_track_record.storage import StorageError
 
 DOCUMENTS = ("resume", "letter")
@@ -37,7 +37,7 @@ TABLE_COLUMNS = {
     "sources.csv": ("id", "path", "maker", "source-date", "kind", "note"),
     "facts.csv": ("id", "job", "statement", "fact-date", "cites", "grade", "recorded-date",
                   "confirmed", "note", "corrects", "quote"),
-    "claims.csv": claims.LIST_COLUMNS,
+    "claims.csv": claims.LAYOUT_COLUMNS,
     "approvals.csv": claims.RECORD_COLUMNS,
     "terms.csv": ("family", "pattern", "note"),
 }
@@ -846,15 +846,34 @@ def default_folder(environ):
     return chosen, False
 
 
-def _readme():
+# What the two columns of revision 10 hold, in a new README.md and at the end of one upgraded.
+_STATEMENT_GUIDE = {
+    "own-statement": "your own words: or confirmed wording:, then the words a line rests on; "
+                     "blank if none",
+    "statement-file": "the file under sources/answers/ that holds those words"}
+
+
+def _with_columns_told(data):
+    """The bytes of a README.md with what the two columns hold added to its end, once; None when
+    it says so already. Every byte there stays."""
+    missing = [line for line in ("- `%s`: %s" % item for item in _STATEMENT_GUIDE.items())
+               if line.encode("utf-8") not in data]
+    if not missing:
+        return None
+    added = "\n## Columns added to record/claims.csv\n\n%s\n" % "\n".join(missing)
+    return data + (b"" if data.endswith(b"\n") else b"\n") + added.encode("utf-8")
+
+
+def _readme(version=storage.LAYOUT_VERSION):
     lines = ["# Your record folder", "",
              "This folder holds everything track-record keeps for you. It is yours: nothing in "
              "it is sent anywhere by track-record. Your AI app sends what it reads to its "
              "model provider.", "",
              "- `layout.txt`: which layout this folder follows (layout %d)."
-             % storage.LAYOUT_VERSION,
+             % version,
              "- `sources/`: your original material, kept exactly as you gave it. Answers you "
-             "give to questions are saved here too, dated, before they are used.",
+             "give to questions are saved here too, dated, before they are used, and so, under "
+             "`sources/answers/`, is wording drafted for you that you confirmed is true.",
              "- `record/`: your tables, as CSV files that a spreadsheet opens. The columns are "
              "below.",
              "- `record/roles.txt`, written by `start` and `setup`: names your tables for the "
@@ -890,7 +909,8 @@ def _readme():
             "appear", "source": "the file under sources/ that backs it", "quote": "the words "
             "in that file that back it", "note": "anything else",
             "id": "a stable name assigned by approve, such as c1",
-            "facts": "the fact ids you enter, separated by spaces, blank if none"}),
+            "facts": "the fact ids you enter, separated by spaces, blank if none",
+            **_STATEMENT_GUIDE}),
         "approvals.csv": ("Each yes or no to a claim, in order. Only add, never change.", {
             "date": "the day", "decision": "approved, refused or withdrawn", "key": "a "
             "fingerprint of the sentence, source and quote", "shown": "a fingerprint of the "
@@ -998,7 +1018,8 @@ def ensure_folder(folder, environ, full_paths=False):
         said.append("made your record folder: %s" % folder)
     readme = os.path.join(folder, "README.md")
     if not os.path.exists(readme):
-        storage.write_new_or_replace(readme, _readme().encode("utf-8"))
+        storage.write_new_or_replace(readme, _readme(version or storage.LAYOUT_VERSION)
+                                     .encode("utf-8"))
     for name, columns in TABLE_COLUMNS.items():
         path = os.path.join(folder, "record", name)
         if not os.path.exists(path):
@@ -1590,6 +1611,16 @@ def claim_check(record, lines, document):
                 for line in _claim_lines(lines, document)]
     checks = line_checks(claims.current_entries(list_path), lines, document)
     return [finding for _number, findings, _used in checks for finding in findings]
+
+
+def on_word_note(record, lines, document):
+    """The line about page lines that rest on the person's word, or "" (storage.md revision 10).
+    Asked only once the claim check has passed."""
+    list_path = storage.claims_paths(record)[0]
+    if not os.path.isfile(list_path):
+        return ""
+    return statements.on_your_word(
+        list_path, ((line.number, line.text) for line in _claim_lines(lines, document)))
 
 
 def line_checks(entries, lines, document):
@@ -2248,6 +2279,9 @@ def _check_report(record, app, document, text):
                        else "  line %d (%s): %s" % (number, reason, shown))
     else:
         out.append(_PASSED_LETTER if document == "letter" else _PASSED_RESUME)
+        noted = on_word_note(record, lines, document)
+        if noted:
+            out.append(noted)
     # An approved placeholder is in no list above, and finish still fails on it.
     for number in sorted(placeholders - set(row[0] for row in unapproved)):
         out.append("line %d is the contact placeholder, not a claim: %s, then add the version "
@@ -2347,9 +2381,13 @@ def approval_offer(record, app, document, ident, text):
     list_path = storage.claims_paths(record)[0]
     listed = set(prepared for _n, _status, prepared in claims.current_entries(list_path)) \
         if os.path.isfile(list_path) else set()
-    sources = _source_files(record)
+    sources, answers = [], []
+    for shown, full in _source_files(record):
+        (answers if statements.is_answers(full, record) else sources).append((shown, full))
     texts = {}  # each source is read and folded once, not once per line
+    answer_texts = {}
     entries, short, elsewhere = [], 0, 0
+    stated = 0  # lines offered as a statement with no label, from a file under sources/answers/
     named = []  # (page line number, text) of each line counted in elsewhere, in page order
     offered, offered_lines = set(), 0
     placeholders = _placeholder_numbers(lines)
@@ -2365,10 +2403,7 @@ def approval_offer(record, app, document, ident, text):
             named.append((line.number, line.text))
             continue
         brief = len(prepared.split()) < 3
-        if brief and line.kind != "title":
-            short += 1
-            continue
-        for shown, full in sources:
+        for shown, full in [] if brief and line.kind != "title" else sources:
             # A short title is quoted from a source that approve will take it from: one that
             # holds it as a title line, not merely its words.
             if brief and not source_holds_title(prepared, full):
@@ -2381,11 +2416,28 @@ def approval_offer(record, app, document, ident, text):
                 offered_lines += 1
                 break
         else:
-            if brief:
-                short += 1
-                continue
-            elsewhere += 1
-            named.append((line.number, line.text))
+            # Documents first. A line that only an answers file holds is offered as a statement
+            # with no label, since the tool cannot know which one is true; a line under three
+            # words only when it is a whole line of such a file.
+            for shown, full in answers:
+                if full not in answer_texts:
+                    answer_texts[full] = (quote_check.searchable(full),
+                                          quote_check._source_text(full, None)[0] or "")
+                folded, whole = answer_texts[full]
+                if (quote_check.found_in(line.text, folded)
+                        and (not brief or statements.whole_line(prepared, whole))):
+                    entries.append("proposed\t%s\nstatement\t%s\t%s\n"
+                                   % (line.text, line.text, shown))
+                    offered.add(prepared)
+                    offered_lines += 1
+                    stated += 1
+                    break
+            else:
+                if brief:
+                    short += 1
+                    continue
+                elsewhere += 1
+                named.append((line.number, line.text))
     out = []
     if entries:
         # Written again whenever what is offered changes (a line approved since, a file added
@@ -2415,6 +2467,10 @@ def approval_offer(record, app, document, ident, text):
         out.append("  It shows each line and where it is found. Read each one, then run the "
                    "same command with --shown and the value it prints, and --yes with the "
                    "numbers you approve (--yes 1,2,3), --no for any you do not.")
+        if stated:
+            out.append("  %d line%s on a file under sources/answers/: add its label to each "
+                       "statement line in %s, then list it."
+                       % (stated, " rests" if stated == 1 else "s rest", os.path.basename(path)))
     else:
         out.append("%d line%s not approved yet; none can be proposed in one step:" % (
             len(numbers), "" if len(numbers) == 1 else "s"))
@@ -2422,15 +2478,21 @@ def approval_offer(record, app, document, ident, text):
         out.append("  line %d is the contact placeholder, not a claim: %s, then add the version "
                    "again." % (number, _REPLACE_PLACEHOLDER))
     if short:
-        # The second sentence is for a title typed with no "Title:" label, which would otherwise
-        # be reworded away: it says how to reach the exception that approve.md section 3 makes.
-        out.append("  %d line%s under three words cannot be proposed, because approve takes "
-                   "three words or more: reword such a line or join it to another, then add "
-                   "the version again. If one is your job title, keep it: start that line with "
-                   "\"Title: \" and put it directly under your name in the version, have the "
-                   "same line in a plain text file under sources/ (your résumé there if it is "
-                   "plain text, or a note of your own), then add the version again."
-                   % (short, "" if short == 1 else "s"))
+        # The sentence on a job title is for a title typed with no "Title:" label, which would
+        # otherwise be reworded away: it says how to reach the exception that approve.md
+        # section 3 makes. A statement is named only where the record folder can hold one.
+        because = "approve takes three words or more"
+        if statements.can_hold(list_path, record):
+            because = ("approve takes a line that short only as a Title: line that a file under "
+                       "sources/ holds, or on a statement when it is a whole line of a file "
+                       "under sources/answers/")
+        out.append("  %d line%s under three words cannot be proposed, because %s: reword such "
+                   "a line or join it to another, then add the version again. If one is your "
+                   "job title, keep it: start that line with \"Title: \" and put it directly "
+                   "under your name in the version, have the same line in a plain text file "
+                   "under sources/ (your résumé there if it is plain text, or a note of your "
+                   "own), then add the version again."
+                   % (short, "" if short == 1 else "s", because))
     if elsewhere:
         out.append("  %d line%s %s not offered: %s not word for word in a file under "
                    "sources/, or %s already in the claims list. Propose %s with a quote as "
@@ -2533,6 +2595,7 @@ def finish(app_path, *, versions, max_pages, environ, no_letter=False):
     ready = []
     offers = []
     held = []  # the documents with a line not approved, for the next step below
+    short_held = False  # whether one of those lines has under three words
     for document in DOCUMENTS:
         if no_letter and document == "letter":
             continue  # the letter is not read at all
@@ -2560,6 +2623,9 @@ def finish(app_path, *, versions, max_pages, environ, no_letter=False):
                             % (document, ident, number, reason, shown))
         if unapproved:
             held.append(document)
+            failing = set(row[0] for row in unapproved)
+            short_held = short_held or statements.any_short(
+                line.text for line in _claim_lines(lines, document) if line.number in failing)
         offers.extend(approval_offer(record, app, document, ident, text))
         if document == "letter":
             for part, ok, where in letter_parts(lines, company):
@@ -2569,16 +2635,12 @@ def finish(app_path, *, versions, max_pages, environ, no_letter=False):
     if problems:
         next_step = []
         if held:
-            # The one next step for a line not approved: approve takes a proposals file, and
-            # a line under three words cannot be proposed (approve.md), so it is changed; a
-            # title line that a file under sources/ holds is the one exception.
+            # The one next step for a line not approved.
+            on_statement = short_held and statements.can_hold(
+                storage.claims_paths(record)[0], record)
             next_step.append(
-                "Next: approve a line with track-record approve --proposals FILE, which lists "
-                "it, then the same command with --shown and --yes (docs/guides/approve.md); "
-                "a line under three words cannot be proposed, except your Title: line when a "
-                "file under sources/ holds it as a Title: line, so reword any other into a "
-                "longer line or drop it, then add the edited file with: track-record version "
-                "%s %s --from "
+                build.next_step_for(on_statement)
+                + ", then add the edited file with: track-record version %s %s --from "
                 "FILE --change \"what changed\"%s" % (
                     shlex.quote(_command_path(app)), held[0],
                     "" if len(held) == 1 else " (letter in place of resume for the letter)"))
@@ -2623,6 +2685,10 @@ def finish(app_path, *, versions, max_pages, environ, no_letter=False):
         out.append("")
     if links:
         out.extend(links + [""])
+    for document, ident, _text, lines in ready:
+        noted = on_word_note(record, lines, document)
+        if noted:
+            out.append("%s %s: %s" % (document, ident, noted))
     if code == 0:
         out.append("Each Markdown file matches its PDF. To make an edit, copy the Markdown "
                    "file out of final/, edit the copy, then run: track-record take-back %s FILE"
@@ -2733,7 +2799,7 @@ def take_back(app_path, edited, document, change, environ):
 # ------------------------------------------------------------------ upgrade
 
 def _legacy_claims_rows(path):
-    entries, quotes, _unsourced, sentences, sources = claims._read_list_and_sources(path)
+    entries, quotes, _unsourced, sentences, sources, stated = claims._read_list_and_sources(path)
     quoted = dict((number, quote) for number, _status, _source, quote in quotes)
     with open(path, "rb") as handle:
         notes = {}
@@ -2743,7 +2809,7 @@ def _legacy_claims_rows(path):
             if not stripped or stripped.startswith("#"):
                 continue
             fields = line.split("\t")
-            if fields[0].strip().lower() == "quote":
+            if fields[0].strip().lower() in ("quote", "statement"):
                 continue
             number += 1
             if len(fields) > 3:
@@ -2751,7 +2817,7 @@ def _legacy_claims_rows(path):
     rows = []
     for number, status, _prepared in entries:
         rows.append([status, sentences[number], sources[number], quoted.get(number, ""),
-                     notes.get(number, ""), "", ""])
+                     notes.get(number, ""), "", "", *stated.get(number, ("", ""))])
     return rows
 
 
@@ -2766,6 +2832,87 @@ def _holds_exactly(path, data):
         return False
 
 
+def _tell_columns(folder):
+    """README.md written whole when it is missing, else with the two columns told at its end."""
+    path = os.path.join(folder, "README.md")
+    if not os.path.lexists(path):
+        storage.write_new_or_replace(path, _readme().encode("utf-8"))
+        return
+    if not os.path.isfile(path):
+        return
+    with open(path, "rb") as handle:
+        told = _with_columns_told(handle.read())
+    if told is not None:
+        storage.write_new_or_replace(path, told)
+
+
+def _two_columns_added(path):
+    """(the bytes of claims.csv with the two columns at the end of its header, or None when it
+    has both, and its number of rows). Every other cell and the row order stay, which is checked
+    by reading the new table back. ApplicationError when nothing can be changed."""
+    refused = "%s; nothing was changed"
+    try:
+        with open(path, "rb") as handle:
+            data = handle.read()
+        before = claims._parse_list(claims.csv_list_bytes(data))
+    except OSError:
+        raise ApplicationError(refused % "claims.csv cannot be read")
+    except claims.ListError as exc:
+        raise ApplicationError(refused % exc)
+    table = record_check.parse_table(data, "csv")
+    header = [tables.unguard(cell) for cell in table.header]
+    names = [cell.strip() for cell in header]
+    rows = [[tables.unguard(cell) for cell in fields] for _number, fields in table.rows]
+    for column in claims.STATEMENT_COLUMNS:
+        if column in names and any(row[names.index(column)] != "" for row in rows):
+            raise ApplicationError(refused % ("claims.csv already has a %s column with "
+                                              "something in it" % column))
+    added = [column for column in claims.STATEMENT_COLUMNS if column not in names]
+    if not added:
+        return None, len(rows)
+    new_header = header + added
+    new_rows = [row + [""] * len(added) for row in rows]
+    out = tables.data(new_header, new_rows)
+    back = record_check.parse_table(out, "csv")
+    got = ([tables.unguard(cell) for cell in back.header],
+           [[tables.unguard(cell) for cell in fields] for _number, fields in back.rows])
+    if (back.reason is not None or got != (new_header, new_rows)
+            or claims._parse_list(claims.csv_list_bytes(out)) != before):
+        raise ApplicationError(refused % "claims.csv did not read back the same")
+    return out, len(rows)
+
+
+def _upgrade_columns(folder, version, yes):
+    """From layout 1 to layout 2 (storage spec revision 10). claims.csv is written first, then
+    README.md, and layout.txt last, so a run that stops between them is finished by running it
+    again."""
+    path = os.path.join(folder, storage.CLAIMS_CSV)
+    if os.path.lexists(path):
+        if not os.path.isfile(path):
+            raise ApplicationError("%s is not a file; nothing was changed" % path)
+        _check_inside(os.path.dirname(path), folder)
+        data, count = _two_columns_added(path)
+    else:
+        data, count = tables.data(list(claims.LAYOUT_COLUMNS), []), 0
+    if not yes:
+        return 0, ("Upgrading %s would:\n"
+                   "- add the columns own-statement and statement-file to record/claims.csv, "
+                   "blank in each of its %d row%s\n"
+                   "- change layout.txt from layout %d to layout %d\n"
+                   "- add what the two columns hold to the end of README.md\n"
+                   "Nothing is moved or deleted. Run again with --yes to do it.\n"
+                   % (folder, count, "" if count == 1 else "s", version, storage.LAYOUT_VERSION))
+    if data is not None:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with storage.locked(os.path.dirname(path)):
+            storage.write_new_or_replace(path, data)
+    _tell_columns(folder)
+    storage.write_new_or_replace(os.path.join(folder, storage.LAYOUT_FILE),
+                                 storage.LAYOUT_TEXT.encode("utf-8"))
+    return 0, "upgraded %s to layout %d; no approval changed\n" % (folder,
+                                                                  storage.LAYOUT_VERSION)
+
+
 def upgrade(folder, yes, environ):
     if folder is None:
         folder, _configured = default_folder(environ)
@@ -2773,9 +2920,12 @@ def upgrade(folder, yes, environ):
     if not os.path.isdir(folder):
         raise ApplicationError("cannot find the record folder %s" % folder)
     storage.refuse_newer_holding(folder)
-    if storage.layout_version(folder) is not None:
+    version = storage.layout_version(folder)
+    if version == storage.LAYOUT_VERSION:
         return 0, "%s already follows layout %d; nothing to do\n" % (folder,
                                                                    storage.LAYOUT_VERSION)
+    if version is not None:
+        return _upgrade_columns(folder, version, yes)
     plan = [("add", storage.LAYOUT_FILE), ("add", "README.md"), ("add", "record/"),
             ("add", "applications/")]
     converted = []
@@ -2805,7 +2955,7 @@ def upgrade(folder, yes, environ):
     for old, new in converted:
         source = os.path.join(folder, old)
         if old == "claims-list.txt":
-            data = tables.data(list(claims.LIST_COLUMNS), _legacy_claims_rows(source))
+            data = tables.data(list(claims.LAYOUT_COLUMNS), _legacy_claims_rows(source))
         elif old == "approvals.tsv":
             with open(source, "rb") as handle:
                 raw = handle.read()
@@ -2848,9 +2998,7 @@ def upgrade(folder, yes, environ):
         path = os.path.join(folder, "record", name)
         if not os.path.exists(path):
             storage.write_new_or_replace(path, tables.data(list(columns), []))
-    if not os.path.exists(os.path.join(folder, "README.md")):
-        storage.write_new_or_replace(os.path.join(folder, "README.md"),
-                                     _readme().encode("utf-8"))
+    _tell_columns(folder)
     storage.write_new_or_replace(os.path.join(folder, storage.LAYOUT_FILE),
                                  storage.LAYOUT_TEXT.encode("utf-8"), new_only=True)
     return 0, "upgraded %s to layout %d; the earlier files are still there\n" % (

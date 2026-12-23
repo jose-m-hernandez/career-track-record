@@ -690,6 +690,21 @@ class AbsenceCase(unittest.TestCase):
         self.assertIn(files_line(4, 3, 0, 1, 0), out)
         self.assertTrue(out.endswith("DEAD   no-vendor-terms: 1 unreadable files\n"))
 
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "needs a named pipe")
+    def test_a_named_pipe_list_that_no_program_writes_to_cannot_run(self):
+        """barred.md revision 13: absence reads its list as barred does, so waits as it does."""
+        os.mkfifo(self.path("pipe"))
+        self.write("absence.txt", decl_text(list_line="list: pipe"))
+        # A process of its own: the wait is shortened in code, and a run that waits for good
+        # fails the test by its time limit.
+        code = ("import sys; from career_track_record import barred, cli; "
+                "barred._PIPE_WAIT_SECONDS = 1; sys.exit(cli.main(sys.argv[1:]))")
+        done = subprocess.run([sys.executable, "-c", code, "absence", "absence.txt"],
+                              cwd=self.root, env=env({"HOME": self.root}),
+                              stdin=subprocess.DEVNULL, capture_output=True, timeout=20)
+        self.assertEqual((done.returncode, done.stdout, done.stderr),
+                         (2, b"", b"cannot run: the list file cannot be read\n"))
+
     @unittest.skipIf(os.geteuid() == 0, "a file cannot be made unreadable for root")
     def test_an_unreadable_file_is_dead_unless_it_is_excluded(self):
         """3.3 and 3.5: the same file, with and without an exclusion."""

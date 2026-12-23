@@ -32,13 +32,37 @@ quote	Led forty engineers
 Your app must follow these duties when it writes the file. The command cannot test most of them.
 
 1. **One claim per sentence.** One piece of work under one verb. Keep the qualifiers ("helped", "co-", the team, a date range, "about") in every sentence they belong to. Do not merge sentences.
-2. **One quote.** One unbroken passage, word for word from the named source. No ellipses, no joined pieces, no paraphrase. The numbers, titles, dates and leading verb of the sentence should appear inside the quote. Before it offers a sentence, the command refuses one whose source is not a file under `sources/`, whose quote is not found in that source, that is already in the claims list, or whose sentence or quote has fewer than three words (unless both are exactly the words of a `Title:` line in that source). It does not check the rest of the sentence against the source, so it cannot tell whether that is there.
+2. **One quote, where a document holds the line.** One unbroken passage, word for word from the named source. No ellipses, no joined pieces, no paraphrase. The numbers, titles, dates and leading verb of the sentence should appear inside the quote or the statement. Before it offers a sentence, the command refuses one whose source is not a file under `sources/`, whose quote is not found in that source, that is already in the claims list, or whose sentence or quote has fewer than three words. There are two exceptions: the sentence and the quote are exactly the words of a `Title:` line in that source; or the line has a statement and the sentence, though short, is a whole line of the statement's file under `sources/answers/` (a quote beside it still needs three words). Beyond that it can only warn, for a short list of English words that your sentence drops or adds compared with the source sentence that holds the quote. For a line with a statement it also refuses a figure that neither the quote nor the statement holds. It does not otherwise check that the numbers, titles, dates and leading verb are inside them, and no warning does not mean that the rest is there.
 3. **Sources are your own documents.** Earlier résumés, cover letters, profile exports, and what others wrote about you, such as a review or an offer letter. Not job postings, templates, samples, another person's résumé, or an AI draft you never sent. The command cannot tell these apart.
 
-   A note you write fresh yourself, saved as a text file under `sources/`, is a valid source for letter lines. The command cannot tell a fresh note from an older document, so never paste an AI draft into it: the note must be your own words.
+   A note you write fresh yourself, saved as a text file under `sources/`, is a valid source for letter lines. The command cannot tell a fresh note from an older document, so never paste an AI draft into it: the note must be your own words. A file saved straight under `sources/` counts as a document and carries no label. To label your words as yours, save them under `sources/answers/` and give them on a statement line (below). A file there is never a `quote`.
 4. **An old document is an earlier statement, not proof.** Do not describe a proposal as proven by its source.
 5. **No grade.** A proposal carries no grade, in a field or in the sentence text.
 6. **Show the whole listing.** Show the whole listing, and give no yes or no the person did not give.
+
+## Your own words, or confirmed wording
+
+A line that no old document holds can rest on your word. Save it in a dated file under `sources/answers/`. If you wrote or said it, its label is `your own words`. If your app or someone else drafted it and you say it is true, its label is `confirmed wording`. Tell your app which; the command cannot tell. The labels are for you and for anyone who reads your record. They are not on your résumé or letter, and no employer sees them.
+
+### Moving an older file of your own words
+
+ A file saved straight under `sources/` still counts as a document. To label its lines:
+
+1. Run `track-record upgrade`, read what it would do, then run it with `--yes`.
+2. Move the file into `sources/answers/`, and change its `path` in `record/sources.csv`.
+3. For each approved line that quoted it, run `track-record approve --withdraw N`, then delete the line's row from `record/claims.csv`. Entry numbers change when a row is deleted, so do one line at a time.
+4. Propose each line again with a `statement` line and its label, list it, and decide.
+
+**Each line needs a new yes.** Your earlier yes covered the old file and had no label. Until you do step 3, `finish` still passes the old lines, and `claims --require-local-sources` fails them as `source unverified`.
+
+A statement line has three fields, separated by tabs: `statement`, the labelled statement, and the file under `sources/answers/`. It goes under its entry, with or without a quote:
+
+```text
+proposed	Python, SQL
+statement	your own words: Python, SQL	sources/answers/2026-12-22-example.md
+```
+
+Your record folder must be at layout 2; `track-record upgrade` moves an older one.
 
 ## Listing the proposals
 
@@ -56,7 +80,7 @@ shown: 915cf12291d12456d2d264b34f5937c2ee5dc661d48839179ecec3277c0269f9
 ```
 
 - Each `offered` block is one proposal the command will put in front of you, numbered from 1. Read the whole block. The `line` lines are the old text around the quote, so you see what the old document says beside the sentence.
-- A `not offered` line is a proposal the command will not show you. Its source is not a file in `sources/`, or the file cannot be read, its quote is not in that file, the sentence is already on your claims list, or the sentence or the quote has fewer than three words (unless both are exactly the words of a `Title:` line in that source). That line shows no sentence and no quote. If a line of fewer than three words is your job title, keep it: start that line with `Title: ` and put it directly under your name in your version, have the same line in a plain text file under `sources/` (your résumé there if it is plain text, or a note of your own), and give that file as the source, with the title alone as the sentence and as the quote.
+- A `not offered` line is a proposal the command will not show you. Its source is not a file in `sources/`, or the file cannot be read, its quote is not in that file, the sentence is already on your claims list, or the sentence or the quote has fewer than three words. A short one is still offered in two cases: the sentence and the quote are exactly the words of a `Title:` line in that source, or a statement line gives the short sentence and it is a whole line of that file under `sources/answers/`. That line shows no sentence and no quote. If a line of fewer than three words is your job title, keep it: start that line with `Title: ` and put it directly under your name in your version, and have the same line in a plain text file under `sources/` (your résumé there if it is plain text), with that file as the source and the title alone as the sentence and as the quote. Or save the title as a line of its own in a file under `sources/answers/` and give it on a statement line.
 - The last line, `shown:`, is a fingerprint of this listing. Your yes or no must carry it.
 
 ## Saying yes or no
@@ -108,8 +132,8 @@ A draft that passes has only sentences that are on your claims list as approved 
 
 ## What the command does not check
 
-- **Whether the sentence goes further than the quote.** "Led" where the old text says "helped" passes the command. Before you say yes, compare the verb with the quote. [The claims guide](claims.md) explains how to read who did the work.
-- **Whether the sentence keeps the quote's numbers, titles, dates and qualifiers.** The command does not compare them. You see the old text beside the sentence, and you decide.
+- **Whether the sentence goes further than the quote.** "Led" where the old text says "helped" is still offered, and a warning is not certain. Before you say yes, compare the verb with the quote. [The claims guide](claims.md) explains how to read who did the work.
+- **Whether the sentence keeps the quote's numbers, titles, dates and qualifiers.** The command can warn for a short list of English qualifiers. Its warnings compare no number, title or date. No warning does not mean the line is faithful. An entry with a statement line gets no warning, even when it also has a quote. `beside the document` does not mean that the document supports the line: compare the two. You see the old text beside the sentence, and you decide.
 - **Whether a source is really your own document, or whether a proposal holds one claim.** The command cannot tell.
 - **Qualifiers further from the quote.** The listing shows the lines the quote sits on, and the nearest non-blank line before and after them. A qualifier further away is not shown. Open the source if it matters.
 - **Changes that are not shown.** Capitals, spacing, curly quotes, some hyphens, invisible characters and one final full stop, question mark or exclamation mark do not change a sentence. "LED FORTY ENGINEERS?" counts as the approved "Led forty engineers.". Two approved lines together can say something neither says alone.

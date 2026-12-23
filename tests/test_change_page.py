@@ -15,7 +15,7 @@ from contextlib import redirect_stderr, redirect_stdout
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 
-from career_track_record import change_page, cli  # noqa: E402
+from career_track_record import change_page, claims, cli  # noqa: E402
 
 EXAMPLE = os.path.join(ROOT, "examples", "first-release")
 GUIDE = os.path.join(ROOT, "docs", "guides", "change-page.md")
@@ -74,6 +74,40 @@ class ExampleCase(Case):
                               "keywords: Keywords: reporting (100% of postings, 0 in copy)\n"
                               "page: change-page.md\n")
         self.assertEqual(self.page(), read(os.path.join(EXAMPLE, "expected-change-page.md")))
+
+    def test_a_withdrawn_entry_is_not_offered_or_called_approved(self):
+        sentence = "Wrote reply templates for common billing questions."
+        key = claims.record_key(claims.prepare(sentence), "sources/resume-2023.txt",
+                                sentence.rstrip("."))
+        with open(os.path.join(self.record, "approvals.tsv"), "a", encoding="utf-8") as handle:
+            handle.write("2026-12-23\twithdrawn\t%s\tnone\n" % key)
+        self.run_cli(ARGS)
+        page = self.page()
+        self.assertTrue("approval withdrawn, entry #6" in page, "the withdrawal did not match")
+        self.assertTrue("Closest approved sentence, entry #6" not in page,
+                        "offered as the closest sentence")
+        self.assertTrue("entry #6, approved: " not in page, "still called approved")
+        self.assertTrue("entry #6, withdrawn: " in page, "not called withdrawn")
+        self.write("draft.txt", APPROVED_DRAFT)
+        os.remove(os.path.join(self.record, "change-page.md"))
+        self.run_cli(ARGS)
+        self.assertTrue("every sentence is on your claims list.\n" in self.page(),
+                        "still says as approved")
+
+    def test_statements_have_their_own_heading(self):
+        os.makedirs(os.path.join(self.record, "sources", "answers"), exist_ok=True)
+        self.write("sources/answers/a.md", "Python, SQL\n")
+        with open(os.path.join(self.record, "claims-list.txt"), "a", encoding="utf-8") as handle:
+            handle.write("approved\tPython, SQL\nstatement\tyour own words: Python, SQL\t"
+                         "sources/answers/a.md\n")
+        self.run_cli(ARGS)
+        page = self.page()
+        self.assertTrue("Statements, not quotes from a document" in page, "no heading")
+        after = page.split("Statements, not quotes from a document")[1]
+        self.assertTrue("your own words" in after.split("### ")[0], "no label")
+        unquoted = page.split("Entries with no quote, so no old line to show:")
+        self.assertTrue(len(unquoted) == 1 or "Python, SQL" not in unquoted[1].split(
+            "Statements, not quotes")[0].split("### ")[0], "listed as having no quote")
 
     def test_the_changed_and_added_lines_come_from_the_claims_findings(self):
         self.run_cli(ARGS)

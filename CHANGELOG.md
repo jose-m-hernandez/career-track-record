@@ -6,6 +6,35 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.44.0] - 2026-12-23
+
+### Added
+
+- With `--require-approval-record`, `claims` no longer offers a withdrawn sentence as the closest approved sentence, and `change-page` calls such an entry withdrawn (DEV-20261221-54).
+- A line can rest on your own word: a `statement` line, labelled `your own words` or `confirmed wording`, naming a file under `sources/answers/`, with or without a quote; `claims` checks it, and `finish` and `build` count such lines. Record folders move to layout 2 with `track-record upgrade`. `approve` and `record --ingest` take no new quote from `sources/answers/`. After you run `track-record upgrade`, update track-record on every computer you use with this record folder. A copy of 0.43.0 refuses an upgraded folder. A copy of 0.42.0 or earlier refuses finish there, but its build, claims and approve commands still run there, so it can still make a page to send, with no labels. A yes you withdraw with such a copy is withdrawn in this version too, and the line needs a new yes. After that new yes, the older copy still stops at the line (DEV-20261211-47).
+- `approve --proposals` can now warn under an offered line that drops a listed qualifier or team word, or adds a listed absolute word or reason. A warning only (DEV-20261222-106).
+- `roles --check --title-first`, for a page that puts each job title first: each entry starts at its title line. With it some wrong pages reported today pass, and a correct employer-first page can be reported (docs/specs/roles.md section 8). Without it nothing changes (DEV-20261222-95).
+
+### Changed
+
+- The approve guide and the walk skill now say that an entry with a statement line gets no warning, even when it also has a quote, and the guide says that `beside the document` does not mean that the document supports the line (DEV-20261211-47).
+- The approve and claims specs no longer say or imply that only `--require-approval-record` reads the approval record: other commands read it with no flag. No behaviour changes (DEV-20261221-54).
+- The record-ingest spec no longer says an ingested fact is unread: it approves nothing, but it can change what `claims --placement` and `roles` report. No behaviour changes (DEV-20261221-54).
+- `answers check` never fills a row whose key or question holds `salaries` or `payroll`, and reads `desiredSalary` as holding `salary` (DEV-20261221-54).
+- `keyword-count` and `polish compare --keyword-table` now say that the keyword table is tab-separated when it has commas where the tabs should be (DEV-20261222-105).
+- **This changes an answer:** `barred` and `absence` now wait at most 60 seconds for a writer on a list that is a named pipe, then exit `2` with `cannot run: the list file cannot be read`; before, they waited for good, so a list whose writer came later was read. A list from `<(command)` or `/dev/stdin` is read as before ([spec](docs/specs/barred.md), revision 13).
+- Guides: [setup](docs/guides/setup.md#tab-separated-files) lists every tab-separated file, what reads it and whether it may be CSV; the examples in the packet, gather and walkthrough guides, and the tables in `examples/gather-evidence/`, are now CSV; [polish](docs/guides/polish.md) says what its claims, facts and approval files hold. No command changed (DEV-20261222-105, DEV-20261221-54).
+- The build guide states a known limit: with `--renderer chrome` (which `--stylesheet` needs), `build` can report a timeout and keep no PDF if a browser child process stays running after Chrome exits (DEV-20261222-90).
+- The decision trail guide now says that if your record folder is also your home folder, every file in it counts as inside your record, so its path can show (DEV-20261222-103).
+- The walkthrough's stage 1 tables now have the columns `gather evidence` reads, and the guide runs it on them (DEV-20261221-54).
+- Walk step 4.11i: the sentence on exit `2` now says that running it again is for every message but `a pass is already recorded on this lock` (DEV-20261221-54).
+- The rows the walkthrough's stage 4 adds to its copies of `claims.csv` now have the seven cells of a list `setup` makes, so `claims` reads them (DEV-20261221-54).
+- The start guide's `Contact:` examples are now ones `build` accepts, and it says which commands need no approval for a contact line (DEV-20261221-54).
+
+### Fixed
+
+- In 0.43.0, `build --stylesheet` with two or more `Contact:` lines failed its own page-order check on the `·` that the tool itself puts between them: the PDF was written, but the run said `order: FAIL` and not to send it. The check now expects that dot. A `·` you typed is still looked for, and words that are out of order still fail. `build` without `--stylesheet`, `version` and `finish` were not affected (DEV-20261222-90).
+
 ## [0.43.0] - 2026-12-22
 
 ### Added

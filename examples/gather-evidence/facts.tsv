@@ -1,5 +1,0 @@
-id	job	statement	fact-date	cites	grade	recorded-date	confirmed
-fact-1	job-1	Held the records clerk role.	2026-03	src-offer	A	2026-12-13	yes
-fact-2	job-2	Cleared the filing backlog.	2026-06	src-page	B	2026-12-13	yes
-fact-3	job-1	Supervised two clerks.	2026	src-colleague	D	2026-12-13	no
-fact-4	job-2	Cut the backlog by forty percent.	2026-06	src-colleague	A	2026-12-13	no

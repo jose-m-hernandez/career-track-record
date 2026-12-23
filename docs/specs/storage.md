@@ -1,7 +1,7 @@
 # Record folder and files over time: storage spec
 
-Status: signed by the owner on 2026-12-22 (sha256 cf183b09c4671caa9b12c29cf62fbf0da589a4bf3a237bca2efb7334f6fd3a7a, of the file as it then read; the status words changed after are not in it). Signed by the owner on 2026-12-22 (sha256 c59b6fc54270d9c286d024a088a90575160808a5817395078b63905530b939f2, of the file as it then read; the status words changed after are not in it). Written on 2026-12-14 from the owner's MVP brief of the same day (items 12, 14 and 23). It describes what `start`, `status`, `version`, `finish`, `take-back` and `upgrade` do today. Revision 4 signed by the owner on 2026-12-22 (sha256 c07b442c5486d3d5fbd218ed532f1d8f0f89b0e773ab559b8e6a75468c923cfb, of the file as it then read marked draft; the status words changed after are not in it). Revision 6 signed by the owner on 2026-12-22 (sha256 08946720cc1e36c57e0d85afa0de52e2d805919e54777a92adea3b09af111e3d, of the file as it then read marked draft; the status words changed after are not in it). Revision 8 signed by the owner on 2026-12-22 (sha256 22a471cd3fdf0fad18fae5db2a888646155e5922c7ba8806998c1e13c8cf6c22, of the file as it then read marked draft; the status words changed after are not in it). Revision 9 signed by the owner on 2026-12-22 (sha256 75d9feb832e52c79e3f6292906475b55d0bda35f0b40a15b16b1fa7ec5fff809, of the file as it then read marked draft; the status words changed after are not in it).
-Revision: 9. `version` and `take-back` name the lines of a `take-back` edit that a new version undoes (section 3), and section 2 lists `ai-limit.md` (signed 2026-12-22). Revision 8. `start` and `setup` write `record/roles.txt`; the layout block in section 2 lists it (signed 2026-12-22). Revision 7. Adds the optional `send-checklist.csv` (sections 2 and 4) (signed 2026-12-22). Revision 6. Contact details print on one row, and `build` reads them as `version` and `finish` do, and a PDF already made also passes without the dots (signed 2026-12-22). Section 3's sentence on the PDF read before: 'The Markdown file holds the version's text; the PDF is an output of that version, and its extracted words must equal the Markdown's visible words.' Revision 5. Adds `status --versions` (section 3b) (signed 2026-12-22). Revision 4. Adds `finish --no-letter` (section 3) and the optional `city` column of `jobs.csv` (section 4) (signed 2026-12-22). Revision 3. Section 4 lists the `corrects` and `quote` columns of `facts.csv` (signed 2026-12-22). Revision 2. Section 4 lists the `id` and `facts` columns of `claims.csv` and how `approve` assigns an id; the file names in section 7 stay, because they name the earlier layout. Revision 1 was the first draft; not signed.
+Status: signed by the owner on 2026-12-22 (sha256 cf183b09c4671caa9b12c29cf62fbf0da589a4bf3a237bca2efb7334f6fd3a7a, of the file as it then read; the status words changed after are not in it). Signed by the owner on 2026-12-22 (sha256 c59b6fc54270d9c286d024a088a90575160808a5817395078b63905530b939f2, of the file as it then read; the status words changed after are not in it). Written on 2026-12-14 from the owner's MVP brief of the same day (items 12, 14 and 23). It describes what `start`, `status`, `version`, `finish`, `take-back` and `upgrade` do today. Revision 4 signed by the owner on 2026-12-22 (sha256 c07b442c5486d3d5fbd218ed532f1d8f0f89b0e773ab559b8e6a75468c923cfb, of the file as it then read marked draft; the status words changed after are not in it). Revision 6 signed by the owner on 2026-12-22 (sha256 08946720cc1e36c57e0d85afa0de52e2d805919e54777a92adea3b09af111e3d, of the file as it then read marked draft; the status words changed after are not in it). Revision 8 signed by the owner on 2026-12-22 (sha256 22a471cd3fdf0fad18fae5db2a888646155e5922c7ba8806998c1e13c8cf6c22, of the file as it then read marked draft; the status words changed after are not in it). Revision 9 signed by the owner on 2026-12-22 (sha256 75d9feb832e52c79e3f6292906475b55d0bda35f0b40a15b16b1fa7ec5fff809, of the file as it then read marked draft; the status words changed after are not in it). Revision 10 signed by the owner on 2026-12-23 (sha256 ff92c93fb5aa615afbcabf1b4c7d4632e82ef07d6a8fa933ebf2b006bef3b209, of the file as it then read marked draft; the status words changed after are not in it).
+Revision: 10. Layout 2 holds statements, `upgrade` moves a folder to it, and `finish` counts lines on the person's word (the section at the end; signed 2026-12-23). Revision 9. `version` and `take-back` name the lines of a `take-back` edit that a new version undoes (section 3), and section 2 lists `ai-limit.md` (signed 2026-12-22). Revision 8. `start` and `setup` write `record/roles.txt`; the layout block in section 2 lists it (signed 2026-12-22). Revision 7. Adds the optional `send-checklist.csv` (sections 2 and 4) (signed 2026-12-22). Revision 6. Contact details print on one row, and `build` reads them as `version` and `finish` do, and a PDF already made also passes without the dots (signed 2026-12-22). Section 3's sentence on the PDF read before: 'The Markdown file holds the version's text; the PDF is an output of that version, and its extracted words must equal the Markdown's visible words.' Revision 5. Adds `status --versions` (section 3b) (signed 2026-12-22). Revision 4. Adds `finish --no-letter` (section 3) and the optional `city` column of `jobs.csv` (section 4) (signed 2026-12-22). Revision 3. Section 4 lists the `corrects` and `quote` columns of `facts.csv` (signed 2026-12-22). Revision 2. Section 4 lists the `id` and `facts` columns of `claims.csv` and how `approve` assigns an id; the file names in section 7 stay, because they name the earlier layout. Revision 1 was the first draft; not signed.
 
 ## 1. One record folder
 
@@ -188,3 +188,67 @@ Section 2's layout line and section 4's column list now name `send-checklist.csv
 
 >     record/               jobs.csv, sources.csv, facts.csv, claims.csv, approvals.csv, terms.csv
 > `terms.csv` family, pattern, note.
+
+## Revision 10 (signed 2026-12-23)
+
+Nothing above is edited.
+
+### 3.5 What `finish`, `build` and the other commands print
+
+Only when the claim check passes and either count below is not zero:
+
+- `finish`, one per document, before `Each Markdown file matches its PDF.`: `resume v2: on your word, with no document: 2 lines (4, 9), 1 with a figure (4)`
+- `start`, `version` and `take-back`, after the `claim check:` line: `on your word, with no document: 2 lines (4, 9), 1 with a figure (4)`
+- `build`, after `claims: OK, all source lines approved`: `claims: on your word, with no document: 2 lines (4, 9), 1 with a figure (4)`
+
+**The first count** is the page lines covered by an approved entry with a statement and no quote, and, among them, those with a figure. It covers both labels. A figure is as section 3.2 reads it, dates included, on the page line. One line prints as `1 line (4)`; with no such figure this part ends `0 with a figure`.
+
+**The second count** (ruling 12) comes at the end of the same line, only when it is not zero: `; 1 more with a figure on your word alone (12)`. It is the page lines not in the first count that are covered by an approved entry with both a quote and a statement, whose sentence has a figure that the quote does not hold. The document does not back that figure. When only this count is not zero, the line reads `on your word, with no document: 0 lines, 0 with a figure; 1 more with a figure on your word alone (12)`.
+
+No line is refused for being counted here, and the exit status does not change.
+
+**No label reaches an employer.** Neither label, no count and no file name of a statement is ever put in the Markdown, the PDF or the PDF's metadata. No guide, README or message may suggest that an employer sees a label or is told of one.
+
+- The one-step offer of `start`, `version`, `take-back` and `finish` looks for a line in documents first. If only an answers file holds it, the line is proposed with a `statement` line that has no label, because the tool cannot know which one is true. The command then prints `  2 lines rest on a file under sources/answers/: add its label to each statement line in resume-v2-proposals.txt, then list it.` (`1 line rests` for one). `approve` does not offer such a line until the person's app has added the label the person gives.
+- `change-page` lists statements under their own heading, `Statements, not quotes from a document`, each with its label, and takes those with no quote out of `Entries with no quote, so no old line to show:`. It shows the two rows of one withdrawal as one.
+
+### 4.1 A folder made before this spec
+
+**It keeps working, and no command changes it unasked.** A `claims.csv` without the two columns, or with only one, reads as in 0.43.0, with the same entries, numbers, keys and results. In a text list, `statement` was an unknown status, so no text list accepted by 0.43.0 changes meaning. One CSV list can: one whose own extra columns already have both new names would have them read. Two differences are intended: the `quotes from your answers files` line (section 3.4), and that `approve` and `record --ingest` no longer take a new quote from `sources/answers/`.
+
+**The layout number goes to 2.** A new folder says `record folder layout 2`, and its `claims.csv` has both columns.
+
+**`track-record upgrade` moves a layout 1 folder to layout 2.** Without `--yes` it changes nothing and prints:
+
+```text
+Upgrading <folder> would:
+- add the columns own-statement and statement-file to record/claims.csv, blank in each of its 12 rows
+- change layout.txt from layout 1 to layout 2
+- add what the two columns hold to the end of README.md
+Nothing is moved or deleted. Run again with --yes to do it.
+```
+
+With `--yes` it does all three, and prints `upgraded <folder> to layout 2; no approval changed`. The rules:
+
+- The two columns go at the end of the header. Every other cell, the row order and the ids keep their values, which is checked by reading the new table back before anything is written. `approvals.csv` is not opened for writing. No key changes, because an entry without a statement keeps its three-value key.
+- A `claims.csv` the reader refuses, or a column already named `own-statement` or `statement-file` with anything in it, stops the run with `nothing was changed`.
+- `claims.csv` is written first, then `README.md`, and `layout.txt` last, so a run that stops between them is finished by running it again. What is in `README.md` stays, and the added lines go in once; a missing `README.md` is written whole. So storage.md:31, "`README.md` explains each column", stays true.
+- A folder with no `layout.txt` is upgraded as storage.md section 7 says, to layout 2, and its statement lines go into the two columns. A `README.md` it already has is kept, with what the two columns hold added to its end, once.
+
+### Changed sentences
+
+The place is the file and line at commit 5b95b5a3. No signed sentence is edited in place: each spec keeps its signed text, and the New words of each row are written in the new section of the spec that holds its place (section 5.1), which governs.
+
+| # | Place | New |
+|---|---|---|
+| S1 | storage.md:30 | "Answers the person gives to questions, and wording drafted for them that they confirmed is true and that no document holds, are saved under `sources/answers/` as dated files before anything uses them. `approve` treats every file there as holding statements, never as a document." |
+| S2 | storage.md:37 | "When a version has lines not approved yet, `start` (for `v1`), `version`, `take-back` and `finish` write `<document>-<id>-proposals.txt` in the application folder, in the proposals format of the approve spec: each such line that is word for word in a file under `sources/`, as it stands, quoting itself, with that file as its source, or, when only a file under `sources/answers/` holds it, as a statement with no label and with that file as its statement file." |
+| S3 | storage.md:37 | "A line under three words, or one already in the claims list, is not proposed and is counted instead, except that a `Title:` line directly under the name is proposed at any length when a file under `sources/` holds it as a title line (approve.md section 3), and a line under three words is proposed when it is a whole line of a file under `sources/answers/` (approve.md revision 8)." |
+| S4 | storage.md:165 | "`claims.csv` status, sentence, source, quote, note, id, facts, own-statement, statement-file" |
+| S5 | storage.md:16 | `    layout.txt            "record folder layout 2"` |
+| S6 | storage.md:18 | `    sources/              the person's original material, never changed, and their statements in answers/` |
+| S7 | storage.md:30 | "- `sources/` holds what the person gave, byte for byte, and under `sources/answers/` also wording drafted for them that they confirmed is true." |
+| S8 | storage.md:181 | "A folder without `layout.txt` keeps working with every command, with `claims-list.txt`, `approvals.tsv` and `terms.tsv` at its top. Its commands behave as in 0.43.0, except for these changes, which apply to every folder: `approve` and `record --ingest` take no new quote from `sources/answers/`, and what a file there holds goes on a statement line, which `claims-list.txt` can hold; and `claims` with a sources option adds the `quotes from your answers files` line for a quote already filed from there." |
+| S9 | storage.md:183 | "Every file to write is checked first too: one already at its name with the same bytes, left by an earlier run that stopped part way, is kept, and one that holds anything else stops the run before it changes anything, so a second run never stops on a file the first one wrote. `README.md` is not held to this: one already there is kept, with what the two columns hold added to its end, once." |
+
+Where this section and the sections above disagree, this section governs.

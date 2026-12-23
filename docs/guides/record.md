@@ -174,7 +174,7 @@ It exits 0. The replacement row's own value is checked on its own row. If `moves
     track-record record --ingest record.txt proposals.csv
     track-record record --ingest record.txt proposals.csv --yes
 
-The first run changes nothing and shows what would be added. The second writes. Each row gets one result: `ADD`, `HAVE` (the facts table already holds it) or a refusal (`BADROW`, `TAKEN`, `NOJOB`, `NOSOURCE`, `UNCHECKED`, `NOQUOTE`). The output names each row by the proposals file, line number, result and id, and prints no statement, quote or path; an id that is not a short plain name shows as `?`.
+The first run changes nothing and shows what would be added. The second writes. Each row gets one result: `ADD`, `HAVE` (the facts table already holds it) or a refusal (`BADROW`, `TAKEN`, `NOJOB`, `NOSOURCE`, `ANSWERS`, `UNCHECKED`, `NOQUOTE`). `ANSWERS` means the source is a file under `sources/answers/`, which holds your statements; a new fact needs a document source. The output names each row by the proposals file, line number, result and id, and prints no statement, quote or path; an id that is not a short plain name shows as `?`.
 
 A source must be a file under your record folder's `sources/`, read relative to the record folder you set up, and the quote is found as `approve` finds it. A filed row has your lowest grade and `confirmed` `no`, whatever the proposals asked for. A found quote shows the words are in the file, not that the statement follows from them: read each row yourself before you set it to `yes`.
 

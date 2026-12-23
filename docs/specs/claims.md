@@ -1,8 +1,8 @@
 # Claim gate: behaviour spec
 
-Status: accepted; signed by the owner on 2026-12-22 (sha256 8c93e821212448239900ba1a3d94291d6560540af0e353e815959ec41688f8e7, of the file as it then read; the status words changed after are not in it). Revision 8 signed by the owner on 2026-12-22 (sha256 0531874d97ed168e76f683b8d1a0220601e2d6af1291bf8730fca9a47488cb86, of the file as it then read marked draft; the status words changed after are not in it). Revision 9 signed by the owner on 2026-12-22 (sha256 a3271f85aba5857743f8e6365de9ce0bf7ba949b1c2bfb5acde2a540cea4fe70, of the file as it then read marked draft; the status words changed after are not in it).
+Status: accepted; signed by the owner on 2026-12-22 (sha256 8c93e821212448239900ba1a3d94291d6560540af0e353e815959ec41688f8e7, of the file as it then read; the status words changed after are not in it). Revision 8 signed by the owner on 2026-12-22 (sha256 0531874d97ed168e76f683b8d1a0220601e2d6af1291bf8730fca9a47488cb86, of the file as it then read marked draft; the status words changed after are not in it). Revision 9 signed by the owner on 2026-12-22 (sha256 a3271f85aba5857743f8e6365de9ce0bf7ba949b1c2bfb5acde2a540cea4fe70, of the file as it then read marked draft; the status words changed after are not in it). Revision 10 signed by the owner on 2026-12-23 (sha256 fbe2ca2fd8b3b9fd2146a8f0635c53973c1c62e8ccb2108b55906e5efd8061f5, of the file as it then read marked draft; the status words changed after are not in it). Revision 11 signed by the owner on 2026-12-23 (sha256 1d5940a38119e070a9ed48c7f7a65590804541547496a2def4412e1383b5282c, of the file as it then read marked draft; the status words changed after are not in it). Revision 12 signed by the owner on 2026-12-23 (sha256 813822bf2487d9dc03c375fcdf7f9c1a2e43031e57e41ac9017e26da68e8d941, of the file as it then read marked draft; the status words changed after are not in it).
 Date: 2026-12-11.
-Revision: 9. Adds R9.1: an `approvals.csv` that repeats a column the tool reads is refused (the section at the end; signed 2026-12-22). Revision 8. Adds R8.1: a claims list in CSV that repeats a column the tool reads is refused (the section 'Revision 8'; signed 2026-12-22). Revision 7. Says that `claims --placement` runs under claims-placement.md (the section 'Revision 7'). Revision 6. Adds the CSV claims list `record/claims.csv` and the approval record `approvals.csv` (the section 'Revision 6'). Revision 5. The signed spec (sha256 2bf488738fc0aaa18836905498feedb6ff079535e4c585f3e5be48162ad91a6a) is reproduced below verbatim. The maintainer signed it on 2026-12-10. It is revision 3's signed text (sha256 501ba425adf6270ac0578ab7ff625a87ff2dce6115cf7cd96f1842aa13b54837) with the changes its own Revision line lists. On 2026-12-10 the maintainer also signed the addition of `--control "build"` to row 9.51; the previous signed hash of revision 4 was 718bcc7be098ed39c85c6b501f69010cfac5ff3efb6eace873de4ac0826ce2b7. The whole of this file before this revision has sha256 8cf1bbc15a4b68501538fb27fe2e270819fb87ff11b97b879a7f6069cdf24691. The build readings of revision 1 follow the signed spec and still apply.
+Revision: 12. Says that a withdrawn entry is not offered as the closest approved sentence under the flag (the section at the end; signed 2026-12-23). Revision 11. Says how `claims` checks a statement and which rows of the approval record count for it (the section at the end; signed 2026-12-23). Revision 10. Says which `claims` form does not read the approval record without the flag (the section at the end; signed 2026-12-23). Revision 9. Adds R9.1: an `approvals.csv` that repeats a column the tool reads is refused (the section at the end; signed 2026-12-22). Revision 8. Adds R8.1: a claims list in CSV that repeats a column the tool reads is refused (the section 'Revision 8'; signed 2026-12-22). Revision 7. Says that `claims --placement` runs under claims-placement.md (the section 'Revision 7'). Revision 6. Adds the CSV claims list `record/claims.csv` and the approval record `approvals.csv` (the section 'Revision 6'). Revision 5. The signed spec (sha256 2bf488738fc0aaa18836905498feedb6ff079535e4c585f3e5be48162ad91a6a) is reproduced below verbatim. The maintainer signed it on 2026-12-10. It is revision 3's signed text (sha256 501ba425adf6270ac0578ab7ff625a87ff2dce6115cf7cd96f1842aa13b54837) with the changes its own Revision line lists. On 2026-12-10 the maintainer also signed the addition of `--control "build"` to row 9.51; the previous signed hash of revision 4 was 718bcc7be098ed39c85c6b501f69010cfac5ff3efb6eace873de4ac0826ce2b7. The whole of this file before this revision has sha256 8cf1bbc15a4b68501538fb27fe2e270819fb87ff11b97b879a7f6069cdf24691. The build readings of revision 1 follow the signed spec and still apply.
 
 ## Signed spec
 
@@ -473,3 +473,88 @@ The help summary of section 3.4, as revision 5 gives it, changes only as follows
 Nothing above is edited. Where this section and the sections above disagree, this section governs. It replaces the last sentence of R8.1, which begins "`approvals.csv` is not covered".
 
 **R9.1 A repeated column in the approval record.** An `approvals.csv` whose header names `date`, `decision`, `key` or `shown` more than once is refused wherever it is read, and the run cannot go ahead: `cannot run: approvals.csv has the <column> column more than once`, naming the column; exit `2`. A command that words a stop its own way gives the same words after its own opening. Header names are compared as R8.1 compares them. When more than one of the four repeats, the first of `date`, `decision`, `key`, `shown` is named. A column outside those four may repeat. A table that cannot be read, or a header with no `date` or no `decision` column, still gives `cannot run: cannot read approvals.csv` (R6.3). A repeated column is named before any fault in a row. `claims` without `--require-approval-record` does not read the file.
+
+## Revision 10 (signed 2026-12-23)
+
+Nothing above is edited. Where this section and the sections above disagree, this section governs.
+
+**R10.1 Which form leaves the record unread.** "Without it, `approvals.tsv` is not read at all." (revision 5) and "`claims` without `--require-approval-record` does not read the file." (R9.1) are about `claims FILE...`. `claims --placement` reads the approval record with no flag and does not count a withdrawn approval.
+
+## Revision 11 (signed 2026-12-23)
+
+Nothing above is edited.
+
+### The list reader
+
+A new line kind, `statement`, under its entry. Fields are separated by a tab:
+
+- A statement line has three fields: `statement`, the labelled statement, and the statement file. The labelled statement is `your own words: ` or `confirmed wording: `, in exactly those letters, then the words. Where this spec says "the statement", the label is not part of it.
+- A statement line belongs to the nearest entry above it, takes no entry number, and may come before or after the quote line. An entry has at most one.
+- A statement-only entry has no source field and no quote line. An entry with a source still needs its quote.
+- New refusals of the list reader, exit `2`: `a statement line comes before the first entry`; `entry #<N> has two statement lines`; `entry #<N> has an empty statement` (no letter or digit once the label is off and the rest is prepared); `entry #<N> has a statement but no statement file`. In a claims list, also `entry #<N> has a statement with no label`. In a proposals file, also `entry #<N> has a statement line with a fourth field`, asked straight after the check of the quote line's third field.
+
+### Which rows of the approval record count
+
+- **Which rows count for an entry with a statement** (ruling 14): the rows with its five-value key, and every `withdrawn` row with its three-value key, whichever version wrote it. The last of these that is `approved` or `withdrawn` decides. An `approved` row with the three-value key never counts for it. `claims --require-approval-record`, `finish`, `build` and every other command that reads the record use this rule.
+- **Row order decides.** A yes that stands before the `withdrawn` row does not survive it. A yes for the entry's own five-value key that stands after it does.
+- **One withdrawal reaches every entry with the same sentence, source and quote**, with another statement, another label or no statement at all, until that entry has a new yes of its own. Such entries never stand in one list together, because two entries with one sentence refuse the list (claims.md:66). They follow one another: a line is withdrawn and deleted, and the same sentence comes back with other evidence. A yes that evidence got before the withdrawal does not count.
+
+### 3.4 What `claims` prints
+
+With `--check-sources` or `--require-local-sources`, in this order:
+
+- After the quote lines: `<S>, entry #<N>: statement not found`, `<S>, entry #<N>: statement file unreadable (<r>)` and `<S>, entry #<N>: statement file unverified`, with the exit statuses of the quote results. A statement file outside `sources/answers/` is `unverified`.
+- After the no-source lines: `<S>, entry #<N>: your own words, no document` or `<S>, entry #<N>: confirmed wording, no document`, for each approved or proposed entry with a statement and no quote. It changes no exit status.
+- After the four count lines of 0.43.0, only when the list holds a statement on an approved or proposed entry:
+
+```text
+statements, approved: 2 found, 0 not found, 0 unreadable, 0 unverified; 1 with no document
+statements, proposed: 0 found, 0 not found, 0 unreadable, 0 unverified; 0 with no document
+```
+
+- After those, only when a checked `quote` cites a file under `sources/answers/` (a row approved before this spec): `quotes from your answers files, not documents: approved 3, proposed 0`. Those rows stay in the `quotes` counts and keep their result.
+
+`quotes, …` never counts a statement. An entry with a statement is not `no source`, so `--require-local-sources` passes it when the statement is found. No output prints the statement or its file. The statement file's path is joined as a source's is (claims.md section 3.5), and `sources/answers/` is the one below that same folder.
+
+### Changed sentences
+
+The place is the file and line at commit 5b95b5a3. No signed sentence is edited in place: each spec keeps its signed text, and the New words of each row are written in the new section of the spec that holds its place (section 5.1), which governs.
+
+| # | Place | New |
+|---|---|---|
+| C1 | claims.md:62 | "It is the third field trimmed of surrounding whitespace; an entry has no source when it has no third field or that field is empty once trimmed. Wherever this spec reports, counts or fails an entry with no source, an entry with a statement line is not one. The refusal of a quote with no source (section 3.1) is unchanged." |
+| C2 | claims.md:192 | "Then always these four lines, followed only by the lines of revision 11 that apply: the two statement lines, when the list holds a statement on an approved or proposed entry, and then the line `quotes from your answers files, not documents: approved <A>, proposed <P>`, when a checked quote cites a file under `sources/answers/`:" |
+| C3 | claims.md:203 | "Output never contains a source field, a resolved source path, any text read from a source, a quote, a statement, a statement file's path, a note, the list file's path, or the sentence of a `proposed` or `refused` entry that covered nothing. A statement's label is printed as revision 11 says." |
+| C4 | claims.md:419 | "An entry's `key` is as approve.md section 8 defines it, from the entry's prepared sentence, source field and quote, and its labelled statement and statement file when it has them, as the reader returns them." |
+| C5 | claims.md:450 | "It needs the columns `status` and `sentence`; `source`, `quote`, `note`, `id` and `facts` are read when present and are blank when not. `own-statement` and `statement-file` are read when the header has both, and give the entry the statement line of revision 11." |
+| C6 | claims.md:450 | "A cell in one of those nine columns that holds a tab or a line break, a row with a different number of cells from the header, or a table that cannot be read is refused as section 7 refuses an unreadable list." |
+| C7 | claims.md:469 | "A claims list in CSV whose header names one of the nine columns of R6.1 (`own-statement` and `statement-file` included) more than once is refused, and the run cannot go ahead: `cannot run: claims.csv has the <column> column more than once`, naming the column." |
+| C8 | claims.md:469 | "A column outside those nine may repeat." |
+| C9 | claims.md:392 | "  --check-sources  also check each quote and statement against the file it cites" |
+| C10 | claims.md:394 | "                   like --check-sources, and fail an approved quote or statement it could not check" |
+| C11 | claims.md:401 | "    with --check-sources, also 1 a quote or statement not found, 2 a file cited that cannot be read;" |
+| C12 | claims.md:402 | "    with --require-local-sources, also 1 an approved quote or statement unverified" |
+| C13 | claims.md:419 | "Its matching rows are the rows of `approvals.tsv` with that key and, for an entry with a statement, the `withdrawn` rows with its three-value key (revision 11); a row with any other key never matches." |
+| C14 | claims.md:422 | "- fails when the last matching row that is `approved` or `withdrawn` is `withdrawn`, whichever of the entry's keys that row has, with the second line of R5.3;" |
+| C15 | claims.md:50 | "Also check each quote against its entry's source (section 3.5), and each statement against its file (revision 11)." |
+| C16 | claims.md:51 | "Run every check of `--check-sources`, which it implies, and also fail an approved quote or statement it could not check (unverified) and an approved entry with no source and no statement (section 3.5)." |
+| C17 | claims.md:108 | "An entry with neither a quote line nor a statement line is never checked or counted, with one exception from revision 3: an `approved` or `proposed` entry with no source and no statement is reported and counted as having no source (section 6)." |
+| C18 | claims.md:114 | "An approved entry with no source and no statement is printed and counted, and makes the exit status at least `1` only under `--require-local-sources`." |
+| C19 | claims.md:186 | "From revision 3, after all the quote lines, one line for each approved or proposed entry that has no source and no statement, as a group, in entry order within the group." |
+| C20 | claims.md:205 | "With `--check-sources`, an approved quote or statement not found makes it at least `1`, and an approved source or statement file unreadable makes it `2`; an unverified quote or statement, an approved entry with no source and no statement, and any result of a proposed entry, change nothing (section 3.5)." |
+| C21 | claims.md:205 | "With `--require-local-sources`, an unverified approved quote or statement and an approved entry with no source and no statement each make it at least `1` as well." |
+| C22 | claims.md:217 | "From revision 3, an approved or proposed entry without a source or a statement is printed and counted under `--check-sources`; an approved one fails the run under `--require-local-sources`, and a proposed one never changes the exit status." |
+| C23 | claims.md:347 | "At that revision section 2's sentence on claims became: `claims` takes `--check-sources`, which also checks each quote in the claims list against the source its entry cites, and `--require-local-sources`, which runs that check and also fails an approved quote it could not check and an approved entry with no source (claims.md). From this spec's revision 11 it reads as cli.md revision 34 gives it." |
+| C24 | claims.md:395 | "                   or an approved entry with no source and no statement" |
+| C25 | claims.md:403 | "        or an approved entry with no source and no statement;" |
+| C26 | claims.md:217 | "It never checks the claim's sentence against the source: the sentence is how the copy puts the claim, and its evidence is the quote, the labelled statement of revision 11, or both." |
+
+Where this section and the sections above disagree, this section governs.
+
+## Revision 12 (signed 2026-12-23)
+
+Nothing above is edited. Where this section and the sections above disagree, this section governs.
+
+**R12.1 A withdrawn entry and the closest line.** With `--require-approval-record`, an `approved` entry whose last matching `approved` or `withdrawn` row is `withdrawn` is not compared for a closest line, so it is never shown as the closest approved sentence. Its `approval withdrawn, entry #<N>` line, the file lines, the counts and the exit status are as before. An entry with no approval record is still compared. Without the flag nothing changes.
+
+**R12.2 Known answer.** R5.4's list and record, with the flag, `--control "engineers"` and a file holding `Led fifty engineers.`: FAIL, line 1, unlisted; the `none` closest line; the method line; `approval withdrawn, entry #1`; exit `1`.

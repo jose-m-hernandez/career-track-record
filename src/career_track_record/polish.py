@@ -170,7 +170,7 @@ def _claim_rows(path, data):
         if stripped == "" or stripped[0] == "#":
             continue
         fields = line.split("\t")
-        if fields[0].strip().lower() == "quote":
+        if fields[0].strip().lower() in ("quote", "statement"):
             content[-1][0].append(fields)
             # A quote row's own id and facts are usually blank, and then add nothing.
             if own is not None and any(own):
@@ -189,9 +189,11 @@ def _list_lines(path, data):
         return data, itertools.repeat(None)
     listed = claims.csv_list_bytes(data)
     cells = []
-    for row in claims._csv_cells(data, claims.LIST_COLUMNS, "claims.csv"):
+    for row in claims._csv_cells(data, claims.LAYOUT_COLUMNS, "claims.csv"):
         cells.append([row["id"], row["facts"]])
         if row["quote"] != "":
+            cells.append(None)
+        if row["own-statement"] != "" or row["statement-file"] != "":
             cells.append(None)
     if len(cells) != listed.count(b"\n"):
         raise AssertionError("a claims.csv row was written as another number of lines")
@@ -290,7 +292,8 @@ def _claims_check(path, list_path, controls, root):
     problems = [line for line in other if _ENTRY_PROBLEM.match(line)]
     if result.exit_code == 2:
         # DEAD, or an approved entry's source that is there and cannot be read.
-        unreadable = [line for line in problems if ": source unreadable" in line]
+        unreadable = [line for line in problems
+                      if ": source unreadable" in line or ": statement file unreadable" in line]
         raise Refusal("the claims check could not finish: %s"
                       % (status if status.startswith("DEAD") else unreadable[0]))
     return result.exit_code == 0, findings, problems

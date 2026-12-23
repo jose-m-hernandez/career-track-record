@@ -202,12 +202,12 @@ class KnownAnswerTest(RecordCase):
 
 class HelpTest(RecordCase):
     def test_help_equals_the_spec_block(self):
-        want = fenced_after(read(SPEC), "`<cli> record --help` now writes exactly this")
+        want = fenced_after(read(SPEC), "`<cli> record --help` with row H1 writes exactly this")
         self.assertEqual(self.cli(["record", "--help"]), (0, want, ""))
         self.assertEqual(self.cli(["record", "-h"]), (0, want, ""))
 
     def test_help_wins_over_every_other_argument_and_reads_no_file(self):
-        want = fenced_after(read(SPEC), "`<cli> record --help` now writes exactly this")
+        want = fenced_after(read(SPEC), "`<cli> record --help` with row H1 writes exactly this")
         for args in (["a", "b", "-h"], ["--bogus", "--help"], ["--report-only=x", "-h"],
                      ["--report-only", "nothing-here.txt", "--help"]):
             with self.subTest(args):

@@ -73,48 +73,62 @@ cat > inventory.txt <<'END'
 label: walk
 folders:
   old-work
-output: inventory.tsv
+output: inventory.csv
 END
 track-record gather inventory inventory.txt
 ```
 
-It counts 2 files and 1 copy group. Now write the evidence list by hand. One layout: a table of jobs, a table of sources and a table of facts, tab-separated. The second fact is Jordan's own account: its source has no file, and it gets the lowest grade.
+It counts 2 files and 1 copy group. Now write the evidence list by hand. One layout: a table of jobs, a table of sources and a table of facts, as CSV (a cell that holds a comma is put in double quotes). The second fact is Jordan's own account: its source has no file, and it gets the lowest grade.
 
 ```sh
-printf 'job\tstart\tend\tsource\n' > jobs.tsv
-printf 'northwind\t2021\t\tS1\n' >> jobs.tsv
-printf 'harbor\t2018\t2021\tS1\n' >> jobs.tsv
-printf 'source\tpath\tmaker\tdated\tkind\n' > sources.tsv
-printf 'S1\tsources/resume-2021.txt\tJordan\t2021-05-01\town-document\n' >> sources.tsv
-printf 'S2\t\tJordan\t2026-01-15\ttestimony\n' >> sources.tsv
-printf 'fact\tjob\tstatement\tcites\tgrade\trecorded\tconfirmed\n' > facts.tsv
-printf 'F1\tnorthwind\tCut median first reply time from nine hours to three.\tS1\tC\t2026-01-15\tyes\n' >> facts.tsv
-printf 'F2\tharbor\tThe whole team used the templates, I think.\tS2\tD\t2026-01-15\t\n' >> facts.tsv
+printf 'id,start,end,source\n' > jobs.csv
+printf 'northwind,2021,,S1\n' >> jobs.csv
+printf 'harbor,2018,2021,S1\n' >> jobs.csv
+printf 'id,path,maker,source-date,kind\n' > sources.csv
+printf 'S1,sources/resume-2021.txt,Jordan,2021-05-01,own-document\n' >> sources.csv
+printf 'S2,,Jordan,2026-01-15,testimony\n' >> sources.csv
+printf 'id,job,statement,fact-date,cites,grade,recorded-date,confirmed\n' > facts.csv
+printf 'F1,northwind,Cut median first reply time from nine hours to three.,2021,S1,C,2026-01-15,yes\n' >> facts.csv
+printf 'F2,harbor,"The whole team used the templates, I think.",2020,S2,D,2026-01-15,no\n' >> facts.csv
 cat > record.txt <<'END'
 tables:
-  jobs | jobs.tsv | tsv | job
-  sources | sources.tsv | tsv | source
-  facts | facts.tsv | tsv | fact
+  jobs | jobs.csv | csv | id
+  sources | sources.csv | csv | id
+  facts | facts.csv | csv | id
 references:
-  jobs | source | sources | source | single
-  facts | job | jobs | job | single
-  facts | cites | sources | source | single
+  jobs | source | sources | id | single
+  facts | job | jobs | id | single
+  facts | cites | sources | id | single
 required:
   facts | cites
   facts | grade
 values:
   facts | grade | A | B | C | D
 dates:
-  facts | recorded
+  facts | recorded-date
 END
 track-record record record.txt
+cat > evidence.txt <<'END'
+label: walk
+sources: sources.csv
+facts: facts.csv
+jobs: jobs.csv
+grades:
+  A
+  B
+  C
+  D
+END
+track-record gather evidence evidence.txt
 ```
+
+`record` checks that the tables point at each other. [`gather evidence`](gather.md#gather-evidence) also checks the columns it reads and each fact's grade and `confirmed` cell, and ends `findings 0` here.
 
 ## 2. Prove: what you can stand behind
 
 For each line that shows an effect and no figure, ask the [number questions](number-questions.md). Then put each sentence you may print through `approve`.
 
-**A command does:** `approve` shows each proposed sentence beside the old text it quotes and records your yes or no ([guide](approve.md)). It does not tell you whether the sentence goes further than the quote, or whether it is true.
+**A command does:** `approve` shows each proposed sentence beside the old text it quotes and records your yes or no ([guide](approve.md)). It can warn for a short list of English words that can take a sentence further than your source, and misses the rest; no warning does not mean the sentence says no more than the quote. It does not tell you whether the sentence is true.
 
 **You judge:** whether each sentence says no more than its quote, and whether the verb matches who did the work.
 
@@ -204,8 +218,8 @@ Once every open row has been discussed and the available sources read, the app r
 **Planned:** nothing named for this stage.
 
 ```sh
-cp "$CLONE/examples/keywords/terms.tsv" record/terms.tsv
-track-record keywords report --postings record/postings --terms record/terms.tsv --copy record/sources/resume-2021.txt
+printf 'family,pattern,note\nhelp-desk,help desk,must-find\nreply-templates,reply templates?,\nreporting,report(ing)?,\n' > record/terms.csv
+track-record keywords report --postings record/postings --terms record/terms.csv --copy record/sources/resume-2021.txt
 ```
 
 Here the copy is the old résumé, and the report shows no gap: the old résumé already uses all three listed terms. `Keywords: none` means no gap: every term that at least 30 percent of the postings ask for appears in the copy. Stage 5 runs it again on the draft.
@@ -268,7 +282,7 @@ Your name and a short heading such as "Experience" cannot pass the strict run: `
 
 ```sh
 cp record/record/claims.csv draft-list.csv
-printf 'approved,Jordan Example,,,\napproved,Support Operations Lead,,,\napproved,Experience,,,\n' >> draft-list.csv
+printf 'approved,Jordan Example,,,,,\napproved,Support Operations Lead,,,,,\napproved,Experience,,,,,\n' >> draft-list.csv
 track-record claims --list draft-list.csv --control "Jordan Example" draft.txt
 ```
 
@@ -293,7 +307,7 @@ track-record drafts extract record/letter-versions.txt v1 --out record/letter.tx
 sed -n '/^I have /p; /^Built /p' record/letter.txt > record/letter-lines.txt
 track-record claims --control "customer support" --require-local-sources --require-approval-record record/letter-lines.txt
 cp record/record/claims.csv record/letter-list.csv
-printf 'approved,"Dear hiring team,",,,\napproved,Jordan Example,,,\n' >> record/letter-list.csv
+printf 'approved,"Dear hiring team,",,,,,\napproved,Jordan Example,,,,,\n' >> record/letter-list.csv
 track-record claims --list record/letter-list.csv --control "Jordan Example" record/letter.txt
 ```
 
@@ -315,7 +329,7 @@ The order of the checks, and what "ready" means, is in [the review method](../re
 printf 'rockstar\nExample Corp\n' > record/barred-list.txt
 track-record barred --control "Jordan Example" --min-chars 0 draft.txt
 track-record tone draft.txt
-track-record keywords report --postings record/postings --terms record/terms.tsv --copy draft.txt
+track-record keywords report --postings record/postings --terms record/terms.csv --copy draft.txt
 cat > absence.txt <<'END'
 label: walk-draft
 list: record/barred-list.txt
@@ -332,7 +346,7 @@ Run the applicable checks on `record/letter.txt` too, using the letter for its o
 ```sh
 track-record barred --control "Jordan Example" --min-chars 0 record/letter.txt
 track-record tone record/letter.txt
-track-record keywords report --postings record/postings --terms record/terms.tsv --copy record/letter.txt
+track-record keywords report --postings record/postings --terms record/terms.csv --copy record/letter.txt
 ```
 
 The letter leaves help desk and reply-template terms to the résumé. The app judges that the letter can focus on the years in support and reporting, and records why those terms stay out of the letter.

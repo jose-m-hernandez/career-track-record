@@ -92,8 +92,10 @@ def _run(draft, list_path, controls, postings, terms, placeholders, out, environ
     if not scanned.ran:
         return _cannot("keywords: " + _reason(scanned.error))
     try:
-        entries, quotes, _unsourced, sentences, sources = claims._read_list_and_sources(list_path)
+        entries, quotes, _unsourced, sentences, sources, stated = \
+            claims._read_list_and_sources(list_path)
         record = _read_record(claims.record_path(list_path))
+        withdrawn = claims.withdrawn_numbers(list_path, entries, quotes, sources, stated)
     except claims.ListError as exc:
         return _cannot(str(exc))
     with open(draft, "rb") as handle:
@@ -105,7 +107,8 @@ def _run(draft, list_path, controls, postings, terms, placeholders, out, environ
         claims_status=status, findings=findings, other=other,
         scanned=scanned, listed=listed, draft_text=draft_text,
         unapproved_only=_unapproved_only(scanned, rows, postings, findings, draft_text),
-        entries=entries, quotes=quotes, sentences=sentences, sources=sources, record=record)
+        entries=entries, quotes=quotes, sentences=sentences, sources=sources, record=record,
+        stated=stated, withdrawn=withdrawn)
     if not _write(out, page.encode("utf-8")):
         return _cannot("cannot write the page")
     summary = scanned.text.split(_PATTERNS, 1)[0].rsplit("\n", 1)[-1]
@@ -301,7 +304,7 @@ def _code(text):
 
 
 def _page(*, paths, claims_status, findings, other, scanned, listed, draft_text,
-          unapproved_only, entries, quotes, sentences, sources, record):
+          unapproved_only, entries, quotes, sentences, sources, record, stated, withdrawn):
     draft, list_path, postings, terms, placeholders = paths
     out = []
     add = out.append
@@ -325,7 +328,7 @@ def _page(*, paths, claims_status, findings, other, scanned, listed, draft_text,
     waiting = [f for f in findings if f[1] != "unlisted"]
     if not findings:
         add("No sentence in the draft is changed or added: every sentence is on your claims "
-            "list as approved.")
+            "list%s." % ("" if withdrawn else " as approved"))
         add("")
     if changed:
         add("Changed: an approved sentence is close, and the draft's wording is not approved.")
@@ -410,7 +413,8 @@ def _page(*, paths, claims_status, findings, other, scanned, listed, draft_text,
 
     add("### How old résumé lines were split into claims")
     add("")
-    by_entry = dict((number, status) for number, status, _prepared in entries)
+    by_entry = dict((number, "withdrawn" if number in withdrawn else status)
+                    for number, status, _prepared in entries)
     quoted = dict((number, quote) for number, _status, _source, quote in quotes)
     groups = []
     seen = {}
@@ -434,7 +438,8 @@ def _page(*, paths, claims_status, findings, other, scanned, listed, draft_text,
     else:
         add("No entry on your claims list has a quote.")
         add("")
-    unquoted = [number for number, _status, _prepared in entries if number not in quoted]
+    unquoted = [number for number, _status, _prepared in entries
+                if number not in quoted and number not in stated]
     if unquoted:
         add("Entries with no quote, so no old line to show:")
         add("")
@@ -443,18 +448,46 @@ def _page(*, paths, claims_status, findings, other, scanned, listed, draft_text,
                 % (number, by_entry[number], _code(_one_line(sentences[number]))))
         add("")
 
+    if stated:
+        add("### Statements, not quotes from a document")
+        add("")
+        for number in sorted(stated):
+            label, words = claims.split_label(stated[number][0])
+            add("- entry #%d, %s: %s, on %s: %s"
+                % (number, by_entry[number], _code(_one_line(sentences[number])), label,
+                   _code(_one_line(words))))
+        add("")
+
     add("### What was approved")
     add("")
     keys = {}
+    # The two rows of one withdrawal of a statement entry show as one: the second, under the
+    # three-value key, is passed over when it follows the first.
+    seconds = {}
     for number, _status, prepared in entries:
-        keys[claims.record_key(prepared, sources[number], quoted.get(number, ""))] = number
+        source, quote = sources[number], quoted.get(number, "")
+        key = claims.record_key(prepared, source, quote, stated.get(number))
+        keys[key] = number
+        if number in stated:
+            seconds[claims.record_key(prepared, source, quote)] = key
+    before = None
+    shown_rows = []
+    for row in record:
+        date, decision, key = row
+        second = (decision == "withdrawn" and key in seconds
+                  and before == (date, decision, seconds[key]))
+        before = row
+        if not second:
+            shown_rows.append(row)
     if record:
         add("Each row of `approvals.tsv`, in file order:")
         add("")
         unmatched = 0
         refused = 0
-        for date, decision, key in record:
+        for date, decision, key in shown_rows:
             number = keys.get(key)
+            if number is None and decision == "withdrawn" and key in seconds:
+                number = keys[seconds[key]]
             if number is None:
                 if decision == "refused":
                     refused += 1
