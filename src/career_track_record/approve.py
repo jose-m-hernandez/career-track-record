@@ -9,6 +9,8 @@ long, or it is a title line of the source, which is offered at any length. The l
 with ``shown: H``, a hash of the two list files, the offered entries and the source lines
 printed for them. Deciding (``--shown H --yes LIST --no LIST``) builds the listing again, goes
 on only when H is unchanged, and appends to the claims list and to ``approvals.tsv``.
+When the proposals file is an application's, a decision also adds one row to that application's
+trail (approve.md revision 10).
 Withdrawing (``--withdraw N``) appends to ``approvals.tsv`` only. Neither writes when the two
 names lead to one file.
 
@@ -34,7 +36,7 @@ import stat
 import unicodedata
 
 from career_track_record import (application, approve_warnings, barred, claims, quote_check,
-                                 record_check, statements, storage, tables, write_guard)
+                                 record_check, statements, storage, tables, trail, write_guard)
 from career_track_record.barred import printed_path
 
 _UNREAD = "the list file cannot be read"
@@ -642,6 +644,31 @@ def _listing(proposals, folder):
     return _Listed("".join(line + "\n" for line in out), shown, offered, listed, list_data)
 
 
+def _application_of(folder, proposals):
+    """The application folder ``proposals`` lies directly in, links followed: a folder that is
+    itself directly under the record folder's applications/. Else None."""
+    app = os.path.dirname(os.path.realpath(proposals))
+    try:
+        if os.path.samefile(os.path.dirname(app), os.path.join(folder, "applications")):
+            return app
+    except OSError:
+        pass
+    return None
+
+
+def _trail_row(folder, proposals, approved, refused):
+    """The trail row for a decision already written, for an application's proposals file. It
+    never fails the run. The row holds entry numbers and the file's name, no sentence."""
+    app = _application_of(folder, proposals)
+    if app is None:
+        return
+    said = tuple(", ".join(str(number) for number in numbers) or "none"
+                 for numbers in (approved, refused))
+    trail.record_after(app, kind="approval",
+                       what="approve recorded claims list entries: approved %s; refused %s" % said,
+                       evidence=os.path.basename(os.path.realpath(proposals)))
+
+
 def _decide(proposals, folder, shown, yes, no, environ):
     listing = _listing(proposals, folder)
     # The order of these refusals is spec section 5's.
@@ -670,6 +697,7 @@ def _decide(proposals, folder, shown, yes, no, environ):
     next_id = _next_claim_number(listing.list_data) if _is_csv(list_path) else None
     row_cells = []
     out = []
+    numbers_by_decision = {"approved": [], "refused": []}
     # The reader refuses a sentence listed twice, so the set holds one item for each entry.
     entry = len(listing.listed)
     # Spec section 5: the sources/ rule and the quote are asked again just before writing, so
@@ -704,6 +732,7 @@ def _decide(proposals, folder, shown, yes, no, environ):
         rows.append("%s\t%s\t%s\t%s\n" % (today, decision, key, shown))
         row_cells.append([today, decision, key, shown])
         entry += 1
+        numbers_by_decision[decision].append(entry)
         out.append("%s, offered #%d, now entry #%d in your claims list%s\n"
                    % (decision, number, entry, on))
 
@@ -721,6 +750,8 @@ def _decide(proposals, folder, shown, yes, no, environ):
     with _turn(folder):
         _write(folder, [(list_path, list_text), (approvals_path, record_text)],
                environ, list_unchanged)
+    _trail_row(folder, proposals, numbers_by_decision["approved"],
+               numbers_by_decision["refused"])
     return "".join(out)
 
 

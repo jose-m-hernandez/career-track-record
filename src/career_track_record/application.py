@@ -393,13 +393,14 @@ def leading_sign_notes(text):
 
 
 def contact_label_notes(text):
-    """At most one note: v1 put "Contact: " before a contact line of the résumé that had no label.
-    version --from stops on that line until the same label is in the person's own file."""
+    """At most one note: v1 put "Contact: " before a contact line of the résumé that did not start
+    with it (it had no label, or another one such as "Email:"). version --from stops on that line
+    until "Contact: " is in the person's own file."""
     labelled = [line for line in _page(text)[1] if line.mark == "Contact: " and line.held
                 and not _CONTACT_LABEL.match(_without_mark(_without_pairs(line.first)))]
     if not labelled:
         return []
-    return ['note: v1 has "Contact: " before a contact line of your résumé that had no label. '
+    return ['note: v1 has "Contact: " before a contact line of your résumé. '
             'Put the same label in your own file before you run version --from on it.']
 
 
@@ -1092,14 +1093,12 @@ def ensure_folder(folder, environ, full_paths=False):
             _check_inside(os.path.join(folder, part), folder)
     for part in ("sources", "record", "applications"):
         os.makedirs(os.path.join(folder, part), exist_ok=True)
-    if version is None:
-        storage.write_new_or_replace(os.path.join(folder, storage.LAYOUT_FILE),
-                                     storage.LAYOUT_TEXT.encode("utf-8"))
+    if version is None and _create(os.path.join(folder, storage.LAYOUT_FILE),
+                                   storage.LAYOUT_TEXT.encode("utf-8")):
         said.append("made your record folder: %s" % folder)
     readme = os.path.join(folder, "README.md")
     if not os.path.exists(readme):
-        storage.write_new_or_replace(readme, _readme(version or storage.LAYOUT_VERSION)
-                                     .encode("utf-8"))
+        _create(readme, _readme(version or storage.LAYOUT_VERSION).encode("utf-8"))
     for name, columns in TABLE_COLUMNS.items():
         _create_table(os.path.join(folder, "record", name), columns)
     declaration = os.path.join(folder, "record", "roles.txt")
@@ -1114,15 +1113,28 @@ def ensure_folder(folder, environ, full_paths=False):
     return said
 
 
-def _kept_name(folder, name, data):
+def _layout_will_make(folder):
+    """The real paths of the files ``ensure_folder`` is about to make. Under a sources/ folder
+    that links into the record folder, one of them can take the name the résumé would be kept
+    under before it is kept."""
+    names = [storage.LAYOUT_FILE, "README.md", os.path.join("record", "roles.txt")]
+    names += [os.path.join("record", name) for name in TABLE_COLUMNS]
+    paths = [os.path.join(folder, name) for name in names]
+    return set(os.path.realpath(path) for path in paths if not os.path.lexists(path))
+
+
+def _kept_name(folder, name, data, coming=frozenset()):
     """(relative path, not there yet) under sources/ for bytes of this name: an identical file
     is reused, and a different file of the same name gives a suffix (-2, -3 and so on).
-    Writes nothing."""
+    A name whose real path is in ``coming`` is taken. Writes nothing."""
     stem, extension = os.path.splitext(name)
     number = 1
     while True:
         candidate = name if number == 1 else "%s-%d%s" % (stem, number, extension)
         target = os.path.join(folder, "sources", candidate)
+        if os.path.realpath(target) in coming:
+            number += 1
+            continue
         if not os.path.lexists(target):
             return os.path.join("sources", candidate), True
         if not os.path.islink(target) and os.path.isfile(target):
@@ -1146,15 +1158,22 @@ def _refuse_folder_at(path):
         raise ApplicationError(NOT_A_FILE % barred.printed_path(path))
 
 
-def _create_table(path, columns):
-    """A missing table with its header row only, never over a file that is there by now."""
-    if os.path.exists(path):
-        return
+def _create(path, data):
+    """Write a file found missing, never over one that is there by now: another command, or the
+    person, can make it in between. True when this call wrote it."""
     try:
-        storage.write_new_or_replace(path, tables.data(list(columns), []), new_only=True)
+        storage.write_new_or_replace(path, data, new_only=True)
     except storage.StorageError:
         if not os.path.lexists(path):
             raise
+        return False
+    return True
+
+
+def _create_table(path, columns):
+    """A missing table with its header row only, never over a file that is there by now."""
+    if not os.path.exists(path):
+        _create(path, tables.data(list(columns), []))
 
 
 def _refuse_linked_source_list(folder, resume, resume_data, resume_text):
@@ -1175,11 +1194,12 @@ def _refuse_linked_source_list(folder, resume, resume_data, resume_text):
     listed = set()
     if "path" in at:
         listed = set(row[at["path"]] for row in rows)
-    kept, _new = _kept_name(folder, os.path.basename(resume), resume_data)
+    coming = _layout_will_make(folder)
+    kept, _new = _kept_name(folder, os.path.basename(resume), resume_data, coming)
     wanted = [kept]
     if os.path.splitext(resume)[1].lower() == ".docx":
         extract = os.path.splitext(os.path.basename(kept))[0] + "-text.txt"
-        wanted.append(_kept_name(folder, extract, resume_text.encode("utf-8"))[0])
+        wanted.append(_kept_name(folder, extract, resume_text.encode("utf-8"), coming)[0])
     if any(one.replace(os.sep, "/") not in listed for one in wanted):
         _refuse("5", path)
 
@@ -2991,8 +3011,7 @@ def _holds_exactly(path, data):
 def _tell_columns(folder):
     """README.md written whole when it is missing, else with the two columns told at its end."""
     path = os.path.join(folder, "README.md")
-    if not os.path.lexists(path):
-        storage.write_new_or_replace(path, _readme().encode("utf-8"))
+    if not os.path.lexists(path) and _create(path, _readme().encode("utf-8")):
         return
     if not os.path.isfile(path):
         return
@@ -3121,6 +3140,10 @@ def upgrade(folder, yes, environ):
     if version is not None:
         return _upgrade_columns(folder, version, yes)
     _refuse_dead_links_before_upgrade(folder)
+    # Before the first write and before the list of what would be done: a table is made only
+    # where nothing is, so a folder there would be passed over and the upgrade reported done.
+    for name in TABLE_COLUMNS:
+        _refuse_folder_at(os.path.join(folder, "record", name))
     plan = [("add", storage.LAYOUT_FILE), ("add", "README.md"), ("add", "record/"),
             ("add", "applications/")]
     converted = []

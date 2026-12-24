@@ -45,6 +45,7 @@
     "test_build": {"pipeline": "build-pdf", "schema": "PDF"},
     "test_build_layout": {"pipeline": "build-pdf", "schema": "PDF"},
     "test_build_links": {"pipeline": "build-pdf", "schema": "PDF"},
+    "test_build_trail": {"pipeline": "start-record", "schema": "record"},
     "test_change_page": {"pipeline": "drafts-journey", "schema": "drafts"},
     "test_chrome_print": {"pipeline": "build-pdf", "schema": "PDF"},
     "test_claims": {"pipeline": "approve-claims", "schema": "claims-list"},

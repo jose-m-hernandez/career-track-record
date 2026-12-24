@@ -2,19 +2,20 @@
 
 Each application keeps a decision trail: `trail.csv` in the application's own folder. A row says what was done or decided, when, by whom, why and on what evidence. Rows are only added, never changed, so the trail shows how an application got where it is. No command sends it anywhere. `report` writes a page of it, in the same folder unless you name another place with `--out`; words still waiting for confirmation are withheld.
 
-The behaviour is in [the decision trail spec](../specs/decision-trail.md). Its revision 1 is signed (sha256 beginning `73b0ba104f7c`), and the Revision 2 section appended after it was signed by the owner on 2026-12-22. `track-record --help` lists these commands, and each has its own `--help`.
+The behaviour is in [the decision trail spec](../specs/decision-trail.md). Its revision 1 is signed (sha256 beginning `73b0ba104f7c`), and the Revision 2 section appended after it was signed by the owner on 2026-12-22, and its revisions 3 and 4 on 2026-12-24. `track-record --help` lists these commands, and each has its own `--help`.
 
 ## What adds a row
 
-**`approve` and `build` are not recorded yet: they add no row, so the trail is not complete.** The report page says so in a line of its own. `take-back` adds no row either, though it can add a version.
+**The trail is not complete.** `approve` and `build` add a row only when the file they are given is directly in the application folder, and a withdrawal adds none. The report page says so in a line of its own. `take-back` adds no row either, though it can add a version.
 
 - `start`, `version` and `finish` add one row each, once they have succeeded (`version` only when it adds a version), written by the tool itself. A run that stops adds none, and what they print does not change.
+- `build` adds one row when it writes a PDF from a page directly in the application folder, holding file names only, and prints one line saying so.
 - `track-record note` adds a row you or your AI app write.
 - `track-record trail confirm` adds the row that confirms someone's own words.
 
-`approve` adds no row: its signed spec says it writes only the claims list and the approval record. To keep an approval in the trail, add it yourself with `note --kind approval`.
+`approve` adds one row when its proposals file is directly in the application folder. To keep any other approval, or a withdrawal, in the trail, add it yourself with `note`.
 
-If `trail.csv` is a link, `note` and `trail confirm` write nothing. A run of `note` or `trail confirm` that would have added a row exits `2`, and so does one that has to read a link that leads to no file. `version`, when it adds a version, and `finish`, when every check passes, do their step and warn that the row was not added.
+If `trail.csv` is a link, `note` and `trail confirm` write nothing. A run of `note` or `trail confirm` that would have added a row exits `2`, and so does one that has to read a link that leads to no file. `version`, when it adds a version, `finish`, when every check passes, and `approve` and `build`, when they have a row to add, do their step and warn that the row was not added.
 
 ## An invented example
 

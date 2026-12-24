@@ -128,6 +128,17 @@ class ProvenanceCase(unittest.TestCase):
             text = handle.read()
         self.assertEqual(problems(text, repository_files()), [])
 
+    def test_the_version_file_row_is_not_older_than_the_newest_release(self):
+        # A release changes __init__.py; its row was left at an old day several times.
+        with open(os.path.join(ROOT, "CHANGELOG.md"), encoding="utf-8") as handle:
+            released = re.search(r"^## \[\d+\.\d+\.\d+\] - (\d{4}-\d\d-\d\d)$",
+                                 handle.read(), re.M).group(1)
+        with open(LEDGER, encoding="utf-8") as handle:
+            row = [line for line in handle
+                   if line.startswith("| src/career_track_record/__init__.py |")][0]
+        written = row.split("|")[4].strip()
+        self.assertGreaterEqual(written, released, "the row's day is before the newest release")
+
     def test_a_correct_small_ledger_passes(self):
         self.assertEqual(problems(small(GOOD_A, GOOD_B), ["a.txt", "b.txt"]), [])
 

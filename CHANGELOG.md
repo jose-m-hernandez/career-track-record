@@ -6,6 +6,25 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.48.0] - 2026-12-24
+
+`approve` and `build` now add rows to an application's decision trail. The trail is still not complete: withdrawals, `take-back`, `ready` and `panel` add no row.
+
+### Added
+
+- `approve` adds a row to an application's decision trail when it records your yes or no on a proposals file directly in that application's folder.
+- `build` adds a row to an application's decision trail when it writes a PDF from a page directly in the application folder.
+
+### Changed
+
+- The `start` note about the `Contact: ` label no longer says the line had no label: a line can start with another one, such as `Email:`.
+
+### Fixed
+
+- `upgrade` of an earlier record folder now stops, and writes nothing, when a folder sits where one of the tables in `record/` belongs, instead of reporting success.
+- `setup`, `start` and `upgrade` no longer write over a `layout.txt` or `README.md` that appears while they are making the folder.
+- `start` no longer stops at a linked `record/sources.csv` when the name it keeps your résumé under is already listed there.
+
 ## [0.47.0] - 2026-12-24
 
 ### Changed
@@ -29,6 +48,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `build --renderer chrome` no longer loses the PDF just because a program the browser started is still running; it also keeps a PDF the browser reported as wholly written when the browser then does not close in time, and it says when the browser's temporary folder could not be removed.
 - `setup` now stops, and writes nothing, when a folder sits where one of its files belongs, instead of ending "Setup done."; at `record/roles.txt`, whatever is already there is left as it is.
 - `find-lines` now names a `resume.md` that is empty under `could not read:` and exits 1, instead of passing over it in silence.
+- `setup` and `upgrade` make a missing table only where none has appeared meanwhile, so a row added by a command running at the same time is not lost.
+- `version` and `take-back` now change nothing, and `finish` saves no new pair, when a folder sits at the application's `versions.csv`.
+- `start` now stops before it copies your résumé when a folder sits at `record/sources.csv`.
+- `build --renderer chrome` reads only the last 1 MiB of the browser's error text instead of holding all of it; a report of the PDF followed by more than that is not seen, and the PDF is then treated as failed.
 
 ## [0.46.0] - 2026-12-23
 

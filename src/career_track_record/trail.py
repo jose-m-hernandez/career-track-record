@@ -361,3 +361,34 @@ def record_after(folder, warn=None, **row):
         warn("warning: the step was done, but its row could not be added to %s: %s\n"
              % (FILE, exc))
         return None
+
+
+def _is_application(app):
+    """Whether the folder proves itself an application folder, so no settings file is needed: it
+    holds posting.md, and the record folder above applications/ holds a readable layout.txt, the
+    claims list and the approval record. A folder merely named applications/ proves nothing."""
+    holder = os.path.dirname(app)
+    record = os.path.dirname(holder)
+    try:
+        if (os.path.basename(holder) != "applications"
+                or not os.path.isfile(os.path.join(app, "posting.md"))
+                or storage.layout_version(record) is None):
+            return False
+        return all(os.path.isfile(os.path.join(record, name))
+                   for name in (storage.CLAIMS_CSV, storage.APPROVALS_CSV))
+    except (OSError, ValueError, storage.StorageError):
+        return False
+
+
+def application_of(source):
+    """(application folder, whether the file lies directly in it) for the file ``source``, or
+    (None, False). The file's real path decides: links and ".." are resolved first."""
+    folder = os.path.dirname(os.path.realpath(source))
+    direct = True
+    while True:
+        if _is_application(folder):
+            return folder, direct
+        parent = os.path.dirname(folder)
+        if parent == folder:
+            return None, False
+        folder, direct = parent, False
