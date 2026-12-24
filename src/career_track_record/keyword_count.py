@@ -13,7 +13,7 @@ import os
 import re
 import unicodedata
 
-from career_track_record import keywords, posting_file, reader_harness
+from career_track_record import keywords, posting_file, reader_harness, record_check, tables
 from career_track_record.barred import Result, _cannot, printed_path
 
 COLUMNS = ("lines", "term", "variants", "value", "initial", "evidence", "skip", "decision",
@@ -272,38 +272,115 @@ def _worded(row, name, words):
                   % (row.number, name, " or ".join("'%s: '" % word for word in words)))
 
 
-# What a comma-separated table is told, beside the column or line it lacks.
-_TABS = " (the table is tab-separated: put a tab between cells, not a comma)"
+# The signed lines of a table that is refused (the spec's section 2.10).
+_FIRST_LINE = "the table's first line is not 'posting-sha256: ' and 64 hex characters"
+_TABS = (" (this table is read as tab-separated: put a tab between cells, not a comma; a"
+         " CSV table needs a name ending .csv and no tab in its header row)")
+_STRAY_TAB = (" (this .csv table is read as tab-separated because line %d, its column-name "
+              "line, holds a tab: a CSV table has no tab in that line)")
+_CSV_FIRST_LINE = ("the table's first line is not 'posting-sha256: ' and 64 hex characters in its "
+                   "first cell with every other cell empty")
+_CSV_UNREADABLE = "the table is not readable as CSV: %s"
+_CSV_BAD_CELL = "table line %d: a cell holds a tab or a line break"
 
 
-def _table_rows(text):
-    """(the posting's sha256, the rows) of the table's text."""
-    lines = split_lines(text)
-    match = _SHA_LINE.match(lines[0]) if lines else None
-    if match is None:
-        first = lines[0] if lines else ""
-        raise Refusal("the table's first line is not 'posting-sha256: ' and 64 hex characters"
-                      + (_TABS if first.startswith("posting-sha256: ") and "," in first else ""))
-    numbered = [(number, line) for number, line in enumerate(lines[1:], 2)
-                if not blank(line)]
-    header = [cell.strip(" ") for cell in numbered[0][1].split("\t")] if numbered else []
-    commas = len(header) == 1 and "," in header[0]
+def _named_csv(path):
+    return str(path).lower().endswith(".csv")
+
+
+def read_table(path):
+    """(bytes, text) of a keyword table, as ``read_text``, but that the text of a file whose
+    name ends .csv is without the one byte order mark it may start with."""
+    data = read_bytes(path, "table")
+    text = decode(data, path, "table")
+    if _named_csv(path) and text.startswith(chr(0xFEFF)):
+        text = text[1:]
+    refuse_hidden(text, path, "table")
+    return data, text
+
+
+def _header_row(lines):
+    """(line number, line) of the line that says which form a .csv table has: the first after
+    line 1 with a character other than white space, a comma and a double quote; or (None, "")."""
+    for number, line in enumerate(lines[1:], 2):
+        if line.strip(WHITE_SPACE + ',"'):
+            return number, line
+    return None, ""
+
+
+def _check_columns(header, ending):
+    """Refusal when the header's cells are not COLUMNS; ``ending`` follows the refusal of a
+    column that is missing or named twice."""
     for name in COLUMNS:
         if header.count(name) != 1:
             raise Refusal("the table %s the column %s%s"
-                          % ("lacks" if name not in header else "names twice", name,
-                             _TABS if commas else ""))
+                          % ("lacks" if name not in header else "names twice", name, ending))
     if tuple(header) != COLUMNS:
         raise Refusal("the table's columns are not, in this order: %s" % ", ".join(COLUMNS))
+
+
+def _too_many_or_few(number, cells):
+    return Refusal("table line %d has %d cells where the header has %d"
+                   % (number, len(cells), len(COLUMNS)))
+
+
+def _tab_rows(lines, stray):
+    """(the posting's sha256, the rows) of a table read as tab-separated. ``stray`` is the ending
+    of a .csv table whose column-name line holds a tab and a comma, else ""."""
+    match = _SHA_LINE.match(lines[0]) if lines else None
+    if match is None:
+        first = lines[0] if lines else ""
+        commas = first.startswith("posting-sha256: ") and "," in first
+        raise Refusal(_FIRST_LINE + (stray or (_TABS if commas else "")))
+    numbered = [(number, line) for number, line in enumerate(lines[1:], 2)
+                if not blank(line)]
+    header = [cell.strip(" ") for cell in numbered[0][1].split("\t")] if numbered else []
+    commas = any("," in cell for cell in header)
+    _check_columns(header, stray or (_TABS if commas else ""))
     rows = []
     for number, line in numbered[1:]:
         cells = [cell.strip(" ") for cell in line.split("\t")]
         if len(cells) > len(COLUMNS):
-            raise Refusal("table line %d has %d cells where the header has %d"
-                          % (number, len(cells), len(COLUMNS)))
+            raise _too_many_or_few(number, cells)
         # An editor may drop the tabs before empty cells at the end of a line.
         rows.append(_Row(number, cells + [""] * (len(COLUMNS) - len(cells))))
     return match.group(1).lower(), rows
+
+
+def _csv_table_rows(text, path):
+    """(the posting's sha256, the rows) of a table read as CSV."""
+    found = record_check._csv_rows(text)
+    if found is None:
+        raise Refusal(_CSV_UNREADABLE % printed_path(path))
+    for number, fields in found:
+        if any(ch in cell for cell in fields for ch in "\t\r\n"):
+            raise Refusal(_CSV_BAD_CELL % number)
+    found = [(number, [tables.unguard(cell).strip(" ") for cell in fields])
+             for number, fields in found]
+    first = found[0][1] if found else []
+    match = _SHA_LINE.match(first[0]) if first else None
+    if match is None or any(first[1:]):
+        raise Refusal(_CSV_FIRST_LINE)
+    filled = [(number, cells) for number, cells in found[1:] if any(cells)]
+    _check_columns(filled[0][1] if filled else [], "")
+    rows = []
+    for number, cells in filled[1:]:
+        if len(cells) != len(COLUMNS):
+            raise _too_many_or_few(number, cells)
+        rows.append(_Row(number, cells))
+    return match.group(1).lower(), rows
+
+
+def _table_rows(text, path):
+    """(the posting's sha256, the rows) of the table's text, read as CSV when the file's name
+    ends .csv and its column-name line holds no tab, else as tab-separated."""
+    lines = split_lines(text)
+    if not _named_csv(path):
+        return _tab_rows(lines, "")
+    number, header = _header_row(lines)
+    if "\t" not in header:
+        return _csv_table_rows(text, path)
+    return _tab_rows(lines, _STRAY_TAB % number if "," in header else "")
 
 
 def _check_row(row, posting_lines):
@@ -379,12 +456,12 @@ def prove(table, posting, text, controls, repeat_limit=DEFAULT_REPEAT_LIMIT, ear
         raise Refusal("--repeat-limit is not a whole number of at least 1")
     controls = list(controls)
     check_controls(controls)
-    table_text = read_text(table, "table")[1]
+    table_text = read_table(table)[1]
     posting_data, posting_text = read_text(posting, "posting")
     resume = read_text(text, "text file")[1]
     before = None if earlier is None else read_text(earlier, "earlier text")[1]
 
-    digest, rows = _table_rows(table_text)
+    digest, rows = _table_rows(table_text, table)
     if digest != hashlib.sha256(posting_data).hexdigest():
         raise Refusal("table does not match the posting")
     posting_lines = split_lines(posting_text)

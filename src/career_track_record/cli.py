@@ -2973,6 +2973,9 @@ def _main_note(args, environ):
                            refs=found.get("refs", ""), corrects=found.get("corrects", ""),
                            confirmed="pending-confirm" if quote else "yes",
                            actor=found.get("actor") or trail.tool_actor())
+    except trail.LinkedError as exc:
+        _err("%s\n" % exc.line("note"))
+        return 2
     except trail.TrailError as exc:
         _err("refused: %s\n" % exc)
         return 1
@@ -3023,6 +3026,9 @@ def _main_trail(args, environ):
         else:
             new = trail.confirm(app, plain[2], found["text"])
             text = "confirmed %s in %s\n" % (plain[2], new)
+    except trail.LinkedError as exc:
+        _err("%s\n" % exc.line("trail confirm"))
+        return 2
     except trail.TrailError as exc:
         _err("refused: %s\n" % exc)
         return 1
@@ -3118,7 +3124,8 @@ Count each term of your keyword table in one plain-text r\u00e9sum\u00e9 and che
 every line of one saved posting is accounted for. It counts whole terms only and
 does not judge whether a keyword is true or worth having.
 
-  TABLE             your keyword table, tab-separated (docs/guides/keyword-count.md)
+  TABLE             your keyword table: tab-separated, or CSV in a file whose
+                    name ends .csv (docs/guides/keyword-count.md)
   --posting FILE    the saved posting the table was made from
   --text FILE       the text to count in, UTF-8, as a reader sees it
   --earlier FILE    an earlier text, to check the table's initial counts against

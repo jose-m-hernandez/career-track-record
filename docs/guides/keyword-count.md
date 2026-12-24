@@ -9,7 +9,7 @@ You have one posting and one résumé, and a table of the terms the posting asks
 
 ## The table
 
-A text file with tabs between the cells. Its first line ties it to the posting, by the hash of the posting file as saved; a blank line and a header row follow. An invented example, for the records clerk Alex Rivera, with `|` where the file has a tab:
+The table is tab-separated, or CSV in a file whose name ends `.csv`, in any letter case. Its first line ties it to the posting, by the hash of the posting file as saved; a blank line and a header row follow. A `.csv` file whose header row has tabs is read as tab-separated, so a tab table that loads under that name today still loads. An invented example of a tab-separated table, for the records clerk Alex Rivera, with `|` where the file has a tab:
 
     posting-sha256: <64 hex characters>
 
@@ -18,6 +18,20 @@ A text file with tabs between the cells. Its first line ties it to the posting, 
     2|filing||required|3|summary, skills|||2|cut: skills entry replaced|
     2|indexing||required|0|the last bullet||accept: skills slot|1||
     3|payroll||distinctive|0||skip: no supporting work|decline: no supporting work|0||
+
+The same table as CSV:
+
+```csv
+posting-sha256: <64 hex characters>
+
+lines,term,variants,value,initial,evidence,skip,decision,final,flag,limit
+1,,,other,,,none: the job title,,,,
+2,filing,,required,3,"summary, skills",,,2,cut: skills entry replaced,
+2,indexing,,required,0,the last bullet,,accept: skills slot,1,,
+3,payroll,,distinctive,0,,skip: no supporting work,decline: no supporting work,0,,
+```
+
+In a CSV table, keep the `posting-sha256:` line first, in the first cell, and put a cell that holds a comma or a double quote in double quotes, such as `"2,3"`, writing a double quote inside it twice, with no space before the opening quote or after the closing one. In a CSV table, each row below the header row that is not blank has as many cells as the header row, so keep the commas for empty cells at the end of a row. In a CSV table, commas with nothing between them are empty cells: a line of only commas counts as blank, and the first line may end in them, but the header row may not. A CSV cell may not hold a tab or a line break, and a table in a file whose name ends `.csv` may start with one byte order mark. In a CSV cell that starts with apostrophes followed by `=`, `+`, `-` or `@`, one apostrophe is taken off. In a table read as tab-separated, commas and quotation marks in a cell stand as you type them.
 
 - `lines`: the posting's line numbers the row answers, separated by commas. Every line that is not blank must be on a row. A line with nothing to look for gets a row with an empty `term` and `none: ` and a reason in `skip`. The six header lines of a posting that a fetch tool saved need no row.
 - `term` is the posting's own wording, and `variants` holds other wordings that mean the same thing here, separated by `;`.
@@ -71,7 +85,9 @@ A count of 0 means something only if the command could see the text. So when any
 
 It exits `2`, with one `cannot run:` line and no output, when a file is missing or not UTF-8, when the table does not match the posting, when a cell breaks its form, when a term is on two rows, or when `--out` names a file that exists. It does the same when the résumé text, the earlier text or the posting holds only white space; a fetched posting's six header lines do not count.
 
-It also stops when a file, a table cell or a control phrase holds a format character, such as a zero-width space, a control character other than a tab or a line ending, or a carriage return that does not end a line, and when the résumé text holds an HTML tag or a hidden comment. HTML tags and hidden comments are refused in the `--earlier` text too. The line names the file and the line, or a `--control` phrase by its position, and does not show the character. If it says to re-save the file without a byte order mark, save it as plain UTF-8. Other invisible characters are not detected.
+It also exits `2` when a CSV table cannot be read as CSV, when its first line has anything in a second or later cell, when a row below its header row that is not blank has too few or too many cells, or when one of its cells holds a tab or a line break.
+
+It also stops when a file, a table cell or a control phrase holds a format character, such as a zero-width space, a control character other than a tab or a line ending, or a carriage return that does not end a line, and when the résumé text holds an HTML tag or a hidden comment. The one exception: a table in a file whose name ends `.csv` may start with one byte order mark. HTML tags and hidden comments are refused in the `--earlier` text too. The line names the file and the line, or a `--control` phrase by its position, and does not show the character. If it says to re-save the file without a byte order mark, save it as plain UTF-8. Other invisible characters are not detected.
 
 ## What it cannot do
 

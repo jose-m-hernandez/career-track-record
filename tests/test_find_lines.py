@@ -193,6 +193,17 @@ class FindLinesCase(unittest.TestCase):
             self.find(*args)
         self.assertEqual(hashes(self.record), before)
 
+    def test_an_empty_resume_is_named_and_not_passed_in_silence(self):
+        for data in (b"", b"  \n\n"):
+            with self.subTest(data=data):
+                with open(self.path(B, "resume.md"), "wb") as handle:
+                    handle.write(data)
+                self.check(["--word", "engineers"],
+                           ["1 of 4 approved lines hold: engineers", "",
+                            "#1  " + ONE,
+                            "    not used in a version that could be read",
+                            "could not read: %s/resume.md" % B], status=1)
+
 
 if __name__ == "__main__":
     unittest.main()

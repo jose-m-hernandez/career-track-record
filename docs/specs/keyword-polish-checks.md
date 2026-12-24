@@ -1,8 +1,8 @@
 # Keyword counter and polish comparison: behaviour spec
 
-Status: signed by the owner, 2026-12-21 (sha256 3f31b389c5815f19ca4742a490b0c3db0ba912cf1cc399e383e3c82ce700bfab, taken before this file's status words were changed to say signed). Signed by the owner on 2026-12-22 (sha256 55bcf59bae7830a2524673a9abcf9dfc182ebe69d02210f2c5a5c408fe1f2bc3, of the file as it then read; the status words changed after are not in it). Revision 10 signed by the owner on 2026-12-23 (sha256 c332741234145f7523e793c3a5060b4b6e40276d5ebf96b9969ba1430d0955eb, of the file as it then read marked draft; the status words changed after are not in it).
+Status: signed by the owner, 2026-12-21 (sha256 3f31b389c5815f19ca4742a490b0c3db0ba912cf1cc399e383e3c82ce700bfab, taken before this file's status words were changed to say signed). Signed by the owner on 2026-12-22 (sha256 55bcf59bae7830a2524673a9abcf9dfc182ebe69d02210f2c5a5c408fe1f2bc3, of the file as it then read; the status words changed after are not in it). Revision 10 signed by the owner on 2026-12-23 (sha256 c332741234145f7523e793c3a5060b4b6e40276d5ebf96b9969ba1430d0955eb, of the file as it then read marked draft; the status words changed after are not in it). Revision 11 signed by the owner on 2026-12-23 (sha256 f696e0253482bacc9bb71c8a554e3ddc7b47d14f5627ac85a204e7d6941a11d9, of the file as it then read marked draft; the status words changed after are not in it). Revision 12 signed by the owner on 2026-12-23 (sha256 0a18a8fff60d2546f392c725f40e43cf9813b2e653f0e12695242d5a58cb29e4, of the file as it then read marked draft; the status words changed after are not in it). Revision 13 signed by the owner on 2026-12-23 (sha256 0a18a8fff60d2546f392c725f40e43cf9813b2e653f0e12695242d5a58cb29e4, of the file as it then read marked draft; the status words changed after are not in it). Revision 14 signed by the owner on 2026-12-23 (sha256 0a18a8fff60d2546f392c725f40e43cf9813b2e653f0e12695242d5a58cb29e4, of the file as it then read marked draft; the status words changed after are not in it).
 Date: 2026-12-20.
-Revision: 10. Says what `polish` opens for a statement (the section at the end; signed 2026-12-23). Revision 9. Signed 2026-12-22. Revision 9 changes `polish compare`, on the owner's ruling: it shows the difference by default and first, and the typed reading step is removed (sections 3.1, 3.3 to 3.6, 4, 5 and 6). The `compare` in this tree is built as this revision says.
+Revision: 14. Adds a note for changed claims and facts and marks `compare`'s own findings (the section at the end; signed 2026-12-23). Revision 13. Changes the line for a record folder that is not set up (the section at the end; signed 2026-12-23). Revision 12. Changes the keyword recount mark of the ordered list when no table is given (the section at the end; signed 2026-12-23). Revision 11. The keyword table may be CSV (the section at the end). (signed 2026-12-23) Revision 10. Says what `polish` opens for a statement (the section at the end; signed 2026-12-23). Revision 9. Signed 2026-12-22. Revision 9 changes `polish compare`, on the owner's ruling: it shows the difference by default and first, and the typed reading step is removed (sections 3.1, 3.3 to 3.6, 4, 5 and 6). The `compare` in this tree is built as this revision says.
 
 `track-record` is the command name. All examples are invented: Alex Rivera and Ada Quill are invented people, and the clerk posting and résumé are made up.
 
@@ -504,3 +504,62 @@ The place is the file and line at commit 5b95b5a3. No signed sentence is edited 
 | P5 | keyword-polish-checks.md:298 | "a run can show whether a quote or a statement is found or not found in a file inside the person's own record root," |
 
 Where this section and the sections above disagree, this section governs.
+
+## Revision 11 (signed 2026-12-23)
+
+Nothing above is edited.
+
+### 2.10 The table may be CSV
+
+S1. The table of 2.2 is read as CSV when its file's name ends `.csv`, in any letter case, and its header row holds no tab; otherwise it is read as tab-separated, as 2.2 says.
+S2. For the choice in S1, the header row is the first line after line 1 that holds a character other than white space, a comma and a double quote.
+S3. A tab-separated table that loaded before this revision has tabs in its header row, so it is read as before.
+S4. A CSV table is UTF-8, with LF or CRLF line ends. A table in a file whose name ends `.csv`, in any letter case, may start with one byte-order mark, which is taken off before the choice of S1 and before every other check.
+S5. Its first line holds `posting-sha256: ` and the 64 hex characters in its first cell, and any other cell on that line is empty.
+S6. The header row holds the eleven column names of 2.2, in that order, and no other cell.
+S7. A row whose cells are all empty or hold only spaces is blank and is skipped.
+S8. Each other row below the header row has as many cells as the header row.
+S9. No cell holds a tab or a line break, on line 1 and on every row.
+S10. A cell that holds a comma or a double quote is written in double quotes, a double quote inside it written twice.
+S11. A cell that starts with one or more apostrophes followed by `=`, `+`, `-`, `@`, a tab or a carriage return loses one apostrophe when read, as in storage.md.
+S12. `polish compare --keyword-table` reads the table by the same rules.
+S15. Spaces at the start and end of each cell are taken off, after S11.
+S16. When a table whose file's name ends `.csv` is read as tab-separated and its header row holds a tab and a comma, a refusal that says its first line is not `posting-sha256: ` and 64 hex characters, or for a column that is missing or named twice, ends by naming the header row's line and saying that a CSV table has no tab in that line.
+
+### Changed sentences
+
+The place is the file and line at commit ce7e1128. No signed sentence is edited in place: the New words of each row govern.
+
+| # | Place | New |
+|---|---|---|
+| T1 | keyword-polish-checks.md:37 | "`TABLE`: the person's keyword table, tab-separated or CSV (2.10), in the columns of section 2.2." |
+| T2 | keyword-polish-checks.md:101 | "2. The table lacks a column of 2.2, has a column twice, or has no `posting-sha256` line, or that line does not match the posting file, or a table row has more cells than the header; a CSV table also when it cannot be read as CSV, its first line has something in a second or later cell, a row below its header row that is not blank has fewer cells than the header, or a cell holds a tab or a line break." |
+| T3 | keyword-polish-checks.md:110 | Added at the end of case 11: "One leading U+FEFF of a table whose file name ends `.csv` is not refused." |
+| T4 | keyword-polish-checks.md:49 | "A header line `posting-sha256: <64 hex characters>` comes first. It is the SHA-256 of the posting file's bytes as saved. A blank line follows, then a table with a header row and these columns, in this order: tab-separated, or CSV as 2.10 says. Cells in a numbered column hold whole numbers." |
+
+Where this section and the sections above disagree, this section governs.
+
+### Known answers
+
+S13. The table TC of 2.9 written as CSV gives the output and exit of K1.
+S14. TC, tab-separated, in a file whose name ends `.csv` gives the output and exit of K1.
+
+## Revision 12 (signed 2026-12-23)
+
+Nothing above is edited. Where this section and the sections above disagree, this section governs.
+
+In the ordered list of section 3.3 step 8, without `--keyword-table` the keyword recount is not marked `not run by this command`. Its line reads `2. keyword recount: not run: no --keyword-table was given, so the exit status is 1`. The body line `keyword recount: not run` of step 7, the other marks and the exit statuses are unchanged.
+
+## Revision 13 (signed 2026-12-23)
+
+Nothing above is edited. Where this section and the sections above disagree, this section governs.
+
+Where section 3.2 ("The record root") and row P31-R of section 3.6 give the line for a config that is missing or not usable, or a folder that is missing, the line is: `cannot run: no usable record folder is set up in your account's home folder (polish ignores HOME); run track-record setup --folder <folder> with HOME set to your account's home folder`. `<folder>` is printed as those characters. The exit status is unchanged, and no other command's line changes.
+
+## Revision 14 (signed 2026-12-23)
+
+Nothing above is edited. Where this section and the sections above disagree, this section governs.
+
+**The note.** When any claim or fact of step 3 is `changed`, this line is printed once, after the facts lines: `note: compare cannot say which part of a claim or fact changed; read again each one listed as changed`. A lock holds one hash for each claim and fact, so the part is not known. The note is not a finding.
+
+**Output order.** Directly after `findings: <N>`, each finding of `compare`'s own is printed again with `finding: ` in front, in the order found. The findings of the keyword recount are already printed that way and are not repeated, so there is one `finding:` line for each finding counted.

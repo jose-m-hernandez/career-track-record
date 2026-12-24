@@ -23,7 +23,8 @@ import shlex
 import tempfile
 import unicodedata
 
-from career_track_record import __version__, drafts, series, tables
+from career_track_record import __version__, drafts, linked, series, tables
+from career_track_record.barred import printed_path
 
 LAYOUT_FILE = "layout.txt"
 LAYOUT_VERSION = 2
@@ -473,6 +474,30 @@ def posting_path(app, record):
     return os.path.relpath(os.path.join(app, "posting.md"), record).replace(os.sep, "/")
 
 
+def refuse_linked_version_files(path, event):
+    """Stop, before the first write of a run that adds a version, when the versions file at
+    ``path`` or the versions.csv beside it is a link, or a folder sits at versions.csv; the
+    versions file is looked at first."""
+    beside = os.path.join(os.path.dirname(os.path.abspath(path)), VERSIONS_CSV)
+    for target in (path, beside):
+        if os.path.islink(target):
+            if os.path.isfile(target):
+                number = "7" if event == "version" else "9"
+            else:
+                number = "8" if event == "version" else "10"
+            raise StorageError(linked.said(number, target, start="Stopped: "))
+    if os.path.isdir(beside):
+        raise StorageError("%s is not a file; nothing was changed" % printed_path(beside))
+
+
+def refuse_versions_file_with_no_file(path, event):
+    """Stop a run of ``version`` or ``take-back`` at a versions file that is a link leading to
+    no file, whatever the new text is."""
+    if linked.no_file(path):
+        number = "8" if event == "version" else "10"
+        raise StorageError(linked.said(number, path, start="Stopped: "))
+
+
 def _add_version(path, text, change, day, event=None, record=None):
     found = versions(path)
     body = "\n".join(line.rstrip() for line in text.replace("\r\n", "\n").replace("\r", "\n")
@@ -487,6 +512,8 @@ def _add_version(path, text, change, day, event=None, record=None):
                                "change that line" % line)
     if found and found[-1][1] == body:
         return found[-1][0]
+    if event in ("version", "take-back"):
+        refuse_linked_version_files(path, event)
     change = " ".join(change.split()) or "edited"
     ident = "v%d" % (int(found[-1][0][1:]) + 1 if found else 1)
     parent = found[-1][0] if found else "none"

@@ -38,9 +38,13 @@ SHOWN_CHARACTERS = 200
 MEANING = ("Meaning: not checked. Matching rows and a clean claims check do not show that the "
            "wording kept the meaning; a reviewer reads each changed passage against its claim.")
 PASS_RECORDED = "a pass is already recorded on this lock"
-NO_RECORD = "no record folder is set up; run track-record setup"
+NO_RECORD = ("no usable record folder is set up in your account's home folder (polish ignores HOME); "
+             "run track-record setup --folder <folder> with HOME set to your account's home folder")
 TOO_BROAD = ("the record folder is too broad: it is /, your home folder or a folder above it")
 
+RECOUNT_NOT_GIVEN = "not run: no --keyword-table was given, so the exit status is 1"
+CANNOT_SAY_PART = ("note: compare cannot say which part of a claim or fact changed; read again each "
+                   "one listed as changed")
 _CUT = " (cut)"
 _HEX = "[0-9a-f]{64}"
 _LOCK_HEAD = re.compile(
@@ -51,6 +55,9 @@ _LOCK_HEAD = re.compile(
 _LOCK_ROW = re.compile(r"(claim|fact)\t([^\t]+)\t(%s)\Z" % _HEX)
 _CLAIM_NUMBER = re.compile(r"[1-9][0-9]{0,8}\Z")
 _ENTRY_PROBLEM = re.compile(r"(?:approved|approval withdrawn), entry #")
+# A line of ``claims`` that only informs: it never changes the exit status.
+_NO_DOCUMENT = re.compile(r"approved, entry #[0-9]+: [a-z ]+, no document\Z")
+MORE_PROBLEMS = " (and %d more; fix this one, then run polish lock again)"
 
 
 def _sha256(data):
@@ -144,6 +151,11 @@ class _Inputs(object):
         data, text = read_text(path, what)
         return self.keep(path, what, data), text
 
+    def table(self, path):
+        """The keyword table's bytes and text, read as check 1 reads them."""
+        data, text = keyword_count.read_table(path)
+        return self.keep(path, "table", data), text
+
     def plain(self, path, what):
         """(bytes, text) of a UTF-8 file, whatever characters it holds."""
         data = self.data(path, what)
@@ -187,9 +199,10 @@ def _list_lines(path, data):
     and None for the line made from its quote cell and for every line of any other list."""
     if not path.lower().endswith(".csv"):
         return data, itertools.repeat(None)
-    listed = claims.csv_list_bytes(data)
+    name = claims.list_name(path)
+    listed = claims.csv_list_bytes(data, name)
     cells = []
-    for row in claims._csv_cells(data, claims.LAYOUT_COLUMNS, "claims.csv"):
+    for row in claims._csv_cells(data, claims.LAYOUT_COLUMNS, name):
         cells.append([row["id"], row["facts"]])
         if row["quote"] != "":
             cells.append(None)
@@ -289,7 +302,8 @@ def _claims_check(path, list_path, controls, root):
     if not result.ran:
         raise Refusal("the claims check: " + result.error[len("cannot run: "):])
     status, findings, other = change_page._parse_claims(result.text, printed_path(path))
-    problems = [line for line in other if _ENTRY_PROBLEM.match(line)]
+    problems = [line for line in other
+                if _ENTRY_PROBLEM.match(line) and not _NO_DOCUMENT.match(line)]
     if result.exit_code == 2:
         # DEAD, or an approved entry's source that is there and cannot be read.
         unreadable = [line for line in problems
@@ -369,7 +383,7 @@ def _lock(parent, list_path, facts, controls, out, supersedes, authorized_by, en
                  for line, kind, entry, sentence, _close in findings] + problems
         raise Refusal("the claims check is not clean: %s%s"
                       % (lines[0], "" if len(lines) == 1 else
-                         " (and %d more; track-record claims lists them)" % (len(lines) - 1)))
+                         MORE_PROBLEMS % (len(lines) - 1)))
     inputs.recheck()
     rows = (["claim\t%s\t%s" % row for row in claim_rows]
             + ["fact\t%s\t%s" % row for row in fact_rows])
@@ -467,7 +481,7 @@ def _compare(lock_path, parent, result_path, list_path, facts, decision, tells, 
     proof = None
     if table is not None:
         # Kept before check 1 reads them, so that the last reread covers them.
-        inputs.text(table, "table")
+        inputs.table(table)
         inputs.text(posting, "posting")
         proof = keyword_count.prove(table, posting, result_path, controls)
 
@@ -494,7 +508,7 @@ def _compare(lock_path, parent, result_path, list_path, facts, decision, tells, 
         out.extend(lines)
 
     # Step 3. Claims and facts, by identifier and content.
-    changed = _row_changes("claim", locked.claims, claims_now)
+    claim_changes = changed = _row_changes("claim", locked.claims, claims_now)
     out.append("claims: %d unchanged, %d added" % (len(locked.claims) - len(changed),
                                                    len(added)))
     found(changed)
@@ -502,6 +516,8 @@ def _compare(lock_path, parent, result_path, list_path, facts, decision, tells, 
     out.append("facts: %d unchanged" % (len(locked.facts) - len(changed)))
     found(changed + ["fact %s added" % escaped(name) for name in facts_now
                      if name not in locked.facts])
+    if any(line.endswith(" changed") for line in claim_changes + changed):
+        out.append(CANNOT_SAY_PART)
 
     same = parent_data == result_data
     out.append("decision: %s" % decision)
@@ -518,6 +534,8 @@ def _compare(lock_path, parent, result_path, list_path, facts, decision, tells, 
             else "%s, entry #%d" % (kind, entry))
             for line, kind, entry, _sentence, _close in by_line]
               + ["claims recheck: " + line for line in problems])
+    # The keyword findings are printed with "finding:" by the recount, the others after the count.
+    own = list(findings)
     if proof is None:
         out.append("keyword recount: not run")
     else:
@@ -527,10 +545,11 @@ def _compare(lock_path, parent, result_path, list_path, facts, decision, tells, 
 
     code = 1 if findings or proof is None else 0
     out.append("findings: %d" % len(findings))
+    out.extend("finding: " + line for line in own)
     out.append("ordered checks:")
     unrun = "not run by this command"
     out.append("1. claims recheck: %s" % ("ran: clean" if clean else "ran: findings"))
-    out.append("2. keyword recount: %s" % (unrun if proof is None else
+    out.append("2. keyword recount: %s" % (RECOUNT_NOT_GIVEN if proof is None else
                                            "ran: findings" if proof.findings else "ran: clean"))
     out.append("3. barred check: " + unrun)
     out.append("4. build: " + unrun)

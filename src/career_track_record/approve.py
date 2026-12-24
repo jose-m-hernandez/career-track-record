@@ -25,6 +25,7 @@ nothing when the list is no longer the one that was listed.
 
 import bisect
 import collections
+import contextlib
 import datetime
 import errno
 import hashlib
@@ -717,12 +718,28 @@ def _decide(proposals, folder, shown, yes, no, environ):
         record_text = _csv_rows_text(approvals_path, claims.RECORD_COLUMNS, row_cells)
     else:
         list_text, record_text = "".join(claim_lines), "".join(rows)
-    _write(folder, [(list_path, list_text), (approvals_path, record_text)],
-           environ, list_unchanged)
+    with _turn(folder):
+        _write(folder, [(list_path, list_text), (approvals_path, record_text)],
+               environ, list_unchanged)
     return "".join(out)
 
 
+def _turn(folder):
+    """The lock of the folder that holds the claims list, which record --ingest and upgrade
+    from layout 1 hold too, so their writes and approve's take turns (storage spec 5.1). A
+    folder that is not there is not made."""
+    directory = os.path.dirname(os.path.abspath(_list_path(folder)))
+    if not os.path.isdir(directory):
+        return contextlib.nullcontext()
+    return storage.locked(directory)
+
+
 def _withdraw(folder, number, environ):
+    with _turn(folder):
+        return _withdraw_in_turn(folder, number, environ)
+
+
+def _withdraw_in_turn(folder, number, environ):
     entries, quotes, sentences, sources, stated, _data = _claims_list(folder)
     found = [(n, prepared) for n, status, prepared in entries
              if str(n) == number and status == "approved"]

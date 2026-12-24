@@ -1968,6 +1968,13 @@ class TitleLine(FirstRun):
         app = os.path.dirname(os.path.join(self.dir, "record", versions))
         return application.latest(app, "resume")[1]
 
+    def test_the_format_line_is_about_v1_and_not_your_file(self):
+        out, _versions = self.start_output("# Ada Example\nTitle: Warehouse Lead\n"
+                                           + self.BODY + "ada@example.invalid\n")
+        self.assertIn("made résumé version v1 from your résumé; v1 follows the page format\n",
+                      out)
+        self.assertNotIn("already follows", out)
+
     def test_v1_keeps_the_name_title_and_contact_lines(self):
         out, versions = self.start_output(
             "# Ada Example\nTitle: Warehouse Lead\n" + self.CONTACT + self.BODY)
@@ -1975,7 +1982,7 @@ class TitleLine(FirstRun):
         self.assertEqual(page, "# Ada Example\nTitle: Warehouse Lead\n"
                          "Contact: ada@example.invalid" + self.PAGE_BODY)
         build.parse_source(page)
-        self.assertIn("it already follows the page format", out)
+        self.assertIn("v1 follows the page format", out)
         self.assertNotIn("placeholder", out)
         self.assertNotIn("v1 reads", out)
 

@@ -129,12 +129,13 @@ def _read_list_and_sources(path):
         with open(path, "rb") as handle:
             data = handle.read()
     except (OSError, ValueError, TypeError):
-        raise ListError("the list file cannot be read")
+        raise ListError("%s cannot be read" % LIST_FILE)
     if str(path).lower().endswith(".csv"):
-        data = csv_list_bytes(data)
+        data = csv_list_bytes(data, list_name(path))
     return _parse_list(data)
 
 
+LIST_FILE = "the list file"
 STATEMENT_COLUMNS = ("own-statement", "statement-file")
 LIST_COLUMNS = ("status", "sentence", "source", "quote", "note", "id", "facts")
 # The claims.csv of a folder that can hold a statement (storage spec revision 10).
@@ -190,7 +191,13 @@ def check_repeated(header, columns, what):
             raise RepeatedColumn("%s has the %s column more than once" % (what, column))
 
 
-def csv_list_bytes(data):
+def list_name(path):
+    """What a message calls a CSV claims list: its file name only when that is ``claims.csv``,
+    so that no other name of the person's is printed."""
+    return "claims.csv" if os.path.basename(path) == "claims.csv" else LIST_FILE
+
+
+def csv_list_bytes(data, what="claims.csv"):
     """The claims list in its tab-separated form, made from ``claims.csv`` (columns status,
     sentence, source, quote, note, own-statement, statement-file). The id and facts stay in the CSV. Entry
     numbers are the table's rows in order.
@@ -198,7 +205,7 @@ def csv_list_bytes(data):
     Known limit: a list line number reported for a CSV list counts the lines of that form, not
     the CSV file's lines."""
     out = []
-    for row in _csv_cells(data, LAYOUT_COLUMNS, "claims.csv"):
+    for row in _csv_cells(data, LAYOUT_COLUMNS, what):
         fields = [row["status"], row["sentence"], row["source"]]
         if row["note"] != "":
             fields.append(row["note"])

@@ -50,7 +50,7 @@ Work in this order. Keep four things apart for every piece of work: what you wro
 3. **Your own writing.** Find what you wrote yourself first: it is the closest thing to your own words at the time.
 4. **Work screenshots.** Look through them for work no document mentions.
 5. **Titles and dates.** Settle each from a record made at the time. Where two disagree, keep both.
-6. **Code authorship.** If you wrote code, read the version history for who did what ([claims](claims.md), "Beyond the gate").
+6. **Code authorship.** If you wrote code, read the version history for who did what ([claims](claims.md), "Beyond the gate"). The `track-record authorship` command counts your commits and changed lines in a Git repository, matched by author address.
 7. **Your own account.** Ask for what no file holds, and keep the answer in your own words.
 8. **What you did not find.** Write down what you did not build and what you looked for and could not find. "Not found" names where you searched.
 9. **One evidence list.** One line for each fact, with its source, its grade ([grades](grades.md)) and whether you confirmed it.
@@ -61,7 +61,7 @@ Work in this order. Keep four things apart for every piece of work: what you wro
 
 **You approve:** each folder the app may open, and each fact you mark confirmed.
 
-**Planned:** commands that find what you wrote and that build the evidence list.
+**Planned:** commands that build the evidence list.
 
 Make an old folder with one résumé saved twice, then list it:
 
@@ -282,7 +282,7 @@ Your name and a short heading such as "Experience" cannot pass the strict run: `
 
 ```sh
 cp record/record/claims.csv draft-list.csv
-printf 'approved,Jordan Example,,,,,\napproved,Support Operations Lead,,,,,\napproved,Experience,,,,,\n' >> draft-list.csv
+printf 'approved,Jordan Example,,,,,,,\napproved,Support Operations Lead,,,,,,,\napproved,Experience,,,,,,,\n' >> draft-list.csv
 track-record claims --list draft-list.csv --control "Jordan Example" draft.txt
 ```
 
@@ -307,7 +307,7 @@ track-record drafts extract record/letter-versions.txt v1 --out record/letter.tx
 sed -n '/^I have /p; /^Built /p' record/letter.txt > record/letter-lines.txt
 track-record claims --control "customer support" --require-local-sources --require-approval-record record/letter-lines.txt
 cp record/record/claims.csv record/letter-list.csv
-printf 'approved,"Dear hiring team,",,,,,\napproved,Jordan Example,,,,,\n' >> record/letter-list.csv
+printf 'approved,"Dear hiring team,",,,,,,,\napproved,Jordan Example,,,,,,,\n' >> record/letter-list.csv
 track-record claims --list record/letter-list.csv --control "Jordan Example" record/letter.txt
 ```
 

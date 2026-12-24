@@ -681,6 +681,14 @@ def _first_difference(page, words, layout):
     return found, None
 
 
+def _profile_note(folder):
+    """The report line for a browser profile folder that was left behind, or nothing."""
+    if folder is None:
+        return ""
+    return ("note: the temporary browser profile could not be removed: %s\n"
+            % barred.printed_path(folder))
+
+
 def run(*, source, out, max_pages, force, environ, renderer="builtin", version_id="",
         stylesheet=None, title_hash=False, font=None, font_bold=None, bold=None):
     """Build once, then report PDF and source checks with their highest exit code.
@@ -690,6 +698,9 @@ def run(*, source, out, max_pages, force, environ, renderer="builtin", version_i
     source, out = Path(source), Path(out)
     report = []
     error = ""
+    # Kept apart from the report: it is printed even when a later step refuses and the report
+    # is dropped.
+    note = ""
     try:
         css, terms, fonts, found = None, [], [], set()
         if font is not None and stylesheet is None:
@@ -732,8 +743,9 @@ def run(*, source, out, max_pages, force, environ, renderer="builtin", version_i
                 if renderer == "builtin":
                     pdf_path.write_bytes(render_pdf(lines, version_id=version_id, title=title))
                 else:
-                    chrome_print.print_pdf(html_path, pdf_path, environ)
+                    note = _profile_note(chrome_print.print_pdf(html_path, pdf_path, environ))
             except chrome_print.PrintError as exc:
+                note = _profile_note(exc.leftover)
                 error = "cannot run: " + str(exc)
                 _publish(html_path, sidecar, source, force)
                 report.append("HTML saved: %s\n" % barred.printed_path(str(sidecar)))
@@ -753,6 +765,7 @@ def run(*, source, out, max_pages, force, environ, renderer="builtin", version_i
                     report.append("bold: %d of %d terms found\n" % (len(found), len(terms)))
                     report.extend("bold: line %d of the list matched nothing\n" % number
                                   for number, _term in terms if number not in found)
+            report.append(note)
     except write_guard.Refusal as exc:
         return barred.Result(2, False, error=exc.line)
     except config.ConfigError as exc:
@@ -760,7 +773,7 @@ def run(*, source, out, max_pages, force, environ, renderer="builtin", version_i
     except (OSError, ValueError, BuildError) as exc:
         reason = exc.strerror if isinstance(exc, OSError) else str(exc)
         errors = "\n".join(filter(None, (error, "cannot run: " + reason)))
-        return barred.Result(2, False, error=errors)
+        return barred.Result(2, False, text=note, error=errors)
 
     if error:
         code = 2

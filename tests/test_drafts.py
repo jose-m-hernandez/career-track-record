@@ -28,7 +28,8 @@ from career_track_record import cli, drafts  # noqa: E402
 
 NAMES = ("letter.txt", "letter-before.txt", "letter-edited.txt")
 NO_EARLIER = "no earlier copy given"
-NO_EARLIER_LINE = "no earlier copy given: rule 8 not applied\n"
+NO_EARLIER_LINE = ("no earlier copy given: not checked that the file only grew at its end; "
+                   "--earlier COPY checks that\n")
 V3_SHA = "e9db1dc84b01be6dbafe216e3dd033b3ecb1c83db3143a2925d3381348bfe6b8"
 OK_LINE = ("OK    letter.txt: versions 3, parents resolved 3, results 1, run folders found 1, "
            "send entries 1; send copy v3; earlier copy 259 bytes, file 600 bytes")
@@ -192,9 +193,15 @@ class KnownAnswerTest(DraftsCase):
         self.assertEqual(len(data), 66)
         self.assertEqual(hashlib.sha256(data).hexdigest(), V3_SHA)
 
+    def test_the_no_earlier_copy_line_says_what_was_not_checked(self):
+        self.work()
+        self.assertEqual(self.extract("letter.txt", "v3", "--out", "v3.txt"),
+                         (0, "", "no earlier copy given: not checked that the file only grew a"
+                          "t its end; --earlier COPY checks that\n"))
+
     def test_10_k5_extract_without_an_earlier_copy_says_rule_8_was_not_applied(self):
-        """Without `--earlier`, it writes the same bytes, writes `no earlier copy given: rule 8
-        not applied` to standard error, and exits 0."""
+        """Without `--earlier`, it writes the same bytes, writes the no-earlier-copy line to
+        standard error, and exits 0."""
         folder = self.work()
         self.assertEqual(self.extract("letter.txt", "v3", "--out", "v3.txt"),
                          (0, "", NO_EARLIER_LINE))

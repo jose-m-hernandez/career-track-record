@@ -23,7 +23,7 @@ import os
 import re
 import sys
 
-from career_track_record import __version__, storage, tables
+from career_track_record import __version__, linked, storage, tables
 from career_track_record.barred import printed_path
 
 FILE = "trail.csv"
@@ -218,6 +218,22 @@ def append(folder, kind, what, why="", evidence="", from_="", to="", refs="", co
                 clock, confirming=False)
 
 
+class LinkedError(Exception):
+    """trail.csv is a link that a new row would replace, or one that leads to no file. The
+    message is the end of the warning a command that had already done its step prints."""
+
+    def __init__(self, path, dead):
+        start = "warning: the step was done, but its row could not be added to %s: " % FILE
+        Exception.__init__(self, linked.said("20" if dead else "19", path, start=start))
+        self.path = path
+        self.dead = dead
+
+    def line(self, command):
+        """The line ``note`` or ``trail confirm`` prints."""
+        numbers = {"note": ("15", "16"), "trail confirm": ("17", "18")}[command]
+        return linked.said(numbers[1 if self.dead else 0], self.path)
+
+
 def confirm(folder, row_id, text, clock=None):
     """Confirm the exact words of a row written pending-confirm: add a correction row whose
     what is ``text``, confirmed yes, actor person and why CONFIRM_WHY: confirming is the
@@ -259,6 +275,8 @@ def _add(folder, kind, what, why, evidence, from_, to, refs, corrects, confirmed
     moment = (clock or _now)()
     path = path_of(folder)
     with storage.locked(folder):
+        if linked.no_file(path):
+            raise LinkedError(path, dead=True)
         rows = read(folder)
         state = states(rows)
         if confirming and corrects not in state:
@@ -275,6 +293,8 @@ def _add(folder, kind, what, why, evidence, from_, to, refs, corrects, confirmed
         new = ident(len(rows) + 1)
         cells = [new, when_text(moment), actor, kind, what, why, evidence,
                  _evidence_sha256(folder, evidence), from_, to, refs, corrects, confirmed]
+        if os.path.islink(path):
+            raise LinkedError(path, dead=False)
         if os.path.lexists(path):
             storage.append_text(path, tables.row_text(cells))
         else:
@@ -336,7 +356,8 @@ def record_after(folder, warn=None, **row):
     warn = warn or warn_stderr
     try:
         return append(folder, actor=tool_actor(), **row)
-    except (TrailError, storage.StorageError, tables.TableError, OSError, UnicodeError) as exc:
+    except (TrailError, LinkedError, storage.StorageError, tables.TableError, OSError,
+            UnicodeError) as exc:
         warn("warning: the step was done, but its row could not be added to %s: %s\n"
              % (FILE, exc))
         return None

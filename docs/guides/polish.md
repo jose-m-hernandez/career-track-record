@@ -22,7 +22,7 @@ You need:
 
 `polish` reads two files you name, `--claims` and `--facts`, and the approval table beside the claims list.
 
-- **Claims list**, `record/claims.csv`: the columns `status,sentence,source,quote,note,id,facts`. `status` and `sentence` must be there; the rest are read when present ([claims spec, revision 6](../specs/claims.md#revision-6-signed-2026-12-22)).
+- **Claims list**, `record/claims.csv`: the columns `status,sentence,source,quote,note,id,facts,own-statement,statement-file`. `status` and `sentence` must be there; the rest are read when present, and the last two only when the header has both ([claims spec, revision 6](../specs/claims.md#revision-6-signed-2026-12-22) and [revision 11](../specs/claims.md#revision-11-signed-2026-12-23)).
 - **Facts table**, `record/facts.csv`: `setup` writes `id,job,statement,fact-date,cites,grade,recorded-date,confirmed,note,corrects,quote`. `polish` needs `id` first and at least one more column, and reads it as tabs when the name ends `.tsv` and as CSV otherwise. It hashes every column, with the header ([spec § 3.1](../specs/keyword-polish-checks.md#31-command-shape)).
 - **Approval table**, `record/approvals.csv`, found beside a `.csv` claims list: `date,decision,key,shown`.
 
@@ -49,7 +49,7 @@ Its extract, `claim-lines.txt`, is the same file without the name line. A bullet
     - Handled filing for three county offices.
     Skills: scheduling, front desk
 
-Reword a copy of the extract, `claim-lines-polished.txt`, not the résumé or `claim-lines.txt`, and copy the new wording back once `compare` exits `0`.
+Reword a copy of the extract, `claim-lines-polished.txt`, not the résumé or `claim-lines.txt`, and copy the new wording back once `compare` exits `0`. For a cover letter, run `compare` without `--keyword-table` and `--posting`, since the keyword table counts the résumé: it then exits `1` because the recount was not run, and you copy the new wording back when it prints `findings: 0`.
 
 ## Lock the text
 
@@ -101,7 +101,7 @@ After you reword a line, your keyword table may need new `variants` or `final` v
 
 The changed passages come first: how many there are, then for each the line numbers in both texts and the lines themselves, marked `PARENT` (the locked text) and `RESULT` (the reworded one). Every changed line is printed whole, however many there are. Control and format characters are printed as codes such as `\u0009`. An unchanged line is not printed. A difference in line endings or in the final line feed alone shows as `changed passages: 0`.
 
-Then come one `claim <n> added` line for each claim not in the lock, the claims and facts that changed, were added or removed, and the results of the claims check and the keyword recount. No fact text is printed. With a keyword table, its terms and flag cells are printed, with your `--control` phrases and, only for a term whose exact wording matched nowhere, the variants that matched. The barred check and the build are listed as not run: run them after this exits `0`.
+Then come one `claim <n> added` line for each claim not in the lock, the claims and facts that changed, were added or removed, and the results of the claims check and the keyword recount. No fact text is printed. With a keyword table, its terms and flag cells are printed, with your `--control` phrases and, only for a term whose exact wording matched nowhere, the variants that matched. The barred check and the build are listed as not run: run them after this exits `0`, or, for a cover letter run without the keyword table, after it exits `1` with `findings: 0`.
 
 `--show-text` is still accepted, so that an older command runs, and it changes nothing.
 

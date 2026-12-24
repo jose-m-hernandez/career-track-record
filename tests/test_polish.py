@@ -8,6 +8,7 @@ is a scratch one, given by replacing the user-database lookup here, in the test;
 nothing that does that, and no test reads the real account's config."""
 
 from contextlib import redirect_stderr, redirect_stdout
+import csv
 import hashlib
 from io import StringIO
 import json
@@ -54,7 +55,9 @@ PAYROLL = {"lines": "3", "term": "payroll", "value": "distinctive", "initial": "
            "final": "0"}
 TC2_ROWS = (JOB_TITLE, FILING, INDEXING, PAYROLL)
 FRONT_DESK = ("--control", "front desk")
-NO_RECORD = "cannot run: no record folder is set up; run track-record setup\n"
+NO_RECORD = ("cannot run: no usable record folder is set up in your account's home folder (polish "
+             "ignores HOME); run track-record setup --folder <folder> with HOME set to your "
+             "account's home folder\n")
 TOO_BROAD = ("cannot run: the record folder is too broad: it is /, your home folder or a folder "
              "above it\n")
 MEANING = ("Meaning: not checked. Matching rows and a clean claims check do not show that the "
@@ -357,6 +360,10 @@ class LockRows(PolishCase):
         os.remove(self.path("home/.config/track-record/config.json"))
         self.assertEqual(self.assertNotLocked(self.lock()), NO_RECORD)
 
+    def test_a_setup_under_another_home_is_named_as_not_the_accounts(self):
+        os.remove(self.path("home/.config/track-record/config.json"))
+        self.assertEqual(self.assertNotLocked(self.lock_with_home_variable()), NO_RECORD)
+
     def test_p31_c(self):
         self.assertLocked(self.lock())
 
@@ -438,6 +445,57 @@ class LockRows(PolishCase):
         self.assertLocked(self.lock_with_linked_home(self.rec))
 
 
+class NoDocumentLines(PolishCase):
+    """An entry on the person's word alone is information, not a problem to fix or a finding."""
+
+    def setUp(self):
+        super().setUp()
+        rows, record = [], []
+        for sentence in CA:
+            source = self.path("rec/sources/%s.txt" % sha256(sentence)[:8])
+            rows.append(["approved", sentence, source, sentence, "", "", ""])
+            record.append(["2026-12-20", "approved",
+                           claims.record_key(claims.prepare(sentence), source, sentence), "x"])
+        statement_file = "sources/answers/words.md"
+        self.write("rec/" + statement_file, "Python, SQL\n\nFiling by hand\n")
+        for words in ("Python, SQL", "Filing by hand"):
+            labelled = "your own words: " + words
+            rows.append(["approved", words + ".", "", "", "", labelled, statement_file])
+            record.append(["2026-12-20", "approved", claims.record_key(
+                claims.prepare(words + "."), "", "", (labelled, statement_file)), "x"])
+        os.makedirs(self.path("rec/record"), exist_ok=True)
+        for name, header, body in (
+                ("claims.csv", claims.LAYOUT_COLUMNS[:3] + ("quote", "note") +
+                 claims.STATEMENT_COLUMNS, rows),
+                ("approvals.csv", claims.RECORD_COLUMNS, record)):
+            with open(self.path("rec/record/" + name), "w", encoding="utf-8",
+                      newline="") as handle:
+                csv.writer(handle).writerows([header] + body)
+        self.list = self.path("rec/record/claims.csv")
+
+    def lock_csv(self):
+        return self.cli("lock", self.path("work/PA"), "--claims", self.list, "--facts",
+                        self.path("rec/lists/FA.tsv"), *FRONT_DESK, "--out",
+                        self.path("work/LOCK-A"))
+
+    def test_the_refused_lock_counts_problems_only(self):
+        self.write("work/PA", PA + "Led a team of nine.\nRan the night desk.\n")
+        err = self.assertNotLocked(self.lock_csv(), "Led a team of nine.")
+        self.assertTrue(err.endswith(
+            " (and 1 more; fix this one, then run polish lock again)\n"), err)
+
+    def test_compare_neither_prints_nor_counts_them(self):
+        self.assertLocked(self.lock_csv())
+        self.write("work/RA", PA + "Led a team of nine.\n")
+        code, out, err = self.cli(
+            "compare", self.path("work/LOCK-A"), self.path("work/PA"), self.path("work/RA"),
+            "--claims", self.list, "--facts", self.path("rec/lists/FA.tsv"), "--decision",
+            "changed", "--tells", self.path("work/tells-A"), *FRONT_DESK)
+        self.assertEqual((code, err), (1, ""), out)
+        self.assertNotIn("no document", out)
+        self.assertIn("\nfindings: 1\n", out)
+
+
 class CompareRows(PolishCase):
     """The rows of section 3.6 that run ``polish compare`` on LOCK-A."""
 
@@ -448,6 +506,31 @@ class CompareRows(PolishCase):
     def relock(self):
         os.remove(self.path("work/LOCK-A"))
         self.assertLocked(self.lock())
+
+    def test_a_recount_left_out_says_why_the_exit_status_is_1(self):
+        code, out, err = self.compare(keywords=False)
+        self.assertEqual((code, err), (1, ""), out)
+        self.assertIn("\n2. keyword recount: not run: no --keyword-table was given, so the exit "
+                      "status is 1\n", out)
+
+    def test_changed_rows_are_noted_once_and_each_finding_is_marked(self):
+        self.facts(("f1", "indexed 41 folders"), ("f2", "filing, four offices"))
+        code, out, err = self.compare()
+        self.assertEqual((code, err), (1, ""), out)
+        note = ("note: compare cannot say which part of a claim or fact changed; read again "
+                "each one listed as changed")
+        self.assertEqual(out.count(note), 1, out)
+        self.assertIn("\nfact f1 changed\nfact f2 changed\n%s\ndecision: " % note, out)
+        self.assertIn("\nfindings: 2\nfinding: fact f1 changed\nfinding: fact f2 changed\n"
+                      "ordered checks:\n", out)
+
+    def test_a_keyword_finding_is_not_marked_twice(self):
+        self.write("work/TC2", TC2.replace("summary, bullet at line 4", ""))
+        _code, out, _err = self.compare(decision="no-change")
+        count = int(out.split("\nfindings: ")[1].split("\n")[0])
+        self.assertGreater(count, 1, out)
+        self.assertEqual(sum(line.startswith("finding: ") for line in out.splitlines()), count,
+                         out)
 
     def test_p3_r(self):
         got = self.compare(more=("--added-claims-reviewed", self.path("work/reviewed-A")))
@@ -1321,6 +1404,22 @@ class CompareRules(PolishCase):
 
     def test_a_keyword_table_that_changes_during_the_run_is_refused(self):
         self.assertChangeAfterTheRecountRefused("TC2")
+
+    def test_compare_with_a_csv_keyword_table(self):
+        tab = self.read("work/TC2")
+        first, _blank, rest = tab.split("\n", 2)
+        rows = [[first], []] + [line.split("\t") for line in rest.splitlines()]
+        csv_text = tables.data(rows[2], rows[3:]).decode("utf-8-sig")
+        self.write("work/TC2.csv", first + "\r\n\r\n" + csv_text)
+        expected = self.assertClean(self.compare())
+        os.remove(self.path("work/LOCK-A.pass"))
+        more = ["--keyword-table", self.path("work/TC2.csv"), "--posting", self.path("work/PC")]
+        for start in ("", chr(0xFEFF)):
+            with self.subTest(bom=bool(start)):
+                self.write("work/TC2.csv", start + first + "\r\n\r\n" + csv_text)
+                got = self.compare(keywords=False, more=more)
+                self.assertEqual(self.assertClean(got), expected)
+                os.remove(self.path("work/LOCK-A.pass"))
 
     def test_a_posting_that_changes_during_the_run_is_refused(self):
         self.assertChangeAfterTheRecountRefused("PC")

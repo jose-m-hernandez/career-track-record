@@ -43,7 +43,8 @@ WHY_KINDS = ("wrong fact", "overclaim", "order", "voice", "omission")
 NOT_STATED = "not stated"
 
 NO_EARLIER = "no earlier copy given"
-NO_EARLIER_LINE = "no earlier copy given: rule 8 not applied"
+NO_EARLIER_LINE = ("no earlier copy given: not checked that the file only grew at its end; "
+                   "--earlier COPY checks that")
 
 
 def _shown(text):

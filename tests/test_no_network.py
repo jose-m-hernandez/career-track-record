@@ -42,6 +42,9 @@ ALLOWED_RUN_KEYWORDS = frozenset(["stdin", "capture_output", "timeout", "check"]
 PDF_RUN_KEYWORDS = ALLOWED_RUN_KEYWORDS | frozenset(["input"])
 # ab_reader_command.py is also given a working folder, so cwd is the one added keyword.
 READER_COMMAND_RUN_KEYWORDS = ALLOWED_RUN_KEYWORDS | frozenset(["cwd"])
+# chrome_print.py gives the browser no pipe to hold open, so stdout and stderr take the place
+# of capture_output. chrome_print_shape_problems pins the value of each.
+CHROME_RUN_KEYWORDS = frozenset(["stdin", "stdout", "stderr", "timeout", "check"])
 ALLOW_LIST = {"tests/support/cli.py": frozenset(["imports subprocess"]),
               "pdf_text.py": frozenset(["imports subprocess"]),
               "pdf_links.py": frozenset(["imports subprocess"]),
@@ -253,6 +256,38 @@ def subprocess_use_problems(source, allowed_keywords=ALLOWED_RUN_KEYWORDS, env_f
                 found.append("subprocess.run is given a keyword outside %s"
                              % ", ".join(sorted(allowed_keywords)))
     return found
+
+
+CHROME_KEYWORDS = {
+    "stdin": "subprocess.DEVNULL",
+    "stdout": "subprocess.DEVNULL",
+    "stderr": "errors",
+    "timeout": "PRINT_TIMEOUT",
+    "check": "False",
+}
+
+
+def chrome_print_shape_problems(source):
+    """Empty only when chrome_print.py makes one subprocess call, run, of the list it names
+    args, with exactly the pinned keywords, each with its exact value."""
+    calls = subprocess_calls(source)
+    if len(calls) != 1:
+        return ["%d subprocess calls" % len(calls)]
+    call = calls[0]
+    if call.func.attr != "run":
+        return ["the call is subprocess.%s, not run" % call.func.attr]
+    problems = []
+    if [ast.unparse(a) for a in call.args] != ["args"]:
+        problems.append("the positional arguments are not args alone")
+    got = {k.arg: ast.unparse(k.value) for k in call.keywords}
+    if got != CHROME_KEYWORDS:
+        problems.append("keywords are %s" % sorted(got.items(), key=str))
+    return problems
+
+
+def chrome_print_source():
+    with open(os.path.join(SRC, "chrome_print.py"), encoding="utf-8") as handle:
+        return handle.read()
 
 
 def pdf_text_source():
@@ -648,10 +683,54 @@ class NoNetworkCase(unittest.TestCase):
             self.assertEqual(subprocess_use_problems(source, keywords), [])
 
     def test_chrome_print_uses_subprocess_in_the_one_known_shape(self):
-        with open(os.path.join(SRC, "chrome_print.py"), encoding="utf-8") as handle:
-            source = handle.read()
-        self.assertEqual(subprocess_use_problems(source), [])
+        source = chrome_print_source()
+        self.assertEqual(subprocess_use_problems(source, CHROME_RUN_KEYWORDS), [])
+        self.assertEqual(chrome_print_shape_problems(source), [])
         self.assertEqual(problems_in_source(source), ["imports subprocess"])
+
+    def test_the_other_modules_may_not_redirect_output(self):
+        for source, keywords, env_function in (
+                (pdf_text_source(), PDF_RUN_KEYWORDS, None),
+                (pdf_links_source(), PDF_RUN_KEYWORDS, None),
+                (reader_command_source(), READER_COMMAND_RUN_KEYWORDS, None),
+                (record_folder_source(), ALLOWED_RUN_KEYWORDS, GIT_ENV_FUNCTION)):
+            self.assertIn("check=False", source)
+            for extra in ("stdout=None", "stderr=None"):
+                with self.subTest(extra, keywords=sorted(keywords)):
+                    planted = source.replace("check=False", "check=False, " + extra, 1)
+                    self.assertNotEqual(
+                        subprocess_use_problems(planted, keywords, env_function), [])
+
+    def test_chrome_print_is_given_no_further_keyword(self):
+        source = chrome_print_source()
+        self.assertIn("check=False)", source)
+        for extra in ("shell=True", "env={}", "cwd='.'", "executable='/bin/sh'", "input=b''",
+                      "capture_output=True", "start_new_session=True", "**extra"):
+            with self.subTest(extra):
+                planted = source.replace("check=False)", "check=False, %s)" % extra, 1)
+                self.assertNotEqual(subprocess_use_problems(planted, CHROME_RUN_KEYWORDS), [])
+                self.assertNotEqual(chrome_print_shape_problems(planted), [])
+
+    def test_a_changed_chrome_print_keyword_value_fails_the_pin(self):
+        source = chrome_print_source()
+        for old, new in (("stdin=subprocess.DEVNULL,", "stdin=None,"),
+                         ("stdout=subprocess.DEVNULL,", "stdout=None,"),
+                         ("stderr=errors,", "stderr=None,"),
+                         ("timeout=PRINT_TIMEOUT,", "timeout=None,"),
+                         ("check=False)", "check=True)"),
+                         ("run(args,", "run(args[:1],")):
+            with self.subTest(new):
+                self.assertIn(old, source)
+                planted = source.replace(old, new, 1)
+                self.assertNotEqual(chrome_print_shape_problems(planted), [])
+
+    def test_popen_in_chrome_print_is_caught(self):
+        source = chrome_print_source()
+        self.assertIn("subprocess.run(args", source)
+        for planted in (source + "\nsubprocess.Popen(['sh'])\n",
+                        source.replace("subprocess.run(args", "subprocess.Popen(args", 1)):
+            self.assertNotEqual(subprocess_use_problems(planted, CHROME_RUN_KEYWORDS), [])
+            self.assertNotEqual(chrome_print_shape_problems(planted), [])
 
     def test_only_the_outside_program_launchers_import_subprocess(self):
         importers = sorted(name for name in os.listdir(SRC) if name.endswith(".py")

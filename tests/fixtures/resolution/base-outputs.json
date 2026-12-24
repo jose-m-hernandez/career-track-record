@@ -42,7 +42,7 @@
  "drafts-extract": [
   0,
   "",
-  "drafts/letter.txt:22: run folder not found\nno earlier copy given: rule 8 not applied\n"
+  "drafts/letter.txt:22: run folder not found\nno earlier copy given: not checked that the file only grew at its end; --earlier COPY checks that\n"
  ],
  "keywords-coverage": [
   0,
