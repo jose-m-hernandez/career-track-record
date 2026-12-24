@@ -480,9 +480,9 @@ def _old_layout(folder):
 
 
 def _offer(folder, listed, prepared, sentence, source, quote, statement, snapshots):
-    """((the lines of the block after ``sentence:``/``quote:``, the warnings), "") for an offered
-    entry, else (None, why it is not). The conditions run in the spec's order, and none after
-    the first that fails."""
+    """((the lines of the block after ``sentence:``/``quote:``, the warnings, how many of the lines
+    stand before the warnings), "") for an offered entry, else (None, why it is not). The
+    conditions run in the spec's order, and none after the first that fails."""
     if source and _quoted_from_answers(folder, source):
         return None, _ANSWERS_SOURCE
     data = None
@@ -502,7 +502,8 @@ def _offer(folder, listed, prepared, sentence, source, quote, statement, snapsho
     if prepared in listed:
         return None, "already in the claims list"
     if statement:
-        return _offer_statement(folder, prepared, source, quote, statement, data, snapshots)
+        return _offer_statement(folder, prepared, sentence, source, quote, statement, data,
+                                snapshots)
     short = ("fewer than three words" if len(prepared.split()) < 3 else
              "quote fewer than three words" if len(quoted.split()) < 3 else None)
     if short and not _is_title(prepared, quoted, source, data):
@@ -510,10 +511,8 @@ def _offer(folder, listed, prepared, sentence, source, quote, statement, snapsho
     found, reason = _lines_of(quote, source, data)
     if found is None:
         return None, _unreadable(reason) if reason else _NOT_FOUND
-    text_lines, folded, where, spans, shown = found
-    warnings = approve_warnings.warnings(
-        sentence, text_lines, folded, where, spans, [(n[0], n[-1]) for n in shown])
-    return (_source_lines(text_lines, shown), warnings), ""
+    lines = _source_lines(found[0], found[4])
+    return (lines, _quote_warnings(sentence, found), len(lines)), ""
 
 
 def _read_statement(folder, name, snapshots):
@@ -532,9 +531,16 @@ def _read_statement(folder, name, snapshots):
     return snapshots[key]
 
 
-def _offer_statement(folder, prepared, source, quote, statement, data, snapshots):
-    """``_offer`` from the layout check on, for an entry with a statement. Such an entry gets no
-    warning line."""
+def _quote_warnings(sentence, found):
+    """The warning lines for ``sentence``, given what ``_lines_of`` found for its quote."""
+    text_lines, folded, where, spans, shown = found
+    return approve_warnings.warnings(
+        sentence, text_lines, folded, where, spans, [(n[0], n[-1]) for n in shown])
+
+
+def _offer_statement(folder, prepared, sentence, source, quote, statement, data, snapshots):
+    """``_offer`` from the layout check on, for an entry with a statement. With a quote it gets the
+    warning lines of the quote's source sentence; the statement is not compared."""
     if _old_layout(folder):
         return None, _OLD_LAYOUT
     labelled, name = statement
@@ -563,11 +569,14 @@ def _offer_statement(folder, prepared, source, quote, statement, data, snapshots
     if statements.unheld(figures, [quoted, stated]):
         return None, _FIGURE_UNHELD
     lines = []
+    warnings = []
     if source:
         found, reason = _lines_of(quote, source, data)
         if found is None:
             return None, _unreadable(reason) if reason else _NOT_FOUND
         lines.extend(_source_lines(found[0], found[4]))
+        warnings = _quote_warnings(sentence, found)
+    before_warnings = len(lines)
     found, reason = _lines_of(words, name, held)
     if found is None:
         return None, "statement file unreadable (%s)" % reason if reason \
@@ -584,7 +593,7 @@ def _offer_statement(folder, prepared, source, quote, statement, data, snapshots
         lines.append("    in neither: %s" % printed_path(", ".join(neither)))
     if stated == prepared and not source:
         lines.append("    nothing else backs this line: the statement is the sentence itself")
-    return (lines, []), ""
+    return (lines, warnings, before_warnings), ""
 
 
 def _listing(proposals, folder):
@@ -614,10 +623,11 @@ def _listing(proposals, folder):
         if source:
             out.append("    source: %s" % printed_path(source))
             out.append("    quote: %s" % printed_path(quote))
-        lines, warnings = found
-        out.extend(lines)
+        lines, warnings, before_warnings = found
+        out.extend(lines[:before_warnings])
         # Not part of the hash below: a warning changes nothing else (spec R6.1).
         out.extend("    warning: %s" % warning for warning in warnings)
+        out.extend(lines[before_warnings:])
         context = _sha("".join(line + "\n" for line in lines).encode("utf-8"))
         key = claims.record_key(prepared, source, quote, statement)
         hashed.append("%d %s %s" % (len(offered), key, context))

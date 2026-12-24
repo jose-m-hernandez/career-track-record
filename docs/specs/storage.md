@@ -1,7 +1,7 @@
 # Record folder and files over time: storage spec
 
 Status: signed by the owner on 2026-12-22 (sha256 cf183b09c4671caa9b12c29cf62fbf0da589a4bf3a237bca2efb7334f6fd3a7a, of the file as it then read; the status words changed after are not in it). Signed by the owner on 2026-12-22 (sha256 c59b6fc54270d9c286d024a088a90575160808a5817395078b63905530b939f2, of the file as it then read; the status words changed after are not in it). Written on 2026-12-14 from the owner's MVP brief of the same day (items 12, 14 and 23). It describes what `start`, `status`, `version`, `finish`, `take-back` and `upgrade` do today. Revision 4 signed by the owner on 2026-12-22 (sha256 c07b442c5486d3d5fbd218ed532f1d8f0f89b0e773ab559b8e6a75468c923cfb, of the file as it then read marked draft; the status words changed after are not in it). Revision 6 signed by the owner on 2026-12-22 (sha256 08946720cc1e36c57e0d85afa0de52e2d805919e54777a92adea3b09af111e3d, of the file as it then read marked draft; the status words changed after are not in it). Revision 8 signed by the owner on 2026-12-22 (sha256 22a471cd3fdf0fad18fae5db2a888646155e5922c7ba8806998c1e13c8cf6c22, of the file as it then read marked draft; the status words changed after are not in it). Revision 9 signed by the owner on 2026-12-22 (sha256 75d9feb832e52c79e3f6292906475b55d0bda35f0b40a15b16b1fa7ec5fff809, of the file as it then read marked draft; the status words changed after are not in it). Revision 10 signed by the owner on 2026-12-23 (sha256 ff92c93fb5aa615afbcabf1b4c7d4632e82ef07d6a8fa933ebf2b006bef3b209, of the file as it then read marked draft; the status words changed after are not in it).
-Revision: 10. Layout 2 holds statements, `upgrade` moves a folder to it, and `finish` counts lines on the person's word (the section at the end; signed 2026-12-23). Revision 9. `version` and `take-back` name the lines of a `take-back` edit that a new version undoes (section 3), and section 2 lists `ai-limit.md` (signed 2026-12-22). Revision 8. `start` and `setup` write `record/roles.txt`; the layout block in section 2 lists it (signed 2026-12-22). Revision 7. Adds the optional `send-checklist.csv` (sections 2 and 4) (signed 2026-12-22). Revision 6. Contact details print on one row, and `build` reads them as `version` and `finish` do, and a PDF already made also passes without the dots (signed 2026-12-22). Section 3's sentence on the PDF read before: 'The Markdown file holds the version's text; the PDF is an output of that version, and its extracted words must equal the Markdown's visible words.' Revision 5. Adds `status --versions` (section 3b) (signed 2026-12-22). Revision 4. Adds `finish --no-letter` (section 3) and the optional `city` column of `jobs.csv` (section 4) (signed 2026-12-22). Revision 3. Section 4 lists the `corrects` and `quote` columns of `facts.csv` (signed 2026-12-22). Revision 2. Section 4 lists the `id` and `facts` columns of `claims.csv` and how `approve` assigns an id; the file names in section 7 stay, because they name the earlier layout. Revision 1 was the first draft; not signed.
+Revision: 11. `upgrade` refuses a linked `claims.csv` or `README.md` (the section at the end; signed 2026-12-23). Revision 10. Layout 2 holds statements, `upgrade` moves a folder to it, and `finish` counts lines on the person's word (the section at the end; signed 2026-12-23). Revision 9. `version` and `take-back` name the lines of a `take-back` edit that a new version undoes (section 3), and section 2 lists `ai-limit.md` (signed 2026-12-22). Revision 8. `start` and `setup` write `record/roles.txt`; the layout block in section 2 lists it (signed 2026-12-22). Revision 7. Adds the optional `send-checklist.csv` (sections 2 and 4) (signed 2026-12-22). Revision 6. Contact details print on one row, and `build` reads them as `version` and `finish` do, and a PDF already made also passes without the dots (signed 2026-12-22). Section 3's sentence on the PDF read before: 'The Markdown file holds the version's text; the PDF is an output of that version, and its extracted words must equal the Markdown's visible words.' Revision 5. Adds `status --versions` (section 3b) (signed 2026-12-22). Revision 4. Adds `finish --no-letter` (section 3) and the optional `city` column of `jobs.csv` (section 4) (signed 2026-12-22). Revision 3. Section 4 lists the `corrects` and `quote` columns of `facts.csv` (signed 2026-12-22). Revision 2. Section 4 lists the `id` and `facts` columns of `claims.csv` and how `approve` assigns an id; the file names in section 7 stay, because they name the earlier layout. Revision 1 was the first draft; not signed.
 
 ## 1. One record folder
 
@@ -250,5 +250,35 @@ The place is the file and line at commit 5b95b5a3. No signed sentence is edited 
 | S7 | storage.md:30 | "- `sources/` holds what the person gave, byte for byte, and under `sources/answers/` also wording drafted for them that they confirmed is true." |
 | S8 | storage.md:181 | "A folder without `layout.txt` keeps working with every command, with `claims-list.txt`, `approvals.tsv` and `terms.tsv` at its top. Its commands behave as in 0.43.0, except for these changes, which apply to every folder: `approve` and `record --ingest` take no new quote from `sources/answers/`, and what a file there holds goes on a statement line, which `claims-list.txt` can hold; and `claims` with a sources option adds the `quotes from your answers files` line for a quote already filed from there." |
 | S9 | storage.md:183 | "Every file to write is checked first too: one already at its name with the same bytes, left by an earlier run that stopped part way, is kept, and one that holds anything else stops the run before it changes anything, so a second run never stops on a file the first one wrote. `README.md` is not held to this: one already there is kept, with what the two columns hold added to its end, once." |
+
+Where this section and the sections above disagree, this section governs.
+
+## Revision 11 (signed 2026-12-23)
+
+Nothing above is edited.
+
+### 7.1 `upgrade` and a linked file
+
+`upgrade`, with or without `--yes`, on a folder that is not already at the current layout, refuses a `record/claims.csv` or a `README.md` that is a symbolic link, wherever it leads, including nowhere, whether or not this run would write it. Nothing is changed. It prints one line to standard error and exits `2`. When the link leads to a file:
+
+    Stopped: <path> is a link, so nothing was changed. Replace the link with a copy of the file it leads to, then run upgrade again
+
+When it leads to no file:
+
+    Stopped: <path> is a link that leads to no file, so nothing was changed. Get that file back (reconnect the drive or let the cloud folder download it), replace the link with a copy of it, then run upgrade again
+
+`<path>` is the link. When both are links, `record/claims.csv` is named. The check comes before the list of what `upgrade` would do and before the first write. On a folder already at the current layout `upgrade` looks at neither link: it prints that there is nothing to do and exits `0`.
+
+| # | Case | Expected |
+|---|---|---|
+| U1 | layout 1, `record/claims.csv` a link to a file, `upgrade` | the first message, exit `2`, nothing changed |
+| U2 | the same, `upgrade --yes` | the first message, exit `2`, the link and the linked file as before, `layout.txt` says layout 1 |
+| U3 | layout 1, `README.md` a link, to a file or to nothing, `upgrade` and `upgrade --yes` | the message that fits the link, with its path, exit `2`, `claims.csv`, `layout.txt` and the link as before |
+| U4 | folder with no `layout.txt`, with or without `claims-list.txt`, `README.md` a link, `upgrade` and `upgrade --yes` | the message that fits the link, exit `2`, nothing made |
+| U5 | neither is a link (plain or missing) | as before this revision |
+| U6 | folder with no `layout.txt` and no `claims-list.txt`, `record/claims.csv` a link to a file, `upgrade` and `upgrade --yes` | the first message, exit `2`, the link and the linked file as before, nothing made |
+| U7 | the same, the link leads nowhere | the second message, exit `2`, the link as before, no file made |
+| U8 | folder with `claims-list.txt`, `record/claims.csv` a link, `upgrade` and `upgrade --yes` | the message that fits the link, exit `2`, nothing made |
+| U9 | folder already at the current layout, either file a link, `upgrade` and `upgrade --yes` | nothing to do, exit `0`, nothing changed |
 
 Where this section and the sections above disagree, this section governs.

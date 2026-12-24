@@ -109,7 +109,7 @@ Then come one `claim <n> added` line for each claim not in the lock, the claims 
 
 `compare` writes a pass record, `resume.lock.pass`, whether the pass was clean or had findings, and a lock with a pass record cannot be used again. So a failed pass cannot be tried until it goes green. A run that exits `2` writes nothing and leaves the lock unspent.
 
-Each `compare` run that exits `0` or `1` therefore needs a lock of its own: four such runs need four locks, each written to a new `--out` name.
+Each `compare` run that exits `0` or `1` therefore needs a lock of its own: four such runs need four locks, each written to a new `--out` name. After a failed pass, make the next lock only as below, with `--supersedes` and your reason.
 
 After you correct a fact, you can allow a fresh pass with a new lock that names the old one and gives your reason, on one line of at most 80 characters:
 

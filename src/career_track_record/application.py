@@ -2846,17 +2846,29 @@ def _tell_columns(folder):
         storage.write_new_or_replace(path, told)
 
 
-def _two_columns_added(path):
-    """(the bytes of claims.csv with the two columns at the end of its header, or None when it
-    has both, and its number of rows). Every other cell and the row order stay, which is checked
-    by reading the new table back. ApplicationError when nothing can be changed."""
-    refused = "%s; nothing was changed"
+def _claims_bytes(path):
+    """The bytes of claims.csv, or None when nothing is at ``path``."""
+    if not os.path.lexists(path):
+        return None
+    if not os.path.isfile(path):
+        raise ApplicationError("%s is not a file; nothing was changed" % path)
     try:
         with open(path, "rb") as handle:
-            data = handle.read()
-        before = claims._parse_list(claims.csv_list_bytes(data))
+            return handle.read()
     except OSError:
-        raise ApplicationError(refused % "claims.csv cannot be read")
+        raise ApplicationError("claims.csv cannot be read; nothing was changed")
+
+
+def _two_columns_added(data):
+    """For claims.csv holding ``data``, or None when there is no file: (the bytes to write, with
+    the two columns at the end of its header, or None when it has both, and its number of rows).
+    Every other cell and the row order stay, which is checked by reading the new table back.
+    ApplicationError when nothing can be changed."""
+    if data is None:
+        return tables.data(list(claims.LAYOUT_COLUMNS), []), 0
+    refused = "%s; nothing was changed"
+    try:
+        before = claims._parse_list(claims.csv_list_bytes(data))
     except claims.ListError as exc:
         raise ApplicationError(refused % exc)
     table = record_check.parse_table(data, "csv")
@@ -2887,14 +2899,9 @@ def _upgrade_columns(folder, version, yes):
     README.md, and layout.txt last, so a run that stops between them is finished by running it
     again."""
     path = os.path.join(folder, storage.CLAIMS_CSV)
-    if os.path.lexists(path):
-        if not os.path.isfile(path):
-            raise ApplicationError("%s is not a file; nothing was changed" % path)
-        _check_inside(os.path.dirname(path), folder)
-        data, count = _two_columns_added(path)
-    else:
-        data, count = tables.data(list(claims.LAYOUT_COLUMNS), []), 0
+    _check_inside(os.path.dirname(path), folder)
     if not yes:
+        _data, count = _two_columns_added(_claims_bytes(path))
         return 0, ("Upgrading %s would:\n"
                    "- add the columns own-statement and statement-file to record/claims.csv, "
                    "blank in each of its %d row%s\n"
@@ -2902,15 +2909,38 @@ def _upgrade_columns(folder, version, yes):
                    "- add what the two columns hold to the end of README.md\n"
                    "Nothing is moved or deleted. Run again with --yes to do it.\n"
                    % (folder, count, "" if count == 1 else "s", version, storage.LAYOUT_VERSION))
-    if data is not None:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with storage.locked(os.path.dirname(path)):
-            storage.write_new_or_replace(path, data)
+    with storage.locked(os.path.dirname(path)):
+        # approve does not take this lock, so the file is read again just before the write, and
+        # a file that changed or appeared meanwhile is started from again. Still open: a write
+        # that lands between that last read and the rename is lost.
+        while True:
+            read = _claims_bytes(path)
+            data, _count = _two_columns_added(read)
+            if data is None:
+                break
+            if _claims_bytes(path) == read:
+                storage.write_new_or_replace(path, data)
+                break
     _tell_columns(folder)
     storage.write_new_or_replace(os.path.join(folder, storage.LAYOUT_FILE),
                                  storage.LAYOUT_TEXT.encode("utf-8"))
     return 0, "upgraded %s to layout %d; no approval changed\n" % (folder,
                                                                   storage.LAYOUT_VERSION)
+
+
+def _refuse_linked_files(folder):
+    """ApplicationError when record/claims.csv or README.md is a symbolic link, wherever it
+    leads; claims.csv is looked at first (storage spec 7.1)."""
+    for path in (os.path.join(folder, "record", "claims.csv"), os.path.join(folder, "README.md")):
+        if not os.path.islink(path):
+            continue
+        if os.path.isfile(path):
+            raise ApplicationError("%s is a link, so nothing was changed. Replace the link with "
+                                   "a copy of the file it leads to, then run upgrade again" % path)
+        raise ApplicationError("%s is a link that leads to no file, so nothing was changed. Get "
+                               "that file back (reconnect the drive or let the cloud folder "
+                               "download it), replace the link with a copy of it, then run "
+                               "upgrade again" % path)
 
 
 def upgrade(folder, yes, environ):
@@ -2924,8 +2954,10 @@ def upgrade(folder, yes, environ):
     if version == storage.LAYOUT_VERSION:
         return 0, "%s already follows layout %d; nothing to do\n" % (folder,
                                                                    storage.LAYOUT_VERSION)
+    _refuse_linked_files(folder)
     if version is not None:
         return _upgrade_columns(folder, version, yes)
+    _check_inside(os.path.join(folder, "record"), folder)
     plan = [("add", storage.LAYOUT_FILE), ("add", "README.md"), ("add", "record/"),
             ("add", "applications/")]
     converted = []
