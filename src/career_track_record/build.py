@@ -406,7 +406,10 @@ def render_html(lines, stylesheet=None, *, title=None, bold=(), found=None, font
             # One paragraph holds every contact line, so they share a row as in the PDF.
             if previous != "contact":
                 markup.append('<p class="contacts">')
-            markup.append('<span class="contact">%s%s</span>' % (text, dots[line.number]))
+            dot = dots[line.number]
+            if dot:  # its own element, so a stylesheet can hide it
+                dot = '<span class="contact-dot">%s</span>' % dot
+            markup.append('<span class="contact">%s%s</span>' % (text, dot))
             previous = kind
             continue
         markup.append("<%s%s>%s%s</%s>" % (tag, attrs, mark, text, tag))
@@ -550,14 +553,17 @@ def render_pdf(lines, *, version_id="", title=None):
 
 
 def _page_words(lines):
-    """Every line the page shows, in page order, a three-part job line as employer, dates,
-    title, and a contact line with the dot the page puts after it."""
+    """[(word, whether the PDF may lack it)] for every word of the page, in page order, a
+    three-part job line as employer, dates, title. Only the dot the page puts after a contact
+    line may be lacking, since a stylesheet can hide it; a dot the person typed may not."""
     shown = []
     dots = _contact_dots(lines)
     for line in lines:
         parts = _THREE_PART.fullmatch(line.text) if line.kind == "role" else None
-        shown.extend(parts.groups() if parts else (line.text + dots.get(line.number, ""),))
-    return [word for text in shown for word in _words(text)]
+        for text in parts.groups() if parts else (line.text,):
+            shown.extend((word, False) for word in _words(text))
+        shown.extend((word, True) for word in _words(dots.get(line.number, "")))
+    return shown
 
 
 def _words(text):
@@ -642,26 +648,37 @@ def _check_order(out, lines):
     page = _page_words(lines)
     try:
         words = _pdf_words(pdf_text.pdf_text(str(out)))
-        at, failed = _first_difference(page, words, layout)
+        found, failed = _first_difference(page, words, layout)
     except pdf_text.PdfTextError as exc:
         return 2, "order: cannot run: pdftotext %s\n" % exc.reason
     if failed:
         return 1, "order: FAIL, word %d: expected %s, the PDF has %s\n" % (
             failed[0], _shown_word(failed[1]), _shown_word(failed[2]))
-    return 0, "order: OK, %d words in page order\n" % len(page)
+    return 0, "order: OK, %d words in page order\n" % found
 
 
 def _first_difference(page, words, layout):
-    """(words read, (number, page word, PDF word) of the first difference or None)."""
-    at = 0
-    for number, expected in enumerate(page, 1):
+    """(page words found, (number, page word, PDF word) of the first difference or None). A
+    word the PDF may lack is passed over when the PDF does not have it there."""
+    at = found = 0
+    for index, (expected, may_lack) in enumerate(page):
         used = _taken(expected, words, at, layout) if at < len(words) else 0
+        if may_lack:
+            # A contact line always follows. When it starts with a typed dot and the PDF has
+            # only one dot here, that one is taken as the typed one.
+            if (used and page[index + 1][0] == expected
+                    and not (at + used < len(words)
+                             and _taken(expected, words, at + used, layout))):
+                used = 0
+            if not used:
+                continue
         if not used:
-            return at, (number, expected, words[at][0] if at < len(words) else None)
+            return found, (found + 1, expected, words[at][0] if at < len(words) else None)
         at += used
+        found += 1
     if at < len(words):
-        return at, (len(page) + 1, None, words[at][0])
-    return at, None
+        return found, (found + 1, None, words[at][0])
+    return found, None
 
 
 def run(*, source, out, max_pages, force, environ, renderer="builtin", version_id="",

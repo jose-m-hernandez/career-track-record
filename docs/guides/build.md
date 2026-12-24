@@ -102,7 +102,9 @@ body { font-family: Georgia, serif; }
 
 Use `.name`, `.title`, `.contact`, `.section`, `.role`, `.bullet` and `.paragraph` to
 style each kind of line. Each bullet's mark is `.mark`: `font-size` sets its size and
-`margin-right` its gap. A three-part job line has the elements named above. In a two-part
+`margin-right` its gap. The `·` after a contact line is its own element, `.contact-dot`. A
+stylesheet can hide it with `.contact-dot { display: none; }`. The order check does not require
+this dot. A three-part job line has the elements named above. In a two-part
 role line, `.date` covers the text after the last comma if it contains
 a four-digit year or the word Present. In the example, that includes the library
 name. Bullets and paragraphs under a Skills heading also match `.skills`.

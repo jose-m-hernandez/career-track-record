@@ -6,6 +6,18 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.46.0] - 2026-12-23
+
+### Fixed
+
+- `build --renderer chrome` now keeps the PDF when Chrome exits with a non-zero status after writing all of it (it can hang while closing). The PDF is kept only if Chrome's error text reports the byte count for this run's file, the file has exactly that size, and it starts with `%PDF-` and ends with `%%EOF`; the usual checks then run on it. When Chrome does fail, the `exited with status` message now ends with the last line of Chrome's error text (DEV-20261223-17).
+
+### Changed
+
+- `start` now says when it added the `Contact:` label to a contact line that had none.
+- With `--stylesheet`, the `·` after a contact line is its own element, `.contact-dot`, so a stylesheet can hide it, and the order check does not require it. A `·` you typed is still looked for. A rule that makes every `span` inline-block or block now reaches the dot too, moving it, which can fail the order check: narrow such a rule to the classes you mean.
+- The setup guide says why six files are tab-separated.
+
 ## [0.45.0] - 2026-12-23
 
 ### Changed

@@ -9,7 +9,6 @@ import importlib.util
 import io
 import json
 import os
-import shlex
 import subprocess
 import sys
 import tempfile
@@ -155,17 +154,7 @@ class LiveCheckCase(unittest.TestCase):
     def run_script(self, argv=("--live",), plant=None):
         """Run the script in this process, with the stand-in the only program on PATH."""
         out = io.StringIO()
-        run_shell = self.module.run_shell
-
-        def baseline_command(command, cwd):
-            # Other shards also open armX folders. Count only this run's sleeper.
-            if command == self.module.LSOF_COMMAND:
-                folder = os.path.join(cwd, "run", "reads", "armX", "1")
-                command = "/usr/sbin/lsof -n -w | /usr/bin/grep -Fc " + shlex.quote(folder)
-            return run_shell(command, cwd)
-
         patches = [mock.patch.dict(os.environ, {"PATH": self.bin, "HOME": self.home}),
-                   mock.patch.object(self.module, "run_shell", baseline_command),
                    contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO())]
         if plant is not None:
             patches.append(mock.patch.object(self.module, "plant", plant))
@@ -248,6 +237,19 @@ class LiveCheckCase(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, out + proc.stderr.decode())
         self.assertIn("R19 RESULT: PASS: %s: exit 0" % VERSION, out)
         self.assert_cleaned(out)
+
+    @measured_on_macos
+    def test_another_process_holding_an_armx_path_does_not_fail_the_run(self):
+        # The script runs as a program, so its own lsof command is the one that counts.
+        self.standin("pass")
+        folder = os.path.join(self.base, "elsewhere", "armX")
+        os.makedirs(folder)
+        with open(os.path.join(folder, "held.txt"), "w", encoding="utf-8"):
+            proc = subprocess.run([sys.executable, LIVE, "--live"], stdin=subprocess.DEVNULL,
+                                  env={"PATH": self.bin, "HOME": self.home, "TMPDIR": self.base},
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        code = proc.returncode
+        self.assertEqual(code, 0, "a file held elsewhere failed the run")
 
     def test_another_version_is_refused_with_no_call(self):
         self.standin("pass", version="codex-cli 0.155.0")

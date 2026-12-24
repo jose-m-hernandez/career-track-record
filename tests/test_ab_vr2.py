@@ -215,6 +215,12 @@ class EmptyScopePatternCase(unittest.TestCase):
 
 
 class StopReasonAndInterruptCase(unittest.TestCase):
+    def default_sigint(self):
+        """Give SIGINT Python's own handler for one test. A suite started with SIGINT ignored
+        (nohup ... &) would pass that on to a child, which then never sees the interrupt."""
+        previous = signal.signal(signal.SIGINT, signal.default_int_handler)
+        self.addCleanup(signal.signal, signal.SIGINT, previous)
+
     def test_vr3_the_stopped_reason_is_escaped_on_standard_error(self):
         s = Setup(self)
         self.assertEqual(s.frozen_run().exit_code, 0)
@@ -227,6 +233,7 @@ class StopReasonAndInterruptCase(unittest.TestCase):
 
     @unittest.skipIf(NO_SIGINT, "this platform cannot send SIGINT to a parent process")
     def test_vr3_an_interrupt_exits_2_with_one_line(self):
+        self.default_sigint()
         source = ("import os, signal, time\n"
                   "os.kill(os.getppid(), signal.SIGINT)\n"
                   "time.sleep(5)\n")
@@ -242,6 +249,7 @@ class StopReasonAndInterruptCase(unittest.TestCase):
     # tests/test_cli.py has no in-process helper for standard error (its `track` starts a
     # process), so these two patch sys.stderr with a StringIO.
     def _interrupt_in(self, subcommand):
+        self.default_sigint()
         s = Setup(self)
         with mock.patch("career_track_record.ab.%s" % subcommand,
                         side_effect=KeyboardInterrupt), \

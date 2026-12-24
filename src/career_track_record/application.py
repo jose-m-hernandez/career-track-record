@@ -392,6 +392,17 @@ def leading_sign_notes(text):
     return notes
 
 
+def contact_label_notes(text):
+    """At most one note: v1 put "Contact: " before a contact line of the résumé that had no label.
+    version --from stops on that line until the same label is in the person's own file."""
+    labelled = [line for line in _page(text)[1] if line.mark == "Contact: " and line.held
+                and not _CONTACT_LABEL.match(_without_mark(_without_pairs(line.first)))]
+    if not labelled:
+        return []
+    return ['note: v1 has "Contact: " before a contact line of your résumé that had no label. '
+            'Put the same label in your own file before you run version --from on it.']
+
+
 def _lost_sign(line):
     """(the < or > that v1 drops from the start of this résumé line, what v1 reads of the line),
     with None for the sign when there is nothing to note."""
@@ -1409,6 +1420,7 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
             out.append("note: %s in an edited copy, then add it with: track-record version "
                        "%s resume --from FILE --change \"what changed\""
                        % (_REPLACE_PLACEHOLDER, shlex.quote(_command_path(app))))
+    out.extend(contact_label_notes(resume_text))
     out.extend(leading_sign_notes(resume_text))
     out.extend(struck_notes(resume_text))
     out.extend(map(_struck_note, word_struck))

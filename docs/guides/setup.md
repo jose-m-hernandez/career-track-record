@@ -43,8 +43,8 @@ These are the files a person may read or edit that can hold tabs. **May be CSV**
 
 | File | What reads it | CSV, or why not |
 | --- | --- | --- |
-| `proposals.txt` | `approve` | Tabs only, not converted yet: it is read like a tab-separated claims list ([approve spec § 2](../specs/approve.md#2-the-proposals-file)) |
-| your keyword table, such as `keywords.tsv` | `keyword-count`, `polish compare --keyword-table` | Tabs only, not converted yet ([spec § 2.2](../specs/keyword-polish-checks.md#22-the-table)) |
+| `proposals.txt`, or one written for you such as `resume-v1-proposals.txt` | `approve`; `start`, `version`, `take-back` and `finish` also read an earlier one, so your edits are not written over | Tabs only: each line holds your sentence and the words it quotes, and a tab lets commas and quotation marks stand as you type them, without quoting. Put one tab between the parts of each line, as the [approve guide](approve.md) shows. |
+| your keyword table, such as `keywords.tsv` | `keyword-count`, `polish compare --keyword-table`, and your AI app when it updates the table | Tabs only for now. Put a tab between cells, not a comma ([spec § 2.2](../specs/keyword-polish-checks.md#22-the-table)). |
 | `barred-list.txt`, or any list you give `barred` or `absence` | `barred`, `absence`, `ready` | Not a table: one entry per line, and a tab only before the `word` flag ([barred spec § 3.1](../specs/barred.md#31-the-list-file)) |
 | claims list, `claims-list.txt` | `claims`, `approve`, and the other commands that check or pick lines from it, such as `build`, `change-page`, `polish`, `find-lines` and `roles` | May be CSV: `record/claims.csv` ([claims](claims.md)) |
 | approval table, `approvals.tsv` | `approve`, `claims --require-approval-record`, and every other command that checks or picks lines from your claims list, such as `build`, `change-page`, `polish`, `find-lines` and `roles`, so that a withdrawn yes does not count | May be CSV: `approvals.csv`, beside a `.csv` claims list |
@@ -54,10 +54,10 @@ These are the files a person may read or edit that can hold tabs. **May be CSV**
 | any table your record declaration names | `record` | May be CSV: give its format as `csv` |
 | series file | `ab`, `packet` | May be CSV ([ab](ab.md#keep-a-series-of-drafts)) |
 | the list `gather inventory` writes | `gather mine` | May be CSV: end the `output` name in `.csv` |
-| `manifest.tsv` in a packet round (written for you; do not edit) | `packet score` | Tabs only: one role, a tab and a hash on each line ([series spec, parts manifest](../specs/series.md#the-parts-manifest)) |
-| `key.txt` in a run folder (written for you; do not edit) | `ab score`, `panel score`, `packet score` | Tabs only, not converted yet |
-| a polish lock, such as `resume.lock` (written for you; do not edit) | `polish compare`, `polish lock --supersedes` | Tabs only in its claim and fact rows, not converted yet ([spec § 3.1](../specs/keyword-polish-checks.md#31-command-shape)) |
-| `tests/lens-evals/scores.tsv`, in a clone of the repository | `ci/lens_eval.py`, which adds rows ([lens cases](../../tests/lens-evals/README.md)) | Tabs only, not converted yet |
+| `manifest.tsv` in a packet round (written for you; do not edit) | `packet score`, and a later round that follows this one in a series | Stays tabs: a signed spec sets one role, one tab and a code computed from the part's contents on each line, and `score` compares the file exactly, so a new form would have to keep reading the old one or rounds already run would be refused ([series spec, parts manifest](../specs/series.md#the-parts-manifest)). |
+| `key.txt` in a run folder (written for you; do not edit) | `ab score`, `panel score`, `packet score`, `try` (for its summary), and later runs that build on this one | Stays tabs: it is the tool's own note of which read was which, you never edit it, and run folders you already have are written this way. `score` refuses to score a run whose own `key.txt` has changed. |
+| a polish lock, such as `resume.lock` (written for you; do not edit) | `polish compare`, `polish lock --supersedes` | Claim and fact rows stay tabs: you never edit this file, its form is fixed by a signed spec, and locks you already have are written this way ([spec § 3.1](../specs/keyword-polish-checks.md#31-command-shape)). |
+| `tests/lens-evals/scores.tsv`, in your copy of the tool | your AI app, which looks for a row before a lens reads a real draft ([walk skill](../../skills/walk-the-method/SKILL.md)), and `ci/lens_eval.py`, which adds rows ([lens cases](../../tests/lens-evals/README.md)) | Stays tabs: a script (`ci/lens_eval.py`) writes every row and nobody edits it by hand; do not edit or remove one. |
 
 ## What it changes for the other commands
 
