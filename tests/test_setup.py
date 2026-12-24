@@ -370,6 +370,20 @@ class SetupWithFolder(SetupCase):
         done = self.run_setup("--folder", folder, writes=[])
         self.assertRefused(done, 2, "cannot run: setup: %s is not a folder" % folder)
 
+    def test_s29_a_layout_txt_that_is_a_folder_or_a_link_to_one(self):
+        for case in ("folder", "link"):
+            with self.subTest(case=case):
+                folder = self.p("rec-" + case)
+                os.mkdir(folder)
+                layout = os.path.join(folder, "layout.txt")
+                if case == "folder":
+                    os.mkdir(layout)
+                else:
+                    os.symlink(self.work, layout)
+                done = self.run_setup("--folder", folder, writes=[])
+                self.assertRefused(done, 2, "cannot run: setup: cannot read %s; check that "
+                                            "the record folder is on this computer" % layout)
+
     def test_s29a_a_read_only_parent_names_the_folder(self):
         self.need_permission_checks()
         parent = self.p("ro")
@@ -1162,6 +1176,34 @@ config: $CTR_CONFIG_DIR/config.json, else $XDG_CONFIG_HOME/track-record/config.j
 exit: 0 done, kept or shown, 1 the folder is refused (git tracks it, or a work tree does
     not ignore it), 2 it cannot run
 """
+
+class FolderWhereAFileBelongs(SetupCase):
+    def test_a_folder_at_a_file_of_the_layout_stops_setup_before_it_writes(self):
+        names = ["README.md"] + ["record/" + name for name in TABLES]
+        for number, name in enumerate(names):
+            with self.subTest(name=name):
+                folder = self.p("rec%d" % number)
+                path = os.path.join(folder, *name.split("/"))
+                os.makedirs(path)
+                done = self.run_setup("--folder", folder, writes=[])
+                self.assertRefused(done, 2, "cannot run: setup: %s is not a file; nothing was "
+                                            "changed" % path)
+
+    def test_a_folder_at_a_file_setup_names_as_yours_stops_it_before_it_writes(self):
+        for number, name in enumerate(("barred-list.txt", "tone-rules.json")):
+            with self.subTest(name=name):
+                folder = self.p("own%d" % number)
+                path = os.path.join(folder, name)
+                os.makedirs(path)
+                done = self.run_setup("--folder", folder, writes=[])
+                self.assertRefused(done, 2, "cannot run: setup: %s is not a file; nothing was "
+                                            "changed" % path)
+
+    def test_a_folder_at_the_config_stops_setup_before_it_writes(self):
+        os.makedirs(self.cfg)
+        done = self.run_setup("--folder", self.p("rec"), writes=[])
+        self.assertRefused(done, 2, "cannot run: setup: cannot write the config")
+
 
 class HelpCases(SetupCase):
     def test_s10_help_wins_over_other_arguments_and_reads_no_config(self):

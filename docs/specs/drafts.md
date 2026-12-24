@@ -1,6 +1,6 @@
 # Versioned draft file: behaviour spec
 
-Status: accepted; signed by the owner on 2026-12-22 (sha256 4612d6c0866f430d083af7df3b217ab4c3b09c2594c23848d52264f5800fc209, of the file as it then read; the status words changed after are not in it). Signed by the owner on 2026-12-22 (sha256 4f09f3e0d4efbc4a05af12c3f094bd9bf42eda7b1c932ebb4a7024eb6c427d68, of the file as it then read; the status words changed after are not in it).
+Status: accepted; signed by the owner on 2026-12-22 (sha256 4612d6c0866f430d083af7df3b217ab4c3b09c2594c23848d52264f5800fc209, of the file as it then read; the status words changed after are not in it). Signed by the owner on 2026-12-22 (sha256 4f09f3e0d4efbc4a05af12c3f094bd9bf42eda7b1c932ebb4a7024eb6c427d68, of the file as it then read; the status words changed after are not in it). Revision 7 signed by the owner on 2026-12-23 (sha256 1d6044f20b0bcf95f491c17f06e5e023aa980fc21b045f196947cec6c2dafb71, of the file as it then read marked draft; the status words changed after are not in it).
 Date: 2026-11-14.
 Revision: 2. Adds `--facts-only` to `extract`, in its own section after the signed text. Revision 1. The signed spec (sha256 e75158e6844427dfc19ffcbb5f6616fafb4b79454f186ef3592c13f01c374426) is reproduced below verbatim. Its owner signed it on 2026-11-14.
 
@@ -483,3 +483,9 @@ Nothing else in this file changes.
 `<cli> drafts after-send APP` is a further subcommand. It reads one application of the record folder, not one draft file, and runs under drafts-sends.md. It writes nothing. The help summary of section 3.3 does not list it; `<cli> drafts after-send --help` writes that summary.
 
 Nothing else in this file changes.
+
+## Revision 7 (signed 2026-12-23)
+
+Nothing above is edited. Where this section and the sections above disagree, this section governs.
+
+Without `--earlier`, the line `extract` and `journey` write to standard error is `no earlier copy given: not checked that the file only grew at its end; --earlier COPY checks that`, in place of the line given in section 7, in the `extract` example of section 10 and in Revision 3. Rule 8, the exit statuses and the status line of `check` are unchanged.

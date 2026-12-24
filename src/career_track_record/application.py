@@ -25,8 +25,8 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
-from career_track_record import (barred, build, claims, config, docx_text, drafts, pdf_read,
-                                 pdf_text, pdf_write, quote_check, record_check, record_folder,
+from career_track_record import (barred, build, claims, config, docx_text, drafts, linked,
+                                 pdf_read, pdf_text, pdf_write, quote_check, record_check, record_folder,
                                  setup_cmd, statements, storage, tables, trail, write_guard)
 from career_track_record.storage import StorageError
 
@@ -989,6 +989,75 @@ def earlier_folder(folder):
     return any(os.path.lexists(os.path.join(folder, name)) for name in EARLIER_FILES)
 
 
+def _at(folder, name):
+    return os.path.join(folder, *name.split("/"))
+
+
+def _earlier_if_told(folder):
+    """``earlier_folder``, and False for a layout.txt that cannot be read: what reads it next
+    says why."""
+    try:
+        return earlier_folder(folder)
+    except storage.StorageError:
+        return False
+
+
+def dead_link_line(folder, command):
+    """The signed line for the first link that leads nowhere among the folders and files
+    ``start`` and ``setup`` look at, or None (storage spec 7.2). Writes nothing, and is asked
+    before either writes anything. A folder link that leads outside the record folder keeps its
+    own refusal (ApplicationError), except on an earlier record folder."""
+    for part in linked.FOLDERS:
+        path = os.path.join(folder, part)
+        if not os.path.islink(path):
+            continue
+        if (not write_guard.inside(os.path.realpath(path), folder)
+                and not _earlier_if_told(folder)):
+            _check_inside(path, folder)
+        if linked.leads_nowhere(path):
+            return linked.said("3" if command == "start" else "4", path)
+    for name in linked.FILES:
+        path = _at(folder, name)
+        if linked.leads_nowhere(path):
+            if name == "record/sources.csv":
+                number = "6" if command == "start" else "2a"
+            else:
+                number = "1" if command == "start" else "2"
+            return linked.said(number, path)
+    return None
+
+
+def _refuse(number, path):
+    """Stop with signed line ``number``; the command line prints the "Stopped: " itself."""
+    raise ApplicationError(linked.said(number, path, start="Stopped: "))
+
+
+def _refuse_dead_links_before_upgrade(folder):
+    """On a folder whose layout.txt is missing or leads nowhere, stop before the first write
+    at a link that leads nowhere (storage spec 7.2). record/claims.csv and README.md are
+    looked at by ``_refuse_linked_files`` before this."""
+    for part in linked.FOLDERS:
+        path = os.path.join(folder, part)
+        if part == "record":
+            _check_inside(path, folder)
+        if linked.leads_nowhere(path):
+            _refuse("14c", path)
+    for name in EARLIER_FILES:
+        path = os.path.join(folder, name)
+        if linked.no_file(path):
+            _refuse("14b", path)
+    path = os.path.join(folder, storage.LAYOUT_FILE)
+    if linked.leads_nowhere(path):
+        _refuse("14", path)
+    for name, old in (("jobs.csv", None), ("sources.csv", None), ("facts.csv", None),
+                      ("approvals.csv", storage.LEGACY_APPROVALS), ("terms.csv", "terms.tsv")):
+        if old and os.path.isfile(os.path.join(folder, old)):
+            continue  # upgrade's own refusal says to move the link out
+        path = os.path.join(folder, "record", name)
+        if linked.leads_nowhere(path):
+            _refuse("14d" if name == "sources.csv" else "14a", path)
+
+
 # The declaration ``roles`` and ``claims --placement`` read. It names the layout's own tables and
 # holds nothing from the person's files.
 DECLARATION_TEXT = (
@@ -1032,9 +1101,7 @@ def ensure_folder(folder, environ, full_paths=False):
         storage.write_new_or_replace(readme, _readme(version or storage.LAYOUT_VERSION)
                                      .encode("utf-8"))
     for name, columns in TABLE_COLUMNS.items():
-        path = os.path.join(folder, "record", name)
-        if not os.path.exists(path):
-            storage.write_new_or_replace(path, tables.data(list(columns), []))
+        _create_table(os.path.join(folder, "record", name), columns)
     declaration = os.path.join(folder, "record", "roles.txt")
     if not os.path.lexists(declaration):
         storage.write_new_or_replace(declaration, DECLARATION_TEXT.encode("utf-8"),
@@ -1047,22 +1114,74 @@ def ensure_folder(folder, environ, full_paths=False):
     return said
 
 
-def _keep_source(folder, name, data):
-    """Save bytes under sources/ and return the relative path. Reuse identical files and
-    give a different file of the same name a suffix (-2, -3 and so on)."""
+def _kept_name(folder, name, data):
+    """(relative path, not there yet) under sources/ for bytes of this name: an identical file
+    is reused, and a different file of the same name gives a suffix (-2, -3 and so on).
+    Writes nothing."""
     stem, extension = os.path.splitext(name)
     number = 1
     while True:
         candidate = name if number == 1 else "%s-%d%s" % (stem, number, extension)
         target = os.path.join(folder, "sources", candidate)
         if not os.path.lexists(target):
-            storage.write_new_or_replace(target, data, new_only=True)
             return os.path.join("sources", candidate), True
         if not os.path.islink(target) and os.path.isfile(target):
             with open(target, "rb") as handle:
                 if handle.read() == data:
                     return os.path.join("sources", candidate), False
         number += 1
+
+
+def _keep_source(folder, name, data):
+    """Save bytes under sources/ and return the relative path, and whether it was saved now."""
+    relative, new = _kept_name(folder, name, data)
+    if new:
+        storage.write_new_or_replace(os.path.join(folder, relative), data, new_only=True)
+    return relative, new
+
+
+def _refuse_folder_at(path):
+    """Stop, before anything is saved, at a folder where a table belongs."""
+    if os.path.isdir(path):
+        raise ApplicationError(NOT_A_FILE % barred.printed_path(path))
+
+
+def _create_table(path, columns):
+    """A missing table with its header row only, never over a file that is there by now."""
+    if os.path.exists(path):
+        return
+    try:
+        storage.write_new_or_replace(path, tables.data(list(columns), []), new_only=True)
+    except storage.StorageError:
+        if not os.path.lexists(path):
+            raise
+
+
+def _refuse_linked_source_list(folder, resume, resume_data, resume_text):
+    """Stop, before start writes anything, when a folder sits at record/sources.csv, or it
+    is a link and this run would add a row to it, or it leads to no file. A list that already names what this run
+    keeps is not written. An earlier record folder keeps its own message."""
+    path = os.path.join(folder, "record", "sources.csv")
+    if earlier_folder(folder):
+        return
+    if not os.path.islink(path):
+        _refuse_folder_at(path)
+        return
+    if not os.path.isfile(path):
+        _refuse("6", path)
+    header, rows = tables.read(path)
+    # The column the row is added by: the last of that name (_add_source_row_locked).
+    at = dict((column, index) for index, column in enumerate(header))
+    listed = set()
+    if "path" in at:
+        listed = set(row[at["path"]] for row in rows)
+    kept, _new = _kept_name(folder, os.path.basename(resume), resume_data)
+    wanted = [kept]
+    if os.path.splitext(resume)[1].lower() == ".docx":
+        extract = os.path.splitext(os.path.basename(kept))[0] + "-text.txt"
+        wanted.append(_kept_name(folder, extract, resume_text.encode("utf-8"))[0])
+    if any(one.replace(os.sep, "/") not in listed for one in wanted):
+        _refuse("5", path)
 
 
 def _add_source_row(folder, relative, maker, kind,
@@ -1078,6 +1197,8 @@ def _add_source_row_locked(path, relative, maker, kind, note):
     for row in rows:
         if "path" in at and row[at["path"]] == relative.replace(os.sep, "/"):
             return row[at["id"]] if "id" in at else ""
+    if os.path.islink(path):
+        _refuse("5", path)
     ident = "s%d" % (len(rows) + 1)
     values = {"id": ident, "path": relative.replace(os.sep, "/"), "maker": maker,
               "source-date": "unknown", "kind": kind,
@@ -1308,6 +1429,10 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
                    '--role "Job Title"' if not role else "") if part)))
     # Made before anything is written: it refuses a link it cannot keep.
     draft = to_build_markdown(resume_text)
+    line = dead_link_line(chosen, "start")
+    if line is not None:
+        raise ApplicationError(line[len("Stopped: "):])
+    _refuse_linked_source_list(chosen, resume, resume_data, resume_text)
     out.extend(ensure_folder(chosen, environ))
     try:
         current = config.load_defaults(environ)
@@ -1375,7 +1500,7 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
                                 "start", event="start", record=chosen)
     try:
         build.parse_source(draft)
-        shape = "it already follows the page format"
+        shape = "v1 follows the page format"
     except build.BuildError as error:
         shape = "it needs work before it can become a PDF (%s)" % error
     untitled = _untitled_title(resume_text)
@@ -2148,6 +2273,7 @@ def add_version(app_path, document, source, change, environ):
     record, app = application(app_path, environ)
     if document not in DOCUMENTS:
         raise ApplicationError("the document is resume or letter")
+    storage.refuse_versions_file_with_no_file(os.path.join(app, document + ".md"), "version")
     text = read_text(source)
     out = []
     if document == "letter":
@@ -2597,6 +2723,22 @@ def _add_pdf_row(record, app, document, ident, text, pdf):
             "pdf": os.path.relpath(pdf, app).replace(os.sep, "/"), "pdf-sha256": pdf_digest})
 
 
+def _refuse_linked_list_before_finishing(app, company, ready):
+    """Stop before anything is saved in final/ when versions.csv is a link or a folder and a
+    new pair would add a row to it, whether or not that pair then passes its checks."""
+    path = os.path.join(app, storage.VERSIONS_CSV)
+    if not (os.path.islink(path) or os.path.isdir(path)):
+        return
+    for document, ident, text, lines in ready:
+        identity = storage.version_id(app, document, ident, text)
+        _markdown, _pdf, made = _final_name(app, document, lines[0].text, company, ident, text,
+                                            identity)
+        if not made:
+            if not os.path.islink(path):
+                _refuse_folder_at(path)
+            _refuse("11" if os.path.isfile(path) else "12", path)
+
+
 def finish(app_path, *, versions, max_pages, environ, no_letter=False):
     record, app = application(app_path, environ)
     before = _finish_state(app)
@@ -2660,6 +2802,7 @@ def finish(app_path, *, versions, max_pages, environ, no_letter=False):
                    + "".join("- %s\n" % line for line in problems)
                    + "".join("%s\n" % line for line in next_step + offers))
     _check_inside(os.path.join(app, "final"), record)
+    _refuse_linked_list_before_finishing(app, company, ready)
     if no_letter:
         out.append("letter: none, by --no-letter")
     rows = []
@@ -2783,6 +2926,7 @@ def take_back(app_path, edited, document, change, environ):
         if document is None:
             raise ApplicationError("cannot tell whether %s is the résumé or the letter; add "
                                    "--document resume or --document letter" % name)
+    storage.refuse_versions_file_with_no_file(os.path.join(app, document + ".md"), "take-back")
     text = read_text(edited)
     out = []
     if document == "letter":
@@ -2858,12 +3002,15 @@ def _tell_columns(folder):
         storage.write_new_or_replace(path, told)
 
 
+NOT_A_FILE = "%s is not a file; nothing was changed"
+
+
 def _claims_bytes(path):
     """The bytes of claims.csv, or None when nothing is at ``path``."""
     if not os.path.lexists(path):
         return None
     if not os.path.isfile(path):
-        raise ApplicationError("%s is not a file; nothing was changed" % path)
+        raise ApplicationError(NOT_A_FILE % path)
     try:
         with open(path, "rb") as handle:
             return handle.read()
@@ -2922,9 +3069,10 @@ def _upgrade_columns(folder, version, yes):
                    "Nothing is moved or deleted. Run again with --yes to do it.\n"
                    % (folder, count, "" if count == 1 else "s", version, storage.LAYOUT_VERSION))
     with storage.locked(os.path.dirname(path)):
-        # approve does not take this lock, so the file is read again just before the write, and
-        # a file that changed or appeared meanwhile is started from again. Still open: a write
-        # that lands between that last read and the rename is lost.
+        # approve takes this lock too, but an editor or another program does not, so the file
+        # is read again just before the write, and a file that changed or appeared meanwhile
+        # is started from again. Still open: a write that lands between that last read and
+        # the rename is lost.
         while True:
             read = _claims_bytes(path)
             data, _count = _two_columns_added(read)
@@ -2967,9 +3115,12 @@ def upgrade(folder, yes, environ):
         return 0, "%s already follows layout %d; nothing to do\n" % (folder,
                                                                    storage.LAYOUT_VERSION)
     _refuse_linked_files(folder)
+    layout = os.path.join(folder, storage.LAYOUT_FILE)
+    if version is not None and os.path.islink(layout):
+        _refuse("13", layout)
     if version is not None:
         return _upgrade_columns(folder, version, yes)
-    _check_inside(os.path.join(folder, "record"), folder)
+    _refuse_dead_links_before_upgrade(folder)
     plan = [("add", storage.LAYOUT_FILE), ("add", "README.md"), ("add", "record/"),
             ("add", "applications/")]
     converted = []
@@ -3039,9 +3190,7 @@ def upgrade(folder, yes, environ):
     for target, data in writes:
         storage.write_new_or_replace(target, data, new_only=True)
     for name, columns in TABLE_COLUMNS.items():
-        path = os.path.join(folder, "record", name)
-        if not os.path.exists(path):
-            storage.write_new_or_replace(path, tables.data(list(columns), []))
+        _create_table(os.path.join(folder, "record", name), columns)
     _tell_columns(folder)
     storage.write_new_or_replace(os.path.join(folder, storage.LAYOUT_FILE),
                                  storage.LAYOUT_TEXT.encode("utf-8"), new_only=True)

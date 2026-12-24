@@ -54,6 +54,9 @@ def _versions(path):
     try:
         found = storage.versions(path)
         if not found:
+            # start writes v1 into resume.md, so one with no version has lost it, empty or not.
+            if os.path.basename(path) == "resume.md":
+                return None
             # Text that holds no version is not a versions file.
             with open(path, "rb") as handle:
                 if handle.read().decode("utf-8-sig").strip():

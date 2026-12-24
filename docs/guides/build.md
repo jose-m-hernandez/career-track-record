@@ -191,7 +191,7 @@ to the requested PDF, with the same stem. Open it locally and use your browser's
 Print dialog to save a PDF. Switch off the browser's print headers and footers, and
 run the PDF checks manually. See [parse](parse.md) and [page-budget](page-budget.md).
 
-Known limit: with `--renderer chrome` (which `--stylesheet` needs), `build` can report that Chrome or Chromium timed out and keep no PDF if a browser child process stays running after Chrome exits; run the command again with `--force`.
+With `--renderer chrome`, a program the browser started and left running does not by itself cost you the PDF. When the browser does not close in time, or ends with an error, `build` keeps the PDF only if the browser reported that it wrote the whole file.
 
 Both destination names are protected. If either already exists, choose a new name or
 pass `--force` to allow replacement of a regular file. A failed print keeps an existing

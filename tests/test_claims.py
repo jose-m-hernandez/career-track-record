@@ -998,5 +998,25 @@ class RepeatedCsvHeader(ClaimsCase):
         code, out, err = self.gate(SIX, list_name="claims.csv")
         self.assertEqual((code, err), (0, ""), out)
 
+class CsvListName(ClaimsCase):
+    """A message about a CSV list says claims.csv only for a file of that name."""
+
+    CASES = (
+        ("status,sentence\napproved\n", " line 2 has 1 cells where the header has 2"),
+        ("status\n", " has no sentence column"),
+        ("status,sentence,status\n", " has the status column more than once"),
+        ("", " cannot be read: empty file"),
+        ('status,sentence,note\napproved,a,"b\tc"\n', " line 2: a note cell holds a tab or a line break"),
+    )
+
+    def test_a_list_with_another_name_is_called_the_list_file(self):
+        for list_name, shown in (("draft-list.csv", "the list file"), ("claims.csv", "claims.csv")):
+            for text, words in self.CASES:
+                with self.subTest(name=list_name, words=words):
+                    self.write(list_name, text)
+                    self.assertEqual(self.gate(SIX, list_name=list_name),
+                                     (2, "", "cannot run: %s%s\n" % (shown, words)))
+
+
 if __name__ == "__main__":
     unittest.main()

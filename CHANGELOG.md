@@ -6,6 +6,30 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.47.0] - 2026-12-24
+
+### Changed
+
+- `start`, `setup` and `upgrade` now stop, and write nothing, at a link in the record folder that leads nowhere and would have had a fresh file put over it (storage spec revision 12).
+- `start`, `version`, `take-back`, `finish` and `upgrade` now stop, and change nothing, when a run would put a plain file in the record folder where you have a link (except that `setup` or `start` still replaces a linked settings file inside the record folder). A run that would not write that file goes on as before, apart from `upgrade`, and apart from `finish`, which stops at a linked `versions.csv` whenever it would make a new pair. In unusual cases, such as two `start` runs at once, `start` stops at a linked `record/sources.csv` only after it has written other files.
+- `note` and `trail confirm` write nothing when `trail.csv` is a link. `version` and `finish` do their step and warn that the row was not added.
+- `approve` now holds the lock of the folder that holds the claims list while it adds to the list and the approval record.
+- `keyword-count` and `polish compare --keyword-table` now read the keyword table as CSV when its name ends `.csv` and its header row has no tab; a tab-separated table that loaded before loads as before.
+- A message about a CSV claims list that is not named `claims.csv` now calls it `the list file`.
+- `polish lock` and `polish compare` no longer count or print the information lines that end `, no document`, and a lock refused for more than one problem now says to fix the line shown and run it again.
+- `polish compare` run without `--keyword-table` now says in its ordered list that the keyword recount did not run for that reason, and that the exit status is 1.
+- When `polish` finds no usable record folder, it now says that it looks in your account's home folder and ignores `HOME`, and how to run `setup` there.
+- `polish compare` now marks each of its findings with `finding:` after the count, and notes that it cannot say which part of a changed claim or fact changed.
+- Without `--earlier`, `drafts extract` and `drafts journey` now say what was not checked and which option checks it.
+- `start` now says that v1, not your own file, follows the page format.
+
+### Fixed
+
+- `upgrade` of an earlier record folder no longer makes an empty table, and reports success, when `claims-list.txt`, `approvals.tsv` or `terms.tsv` is a link that leads to no file.
+- `build --renderer chrome` no longer loses the PDF just because a program the browser started is still running; it also keeps a PDF the browser reported as wholly written when the browser then does not close in time, and it says when the browser's temporary folder could not be removed.
+- `setup` now stops, and writes nothing, when a folder sits where one of its files belongs, instead of ending "Setup done."; at `record/roles.txt`, whatever is already there is left as it is.
+- `find-lines` now names a `resume.md` that is empty under `could not read:` and exits 1, instead of passing over it in silence.
+
 ## [0.46.0] - 2026-12-23
 
 ### Fixed

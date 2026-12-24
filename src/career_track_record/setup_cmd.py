@@ -179,6 +179,26 @@ def _check_folder(session, folder, asked):
         session.refuse(*refused)
 
 
+def _check_files(session, folder, config_file):
+    """Stop before anything is written when a folder sits where a file belongs: the config,
+    a file of the layout, or a file that FILES names. An earlier record folder is not laid
+    out, so only its config is looked at. A folder at layout.txt is refused when the layout
+    number is read."""
+    from career_track_record import application
+    if os.path.isdir(config_file):
+        session.refuse(2, "cannot run: setup: cannot write the config")
+    if application._earlier_if_told(folder):
+        return
+    names = [name for name, _meaning in LAYOUT_FILES if name != storage.LAYOUT_FILE]
+    names.extend("record/" + name for name in application.TABLE_COLUMNS)
+    names.extend(name for name, _meaning in FILES if not name.endswith("/"))
+    for name in names:
+        path = os.path.join(folder, *name.split("/"))
+        if os.path.isdir(path):
+            session.refuse(2, "cannot run: setup: %s"
+                           % (application.NOT_A_FILE % printed_path(path)))
+
+
 def _make_folder(session, path, parents=False):
     """Create ``path`` with mode 0700 when it does not exist; an existing folder keeps its
     mode. Exits 2 naming ``path`` on any failure."""
@@ -193,6 +213,17 @@ def _make_folder(session, path, parents=False):
         session.refuse(2, "cannot run: setup: cannot create %s" % printed_path(path))
 
 
+def _check_dead_links(session, folder):
+    """Stop before anything is written, the config included, at a link that leads nowhere."""
+    from career_track_record import application
+    try:
+        line = application.dead_link_line(folder, "setup")
+    except (application.ApplicationError, storage.StorageError, OSError) as exc:
+        session.refuse(2, "cannot run: setup: %s" % exc)
+    if line is not None:
+        session.refuse(2, line)
+
+
 def _create(session, folder):
     """The record folder and its layout folders, each with mode 0700, then the layout's files
     and tables, as ``start`` makes them. Returns (whether the layout is there, lines to print).
@@ -200,7 +231,11 @@ def _create(session, folder):
     # setup is imported by application, which lays the folder out; imported here, not above.
     from career_track_record import application
     _make_folder(session, folder, parents=True)
-    if application.earlier_folder(folder):
+    try:
+        earlier = application.earlier_folder(folder)
+    except storage.StorageError as exc:
+        session.refuse(2, "cannot run: setup: %s" % exc)
+    if earlier:
         return False, ["%s is a record folder from an earlier version of track-record; nothing in it "
                 "was changed. Run \"track-record upgrade --folder %s\" to see what would "
                 "change." % (printed_path(folder), printed_path(folder))]
@@ -247,6 +282,8 @@ def _run(session, folder_option):
         session.refuse(2, "cannot run: setup: cannot create %s" % printed_path(folder))
     keep = old is not None and folder == old
     _check_folder(session, folder, asking)
+    _check_dead_links(session, folder)
+    _check_files(session, folder, path)
     laid_out, notes = _create(session, folder)
     if not keep:
         try:

@@ -13,9 +13,16 @@ import unicodedata
 # room for a heavily loaded machine, and a hung browser still ends the build within five minutes.
 PRINT_TIMEOUT = 300
 
+# Bytes of the browser's error text read, from its end: its report of the PDF comes at the end
+# of a print, and a program it left running can add to the text without limit.
+ERROR_TAIL = 1 << 20
+
 
 class PrintError(Exception):
     """The local browser could not produce a PDF."""
+
+    # The temporary profile folder, when it could not be removed after the failed print.
+    leftover = None
 
 
 def _executable(environ):
@@ -75,10 +82,27 @@ def _last_line(stderr):
 
 
 def print_pdf(html_path, pdf_path, environ):
+    """Print the page to pdf_path. Return the temporary profile folder's path when it could not
+    be removed, else None; a PrintError carries the same value as ``leftover``."""
     browser = _executable(environ)
     # A fresh profile each time, removed afterwards; never one beside the person's output.
-    with tempfile.TemporaryDirectory(prefix="track-record-chrome-") as profile:
-        _print(browser, profile, html_path, pdf_path)
+    profile = tempfile.TemporaryDirectory(prefix="track-record-chrome-")
+    leftover = failure = None
+    try:
+        _print(browser, profile.name, html_path, pdf_path)
+    except PrintError as exc:
+        failure = exc
+        raise
+    finally:
+        # A program the browser left running can still be writing here, so removal can fail.
+        # That does not undo the print: the folder is reported to the caller, not raised.
+        try:
+            profile.cleanup()
+        except OSError:
+            leftover = profile.name
+            if failure is not None:
+                failure.leftover = leftover
+    return leftover
 
 
 def _print(browser, profile, html_path, pdf_path):
@@ -96,20 +120,33 @@ def _print(browser, profile, html_path, pdf_path):
         pdf_path.unlink()
     except FileNotFoundError:
         pass
-    try:
-        result = subprocess.run(args, stdin=subprocess.DEVNULL, capture_output=True,
-                                timeout=PRINT_TIMEOUT, check=False)
-    except subprocess.TimeoutExpired:
-        raise PrintError("Chrome or Chromium timed out while printing (waited %d seconds)"
-                         % PRINT_TIMEOUT) from None
-    except OSError as exc:
-        raise PrintError("cannot start Chrome or Chromium (%s)" % exc.strerror) from None
-    if result.returncode:
-        # Chrome can write the whole PDF, then hang while closing and exit non-zero.
-        if _wrote_whole_pdf(result.stderr, pdf_path):
+    # The browser's error text goes to a file, not a pipe: run() then waits for the browser
+    # itself, where a pipe would also make it wait for any program the browser left running.
+    # Opened for appending, so that such a program cannot write over the text while it is read.
+    with open(os.path.join(profile, "track-record-errors.txt"), "a+b") as errors:
+        try:
+            result = subprocess.run(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                    stderr=errors, timeout=PRINT_TIMEOUT, check=False)
+        except subprocess.TimeoutExpired:
+            result = None
+        except OSError as exc:
+            raise PrintError("cannot start Chrome or Chromium (%s)" % exc.strerror) from None
+        start = max(0, errors.seek(0, os.SEEK_END) - ERROR_TAIL)
+        errors.seek(start)
+        stderr = errors.read(ERROR_TAIL)
+        if start:
+            # The first line is likely cut short.
+            stderr = stderr.partition(b"\n")[2]
+    if result is None or result.returncode:
+        # Chrome can write the whole PDF, then hang while closing: it ends non-zero, or is
+        # stopped here at the time limit. Only its own report that it wrote it all keeps it.
+        if _wrote_whole_pdf(stderr, pdf_path):
             return
+        if result is None:
+            raise PrintError("Chrome or Chromium timed out while printing (waited %d seconds)"
+                             % PRINT_TIMEOUT)
         message = "Chrome or Chromium exited with status %d" % result.returncode
-        line = _last_line(result.stderr)
+        line = _last_line(stderr)
         raise PrintError(message + ": " + line if line else message)
     try:
         with pdf_path.open("rb") as handle:

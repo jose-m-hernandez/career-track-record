@@ -14,6 +14,8 @@ The behaviour is in [the decision trail spec](../specs/decision-trail.md). Its r
 
 `approve` adds no row: its signed spec says it writes only the claims list and the approval record. To keep an approval in the trail, add it yourself with `note --kind approval`.
 
+If `trail.csv` is a link, `note` and `trail confirm` write nothing. A run of `note` or `trail confirm` that would have added a row exits `2`, and so does one that has to read a link that leads to no file. `version`, when it adds a version, and `finish`, when every check passes, do their step and warn that the row was not added.
+
 ## An invented example
 
 Alex Rivera of Springfield has started an application for an Office Manager role at Example Corp. From the record folder:

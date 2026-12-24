@@ -5,6 +5,7 @@ section 2 that no row covers. The fixtures are the spec's own and are invented: 
 a real person. The command runs in this process through ``cli.main``."""
 
 from contextlib import redirect_stderr, redirect_stdout
+import csv
 import hashlib
 from io import StringIO
 import os
@@ -37,6 +38,7 @@ PAYROLL = {"lines": "3", "term": "payroll", "value": "distinctive", "initial": "
 TC = (JOB_TITLE, FILING, INDEXING, PAYROLL)
 MET = "Keywords: proof met (3 terms: 2 covered, 1 skipped)"
 FRONT_DESK = ("--control", "front desk")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def sha256(text):
@@ -638,6 +640,293 @@ class Rules(CounterCase):
             got = self.count(more=("--out", self.path("new.txt")))
         self.assertEqual(self.assertCannot(got), "cannot run: cannot write output\n")
         self.assertFalse(os.path.exists(self.path("new.txt")))
+
+
+# The signed lines, copied from the words that were signed.
+FIRST_LINE = ("cannot run: the table's first line is not 'posting-sha256: ' and 64 hex "
+              "characters")
+TSV_ENDING = (" (this table is read as tab-separated: put a tab between cells, not a comma; a"
+              " CSV table needs a name ending .csv and no tab in its header row)")
+STRAY_ENDING = (" (this .csv table is read as tab-separated because line %d, its column-name "
+                "line, holds a tab: a CSV table has no tab in that line)")
+CSV_FIRST_LINE = ("cannot run: the table's first line is not 'posting-sha256: ' and 64 hex "
+                  "characters in its first cell with every other cell empty")
+CSV_UNREADABLE = "cannot run: the table is not readable as CSV: %s"
+CSV_BAD_CELL = "cannot run: table line %d: a cell holds a tab or a line break"
+CELLS = "cannot run: table line %d has %d cells where the header has 11"
+LACKS = "cannot run: the table lacks the column lines"
+HELP_TABLE = ("  TABLE             your keyword table: tab-separated, or CSV in a file whose\n"
+              "                    name ends .csv (docs/guides/keyword-count.md)\n")
+BOM = chr(0xFEFF)
+
+
+def csv_table(*rows, posting=PC, pad=True, end="\n", names=COLUMNS):
+    """The table of ``rows`` as CSV; ``pad`` fills every line out to the columns' width."""
+    out = StringIO(newline="")
+    writer = csv.writer(out, lineterminator=end)
+    first = "posting-sha256: " + sha256(posting)
+    width = len(COLUMNS)
+    writer.writerow([first] + [""] * (width - 1) if pad else [first])
+    writer.writerow([""] * width if pad else [])
+    writer.writerow(names)
+    for row in rows:
+        writer.writerow([row.get(name, "") for name in COLUMNS])
+    return out.getvalue()
+
+
+class CsvCase(CounterCase):
+    """Section 2.10: the table may be CSV."""
+
+    def run_table(self, content, name="table.csv"):
+        """Run as K1 does, on a table of this content and name."""
+        args = [self.write(name, content),
+                "--posting", self.write("posting-clerk.txt", PC),
+                "--text", self.write("text.txt", T1),
+                "--earlier", self.write("earlier.txt", T0)]
+        return self.cli(*args, *FRONT_DESK)
+
+    def k1(self):
+        got = self.run_table(table(*TC), "table.tsv")
+        self.assertMet(got)
+        return got
+
+    def assertLine(self, got, line):
+        self.assertEqual(got, (2, "", line + "\n"))
+
+    def changed(self, old, new, pad=True):
+        content = csv_table(*TC, pad=pad)
+        self.assertIn(old, content)
+        return content.replace(old, new, 1)
+
+    def test_csv_known_answer(self):
+        content = csv_table(*TC)
+        self.assertIn('"summary, skills, #4"', content)
+        self.assertEqual(self.run_table(content), self.k1())
+        self.assertEqual(self.run_table(csv_table(*TC, pad=False)), self.k1())
+
+    def test_tab_table_named_csv(self):
+        self.assertEqual(self.run_table(table(*TC)), self.k1())
+
+    def test_csv_name_upper_case(self):
+        self.assertEqual(self.run_table(csv_table(*TC), "TABLE.CSV"), self.k1())
+
+    def test_csv_crlf(self):
+        self.assertEqual(self.run_table(csv_table(*TC, end="\r\n")), self.k1())
+
+    def test_csv_bom(self):
+        self.assertEqual(self.run_table(BOM + csv_table(*TC, end="\r\n")), self.k1())
+
+    def test_tab_table_named_csv_with_bom(self):
+        self.assertEqual(self.run_table(BOM + table(*TC)), self.k1())
+
+    def test_tab_bom_still_refused(self):
+        for name in ("table.tsv", "table.txt", "table"):
+            with self.subTest(name):
+                self.assertHidden(self.run_table(BOM + table(*TC), name), name, 1)
+
+    def test_csv_two_boms_refused(self):
+        for content in (csv_table(*TC), table(*TC)):
+            err = self.assertCannot(self.run_table(BOM + BOM + content), "line 1;")
+            self.assertTrue(err.endswith("; re-save the file without a byte order mark\n"), err)
+
+    def test_csv_bom_and_hidden_character(self):
+        content = csv_table(*TC).replace("indexing", "index" + chr(0x200B) + "ing")
+        got = self.run_table(BOM + content)
+        self.assertLine(got, "cannot run: the table holds a hidden or control character: %s "
+                             "line 6" % self.path("table.csv"))
+
+    def test_csv_bytes_under_tsv_name_hint(self):
+        self.assertLine(self.run_table(csv_table(*TC), "table.tsv"), FIRST_LINE + TSV_ENDING)
+        content = table(*TC).replace("\n", ",,\n", 1)
+        self.assertLine(self.run_table(content), FIRST_LINE + TSV_ENDING)
+
+    def test_comma_header_tsv_hint(self):
+        content = csv_table(*TC, pad=False)
+        self.assertLine(self.run_table(content, "table.tsv"), LACKS + TSV_ENDING)
+        header = ",".join(COLUMNS)
+        stray = content.replace(header, header + "\t")
+        self.assertLine(self.run_table(stray, "table.tsv"), LACKS + TSV_ENDING)
+
+    def test_csv_stray_tab_in_header_hint(self):
+        header = ",".join(COLUMNS)
+        for label, changed in (("at the end", header + "\t"),
+                               ("mid-line", header.replace(",value", ",\tvalue"))):
+            for pad in (True, False):
+                content = csv_table(*TC, pad=pad).replace(header, changed)
+                first = content.split("\n")[0]
+                with self.subTest(label, pad=pad):
+                    err = self.run_table(content)[2]
+                    self.assertTrue(err.endswith(STRAY_ENDING % 3 + "\n"), err)
+                for start in ('"%s', " %s"):
+                    with self.subTest(label, pad=pad, start=start):
+                        wrapped = start % first.split(",")[0]
+                        if start.startswith('"'):
+                            wrapped += '"'
+                        other = content.replace(first.split(",")[0], wrapped, 1)
+                        self.assertLine(self.run_table(other), FIRST_LINE + STRAY_ENDING % 3)
+        control = table(*TC).replace("\tflag\tlimit", "\tlimit")
+        self.assertLine(self.run_table(control), LACKS.replace("lines", "flag"))
+
+    def test_csv_first_line_extra_cell(self):
+        content = self.changed(",,,,,,,,,,", ",,x,,,,,,,,")
+        self.assertLine(self.run_table(content), CSV_FIRST_LINE)
+
+    def test_csv_first_line_wrong(self):
+        for content in (self.changed("posting-sha256: ", "sha256: "), "",
+                        "\n" + csv_table(*TC)):
+            with self.subTest(content[:30]):
+                self.assertLine(self.run_table(content), CSV_FIRST_LINE)
+        self.assertMet(self.run_table(csv_table(*TC, pad=True)))
+
+    def test_csv_unclosed_quote(self):
+        got = self.run_table(csv_table(*TC) + '"open\n')
+        self.assertLine(got, CSV_UNREADABLE % self.path("table.csv"))
+
+    def test_csv_cell_with_newline(self):
+        content = self.changed('"summary, skills, #4"', '"summary,\nskills"')
+        self.assertLine(self.run_table(content), CSV_BAD_CELL % 5)
+
+    def test_csv_cell_with_tab(self):
+        content = self.changed('"summary, skills, #4"', '"summary,\tskills"')
+        self.assertLine(self.run_table(content), CSV_BAD_CELL % 5)
+
+    def test_csv_short_row(self):
+        content = self.changed("entry replaced,", "entry replaced")
+        self.assertLine(self.run_table(content), CELLS % (5, 10))
+        short = table(*TC).replace("replaced\t\n", "replaced\n")
+        self.assertMet(self.run_table(short, "table.tsv"))
+
+    def test_csv_unquoted_lines_cell(self):
+        content = self.changed("\n2,filing", '\n2,3,filing')
+        self.assertLine(self.run_table(content), CELLS % (5, 12))
+
+    def test_csv_space_before_quote(self):
+        content = self.changed('2,filing', ' "2,3",filing')
+        self.assertLine(self.run_table(content), CELLS % (5, 12))
+
+    def test_csv_space_after_quote(self):
+        content = self.changed('2,filing', '"2,3" ,filing')
+        self.assertLine(self.run_table(content), CSV_UNREADABLE % self.path("table.csv"))
+
+    def test_csv_doubled_quote(self):
+        content = self.changed("cut: skills entry replaced", '"cut: the ""skills"" entry"')
+        got = self.run_table(content)
+        self.assertMet(got)
+        self.assertEqual(self.row(got[1], "filing")["flag"], 'cut: the "skills" entry')
+
+    def test_csv_padded_as_saved_by_a_spreadsheet(self):
+        content = csv_table(*TC, end="\r\n") + ",,,,,,,,,,\r\n\r\n"
+        self.assertEqual(self.run_table(content), self.k1())
+
+    def test_csv_quoted_blank_row(self):
+        content = self.changed("\n,,,,,,,,,,\n", '\n"","",""\n')
+        self.assertEqual(self.run_table(content), self.k1())
+
+    def test_csv_header_extra_empty_cell(self):
+        header = ",".join(COLUMNS)
+        got = self.run_table(self.changed(header, header + ","))
+        self.assertCannot(got, "the table's columns are not, in this order")
+
+    def test_csv_column_order(self):
+        header = ",".join(COLUMNS)
+        for changed, word in ((header.replace("lines,term", "term,lines"), "in this order"),
+                              (header.replace(",limit", ",limit,note"), "in this order"),
+                              (header.replace(",flag", ""), "lacks the column flag"),
+                              (header.replace(",flag", ",final"), "names twice the column final")):
+            with self.subTest(changed):
+                err = self.assertCannot(self.run_table(self.changed(header, changed)), word)
+                self.assertNotIn("tab", err.replace("table", ""))
+
+    def test_csv_spaces_around_cells(self):
+        content = self.changed("2,filing,", ' 2 , filing ,')
+        content = content.replace(",,,,,,,,,,", " , , , , , , , , , , ", 1)
+        content = content.replace("\n", " \n", 1)
+        self.assertEqual(self.run_table(content), self.k1())
+
+    def test_csv_formula_guard(self):
+        for written, read in (("'=x", "=x"), ("''-x", "'-x"), ("'a", "'a"), (" '=x", "'=x")):
+            content = self.changed("cut: skills entry replaced", "cut: y")
+            content = content.replace("2,filing,,", "2,filing,%s," % written, 1)
+            found = keyword_count._table_rows(content, "table.csv")[1]
+            with self.subTest(written):
+                self.assertEqual(found[1].variants, read)
+
+    def test_tab_cells_keep_quotes_and_apostrophes(self):
+        content = table(*TC).replace("cut: skills entry replaced", "cut: '=x, \"y\"")
+        for name in ("table.tsv", "table.csv"):
+            with self.subTest(name):
+                found = keyword_count._table_rows(content, name)[1]
+                self.assertEqual(found[1].flag, "cut: '=x, \"y\"")
+
+    def test_help_names_csv(self):
+        code, out, err = self.cli("--help")
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn(HELP_TABLE, out)
+
+    def test_guide_csv_example_loads(self):
+        with open(os.path.join(ROOT, "docs", "guides", "keyword-count.md"),
+                  encoding="utf-8") as handle:
+            block = handle.read().split("```csv\n", 1)[1].split("```", 1)[0]
+        content = block.replace("<64 hex characters>", sha256(PC))
+        self.assertMet(self.run_table(content))
+
+
+# The guides' signed sentences, copied from the words that were signed.
+GUIDE_WORDS = {
+    'setup.md': (
+        '| your keyword table, such as `keywords.tsv` | `keyword-count`, `polish compare '
+        '--keyword-table`, and your AI app when it updates the table | May be CSV: end the '
+        'name in `.csv`, with the same columns in a header row and the `posting-sha256:` '
+        'line first ([keyword-count](keyword-count.md#the-table)) |',
+    ),
+    'keyword-count.md': (
+        'The table is tab-separated, or CSV in a file whose name ends `.csv`, in any letter '
+        'case. Its first line ties it to the posting, by the hash of the posting file as '
+        'saved; a blank line and a header row follow.',
+        'A `.csv` file whose header row has tabs is read as tab-separated, so a tab table '
+        'that loads under that name today still loads.',
+        'An invented example of a tab-separated table, for the records clerk Alex Rivera, '
+        'with `|` where the file has a tab:',
+        'The same table as CSV:',
+        'posting-sha256: <64 hex '
+        'characters>\n\nlines,term,variants,value,initial,evidence,skip,decision,final,flag,limi'
+        't\n1,,,other,,,none: the job title,,,,\n2,filing,,required,3,"summary, '
+        'skills",,,2,cut: skills entry replaced,\n2,indexing,,required,0,the last '
+        'bullet,,accept: skills slot,1,,\n3,payroll,,distinctive,0,,skip: no supporting '
+        'work,decline: no supporting work,0,,\n',
+        'In a CSV table, keep the `posting-sha256:` line first, in the first cell, and put a '
+        'cell that holds a comma or a double quote in double quotes, such as `"2,3"`, '
+        'writing a double quote inside it twice, with no space before the opening quote or '
+        'after the closing one.',
+        'In a CSV table, each row below the header row that is not blank has as many cells '
+        'as the header row, so keep the commas for empty cells at the end of a row.',
+        'In a CSV table, commas with nothing between them are empty cells: a line of only '
+        'commas counts as blank, and the first line may end in them, but the header row may '
+        'not.',
+        'A CSV cell may not hold a tab or a line break, and a table in a file whose name '
+        'ends `.csv` may start with one byte order mark.',
+        'In a CSV cell that starts with apostrophes followed by `=`, `+`, `-` or `@`, one '
+        'apostrophe is taken off.',
+        'It also exits `2` when a CSV table cannot be read as CSV, when its first line has '
+        'anything in a second or later cell, when a row below its header row that is not '
+        'blank has too few or too many cells, or when one of its cells holds a tab or a line '
+        'break.',
+        'In a table read as tab-separated, commas and quotation marks in a cell stand as you '
+        'type them.',
+        'The one exception: a table in a file whose name ends `.csv` may start with one byte '
+        'order mark.',
+    ),
+}
+
+
+class Guides(unittest.TestCase):
+    def test_each_signed_sentence_is_in_its_guide(self):
+        for name, sentences in GUIDE_WORDS.items():
+            with open(os.path.join(ROOT, "docs", "guides", name), encoding="utf-8") as handle:
+                text = handle.read()
+            for sentence in sentences:
+                with self.subTest(name, sentence=sentence[:40]):
+                    self.assertIn(sentence, text)
 
 
 if __name__ == "__main__":
