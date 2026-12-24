@@ -126,6 +126,19 @@ class ContactLabel(FirstRun):
         self.assertNotIn("Contact", words)
         self.assertIn("avery.quintal@example.com", words)
 
+    LABEL_NOTE = ('note: v1 has "Contact: " before a contact line of your résumé that had no '
+                  'label. Put the same label in your own file before you run version --from on it.')
+
+    def test_start_says_once_when_it_added_the_label(self):
+        unlabelled = RESUME.replace("Contact: avery.quintal@example.com | +1 555 0142",
+                                    "avery.quintal@example.com\n+1 555 0142")
+        out, _ = self.start_output(unlabelled)
+        self.assertEqual(out.split("\n").count(self.LABEL_NOTE), 1, out)
+
+    def test_start_says_nothing_when_the_label_was_already_there(self):
+        out, _ = self.start_output(RESUME)
+        self.assertNotIn("had no label", out)
+
 
 
 class PageFormatRefusal(FirstRun):

@@ -398,7 +398,7 @@ class HtmlTest(unittest.TestCase):
                 html = build.render_html(lines, stylesheet=css)
                 self.assertIn('<p class="contacts">\n'
                               '<span class="contact"><a href="https://example.invalid/a&amp;b">'
-                              'A &amp; B</a> %s</span>\n'
+                              'A &amp; B</a><span class="contact-dot"> %s</span></span>\n'
                               '<span class="contact">%s %s</span>\n'
                               '<span class="contact">%s</span>\n</p>\n</header>'
                               % (DOT, PHONE, DOT, PLACE), html)

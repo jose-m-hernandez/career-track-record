@@ -392,7 +392,7 @@ class OrderTest(Case):
 
     def test_order_check_expects_the_dot_between_contacts(self):
         dot = chr(0xb7)
-        mail, phone = "mira.tern@example.invalid", "555-010-2000"
+        mail, phone = "mira.tern@example.invalid", "555-555-0100"
         source = HEAD.replace(mail, mail + "\nContact: " + phone) + "- Wrote a checklist.\n"
         top, end = "Mira Tern ", " Experience Wrote a checklist."
         typed = source.replace(mail, mail + " " + dot)
@@ -411,6 +411,78 @@ class OrderTest(Case):
             with self.subTest(page=page, contacts=contacts):
                 said = self.check(page, top + contacts + end)[1]
                 self.assertTrue(said == "order: %s\n" % report, "not the expected report")
+
+    def reports(self, contacts, cases):
+        """Each case is (the contact row the PDF holds, the report expected for it)."""
+        head = "# Mira Tern\n" + "".join("Contact: %s\n" % item for item in contacts)
+        source = head + "\n## Experience\n- Wrote a checklist.\n"
+        for row, report in cases:
+            with self.subTest(contacts=contacts, row=row):
+                said = self.check(source, "Mira Tern " + row + " Experience Wrote a checklist.")
+                expected = (0 if report.startswith("OK") else 1, "order: %s\n" % report)
+                self.assertTrue(said == expected, "not the expected report")
+
+    def test_order_check_passes_with_the_dot_shown_or_hidden(self):
+        dot = chr(0xb7)
+        mail, phone, web = "mira@example.invalid", "555-555-0100", "www.example.invalid/m"
+        self.reports((mail, phone, web), (
+            ("%s %s %s %s %s" % (mail, dot, phone, dot, web), "OK, 11 words in page order"),
+            ("%s %s %s" % (mail, phone, web), "OK, 9 words in page order"),
+            ("%s %s %s %s" % (mail, dot, phone, web), "OK, 10 words in page order"),
+        ))
+
+    def test_order_check_still_fails_a_missing_or_moved_contact(self):
+        dot = chr(0xb7)
+        mail, phone, web = "mira@example.invalid", "555-555-0100", "www.example.invalid/m"
+        fail = "FAIL, word %d: expected '%s', the PDF has '%s'"
+        self.reports((mail, phone, web), (
+            # A contact missing, the dot shown and then hidden.
+            ("%s %s %s" % (phone, dot, web), fail % (3, mail, phone)),
+            ("%s %s" % (phone, web), fail % (3, mail, phone)),
+            ("%s %s %s" % (mail, dot, web), fail % (5, phone, web)),
+            ("%s %s" % (mail, web), fail % (4, phone, web)),
+            ("%s %s %s %s" % (mail, dot, phone, dot), fail % (7, web, "Experience")),
+            ("%s %s" % (mail, phone), fail % (5, web, "Experience")),
+            # Two contacts in each other's places, both ways.
+            ("%s %s %s %s %s" % (phone, dot, mail, dot, web), fail % (3, mail, phone)),
+            ("%s %s %s" % (phone, mail, web), fail % (3, mail, phone)),
+            ("%s %s %s %s %s" % (mail, dot, web, dot, phone), fail % (5, phone, web)),
+            ("%s %s %s" % (mail, web, phone), fail % (4, phone, web)),
+        ))
+
+    # Known limit: when a contact line starts with a typed `·`, a stylesheet aimed at it can clip the
+    # typed one away while CTR's dot shows, and the order check passes, because the two are the same
+    # character.
+    def test_order_check_still_looks_for_a_typed_dot(self):
+        dot = chr(0xb7)
+        mail, phone, web = "mira@example.invalid", "555-555-0100", "www.example.invalid/m"
+        fail = "FAIL, word %d: expected '%s', the PDF has '%s'"
+        self.reports((mail + " " + dot, phone, web), (
+            ("%s %s %s %s" % (mail, dot, phone, web), "OK, 10 words in page order"),
+            ("%s %s %s" % (mail, phone, web), fail % (4, dot, phone)),
+        ))
+        # A typed dot that opens the next contact line is not taken for the one before it.
+        self.reports((mail, dot + " " + web), (
+            ("%s %s %s %s" % (mail, dot, dot, web), "OK, 10 words in page order"),
+            ("%s %s %s" % (mail, dot, web), "OK, 9 words in page order"),
+            ("%s %s" % (mail, web), fail % (4, dot, web)),
+        ))
+
+    def test_each_dot_is_its_own_element(self):
+        dot = chr(0xb7)
+        source = SOURCE.replace("\n\n", "\nContact: 555-555-0100 %s\nContact: Portland, OR\n\n"
+                                % dot, 1)
+        expected = ('<p class="contacts">\n'
+                    '<span class="contact">mira.tern@example.invalid'
+                    '<span class="contact-dot"> %s</span></span>\n'
+                    '<span class="contact">555-555-0100 %s</span>\n'
+                    '<span class="contact">Portland, OR</span>\n</p>\n</header>' % (dot, dot))
+        for css in (None, ""):
+            with self.subTest(stylesheet=css):
+                html = build.render_html(build.parse_source(source), css)
+                self.assertTrue(expected in html, "not the expected contact markup")
+        alone = build.render_html(build.parse_source(SOURCE))
+        self.assertFalse("contact-dot" in alone, "one contact has a dot element")
 
     def test_order_check_accepts_a_wrapped_hyphen(self):
         source = HEAD + "- Ran a self-service desk.\n"
@@ -506,7 +578,7 @@ class RealChromeTest(Case):
                         in result.text, "not the moved date")
 
     def test_two_contacts_pass_and_a_moved_date_still_fails(self):
-        self.source.write_text(SOURCE.replace("\n\n", "\nContact: 555-010-2000\n\n"),
+        self.source.write_text(SOURCE.replace("\n\n", "\nContact: 555-555-0100\n\n"),
                                encoding="utf-8")
         self.css.write_text("body { color: #222; }\n", encoding="utf-8")
         result = self.real()
@@ -518,10 +590,28 @@ class RealChromeTest(Case):
         self.assertTrue("order: FAIL, word 10: expected '2022-04', the PDF has 'Volunteer'\n"
                         in result.text, "not the moved date")
 
+    def test_hidden_dot_passes_and_a_contact_still_has_to_be_in_place(self):
+        self.source.write_text(SOURCE.replace("\n\n", "\nContact: 555-555-0100\n\n", 1),
+                               encoding="utf-8")
+        hidden = ".contact-dot { display: none; }\n.contact { margin-right: 8pt; }\n"
+        self.css.write_text(hidden, encoding="utf-8")
+        result = self.real()
+        self.assertTrue("order: OK, 17 words in page order\n" in result.text, "not in order")
+        for dots in ("", hidden):
+            with self.subTest(dots=dots):
+                self.css.write_text(dots + ".contact:last-child { display: none; }\n",
+                                    encoding="utf-8")
+                result = self.real()
+                self.assertTrue("order: FAIL, word " in result.text, "a missing contact passed")
+                self.css.write_text(dots + ".contacts { display: flex; "
+                                    "flex-direction: row-reverse; }\n", encoding="utf-8")
+                result = self.real()
+                self.assertTrue("order: FAIL, word 3: " in result.text, "moved contacts passed")
+
     def test_three_contacts_build_then_version_then_finish(self):
         # version and finish take no stylesheet: they print with the built-in renderer and
         # check the PDF against the Markdown, on the record the styled build was made beside.
-        contacts = ("mira.tern@example.invalid", "555-010-2000", "Portland, OR 97201")
+        contacts = ("mira.tern@example.invalid", "555-555-0100", "Portland, OR 97201")
         head = "# Mira Tern\n" + "".join("Contact: %s\n" % item for item in contacts)
         job = "Coordinator, Larkfen Tool Library | 2022-04 – Present"
         bullets = ["Wrote a handover checklist.", "Kept the tool shelf log."]
