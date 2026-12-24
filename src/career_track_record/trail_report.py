@@ -21,10 +21,12 @@ OUT_EXISTS = "--out names a path that already exists"
 LINKED_REPORT = "report.html in the application folder is a link, so it is not written"
 # What an evidence cell shows when the page cannot tell that it is safe to show.
 NOT_SHOWN = "evidence is not a file inside this record folder; see trail.csv"
-# The one line that says the trail is not complete (owner's ruling: approve and build are
-# not wired yet).
-NOT_RECORDED = ("approve and build are not recorded yet: they add no row, so this trail is "
-                "not complete.")
+# The one line that says the trail is not complete. approve and build add a row only for a file
+# directly in an application's folder; a withdrawal adds none. Change it only with the signed
+# spec revision that says so, since the report page and the guide must agree with it.
+NOT_RECORDED = ("This trail is not complete: approve and build add a row only when the file "
+                "they are given is directly in this application's folder, and withdrawals are "
+                "not recorded.")
 TITLE = {"resume": "Résumé", "letter": "Letter"}
 
 _STYLE = """

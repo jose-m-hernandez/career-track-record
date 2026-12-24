@@ -126,8 +126,8 @@ class ContactLabel(FirstRun):
         self.assertNotIn("Contact", words)
         self.assertIn("avery.quintal@example.com", words)
 
-    LABEL_NOTE = ('note: v1 has "Contact: " before a contact line of your résumé that had no '
-                  'label. Put the same label in your own file before you run version --from on it.')
+    LABEL_NOTE = ('note: v1 has "Contact: " before a contact line of your résumé. Put the same '
+                  'label in your own file before you run version --from on it.')
 
     def test_start_says_once_when_it_added_the_label(self):
         unlabelled = RESUME.replace("Contact: avery.quintal@example.com | +1 555 0142",
@@ -137,6 +137,13 @@ class ContactLabel(FirstRun):
 
     def test_start_says_nothing_when_the_label_was_already_there(self):
         out, _ = self.start_output(RESUME)
+        self.assertNotIn("before a contact line of your résumé", out)
+
+    def test_start_does_not_call_an_email_line_unlabelled(self):
+        labelled = RESUME.replace("Contact: avery.quintal@example.com | +1 555 0142",
+                                  "Email: avery.quintal@example.com")
+        out, _ = self.start_output(labelled)
+        self.assertEqual(out.split("\n").count(self.LABEL_NOTE), 1, out)
         self.assertNotIn("had no label", out)
 
 

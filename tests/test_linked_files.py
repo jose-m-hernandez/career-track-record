@@ -7,7 +7,7 @@ import unittest
 import zipfile
 from unittest.mock import patch
 
-from career_track_record import claims, storage, tables, trail
+from career_track_record import application, claims, storage, tables, trail
 from tests.support.linked_case import RESUME, LinkedCase
 from tests.support.linked_words import GUIDE, LINES
 
@@ -415,7 +415,7 @@ class StartAtALinkedSourceList(LinkedCase):
         self.ran(*self.start_args())
         self.assertTrue(os.path.islink(path), "the link was not kept")
 
-    def test_the_append_refuses_when_the_layout_takes_the_resume_name(self):
+    def test_nothing_is_written_when_the_layout_takes_the_name_and_a_row_is_needed(self):
         self.setup_folder()
         os.remove(self.at("record/roles.txt"))
         os.rmdir(self.at("sources"))
@@ -427,7 +427,39 @@ class StartAtALinkedSourceList(LinkedCase):
             handle.write(tables.data(header, [[listed.get(column, "") for column in header]]))
         target = self.live(path)
         before = self.read(target)
+        whole = self.picture()
         code, _out, err = self.run_cli(*self.start_args(name="roles.txt"))
+        self.assertTrue(os.path.islink(path), "the link was replaced")
+        self.assertEqual(code, 2, "start did not stop")
+        self.assertTrue(err == line("5", path) + "\n", "not the signed line")
+        self.assertTrue(self.read(target) == before, "the linked table changed")
+        self.assertTrue(self.picture() == whole, "something was written")
+
+    def test_a_listed_resume_goes_on_when_the_layout_takes_its_name(self):
+        self.setup_folder()
+        os.remove(self.at("record/roles.txt"))
+        os.rmdir(self.at("sources"))
+        os.symlink(self.at("record"), self.at("sources"))
+        path = self.at("record/sources.csv")
+        header, _rows = tables.read(path)
+        listed = {"id": "s1", "path": "sources/roles-2.txt"}
+        with open(path, "wb") as handle:
+            handle.write(tables.data(header, [[listed.get(column, "") for column in header]]))
+        target = self.live(path)
+        before = self.read(target)
+        code, _out, _err = self.run_cli(*self.start_args(name="roles.txt"))
+        self.assertTrue(code == 0, "start stopped although no row was needed")
+        self.assertTrue(os.path.islink(path), "the link was replaced")
+        self.assertTrue(self.read(target) == before, "the linked table changed")
+
+    def test_the_append_itself_refuses_a_linked_list(self):
+        self.started()
+        path = self.at("record/sources.csv")
+        target = self.live(path)
+        before = self.read(target)
+        other = self.write(os.path.join(self.dir, "in", "other.txt"), self.OTHER)
+        with patch.object(application, "_refuse_linked_source_list", lambda *given: None):
+            code, _out, err = self.run_cli(*self.start_args(other))
         self.assertTrue(os.path.islink(path), "the link was replaced")
         self.assertEqual(code, 2, "start did not stop")
         self.assertTrue(err == line("5", path) + "\n", "not the signed line")
@@ -594,6 +626,26 @@ class MissingTablesAreOnlyCreated(LinkedCase):
             self.ran("upgrade", "--folder", self.r, "--yes")
         self.assertTrue(self.read(path) == self.FILLED, "upgrade did not keep the table")
 
+    def test_setup_keeps_a_layout_file_made_meanwhile(self):
+        path = self.at("layout.txt")
+        self.FILLED = (storage.LAYOUT_TEXT + "# kept\n").encode("utf-8")
+        with self.filled_meanwhile(path):
+            self.ran("setup", "--folder", self.r)
+        self.assertTrue(self.read(path) == self.FILLED, "setup did not keep layout.txt")
+
+    def test_setup_keeps_a_readme_made_meanwhile(self):
+        path = self.at("README.md")
+        with self.filled_meanwhile(path):
+            self.ran("setup", "--folder", self.r)
+        self.assertTrue(self.read(path) == self.FILLED, "setup did not keep README.md")
+
+    def test_upgrade_keeps_a_readme_made_meanwhile(self):
+        self.write(self.at("claims-list.txt"), "approved\tCounted 900 shelves each week.\n")
+        path = self.at("README.md")
+        with self.filled_meanwhile(path):
+            self.ran("upgrade", "--folder", self.r, "--yes")
+        self.assertTrue(self.read(path).startswith(self.FILLED), "upgrade did not keep README.md")
+
 
 def not_a_file(path):
     return "Stopped: %s is not a file; nothing was changed" % path
@@ -627,6 +679,18 @@ class FolderWhereATableBelongs(ApplicationCase):
         self.setup_folder()
         path = self.folder_at(self.at("record/sources.csv"))
         self.stops(self.start_args(), not_a_file(path))
+
+    def test_upgrade_stops_before_writing_anything(self):
+        for name in ("jobs.csv", "sources.csv", "facts.csv", "claims.csv", "approvals.csv",
+                     "terms.csv"):
+            with self.subTest(name=name):
+                self.folder("U" + name)
+                self.write(self.at("claims-list.txt"),
+                           "approved\tCounted 900 shelves each week.\n")
+                path = self.at("record/" + name)
+                os.makedirs(path)
+                self.stops(("upgrade", "--folder", self.r, "--yes"), not_a_file(path))
+                self.stops(("upgrade", "--folder", self.r), not_a_file(path))
 
 
 class Guides(unittest.TestCase):

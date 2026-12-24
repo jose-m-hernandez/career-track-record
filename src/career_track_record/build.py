@@ -13,7 +13,7 @@ import stat
 import tempfile
 
 from career_track_record import (barred, chrome_print, claims, config, page_budget, parse,
-                                 pdf_text, pdf_write, statements, storage, write_guard)
+                                 pdf_text, pdf_write, statements, storage, trail, write_guard)
 from career_track_record.gather_authors import _CREDENTIAL_WORDS
 
 
@@ -72,6 +72,10 @@ _FONT_KINDS = ((b"\x00\x01\x00\x00", ".ttf", "font/ttf"), (b"true", ".ttf", "fon
                (b"wOF2", ".woff2", "font/woff2"))
 _HYPHENS = ("-", chr(0x2010))
 _SHOWN_WORD = 40
+# The one line printed when a trail row is added, and the one when the page is under an
+# application folder but not directly in it (the row is then not added).
+ADDED = "trail: added a row to this application's trail\n"
+NOT_DIRECT = "trail: no row added: the page is not directly in its application folder\n"
 
 
 # The contact line start writes when it can read none from the résumé. It is no contact.
@@ -689,6 +693,22 @@ def _profile_note(folder):
             % barred.printed_path(folder))
 
 
+def _record_built(app, source, out, code, claims_report):
+    """One trail row for a PDF this run wrote, holding file names only. It never fails the
+    build; None when the row could not be added."""
+    try:
+        digest = hashlib.sha256(out.read_bytes()).hexdigest()[:12]
+    except OSError:
+        digest = "not read"
+    result = "a check did not pass" if code else "no check failed"
+    # A skipped claims check exits 0, so the row says it did not run.
+    if claims_report.startswith("claims: skipped"):
+        result += ", claims not checked"
+    return trail.record_after(app, kind="change",
+                              what="built %s (sha256 %s); %s" % (out.name, digest, result),
+                              evidence=os.path.basename(os.path.realpath(source)))
+
+
 def run(*, source, out, max_pages, force, environ, renderer="builtin", version_id="",
         stylesheet=None, title_hash=False, font=None, font_bold=None, bold=None):
     """Build once, then report PDF and source checks with their highest exit code.
@@ -799,6 +819,13 @@ def run(*, source, out, max_pages, force, environ, renderer="builtin", version_i
         claims_report = "claims: cannot run: the configured list cannot be read\n"
     report.append(claims_report)
     worst = max(code, claims_code)
+    if not error:
+        app, direct = trail.application_of(source)
+        if app is not None and not direct:
+            report.append(NOT_DIRECT)
+        elif app is not None and _record_built(app, source, out, worst,
+                                               claims_report) is not None:
+            report.append(ADDED)
     # "PDF written" above must not read as success when a check did not pass.
     if worst and not error:
         report.append("Not passed: the PDF was written, but a check above %s, so do not send "

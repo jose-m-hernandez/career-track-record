@@ -1,8 +1,8 @@
 # The decision trail: behaviour spec
 
-Status: revision 1 signed; revision 2 signed by the owner on 2026-12-22 (sha256 0c17518498cf6e832d74eff268b9a5b194080532fb45761e834701f7fcff9a75, of the file as it then read; the status words changed after are not in it).
+Status: revision 1 signed; revision 2 signed by the owner on 2026-12-22 (sha256 0c17518498cf6e832d74eff268b9a5b194080532fb45761e834701f7fcff9a75, of the file as it then read; the status words changed after are not in it). Revision 3 signed by the owner on 2026-12-24 (sha256 17e875afb451f0f94961876ddd6d857aee86e7f26ad2ccbbbf884f0358d7cde0, of the file as it then read marked draft; the status words changed after are not in it). Revision 4 signed by the owner on 2026-12-24 (sha256 d8e19c03e6e9a0009944eea02d7b0f1024e8b660029cdf079cc8539c5f90a9a3, of the file as it then read marked draft; the status words changed after are not in it).
 Date: 2026-12-21.
-Revision: 2. The signed spec (sha256 73b0ba104f7cef7d67d6ff35a37e4b727c638353cd4551457de1dec90524744b) is reproduced below verbatim. Its owner signed it on 2026-12-20, as it stood at commit 2aee72f. Revision 2 is recorded in its own section after the signed text, was signed by the owner on 2026-12-22 (the Status line has the hash), and changes the parts of the signed text that the section names. The signed text below is unchanged.
+Revision: 4. Adds the `build` row (the section 'Revision 4'; signed 2026-12-24). Revision 3. Adds the `approve` row (the section 'Revision 3'; signed 2026-12-24). Revision 2. The signed spec (sha256 73b0ba104f7cef7d67d6ff35a37e4b727c638353cd4551457de1dec90524744b) is reproduced below verbatim. Its owner signed it on 2026-12-20, as it stood at commit 2aee72f. Revision 2 is recorded in its own section after the signed text, was signed by the owner on 2026-12-22 (the Status line has the hash), and changes the parts of the signed text that the section names. The signed text below is unchanged.
 
 ## Signed spec
 
@@ -160,3 +160,79 @@ Because `approve` and `build` add no row, the trail is not complete: it holds th
 **Section 1 and section 3 rule 9, the trail's privacy.** No command sends the trail anywhere. `report` writes a page of it, in the application folder unless `--out` names another place.
 
 From cli.md revision 26 (signed 2026-12-22), `note`, `trail` and `report` are in `cli.md` and in the top-level help list. This replaces the first sentence of section 4, and the sentence of section 6 that begins "Like the commands of section 4".
+
+## Revision 3 (signed 2026-12-24)
+
+The signed text above is left as signed. Where this section and it disagree, this section governs.
+
+**Section 5, the first sentence.** It reads:
+
+`start`, `version`, `finish` and, as approve.md revision 10 says, `approve` add one row each (`version` only when it adds a version), written by the tool (`actor` is `tool track-record <version>`), and only after the command has succeeded.
+
+**Section 5, what `approve` adds.** `approve` adds an `approval` row when its proposals file lies in an application folder, as approve.md revision 10 says. This replaces the first bullet under "Not wired, and why", which begins "`approve` adds no row".
+
+**Section 5, the paragraph revision 2 added.** It reads:
+
+The trail is not complete. It holds the rows of `start`, `version`, `finish` and of an `approve` run on a proposals file in the application folder, with what people add by hand. `build` adds no row, and a withdrawal is not recorded. The guide and the report page each say so in one visible line.
+
+**Section 6, the line near the top of the report.** It reads exactly:
+
+    This trail is not complete: approve adds a row only when its proposals file is directly in this application's folder, withdrawals are not recorded, and build adds no row yet.
+
+**Section 7, the bullet that begins "`approve` writes no row".** It reads:
+
+- `approve` adds no row for a proposals file kept elsewhere in the record folder, and no row for a withdrawal. A person can record either with `note`.
+
+## Revision 4 (signed 2026-12-24)
+
+The signed text above, and revision 3 if it is signed, are left as written. Where this section and they disagree, this section governs.
+
+**Section 5, the first sentence.** It reads:
+
+`start`, `version`, `finish` and, as approve.md revision 10 says, `approve` add one row each (`version` only when it adds a version), written by the tool (`actor` is `tool track-record <version>`), and only after the command has succeeded. `build` adds one too, as B.1 says, whether or not its checks passed; it prints one line about the trail (B.4), and its exit status does not change. Where the sentences after this say that what the commands print does not change, they are about the other commands.
+
+**Section 5, the row `build` adds.**
+
+**B.1 When.** A `build` run that writes a PDF adds one row to an application's decision trail when the source page, after following links, lies directly in an application folder. It does so whether or not the checks passed. Here an application folder is a folder under `applications/` that holds `posting.md`, in a record folder that holds a readable `layout.txt` and the files `record/claims.csv` and `record/approvals.csv`. No settings file is needed.
+
+**B.2 No row.** `finish` writes a PDF too, but it is not a `build` run: it adds its own row and no `build` row. A run that writes no PDF adds no row and prints nothing about the trail. A page under an application folder but not directly in it adds no row, and `build` says so (B.4). A page anywhere else adds no row and prints nothing about the trail.
+
+**B.3 The row.**
+
+| Column | Holds |
+|---|---|
+| `actor` | `tool track-record <version>` |
+| `kind` | `change` |
+| `what` | `built <PDF file name> (sha256 <digest>); <result>` |
+| `why` | `not stated` |
+| `evidence` | the file name of the source page, after following links |
+| `sha256` | that page's sha256 |
+| `confirmed` | `yes` |
+
+`<digest>` is the first 12 characters of the PDF's sha256, or `not read` when the PDF cannot be read. `<result>` is `no check failed` when the run exits `0` and `a check did not pass` otherwise, followed by `, claims not checked` when the run skipped the claims check. `what` and `evidence` hold file names only, never a full path. `from`, `to`, `refs` and `corrects` are empty.
+
+**B.4 Printed lines.** When the row is added, `build` prints exactly:
+
+    trail: added a row to this application's trail
+
+When the page is under an application folder but not directly in it, it prints exactly:
+
+    trail: no row added: the page is not directly in its application folder
+
+Either line comes before the `Not passed:` paragraph when there is one. If the row cannot be added, `build` prints the same one-line warning on standard error that the other commands print, in place of the first line. The exit status does not change in any case.
+
+**Section 5, under "Not wired, and why", the bullet on `build` and `panel`.** It reads:
+
+- `panel` is not wired: it takes a plan path and knows no application folder, so a row from it is not a one-place hook.
+
+**Section 5, the paragraph revisions 2 and 3 give.** It reads:
+
+The trail is not complete. It holds the rows of `start`, `version` and `finish`, and of `approve` and `build` runs on a file in the application folder, with what people add by hand. A withdrawal is not recorded. The guide and the report page each say so in one visible line.
+
+**Section 6, the line near the top of the report.** It reads exactly:
+
+    This trail is not complete: approve and build add a row only when the file they are given is directly in this application's folder, and withdrawals are not recorded.
+
+**Section 7, a new bullet.**
+
+- `build` adds no row for a page that is not directly in an application folder. A person can record it with `note`.

@@ -22,7 +22,7 @@ from unittest import mock
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 
-from career_track_record import approve, claims, cli, quote_check  # noqa: E402
+from career_track_record import approve, claims, cli, quote_check, tables, trail  # noqa: E402
 from tests.support.workspace import Workspace  # noqa: E402
 
 SENTENCE = "Led forty engineers."
@@ -1368,6 +1368,106 @@ class ClaimsListKept(Writing):
         code, out = claims_run()
         self.assertEqual(code, 1, "claims passed a withdrawn approval")
         self.assertTrue("approval withdrawn, entry #1\n" in out, "not the line expected")
+
+
+class TrailRows(Writing):
+    APP = "record/applications/2026-01-05-example-role"
+
+    def put(self, name="record/applications/2026-01-05-example-role/proposals.txt"):
+        self.record_files()
+        os.makedirs(self.path(*self.APP.split("/")), exist_ok=True)
+        return self.write(name, entry())
+
+    def on(self, path, *args):
+        shown = self.approve("--proposals", path)[1].splitlines()[-1][len("shown: "):]
+        return self.approve("--proposals", path, "--shown", shown, *args)
+
+    def rows(self):
+        return trail.read(self.path(*self.APP.split("/")))
+
+    def no_trail(self):
+        found = [name for _top, _folders, files in os.walk(self.dir) for name in files
+                 if name == "trail.csv"]
+        self.assertTrue(found == [], "a trail was made")
+
+    def test_a_yes_on_an_applications_file_adds_one_row(self):
+        code, out, err = self.on(self.put(), "--yes", "1")
+        self.assertTrue(code == 0 and err == "" and "now entry #1 " in out, "not decided")
+        rows = self.rows()
+        self.assertTrue(len(rows) == 1, "not one row")
+        self.assertTrue(rows[0]["kind"] == "approval" and rows[0]["confirmed"] == "yes"
+                        and rows[0]["evidence"] == "proposals.txt" and len(rows[0]["sha256"]) == 64
+                        and rows[0]["what"] == "approve recorded claims list entries: "
+                        "approved 1; refused none", "not the row expected")
+        self.assertTrue(SENTENCE not in "".join(rows[0].values()), "the row holds a sentence")
+
+    def test_a_no_is_recorded_as_refused(self):
+        self.on(self.put(), "--no", "1")
+        self.assertTrue(self.rows()[0]["what"].endswith("approved none; refused 1"),
+                        "not recorded as refused")
+
+    def test_a_listing_and_a_refused_run_add_no_row(self):
+        path = self.put()
+        self.approve("--proposals", path)
+        code = self.approve("--proposals", path, "--shown", "0" * 64, "--yes", "1")[0]
+        self.assertTrue(code == 2, "the refused run did not exit 2")
+        self.no_trail()
+
+    def test_withdraw_adds_no_row(self):
+        path = self.put()
+        self.on(path, "--yes", "1")
+        self.assertTrue(self.approve("--withdraw", "1")[0] == 0, "not withdrawn")
+        self.assertTrue(len(self.rows()) == 1, "withdraw added a row")
+
+    def test_a_file_elsewhere_adds_no_row(self):
+        for name in ("record/proposals.txt", "record/applications/proposals.txt",
+                     self.APP + "/final/proposals.txt"):
+            with self.subTest(name=name):
+                self.write("record/claims-list.txt", "")
+                self.assertTrue(self.on(self.put(name), "--yes", "1")[0] == 0, "not decided")
+                self.no_trail()
+
+    def test_a_link_to_a_file_outside_an_application_adds_no_row(self):
+        kept = self.put("record/proposals.txt")
+        link = self.path(*(self.APP + "/proposals.txt").split("/"))
+        os.symlink(kept, link)
+        self.assertTrue(self.on(link, "--yes", "1")[0] == 0, "not decided")
+        self.no_trail()
+
+    def test_a_row_that_cannot_be_added_leaves_the_run_as_it_was(self):
+        path = self.put()
+        os.mkdir(self.path(*(self.APP + "/trail.csv").split("/")))
+        code, out, err = self.on(path, "--yes", "1")
+        self.assertTrue(code == 0 and "now entry #1 " in out, "the run did not stand")
+        self.assertTrue(err.startswith("warning: the step was done, but its row could not be "
+                                       "added to trail.csv: ") and err.count("\n") == 1,
+                        "not one warning line")
+
+    def test_a_failed_write_adds_no_row(self):
+        path = self.put()
+        os.mkdir(self.path("record", "approvals.tsv"))
+        code = self.on(path, "--yes", "1")[0]
+        self.assertTrue(code == 2, "the failed write did not exit 2")
+        self.no_trail()
+
+    def test_a_trail_that_is_a_link_to_a_valid_empty_trail_keeps_the_approval(self):
+        path = self.put()
+        kept = self.path("elsewhere", "trail.csv")
+        os.makedirs(os.path.dirname(kept), exist_ok=True)
+        with open(kept, "wb") as handle:
+            handle.write(tables.data(list(trail.COLUMNS), []))
+        with open(kept, "rb") as handle:
+            before = handle.read()
+        link = self.path(*(self.APP + "/trail.csv").split("/"))
+        os.symlink(kept, link)
+        code, out, err = self.on(path, "--yes", "1")
+        self.assertTrue(code == 0 and "now entry #1 " in out, "the approval did not stand")
+        self.assertTrue(os.path.islink(link) and os.readlink(link) == kept, "the link changed")
+        with open(kept, "rb") as handle:
+            self.assertTrue(handle.read() == before, "the linked trail changed")
+        self.assertTrue(err.startswith("warning: the step was done, but its row could not be "
+                                       "added to trail.csv: ") and err.count("\n") == 1,
+                        "not one warning line")
 
 
 if __name__ == "__main__":

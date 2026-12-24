@@ -1718,12 +1718,13 @@ class ReportParts(TrailCase):
         self.assertTrue('<option value="tool track-record 1&quot;onmouseover=x&amp;y">' in text
                         and "&amp;amp;" not in text, "the actor filter is not escaped once")
 
-    def test_the_page_says_approve_and_build_are_not_recorded(self):
-        self.assertTrue(('<p class="card">%s</p>' % trail_report.NOT_RECORDED) in self.page()
-                        and "approve and build are not recorded yet" in
+    def test_the_page_says_what_it_does_not_record(self):
+        self.assertTrue(('<p class="card">%s</p>' % trail_report.escape(trail_report.NOT_RECORDED))
+                        in self.page()
+                        and "withdrawals are not recorded" in
                         trail_report.NOT_RECORDED and "not complete" in
                         trail_report.NOT_RECORDED,
-                        "the page does not say approve and build are not recorded")
+                        "the page does not say what it does not record")
 
     def test_a_narrow_screen_shows_each_row_as_a_card(self):
         # The page cannot be measured here; these are the rules that keep it inside a 390 px
