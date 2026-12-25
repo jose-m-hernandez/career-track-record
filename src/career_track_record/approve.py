@@ -32,11 +32,13 @@ import datetime
 import errno
 import hashlib
 import os
+import re
 import stat
 import unicodedata
 
-from career_track_record import (application, approve_warnings, barred, claims, quote_check,
-                                 record_check, statements, storage, tables, trail, write_guard)
+from career_track_record import (answers, application, approve_warnings, barred, claims,
+                                 quote_check, record_check, statements, storage, tables, trail,
+                                 write_guard)
 from career_track_record.barred import printed_path
 
 _UNREAD = "the list file cannot be read"
@@ -50,6 +52,7 @@ _FIX_AND_LIST = "For a line not offered, fix its entry in your proposals file an
     "docs/guides/approve.md says what each reason means."
 _NOT_A_SOURCE = "source is not a file under sources/"
 _NOT_FOUND = "quote not found"
+_LISTED = "already in the claims list"
 # The refusals of revision 8, for an entry with a statement and for a quote from an answers file.
 _ANSWERS_SOURCE = "source is under sources/answers/; put it on a statement line"
 _OLD_LAYOUT = "your record folder cannot hold a statement yet; run track-record upgrade"
@@ -67,7 +70,12 @@ _SHOWN_WRONG = "the --shown value does not match this listing: it was copied wro
     "proposals, your claims list or a source changed; list them again and copy the value on the " \
     "shown: line"
 _NOTHING_CHANGED = "cannot write the record; nothing was changed"
+# A saved answers file that is there and cannot be read stops a yes and a no alike.
+_STANDING_UNREAD = ("record/standing-answers.csv cannot be read; check that it is a file you can "
+                    "open, and run again")
 _CHECK_FILES = "cannot write the record; check %s and %s"
+# How a saved answer names a claim approve made: the source cell record/claims.csv#c<number>.
+_NAMED_CLAIM = re.compile(rb"record/claims\.csv#c([0-9]+)")
 
 
 def _list_path(folder):
@@ -139,11 +147,12 @@ def run(*, proposals, folder):
     return _result(lambda: _listing(proposals, folder).text)
 
 
-def decide(*, proposals, folder, shown, yes, no, environ):
+def decide(*, proposals, folder, shown, yes, no, environ, reason=None):
     """Record the decisions. ``shown`` is the --shown value and ``yes`` and ``no`` the lists of
-    number strings, each None when its option was not given; ``environ`` is what the write
-    guard reads the config with."""
-    return _result(lambda: _decide(proposals, folder, shown, yes, no, environ))
+    number strings, each None when its option was not given; ``reason`` is None or a list of
+    (number string, text) pairs, one for each refused entry given a reason; ``environ`` is what
+    the write guard reads the config with."""
+    return _result(lambda: _decide(proposals, folder, shown, yes, no, environ, reason))
 
 
 def withdraw(*, folder, number, environ):
@@ -357,6 +366,29 @@ def _next_claim_number(data):
     return largest + 1
 
 
+def _named_claim_number(folder):
+    """The largest c-number that record/standing-answers.csv still names, else 0. A saved
+    answer outlives a claim row the person deletes, so that number given again would let the
+    answer pass as the new claim's. The file is searched as bytes, so a table too broken to
+    read still counts. A file that is there and cannot be read refuses the run."""
+    path = os.path.join(folder, answers.FILE_NAME)
+    try:
+        os.lstat(path)
+    except FileNotFoundError:
+        return 0
+    except OSError:
+        raise _Refused(_STANDING_UNREAD)
+    try:
+        # Asked before opening: a pipe at the name would hold the run.
+        if not stat.S_ISREG(os.stat(path).st_mode):
+            raise _Refused(_STANDING_UNREAD)
+        with open(path, "rb") as handle:
+            data = handle.read()
+    except OSError:
+        raise _Refused(_STANDING_UNREAD)
+    return max((int(number) for number in _NAMED_CLAIM.findall(data)), default=0)
+
+
 def _dots_leave(folder, source, root):
     """True when a ``..`` in ``source`` steps from inside ``root`` (the resolved ``sources/``)
     to outside it, even if a later part comes back. Links are followed as each part is met,
@@ -503,7 +535,7 @@ def _offer(folder, listed, prepared, sentence, source, quote, statement, snapsho
             and not _is_title(prepared, quoted, source, data):
         return None, "quote fewer than three words"
     if prepared in listed:
-        return None, "already in the claims list"
+        return None, _LISTED
     if statement:
         return _offer_statement(folder, prepared, sentence, source, quote, statement, data,
                                 snapshots)
@@ -599,6 +631,31 @@ def _offer_statement(folder, prepared, sentence, source, quote, statement, data,
     return (lines, warnings, before_warnings), ""
 
 
+def _refusal_notes(list_path, list_data, claim_entries):
+    """{prepared sentence: note} for each refused entry of a CSV claims list that has a note.
+    The note is the person's own reason, shown back when the sentence comes again; it is
+    written to no file but the claims list. The note is part of the list's bytes, so editing
+    it changes the shown value like any other edit to the list.
+
+    ``list_path`` is the list the caller read, not the record folder's own list: change-page
+    may be given a CSV list from another place, and its notes must show whatever folder it
+    came from. Whether it is a CSV is asked of that path."""
+    if list_data is None or not _is_csv(list_path):
+        return {}
+    refused = set(prepared for _number, status, prepared in claim_entries if status == "refused")
+    notes = {}
+    for row in claims._csv_cells(list_data, claims.LAYOUT_COLUMNS, "claims.csv"):
+        # A row is matched the way claims reads it: its status without case or spaces, and its
+        # sentence prepared. A blank row or a row marked as a comment is no entry, so it never
+        # matches, and rows are not paired with entries by position.
+        if row["status"].strip().lower() != "refused" or row["note"] == "":
+            continue
+        prepared = claims.prepare(row["sentence"])
+        if prepared in refused:
+            notes[prepared] = row["note"]
+    return notes
+
+
 def _listing(proposals, folder):
     """The _Listed for ``proposals``: what a listing prints and what a decision is made on."""
     resolved = os.path.realpath(proposals)
@@ -607,6 +664,7 @@ def _listing(proposals, folder):
     entries, data = _read_proposals(folder, resolved)
     claim_entries, _quotes, _sentences, _sources, _stated, list_data = _claims_list(folder)
     listed = set(prepared for _number, _status, prepared in claim_entries)
+    reasons = _refusal_notes(_list_path(folder), list_data, claim_entries)
     out = []
     refused = []
     hashed = ["%s %s" % (_sha(data), "none" if list_data is None else _sha(list_data))]
@@ -618,6 +676,10 @@ def _listing(proposals, folder):
                                snapshots)
         if found is None:
             refused.append("not offered, proposal entry #%d: %s" % (number, reason))
+            # The your-reason line itself is not hashed. The note is a cell of the claims list,
+            # which is hashed, so editing a note changes shown like any other list edit.
+            if reason == _LISTED and prepared in reasons:
+                refused.append("    your reason: %s" % printed_path(reasons[prepared]))
             continue
         offered.append(_Offered(prepared, sentence, source, quote, statement))
         stated = stated or statement is not None
@@ -669,7 +731,29 @@ def _trail_row(folder, proposals, approved, refused):
                        evidence=os.path.basename(os.path.realpath(proposals)))
 
 
-def _decide(proposals, folder, shown, yes, no, environ):
+def _reason_notes(reason, no, list_path):
+    """{number string: text} for the --reason pairs, after spec R11.1's checks, in the order
+    given. The text goes only into the note cell of its refused row, so it needs the CSV."""
+    notes = {}
+    for number, text in reason or []:
+        shown_number = printed_path(number)
+        if number not in (no or []):
+            raise _Refused("--reason %s: %s is not in --no; add it to --no or drop the reason"
+                           % (shown_number, shown_number))
+        if number in notes:
+            raise _Refused("--reason %s is given twice; give it once" % shown_number)
+        if text.strip() == "" or any(unicodedata.category(ch)[0] == "C"
+                                     or unicodedata.category(ch) in ("Zl", "Zp")
+                                     for ch in text):
+            raise _Refused("--reason %s: the reason must be one line of text" % shown_number)
+        notes[number] = text
+    if notes and not _is_csv(list_path):
+        raise _Refused("a reason needs record/claims.csv; run track-record upgrade --yes and "
+                       "list the proposals again, or leave the reason out")
+    return notes
+
+
+def _decide(proposals, folder, shown, yes, no, environ, reason=None):
     listing = _listing(proposals, folder)
     # The order of these refusals is spec section 5's.
     if shown is None:
@@ -689,12 +773,15 @@ def _decide(proposals, folder, shown, yes, no, environ):
         if number in numbers[:place]:
             raise _Refused("%s is given twice" % number)
     list_path = _list_path(folder)
+    notes = _reason_notes(reason, no, list_path)
     approvals_path = _approvals_path(folder)
     today = datetime.date.today().isoformat()
     claim_lines = []
     rows = []
     claim_cells = []
     next_id = _next_claim_number(listing.list_data) if _is_csv(list_path) else None
+    if next_id is not None:
+        next_id = max(next_id, _named_claim_number(folder) + 1)
     row_cells = []
     out = []
     numbers_by_decision = {"approved": [], "refused": []}
@@ -727,7 +814,8 @@ def _decide(proposals, folder, shown, yes, no, environ):
         else:
             decision = "refused"
             claim_lines.append("refused\t%s\n" % item.sentence)
-            claim_cells.append(["refused", item.sentence, "", "", "", claim_id, "", "", ""])
+            claim_cells.append(["refused", item.sentence, "", "", notes.get(str(number), ""),
+                                claim_id, "", "", ""])
         key = claims.record_key(item.prepared, item.source, item.quote, item.statement)
         rows.append("%s\t%s\t%s\t%s\n" % (today, decision, key, shown))
         row_cells.append([today, decision, key, shown])
@@ -742,12 +830,14 @@ def _decide(proposals, folder, shown, yes, no, environ):
         if _list_bytes(folder) != listing.list_data:
             raise _Refused(_CHANGED)
 
-    if _is_csv(list_path):
-        list_text = _csv_rows_text(list_path, claims.LAYOUT_COLUMNS, claim_cells)
-        record_text = _csv_rows_text(approvals_path, claims.RECORD_COLUMNS, row_cells)
-    else:
-        list_text, record_text = "".join(claim_lines), "".join(rows)
     with _turn(folder):
+        # Built under the lock: a table gets its header row when it is missing, and a
+        # withdrawal that had the lock first may just have made approvals.csv.
+        if _is_csv(list_path):
+            list_text = _csv_rows_text(list_path, claims.LAYOUT_COLUMNS, claim_cells)
+            record_text = _csv_rows_text(approvals_path, claims.RECORD_COLUMNS, row_cells)
+        else:
+            list_text, record_text = "".join(claim_lines), "".join(rows)
         _write(folder, [(list_path, list_text), (approvals_path, record_text)],
                environ, list_unchanged)
     _trail_row(folder, proposals, numbers_by_decision["approved"],

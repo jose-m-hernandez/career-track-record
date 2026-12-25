@@ -73,4 +73,5 @@ What each number means for each tool, in the order of [the commands](commands.md
 - `track-record trail`: Exit 0 means done, 1 means it was refused (a rule, or a damaged trail), and 2 means the command couldn't run.
 - `track-record report`: Exit 0 means the page was written, 1 means no page is written: the trail has no rows, is damaged or can't be read, or the record folder refuses the write, and 2 means the command couldn't run.
 - `track-record answers check`: Exit 0 means no row was refused, 1 means a row was refused, and 2 means the command couldn't run.
+- `track-record answers form`: Exit 0 means the run finished, 1 means a line names no row or a refused row, and 2 means the command couldn't run.
 - `track-record setup`: Exit 0 means done, kept or shown, 1 means the folder is refused, because git tracks it or a work tree does not ignore it, and 2 means it cannot run.

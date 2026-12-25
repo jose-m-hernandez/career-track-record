@@ -143,7 +143,9 @@ def run(words, not_in, folder, environ):
     storage.layout_version(folder)
     list_path = storage.claims_paths(folder)[0]
     if not os.path.isfile(list_path):
-        raise CannotRun("there is no claims list in the record folder %s" % folder)
+        raise CannotRun("there is no claims list in the record folder %s; have your AI app "
+                        "propose sentences, approve them with track-record approve, then run "
+                        "again" % folder)
     entries, sentences = claims.current_entries_and_sentences(list_path)
     approved = [number for number, status, _prepared in entries if status == "approved"]
     held = []

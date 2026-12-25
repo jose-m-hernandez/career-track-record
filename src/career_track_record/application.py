@@ -1715,8 +1715,12 @@ _FIGURE = re.compile(
     r"fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|millions?|billions?|"
     r"trillions?|dozens?|percent|per cent)\b", re.I)
 # A year, or a year range such as 2019-2023 or 2019 to 2023, dates a heading and is not a
-# claim; a count or an amount beside it still is.
-_YEAR = re.compile(r"(?<![0-9.,$€£¥₹])\b(?:19|20)[0-9]{2}\b(?![.,]?[0-9]|\s*%)")
+# claim; a count or an amount beside it still is. A count can look like a year, as in
+# "2000 customers", so a number followed by a space and a lower-case word stays a figure,
+# unless the word is one that joins or ends a date range, with no hyphen after it. Limits: a
+# count before a capitalised noun ("2000 Customers") or written "2000+" is still read as a year.
+_YEAR = re.compile(r"(?<![0-9.,$€£¥₹])\b(?:19|20)[0-9]{2}\b(?![.,]?[0-9]|\s*%)"
+                   r"(?!\s+(?!(?:to|through|until|and|or|present)(?![\w-]))[a-z])")
 _FIRST_PERSON = re.compile(r"\b(?:I|I['’](?:m|ve|d|ll)|we|we['’](?:re|ve|d|ll))(?![\w'’])",
                            re.I)
 

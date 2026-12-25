@@ -45,6 +45,7 @@ CONFIGURED = {
     "keywords_demand": "keywords demand",
     "keywords_report": "keywords report --copy {out}/page.md",
     "answers": "answers check",
+    "answers_form": "answers form {name}",
     "ready": "ready {out}/sheet.md",
     "approve_list": "approve --proposals {out}/proposals.txt",
     "approve_decide": "approve --proposals {out}/proposals.txt --shown 0 --yes 1",
@@ -267,6 +268,8 @@ class NewerLayout(unittest.TestCase):
             self.assertTrue(handle.read() == before, "the config changed")
 
     def test_layout_1_and_no_layout_are_not_refused(self):
+        # One line the claims list has not approved, so that build reads the list and refuses it.
+        self.write("out/page.md", PAGE + "- Restocked 40 carts each day.\n")
         for number in (1, None):
             self.layout(number)
             for command in ("claims --control Counted {out}/line.txt",
@@ -277,7 +280,7 @@ class NewerLayout(unittest.TestCase):
                 with self.subTest(layout=number, command=command):
                     code, _out, err = self.run_cli(command)
                     self.assertTrue("newer than" not in err, "refused")
-                    # build finds lines with no approval in this page (exit 1); it still runs.
+                    # build finds a line with no approval in this page (exit 1); it still runs.
                     expected = 1 if command.startswith("build") else 0
                     self.assertTrue(code == expected, "another exit status")
 

@@ -208,14 +208,16 @@ def states(rows):
 
 
 def append(folder, kind, what, why="", evidence="", from_="", to="", refs="", corrects="",
-           confirmed="yes", actor=PERSON, clock=None):
+           confirmed="yes", actor=PERSON, clock=None, evidence_sha256=""):
     """Add one row at the end of the folder's trail and return its id. Raises TrailError, in
     plain words, for an unknown kind, an empty what, a corrects that names no row or a row
     still waiting for confirmation, an unknown actor or confirmed value, a quoted correction,
     or a damaged trail. A line break in any cell is written as one space. Nothing already in
-    the file is changed."""
+    the file is changed. ``evidence_sha256``, when a command gives it, is the digest of the
+    evidence as that command read it and is written in place of one read now: the file may
+    have changed since, and the row would then name bytes the command never used."""
     return _add(folder, kind, what, why, evidence, from_, to, refs, corrects, confirmed, actor,
-                clock, confirming=False)
+                clock, confirming=False, evidence_sha256=evidence_sha256)
 
 
 class LinkedError(Exception):
@@ -244,7 +246,7 @@ def confirm(folder, row_id, text, clock=None):
 
 
 def _add(folder, kind, what, why, evidence, from_, to, refs, corrects, confirmed, actor, clock,
-         confirming):
+         confirming, evidence_sha256=""):
     """The one writer of a row. Every check that depends on the rows already in the trail
     (the corrected row exists; it waits for confirmation exactly when this row confirms it)
     is made after reading the trail under the folder's lock, so two commands at once cannot
@@ -292,7 +294,8 @@ def _add(folder, kind, what, why, evidence, from_, to, refs, corrects, confirmed
                              "trail confirm with the exact words instead" % corrects)
         new = ident(len(rows) + 1)
         cells = [new, when_text(moment), actor, kind, what, why, evidence,
-                 _evidence_sha256(folder, evidence), from_, to, refs, corrects, confirmed]
+                 evidence_sha256 or _evidence_sha256(folder, evidence), from_, to, refs, corrects,
+                 confirmed]
         if os.path.islink(path):
             raise LinkedError(path, dead=False)
         if os.path.lexists(path):

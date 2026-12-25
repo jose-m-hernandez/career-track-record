@@ -91,4 +91,5 @@ A model reads your text only when you add `--live`. [What leaves your computer](
 | `track-record trail` | What does the decision trail say, and which quoted words still wait to be confirmed? | [decision trail](guides/trail.md) |
 | `track-record report` | Can I read this application's decision trail as one page? | [the report](guides/trail.md#the-report) |
 | `track-record answers check` | Are my standing application answers in order, and how many would I still be asked? | [answers](guides/answers.md) |
+| `track-record answers form` | Which of this application's form questions have a saved answer? | [answers](guides/answers.md) |
 | `track-record setup` | Where do my files live, so `keywords`, `barred`, `tone` and `claims` find them without a path? It asks in a terminal; without one, give `--folder PATH`. | [setup](guides/setup.md) |

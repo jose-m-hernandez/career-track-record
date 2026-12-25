@@ -1,8 +1,8 @@
 # Standing answers table and `<cli> answers check`: spec
 
-Status: revision 2 signed; revision 3 signed by the owner on 2026-12-22 (sha256 789153dcdeabfa6641f470ed616a66f08670abdf55d5e2d14be54c12e5abc5ac, of the file as it then read; the status words changed after are not in it); revision 4 signed by the owner on 2026-12-23 (sha256 2fd5afc978c7c99184fdc3552e6db5784cf467ed0e8900713c46336ab34924b9, of the file as it then read marked draft; the status words changed after are not in it).
+Status: revision 2 signed; revision 3 signed by the owner on 2026-12-22 (sha256 789153dcdeabfa6641f470ed616a66f08670abdf55d5e2d14be54c12e5abc5ac, of the file as it then read; the status words changed after are not in it); revision 4 signed by the owner on 2026-12-23 (sha256 2fd5afc978c7c99184fdc3552e6db5784cf467ed0e8900713c46336ab34924b9, of the file as it then read marked draft; the status words changed after are not in it). Revision 5 signed by the owner on 2026-12-24 (sha256 a0c439013d96d87e8cdf0e1616fef0b7bacef645896b50ac2de4ca6ed7ba0f33, of the draft of the wording as he signed it, which is not in this repository). Revision 6 was signed by the owner on 2026-12-24 (sha256 dae9d05663f3628dd6a8e204cb115908fce600ec81ca015dc0364c37f2e9178a, of the wording as he signed it, which is not in this repository).
 Date: 2026-12-21.
-Revision: 4. Revision 2's signed spec (sha256 5a75dff494238d98e129b966b2d0e5ca25fe29d08f47cc080aa4365db7d27ed5) is reproduced below verbatim. Its owner signed it on 2026-12-20, as it stood at commit d6b49409 of branch standing-answers-table. Its own Status line says "draft, not signed" because it is the text as it was signed; the signature is recorded here. Revision 3, in its own section after the signed text, was signed by the owner on 2026-12-22 (the Status line has the hash): it adds rule J (a `per_company` row is filled only for the company named with `--company`). Revision 4, in the last section, was signed by the owner on 2026-12-23 (the Status line has the hash): it changes which words rule 5 matches.
+Revision: 6. Adds the lines `answers form` prints when it cannot run (the last section; signed 2026-12-24). Revision 5. Adds `answers form` (the last section; signed 2026-12-24). Revision 4. Revision 2's signed spec (sha256 5a75dff494238d98e129b966b2d0e5ca25fe29d08f47cc080aa4365db7d27ed5) is reproduced below verbatim. Its owner signed it on 2026-12-20, as it stood at commit d6b49409 of branch standing-answers-table. Its own Status line says "draft, not signed" because it is the text as it was signed; the signature is recorded here. Revision 3, in its own section after the signed text, was signed by the owner on 2026-12-22 (the Status line has the hash): it adds rule J (a `per_company` row is filled only for the company named with `--company`). Revision 4, in its own section, was signed by the owner on 2026-12-23 (the Status line has the hash): it changes which words rule 5 matches.
 
 A change after the signed text goes in its own section after it, headed "Revision N (draft, not signed)" until the owner signs it, and does not edit the signed text.
 
@@ -129,3 +129,88 @@ This changes rule 5 of the signed text and the point of its section 6 that lists
 - A word is a run of letters, ended by any character that is not a letter. The words of a cell are, as before, the runs of the cell in lower case. Added to them are parts of the cell as written: a run in which a lower-case letter is followed by an upper-case one is cut between the two, and each part, in lower case, is a word too. So `desiredSalary` holds `salary`.
 - Only a whole word or part matches: `desiredsalary`, `SALARYExpectation`, `salaried` and `referrals` hold none of the words.
 - Some rows that are not about the person's pay are asked too: `payroll_software_experience` holds `payroll` and `PayPal` holds `pay`.
+
+## Revision 5 (signed 2026-12-24)
+
+### L. `answers form APPLICATION`
+
+`APPLICATION` is the application's path, as `status` takes it. The command reads `form-questions.txt` in that folder, `record/standing-answers.csv`, the claims list and its approval record, and the `Company:` line of the application's `posting.md`. It writes nothing and opens no network connection. `--today` works as for `check`.
+
+### M. `form-questions.txt`
+
+UTF-8, one question to a line, in the form's own words. After a tab, a line may give the key of the saved answer that goes with it. Blank lines and lines starting with `#` are skipped. A line with a second tab stops the run: `cannot run: form-questions.txt line <n> has more than one tab; keep the question and one key, and run again`.
+
+### N. Where each question lands
+
+The first rule that fits decides. The reason printed for `needs you` is the words shown.
+
+1. No key on the line: `no saved answer is paired with it`.
+2. The question, the row's key or the row's pattern holds a word rule K names: `a pay or referrer question`.
+3. No row has the key: `no row has the key "<key>"`.
+4. The row is refused: `that row breaks a rule; run answers check`.
+5. The row is `PERSON`: `you answer this each time`. `OPEN`: `nobody knows yet`. `per_application`: `asked for each application`.
+6. A `per_company` row not keyed to this application's company (rule J; the company is the posting's `Company:` line, compared with case ignored and each run of spaces read as one hyphen): `not saved for this company`.
+7. A `per_claim` row whose claim id is not an approved, not withdrawn entry on the claims list: `its claim is not approved`.
+8. The row holds no answer: `no answer is saved`.
+
+A question that none of these takes is **to confirm** when the row is `CONFIRM` or has expired (rule 4), or when the question does not hold the row's `question_pattern`, matched as `find-lines` matches a word. An empty pattern is never held. Otherwise it is **saved answer found**.
+
+### O. Output
+
+Questions are printed in file order and numbered from 1. Text is escaped as `approve` escapes it.
+
+```text
+saved answer found 1: Are you legally authorized to work in the United States?
+    key: work_authorization_us
+    answer: yes
+to confirm 2: When could you begin?
+    key: earliest_start
+    answer: 2027-02-01
+    because: the saved pattern "start date" is not in the question
+needs you 3: What are your salary expectations?
+    why: a pay or referrer question
+form <application folder>: 3 questions: saved answer found 1, to confirm 1, needs you 1
+```
+
+`because:` is one of `the saved pattern "<pattern>" is not in the question`, `the answer is a draft`, or `the answer expired on <day>`; when more than one holds, each has its own line. `needs you` never prints an answer. The three counts add up to the questions. When nothing is left to you, the last line reads `saved answer found <n>, to confirm 0, needs you 0`. A file with no question in it reads `0 questions`.
+
+### P. Exit status
+
+- `0`: the run finished. Questions that need you do not change this.
+- `1`: the run finished, and a line names no row or a refused row.
+- `2`: cannot run, one line on standard error, nothing on standard output: a usage error; not an application in this record folder; no table, or one `answers check` cannot read; a claims list the reader refuses; or `cannot run: no form-questions.txt in <application folder>; save the form's questions there, one to a line, and run again`.
+
+### Q. Help
+
+```text
+usage: track-record answers form APPLICATION [--today YYYY-MM-DD]
+
+Show which of a form's questions have a saved answer. Reads
+form-questions.txt in the application's folder. Fills and sends nothing.
+```
+
+`answers form --help` prints that. The existing `answers` help (`cli.py:1412-1434`) gains one last line:
+
+```text
+For one application's form questions: track-record answers form --help
+```
+
+### R. Lines that name `check` as the only subcommand
+
+| Where | Becomes |
+|---|---|
+| `cli.py:1442` | `answers needs a subcommand: check or form` |
+| `cli.py:1444` | `unknown subcommand <name>; answers has two: check and form` |
+| `docs/commands.md`, a new row after line 93 | `track-record answers form` \| Which of this application's form questions have a saved answer? \| [answers](guides/answers.md) |
+| `docs/exit-codes.md`, a new line after line 75 | `track-record answers form`: Exit 0 means the run finished, 1 means a line names no row or a refused row, and 2 means the command couldn't run. |
+| `AGENTS.md:16`, in the command list | gains `track-record answers form` |
+| `cli.md`, revision 36 | `answers form` accepts `-h` and `--help` |
+
+## Revision 6 (signed 2026-12-24)
+
+`answers form` also cannot run, with exit `2`, and prints one of these lines:
+
+- `cannot run: form-questions.txt cannot be read; check that it is a file you can open, and run again`
+- `cannot run: there is no claims list in the record folder <folder>; have your AI app propose sentences, approve them with track-record approve, then run again`
+- `cannot run: record/claims.csv cannot be read; check that it is a file you can open, and run again`
+- `cannot run: form-questions.txt is not UTF-8 text; save it as UTF-8 and run again`

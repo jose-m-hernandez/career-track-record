@@ -94,4 +94,24 @@ Each row of `approvals.tsv`, in file order:
 - Whether a sentence answers a requirement of the posting. The keyword scan counts the terms in your term table and nothing else, so a requirement your table has no term for is not on this page.
 - Whether your app's placeholder list is complete. No command finds a placeholder your app did not list.
 - Who said yes. A row in `approvals.tsv` shows that a yes or no was written down, not who gave it.
-- Which old résumé lines your app did not propose, which approved sentences it left out of the draft, or why it ordered them as it did.
+- Old lines in a file nothing was approved from, whether your app's reasons are true, or why it ordered the draft as it did.
+
+## What this draft leaves out
+
+### Approved sentences this draft does not use
+
+```text
+#6  Wrote reply templates for common billing questions.
+    holds: reply-templates
+```
+
+### Old lines with no approved sentence
+
+none: every line in the quoted files has an approved sentence
+
+### Sentences you said no to
+
+```text
+#4  Kept the front desk schedule.
+    no reason recorded
+```

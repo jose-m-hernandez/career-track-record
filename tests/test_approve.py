@@ -741,7 +741,8 @@ class Places(unittest.TestCase):
 
 class Command(Case):
     HELP = (
-        "usage: track-record approve --proposals FILE [--shown H [--yes LIST] [--no LIST]]\n"
+        "usage: track-record approve --proposals FILE [--shown H [--yes LIST] [--no LIST "
+        "[--reason N TEXT]...]]\n"
         "       track-record approve --withdraw N\n"
         "\n"
         "Show proposed claims with the old text or the statement behind them, and record your "
@@ -751,12 +752,13 @@ class Command(Case):
         "  --shown H         the hash the listing ended with\n"
         "  --yes LIST        entry numbers you approve, separated by commas\n"
         "  --no LIST         entry numbers you refuse, separated by commas\n"
+        "  --reason N TEXT   your reason for refusing entry N (repeatable)\n"
         "  --withdraw N      withdraw approved entry N of your claims list\n"
         "  -h, --help        show this summary and exit\n"
         "\n"
         "exit: 0 listed or recorded, 2 cannot run\n")
 
-    def test_help_is_the_text_of_section_14(self):
+    def test_help_is_the_text_of_section_14_as_revision_11_changes_it(self):
         for args in (["-h"], ["--help"], ["--proposals", "--help"], ["--nonsense", "-h"]):
             self.assertTrue(self.approve(*args) == (0, self.HELP, ""), "not the help expected")
 
@@ -790,6 +792,8 @@ SHOWN_WRONG = ("the --shown value does not match this listing: it was copied wro
                "proposals, your claims list or a source changed; list them again and copy the "
                "value on the shown: line")
 NOTHING_CHANGED = "cannot write the record; nothing was changed"
+STANDING_UNREAD = ("record/standing-answers.csv cannot be read; check that it is a file you can "
+                   "open, and run again")
 CHECK_FILES = "cannot write the record; check claims-list.txt and approvals.tsv"
 UNREAD = "the list file cannot be read"
 STILL = "still in your claims list; claims fails it only with --require-approval-record\n"
@@ -1468,6 +1472,175 @@ class TrailRows(Writing):
         self.assertTrue(err.startswith("warning: the step was done, but its row could not be "
                                        "added to trail.csv: ") and err.count("\n") == 1,
                         "not one warning line")
+
+
+REASON = "I helped; I did not lead"
+CSV_HEADER = "status,sentence,source,quote,note,id,facts\n"
+LISTED = "not offered, proposal entry #1: already in the claims list"
+NO_CSV = ("a reason needs record/claims.csv; run track-record upgrade --yes and list the "
+          "proposals again, or leave the reason out")
+ONE_LINE = "--reason %s: the reason must be one line of text"
+
+
+class Reasons(Writing):
+    """A reason on a no (approve.md revision 11): it is kept in the note cell of the refused
+    row of the claims list and nowhere else, and it is shown back when the sentence comes again."""
+
+    def csv_list(self, rows=""):
+        self.write("record/record/claims.csv", CSV_HEADER + rows)
+
+    def at(self, path, *args):
+        shown = self.approve("--proposals", path)[1].splitlines()[-1][len("shown: "):]
+        return self.approve("--proposals", path, "--shown", shown, *args)
+
+    def application(self):
+        """Two entries in an application folder, so a decision also writes a trail row."""
+        self.record_files(resume=THREE_LINES)
+        self.csv_list()
+        return self.write("record/applications/2026-01-05-example-role/proposals.txt",
+                          entry() + entry(SECOND, quote=SECOND_QUOTE))
+
+    def test_a_reason_goes_to_the_note_cell_of_its_refused_row_and_nowhere_else(self):
+        path = self.application()
+        code, out, err = self.at(path, "--yes", "1", "--no", "2", "--reason", "2", REASON)
+        self.assertTrue(code == 0 and err == "", "the decisions did not stand")
+        self.assertTrue(REASON not in out, "the reason is printed by the decision")
+        expected = (CSV_HEADER
+                    + "approved,%s,%s,%s,,c1,\r\n" % (SENTENCE, SOURCE, QUOTE)
+                    + "refused,%s,,,%s,c2,\r\n" % (SECOND, REASON))
+        self.assertTrue(self.read("record/claims.csv") == expected.encode("ascii"),
+                        "the reason is not in the note cell of the refused row")
+        self.assertTrue(self.read("applications/2026-01-05-example-role/trail.csv") is not None,
+                        "no trail row was written, so the case did not run")
+        holding = sorted(os.path.relpath(name, self.record)
+                         for name, (content, _mtime) in self.snapshot().items()
+                         if isinstance(content, bytes) and REASON.encode("utf-8") in content)
+        self.assertTrue(holding == ["record/claims.csv"],
+                        "the reason is in a file other than the claims list")
+
+    def test_each_refusal_writes_nothing_and_says_why(self):
+        self.two_entries()
+        self.csv_list()
+        for args, reason in (
+                (["--yes", "1", "--no", "2", "--reason", "1", REASON],
+                 "--reason 1: 1 is not in --no; add it to --no or drop the reason"),
+                (["--no", "2", "--reason", "2", REASON, "--reason", "2", "again"],
+                 "--reason 2 is given twice; give it once"),
+                (["--no", "2", "--reason", "2", "two\nlines"], ONE_LINE % "2"),
+                (["--no", "2", "--reason", "2", "a\tb"], ONE_LINE % "2"),
+                (["--no", "2", "--reason", "2", "   "], ONE_LINE % "2")):
+            with self.subTest(args=args):
+                self.refused_unwritten(reason, lambda args=args: self.decide(*args))
+
+    def test_a_reason_in_a_folder_with_the_old_text_list_is_refused_and_writes_nothing(self):
+        self.record_files(claims_list="")
+        self.refused_unwritten(NO_CSV, lambda: self.decide("--no", "1", "--reason", "1", REASON))
+
+    def test_the_same_sentence_again_shows_the_reason_under_its_line(self):
+        self.two_entries()
+        self.csv_list("refused,%s,,,%s,c1,\r\n" % (SENTENCE, REASON))
+        lines = self.listing().splitlines()
+        where = lines.index(LISTED) if LISTED in lines else -1
+        self.assertTrue(where >= 0 and lines[where + 1] == "    your reason: %s" % REASON,
+                        "the reason is not shown under its line")
+        # The shown value the listing ends with is still the one a decision accepts: the
+        # second entry is offered, and its yes is recorded.
+        self.assertTrue(lines[-1].startswith("shown: "), "the listing does not end with shown")
+        code, out, err = self.approve("--proposals", self.path("record", "proposals.txt"),
+                                      "--shown", lines[-1][len("shown: "):], "--yes", "1")
+        self.assertTrue(code == 0 and "now entry #2 " in out, "the shown value was not accepted")
+
+    def test_a_refused_row_without_a_note_and_an_approved_row_with_one_show_no_reason(self):
+        self.record_files()
+        for rows in ("refused,%s,,,,c1,\r\n" % SENTENCE,
+                     "approved,%s,%s,%s,hand note,c1,\r\n" % (SENTENCE, SOURCE, QUOTE)):
+            with self.subTest(rows=rows):
+                self.csv_list(rows)
+                self.assertTrue("your reason" not in self.listing(), "a reason line with no reason")
+
+    def test_a_reason_alone_lists_nothing_and_writes_nothing(self):
+        self.two_entries()
+        self.csv_list()
+        before = self.snapshot()
+        code, out, err = self.approve("--proposals", self.path("record", "proposals.txt"),
+                                      "--reason", "2", REASON)
+        self.assertTrue(code == 2 and out == "" and err.startswith("cannot run: --shown is "
+                        "required with --yes or --no; "), "a reason alone did not refuse")
+        self.assertTrue(self.snapshot() == before, "a refused run changed the record folder")
+
+    def test_a_reason_is_shown_under_its_own_sentence_whatever_the_rows_around_it_are(self):
+        # A blank row and a row marked as a comment are no entries, and a status typed in
+        # another case is still a refusal: the reason must follow its sentence, not its row.
+        self.two_entries()
+        self.csv_list(",,,,,,\r\n"
+                      "#skip,%s,,,a note on a comment,c1,\r\n" % SECOND
+                      + "refused,%s,,,,c2,\r\n" % SENTENCE
+                      + "Refused,%s,,,%s,c3,\r\n" % (SECOND, REASON))
+        lines = self.listing().splitlines()
+        shown = [line for line in lines if line.startswith("    your reason: ")]
+        self.assertTrue(shown == ["    your reason: %s" % REASON],
+                        "a reason is shown under no sentence, or under the wrong one")
+        where = lines.index(shown[0])
+        self.assertTrue(lines[where - 1] == "not offered, proposal entry #2: already in the "
+                        "claims list", "the reason is not under its own sentence")
+
+    def test_a_reason_that_starts_with_equals_is_shown_back_as_typed(self):
+        self.record_files()
+        self.csv_list()
+        code = self.decide("--no", "1", "--reason", "1", "=I kept the books")[0]
+        self.assertTrue(code == 0, "the no did not stand")
+        self.assertTrue("    your reason: =I kept the books\n" in self.listing(),
+                        "the reason is not shown back as typed")
+
+
+class SavedAnswerIds(Writing):
+    """A claim id a saved answer still names is never given to another claim."""
+
+    def test_a_named_id_whose_row_was_deleted_is_not_given_again(self):
+        self.record_files(proposals=entry() + entry("Ran the team."))
+        before = CSV_HEADER + "approved,Counted the boxes.,,,,c2,\r\n"
+        self.write("record/record/claims.csv", before)
+        # Not a whole standing answers table: the file is searched, not read as one.
+        self.write("record/record/standing-answers.csv",
+                   "key,source\ngone,record/claims.csv#c7\nkept,record/claims.csv#c2\n")
+        code = self.decide("--yes", "1", "--no", "2")[0]
+        self.assertEqual(code, 0, "the decisions failed")
+        expected = (before + "approved,%s,%s,%s,,c8,\r\n" % (SENTENCE, SOURCE, QUOTE)
+                    + "refused,Ran the team.,,,,c9,\r\n")
+        self.assertTrue(self.read("record/claims.csv") == expected.encode("ascii"),
+                        "a new id is not above the highest one a saved answer names")
+
+    def test_a_saved_answers_file_that_cannot_be_read_writes_nothing(self):
+        self.record_files()
+        self.write("record/record/claims.csv", CSV_HEADER)
+        os.mkdir(self.path("record", "record", "standing-answers.csv"))
+        shown = self.hash_now()
+        self.refused_unwritten(STANDING_UNREAD,
+                               lambda: self.decide("--yes", "1", shown=shown))
+
+
+class HeaderUnderTheLock(Writing):
+    def test_a_withdrawal_that_takes_the_lock_first_leaves_one_header_row(self):
+        self.two_entries()
+        self.write("record/record/claims.csv",
+                   CSV_HEADER + "approved,%s,%s,%s,,c1,\r\n" % (SENTENCE, SOURCE, QUOTE))
+        shown = self.hash_now()
+        real, withdrawn = approve._turn, []
+
+        def turn(folder):
+            # The withdrawal runs once the decision has got as far as asking for the lock.
+            if not withdrawn:
+                withdrawn.append(None)
+                withdrawn[0] = self.approve("--withdraw", "1")[0]
+            return real(folder)
+
+        with mock.patch.object(approve, "_turn", turn):
+            code = self.decide("--yes", "1", shown=shown)[0]
+        self.assertTrue(withdrawn == [0] and code == 0, "a run did not go through")
+        made = self.read("record/approvals.csv")
+        self.assertTrue(made.count(b"date,decision,key,shown") == 1, "not one header row")
+        self.assertTrue(made.count(b",withdrawn,") == 1 and made.count(b",approved,") == 1,
+                        "not the two rows expected")
 
 
 if __name__ == "__main__":

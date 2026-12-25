@@ -210,6 +210,90 @@ class TitleLineTest(unittest.TestCase):
         self.assertEqual([name for name, ok, _detail in checks if not ok], [], checks)
 
 
+HEADED = """\
+# Mira Tern
+Contact: mira@example.invalid
+
+## Experience
+- Organizes tools & supplies.
+"""
+
+
+class HeadingClaimsTest(unittest.TestCase):
+    """A name or ## heading needs approval only when it holds a figure or a first-person
+    sentence; a year or a year range is not a figure."""
+
+    def built(self, page, *approved):
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "config.json").write_text(
+                json.dumps({"config-version": 1, "record-folder": folder}), encoding="utf-8")
+            (Path(folder) / "claims-list.txt").write_text(
+                "".join("approved\t%s\n" % text for text in approved), encoding="utf-8")
+            source = Path(folder) / "page.md"
+            source.write_text(page, encoding="utf-8")
+            return build.run(source=source, out=Path(folder) / "page.pdf", max_pages=None,
+                             force=False, environ={"CTR_CONFIG_DIR": folder})
+
+    def assert_reported(self, page, *findings):
+        result = self.built(page, "Organizes tools & supplies.")
+        self.assertEqual(result.exit_code, 1, result.text + result.error)
+        for finding in findings:
+            self.assertIn("\n  line " + finding, result.text)
+
+    def test_an_unapproved_name_and_plain_headings_pass(self):
+        page = "# Mira Tern\nContact: mira@example.invalid\n" + "".join(
+            "\n## %s\n- Organizes tools & supplies.\n" % heading
+            for heading in ("Summary", "Experience", "Skills", "Education"))
+        result = self.built(page, "Organizes tools & supplies.")
+        self.assertEqual(result.exit_code, 0, result.text + result.error)
+        self.assertIn("claims: OK", result.text)
+
+    def test_a_heading_with_a_figure_is_reported(self):
+        self.assert_reported(HEADED.replace("Experience", "Led 40 people"),
+                             "4: unlisted: Led 40 people")
+
+    def test_a_heading_in_the_first_person_is_reported(self):
+        self.assert_reported(HEADED.replace("Experience", "How we ship"),
+                             "4: unlisted: How we ship")
+
+    def test_a_name_line_that_makes_a_claim_is_reported(self):
+        for name in ("Mira Tern, 40 hires", "I am Mira Tern"):
+            with self.subTest(name=name):
+                self.assert_reported(HEADED.replace("Mira Tern", name), "1: unlisted: " + name)
+
+    def test_a_year_range_in_a_heading_is_not_a_figure(self):
+        # The name is approved, so the heading is the one line that could fail the page.
+        result = self.built(HEADED.replace("Experience", "Acme, 2019-2023"),
+                            "Mira Tern", "Organizes tools & supplies.")
+        self.assertEqual(result.exit_code, 0, result.text + result.error)
+        self.assertIn("claims: OK", result.text)
+
+    def test_a_count_that_looks_like_a_year_is_reported(self):
+        for heading in ("Supported 2000 customers", "Acme, 2019-2023 remote"):
+            with self.subTest(heading=heading):
+                self.assert_reported(HEADED.replace("Experience", heading),
+                                     "4: unlisted: " + heading)
+
+    def test_a_year_before_a_hyphenated_word_is_reported(self):
+        for heading in ("Closed 2000 to-do items", "Sold 2000 and-up seats",
+                        "Wrote 2000 or-gate tests", "Built 2000 present-day tools"):
+            with self.subTest(heading=heading):
+                self.assert_reported(HEADED.replace("Experience", heading),
+                                     "4: unlisted: " + heading)
+
+    def test_a_year_range_written_with_to_is_not_a_figure(self):
+        result = self.built(HEADED.replace("Experience", "Acme, 2019 to 2023"),
+                            "Mira Tern", "Organizes tools & supplies.")
+        self.assertEqual(result.exit_code, 0, result.text + result.error)
+        self.assertIn("claims: OK", result.text)
+
+    def test_an_unapproved_role_line_and_bullet_are_still_reported(self):
+        page = HEADED.replace("- Organizes tools & supplies.",
+                              "### Monitor, Fen Library | 2022-01 – Present\n- Kept records.")
+        self.assert_reported(page, "5: unlisted: Monitor, Fen Library",
+                             "6: unlisted: Kept records")
+
+
 class MonthNameDateTest(unittest.TestCase):
     def role(self, dates):
         return SOURCE.replace("2022-01 – Present", dates)
@@ -385,6 +469,8 @@ class BuildOutputTest(unittest.TestCase):
                      "your Title: line, when a file under sources/ holds it as a Title: line, or "
                      "on a statement, when it is a whole line of a file under sources/answers/, "
                      "so reword any other into a longer line or drop it.")
+        # The name and "Experience" are not checked, so add a short line that is.
+        self.source.write_text(SOURCE + "- Kept records.\n", encoding="utf-8")
         result = build.run(source=self.source, out=self.out, max_pages=None, force=False,
                            environ=self.child_env)
         self.assertEqual(result.exit_code, 1, result.error)
@@ -394,7 +480,7 @@ class BuildOutputTest(unittest.TestCase):
         claims_list.write_text("".join("approved\t%s\n" % text for text in (
             "Mira Tern", "mira@example.invalid", "Experience",
             "Monitor, Fen Library | 2022-01 – Present", "Organizes tools & supplies.",
-            "Writes the weekly schedule.")), encoding="utf-8")
+            "Writes the weekly schedule.", "Kept records.")), encoding="utf-8")
         result = build.run(source=self.source, out=self.out, max_pages=None, force=True,
                            environ=self.child_env)
         self.assertEqual(result.exit_code, 0, result.text + result.error)

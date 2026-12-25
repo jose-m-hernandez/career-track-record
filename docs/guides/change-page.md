@@ -6,9 +6,9 @@ You give your AI app your old résumés and a job posting. Your app proposes sen
 - which searched terms from your saved postings the draft does not say, or says only in sentences you have not approved;
 - these choices made for you on the way: the terms searched, any placeholder your app used, how your old lines were split into separate claims, and what was approved.
 
-It does not show what your app left out, or why it ordered the draft as it did.
+It also shows what the draft leaves out. It does not show why your app ordered the draft as it did.
 
-The page holds only what `claims`, `keywords report`, your claims list, `approvals.tsv` and your app's placeholder list already say. It adds no check of its own, and it never says whether a sentence is true.
+Apart from **What this draft leaves out**, the page holds only what `claims`, `keywords report`, your claims list, `approvals.tsv` and your app's placeholder list already say. In a record folder made by this version, the `claims-list.txt` and `approvals.tsv` named on this page are `record/claims.csv` and `record/approvals.csv`. That section also reads the files under `sources/` that your approved sentences quote, and your app's reasons file if you give one. The page adds no check of its own, and it never says whether a sentence is true.
 
 ## Start it from your AI app
 
@@ -40,6 +40,9 @@ All of these files sit in your record folder ([setup](setup.md) chooses it). The
 - `--postings DIR`: the folder of saved postings.
 - `--terms FILE`: the term table.
 - `--placeholders FILE`: the placeholders your app used, one per line. Blank lines and lines starting with `#` are skipped.
+- `--left-out-reasons FILE`: your app's reasons for leaving approved sentences out, one per line: the sentence as it stands on your claims list, a tab, the reason. Blank lines and lines starting with `#` are skipped. The page prints each as `your app's reason: <words>`. The command cannot check a reason. Without the option the page gives none.
+
+  A line whose sentence is not an approved sentence this draft leaves out stops the run: `cannot run: <file> line <n>: this is not an approved sentence the draft leaves out; take the line out and run again`. So does a second line for one sentence: `cannot run: <file> line <n>: this sentence already has a reason; keep one and run again`. No page is written.
 - `--out FILE`: the page to write. It must not exist yet; the command never writes over a file.
 - `DRAFT`: one text file. A PDF is refused; give the text your app wrote.
 
@@ -47,9 +50,10 @@ All of these files sit in your record folder ([setup](setup.md) chooses it). The
 
     claims: FAIL  draft.txt: 2 of 6 sentences not approved
     keywords: Keywords: reporting (100% of postings, 0 in copy)
+    left out: 1 approved sentences, 0 old lines, 1 refused
     page: change-page.md
 
-The first line is the claims check's own status line, the second is the keyword scan's summary, and the third names the page. The invented example's page, as the command writes it, is `examples/first-release/expected-change-page.md`.
+The first line is the claims check's own status line, the second is the keyword scan's summary, the third counts what the draft leaves out (approved sentences it does not use, old lines no approved sentence covers, and sentences you said no to), and the last names the page. The invented example's page, as the command writes it, is `examples/first-release/expected-change-page.md`.
 
 ## What the page shows, and where each part comes from
 
@@ -59,6 +63,20 @@ The first line is the claims check's own status line, the second is the keyword 
 - **Placeholders** are your app's list, each marked as found in the draft or not.
 - **How old résumé lines were split into claims** comes from your claims list: each quote, with the sentences whose entries carry it. Entries with a statement are listed under `Statements, not quotes from a document`, each with its label and its words.
 - **What was approved** comes from `approvals.tsv`, each row matched to its entry on your claims list.
+
+**What this draft leaves out** comes last, in three lists.
+
+- **Approved sentences this draft does not use.** Each approved sentence, not withdrawn, that no line of the draft passes on, with its number on your claims list. It uses the rule `find-lines` uses for "used". A sentence that holds a term listed under the gaps comes first, with `holds: <family>`. The rest follow in claims list order.
+- **Old lines with no approved sentence.** For each file under `sources/` that an approved sentence quotes: every line of three words or more that no such quote covers, with the file and line number. A line you said no to shows here too, because a no keeps no source.
+- **Sentences you said no to.** Each refused sentence on your claims list, with `your reason: <words>` or `no reason recorded`.
+
+An empty list says so in one line: `none: the draft uses every approved sentence`, `none: every line in the quoted files has an approved sentence`, or `none: you have said no to no sentence`.
+
+## Bring something back
+
+- **An approved sentence:** tell your app its number. It adds the sentence to the draft word for word and writes the page again under a new name, so the sentence is checked like any other.
+- **An old line:** tell your app the file and line. It proposes a sentence for it, and you say yes or no.
+- **A sentence you said no to:** delete its row from your claims list, then have it proposed again. Numbers after that row change. Deleting the row also removes the reason you gave for the no, so copy the reason first if you want to keep it.
 
 ## Exit codes
 
@@ -72,3 +90,6 @@ Exit 0 means the page is written and every sentence in the draft is approved. Ex
 - A term used only in sentences you have not approved is counted in those sentences as `claims` prints them, with each line break as a space. A match that runs from one sentence into the next is in neither, so its family is not listed as that kind of gap.
 - The page cannot tell whether your app's placeholder list is complete.
 - A row in `approvals.tsv` shows that a yes or no was written down, not who gave it.
+- The old-lines list reads only files an approved sentence quotes. A résumé nothing was approved from is not listed.
+- It lists headings and address lines of three words or more along with real work.
+- "Used" is the claim check's match, not meaning: a fact said in other words counts as left out.

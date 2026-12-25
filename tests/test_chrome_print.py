@@ -249,11 +249,26 @@ class LeftRunningTest(unittest.TestCase):
         self.assertTrue(leftover is None, "the profile folder was reported as left behind")
         self.assertTrue(self.out.is_file(), "no PDF")
 
-    def test_a_program_writing_in_the_profile_does_not_cost_the_pdf(self):
+    def test_a_profile_that_cannot_be_removed_is_forced_and_noted(self):
+        # The removal is forced to fail, so the note is certain: this tests the note, not a race.
         plain = self.built(WHOLE)
         self.assertTrue(not self.notes(plain), "a note with nothing left behind")
         self.out.unlink()
-        result = self.built(WRITING_IN_THE_PROFILE + WHOLE)
+        real_cleanup = tempfile.TemporaryDirectory.cleanup
+        refused = []
+
+        def cleanup(folder):
+            if Path(folder.name).name.startswith("track-record-chrome-"):
+                refused.append(folder)
+                raise OSError(errno.ENOTEMPTY, "Directory not empty")
+            real_cleanup(folder)
+
+        with patch.object(tempfile.TemporaryDirectory, "cleanup", cleanup):
+            result = self.built(WHOLE)
+        # Kept above until the test ends: a folder object that is garbage-collected removes its
+        # folder by itself, and the note must then name a folder that is still there.
+        for folder in refused:
+            self.addCleanup(real_cleanup, folder)
         self.assertTrue("PDF written: " in result.text, "no PDF line")
         self.assertTrue(self.out.read_bytes() == b"%PDF-1.4\n%%EOF\n", "not the printed PDF")
         self.assertTrue(result.exit_code == plain.exit_code, "the exit status changed")
@@ -262,6 +277,29 @@ class LeftRunningTest(unittest.TestCase):
         profile = Path(notes[0][len(NOTE):])
         self.assertTrue(profile.name.startswith("track-record-chrome-") and profile.is_dir(),
                         "the note does not name the profile folder")
+
+    def test_a_program_writing_in_the_profile_races_its_removal(self):
+        # The stand-in keeps writing in the profile while print_pdf removes it. Either the removal
+        # wins (no folder is left, so no note) or the writing makes it fail (the folder is left,
+        # and the note names it). Both are right, so both are accepted; any other pairing is a
+        # fault. Revisit if the stand-in can be stopped before the removal: then one outcome can
+        # be pinned.
+        plain = self.built(WHOLE)
+        self.assertTrue(not self.notes(plain), "a note with nothing left behind")
+        self.out.unlink()
+        result = self.built(WRITING_IN_THE_PROFILE + WHOLE)
+        self.assertTrue("PDF written: " in result.text, "no PDF line")
+        self.assertTrue(self.out.read_bytes() == b"%PDF-1.4\n%%EOF\n", "not the printed PDF")
+        self.assertTrue(result.exit_code == plain.exit_code, "the exit status changed")
+        left = list(self.folder.glob("track-record-chrome-*"))
+        notes = self.notes(result)
+        if not left:
+            self.assertTrue(not notes, "a note with no profile folder left")
+        else:
+            self.assertTrue(len(left) == 1, "more than one profile folder left")
+            self.assertTrue(len(notes) == 1, "not one note line")
+            self.assertTrue(Path(notes[0][len(NOTE):]).name == left[0].name,
+                            "the note does not name the profile folder left")
 
     def test_the_note_is_printed_when_the_print_or_the_publishing_fails(self):
         real_cleanup = tempfile.TemporaryDirectory.cleanup

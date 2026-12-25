@@ -9,7 +9,7 @@ Application forms ask the same questions again and again. Keep the answers you h
 
 Without a file, it reads `record/standing-answers.csv` in the record folder that `track-record setup` chose. `--today` checks the table as it would read on another day, to see what expires next. `--company` names the company you are applying to, so a `per_company` answer for that company can be offered again; without it, every `per_company` row is asked.
 
-The full rules are in [the spec](../specs/standing-answers.md): revision 2, and revisions 3 and 4 after it, signed by its owner.
+The full rules are in [the spec](../specs/standing-answers.md): revision 2, and revisions 3, 4, 5 and 6 after it, signed by its owner.
 
 ## The table
 
@@ -62,6 +62,26 @@ It exits `2`, with one `cannot run:` line, when it cannot read the table.
 
 ## What it does not do
 
-It does not fill a form, match `question_pattern` against a form's question, or check an answer against its type. It checks a claim id's form, not whether that claim is in your claims list.
+It does not fill a form, send anything, or check an answer against its type. `answers form` looks for a saved pattern inside a form's question; it does not judge what the question means. `answers check` checks a claim id's form, not whether that claim is in your claims list. `answers form` shows a `per_claim` answer only when that claim is approved on your list and not withdrawn.
 
 Before you send an answer about pay, level or a commitment, read it against [the pay answer checks](pay-answer.md).
+
+## For one application
+
+Paste the form's questions to your AI app. It saves them in `form-questions.txt` in the application's folder and runs `track-record answers form`. Read each question beside its answer before you use it, the found ones too.
+
+Each line of `form-questions.txt` is one question, in the form's own words. To pair a question with a saved answer, put one tab after it, then that answer's `key` from your table. A line with no tab is listed as `needs you`. Blank lines and lines starting with `#` are skipped, and a second tab on a line stops the run. The application's folder is the one `track-record start` made for that posting. `answers form` follows links, and reads an application folder only if it ends up in this record folder's `applications/`. An application folder that links anywhere else is refused.
+
+Your app must follow these duties:
+
+1. **Copy each question whole**, as the form words it. A shortened question can lose the country, the date or the word "salary".
+2. **Pair a key only when its answer answers that question.** When unsure, pair none.
+
+Unlike `answers check`, this prints saved answers, so your app and the company that runs it receive them.
+
+## Known limits
+
+- A saved pattern can sit inside a different question: "authorized to work" is also in a question about another country. Read the question.
+- The command cannot see the form. A question nobody pasted is not listed.
+- A `per_claim` answer's words are not compared with its claim's sentence.
+- It records nothing. The `form questions` line of the review method (`docs/review.md`) is still yours to write.

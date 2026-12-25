@@ -14,13 +14,19 @@ silent.
 
 It reads one file, writes nothing and reads no other part of the record: a per_claim row's
 claim id is checked for its form only. Exit 0 when no row is refused, 1 when any row is, 2 when
-the file cannot be read."""
+the file cannot be read.
+
+``answers form APPLICATION`` (standing-answers.md revision 5, signed 2026-12-24) is the other
+subcommand: it reads one application's form-questions.txt and says, question by question, which
+has a saved answer. It writes nothing and opens no connection; section ``form`` below holds it."""
 
 import collections
 import datetime
+import os
 import re
+import unicodedata
 
-from career_track_record import tables
+from career_track_record import application, claims, find_lines, record_check, storage, tables
 from career_track_record.barred import printed_path
 
 FILE_NAME = "record/standing-answers.csv"
@@ -229,3 +235,258 @@ def run(path, today=None, company=None):
     lines.append("answers %s: filled %d, asked %d, left open %d, expired %d, refused %d"
                  % ((printed_path(path),) + counts))
     return Result(1 if counts[4] else 0, True, "\n".join(lines) + "\n", None)
+
+
+# ---------------------------------------------------------------- form (revision 5)
+
+FORM_FILE_NAME = "form-questions.txt"
+
+
+class FormError(Exception):
+    """The form run cannot run; the message is one line and already starts ``cannot run:``."""
+
+
+def _hyphened(text):
+    """A company or key name as revision 5 reads it for rule 6: letter case ignored, each run
+    of spaces one hyphen. Both sides go through it. ``check`` does not read spaces this way, so
+    this is kept apart from ``_company_matches``, which check's rule J still uses."""
+    return re.sub(" +", "-", text).casefold()
+
+
+def _company_keyed(cells, company):
+    """True for a per_company row keyed to ``company`` (rule 6). No Company line (None) matches
+    nothing, so the row is listed as not saved for this company."""
+    if company is None or not cells["key"].startswith(COMPANY_KEY_PREFIX):
+        return False
+    return _hyphened(cells["key"].split(":", 1)[1]) == _hyphened(company)
+
+
+def _held(pattern, question):
+    """True when the question holds the saved pattern, matched as find-lines matches a word.
+    A pattern find-lines refuses to search for (empty, or only the star) is never held: its
+    question is listed as not holding the pattern."""
+    try:
+        matches = find_lines._matcher(pattern)
+    except find_lines.CannotRun:
+        return False
+    return matches(claims.prepare_control(question))
+
+
+def _list_bytes(list_path):
+    """The bytes of the .csv claims list, or the FormError for one that cannot be read."""
+    data, code = record_check.read_source(list_path)
+    if code is not None:
+        raise FormError("cannot run: record/claims.csv cannot be read; check that it is a file "
+                        "you can open, and run again")
+    return data
+
+
+def _claim_ids(list_path):
+    """{entry number: id cell} of the claims list, numbered as claims numbers its entries. A
+    blank id is left out. ``claims.entry_links`` names a blank id by its row number, and a row
+    number is not an id: a per_claim row must never match one. The numbering is copied here
+    because entry_links is the only reader of these cells and it carries that fallback.
+    A text claims list (not .csv) has no id cells, so it has no ids: {} is returned before
+    the list is read, as approve._is_csv decides it.
+    TODO(claims-ids): a public reader of the id cell would replace this copy."""
+    if not list_path.lower().endswith(".csv"):
+        return {}
+    data = _list_bytes(list_path)
+    found = {}
+    number = 0
+    for row_number, row in enumerate(claims._csv_cells(data, claims.LAYOUT_COLUMNS,
+                                                       "claims.csv"), 1):
+        # The same rows entry_links skips: the BOM is dropped from the first line, as
+        # _parse_list drops it, and blank, comment and quote or statement rows take no number.
+        line = "\t".join((row["status"], row["sentence"], row["source"], row["note"]))
+        if row_number == 1 and line.startswith("\ufeff"):
+            line = line[1:]
+        stripped = line.strip()
+        if (stripped == "" or stripped[0] == "#"
+                or row["status"].strip().lower() in ("quote", "statement")):
+            continue
+        number += 1
+        if row["id"].strip():
+            found[number] = row["id"].strip()
+    return found
+
+
+def _questions(data):
+    """[(question, key)] of form-questions.txt, in file order; key is as written, spaces and
+    all, and "" when the line gives none or only spaces. ``_row_of`` finds its row.
+    Blank lines and lines starting with # are skipped (rule M). Raises FormError for a
+    file that is not UTF-8 (a byte order mark is accepted) or a line with a second tab. The
+    second tab is checked after the skips, so a comment with two tabs is only a comment."""
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise FormError("cannot run: %s is not UTF-8 text; save it as UTF-8 and run again"
+                        % FORM_FILE_NAME)
+    questions = []
+    for number, line in enumerate(text.split("\n"), 1):
+        if line.endswith("\r"):
+            line = line[:-1]
+        if line.strip() == "" or line.startswith("#"):
+            continue
+        if line.count("\t") > 1:
+            raise FormError("cannot run: %s line %d has more than one tab; keep the question "
+                            "and one key, and run again" % (FORM_FILE_NAME, number))
+        question, _tab, key = line.partition("\t")
+        questions.append((question, key if key.strip() else ""))
+    return questions
+
+
+def _row_of(key, rows):
+    """The row a line's key finds, or None; ``rows`` maps each key to its first row. The row
+    whose key equals it exactly; else the only row whose key equals it when both are stripped,
+    so a stray space in the file or the table still pairs. Two such rows and no exact one is
+    None: a guess could print the answer of a row the person did not mean."""
+    if key == "":
+        return None
+    if key in rows:
+        return rows[key]
+    near = [row for name, row in rows.items() if name.strip() == key.strip()]
+    return near[0] if len(near) == 1 else None
+
+
+def _judge(question, key, row, today, company, approved_ids):
+    """(kind, detail) for one question, in the order of revision 5 rule N: the first rule that
+    fits decides. kind is ``found``, ``confirm`` or ``needs``. The detail is the list of
+    ``because`` reasons for ``confirm``, the ``why`` reason for ``needs`` and None for
+    ``found``. ``row`` is what ``_row_of`` found for ``key``; a key's words are read only when
+    its row exists (rule 2)."""
+    if key == "":
+        return "needs", "no saved answer is paired with it"
+    words = set(_words(question))
+    if row is not None:
+        words |= _words(row["key"]) | _words(row["question_pattern"])
+    if words & set(NEVER_FILLED_WORDS):
+        return "needs", "a pay or referrer question"
+    if row is None:
+        return "needs", 'no row has the key "%s"' % printed_path(key.strip())
+    if _refusal(row, today) is not None:
+        return "needs", "that row breaks a rule; run answers check"
+    status = row["status"]
+    if status == "PERSON":
+        return "needs", "you answer this each time"
+    if status == "OPEN":
+        return "needs", "nobody knows yet"
+    if row["scope"] == "per_application":
+        return "needs", "asked for each application"
+    if row["scope"] == "per_company" and not _company_keyed(row, company):
+        return "needs", "not saved for this company"
+    if row["scope"] == "per_claim" and row["source"].split("#", 1)[1] not in approved_ids:
+        return "needs", "its claim is not approved"
+    # Only here: ``check`` still counts an answer of spaces or tabs as an answer.
+    # TODO(blank-answers): have check read such a cell as empty too.
+    # Blank is a cell with nothing a person can see: every character a separator or a control
+    # or format character (categories Z and C), so spaces, a no-break space, a line break and a
+    # zero-width space all count. An empty cell is blank too.
+    if all(unicodedata.category(ch)[0] in "CZ" for ch in row["answer"]):
+        return "needs", "no answer is saved"
+    because = []
+    if not _held(row["question_pattern"], question):
+        because.append('the saved pattern "%s" is not in the question'
+                       % printed_path(row["question_pattern"]))
+    if status == "CONFIRM":
+        because.append("the answer is a draft")
+    expires = day(row["expires_on"]) if row["expires_on"] else None
+    if status == "APPROVED" and expires is not None and expires <= today:
+        because.append("the answer expired on %s" % row["expires_on"])
+    if because:
+        return "confirm", because
+    return "found", None
+
+
+def _form(path, environ, today):
+    """The Result of ``answers form``, or a FormError. Nothing is written."""
+    # The configured record folder, as find_lines._left_out takes it: the application must sit
+    # in it, or the check would compare a folder with itself and print another record's answers.
+    folder = application.default_folder(environ)[0]
+    _record, app = application.application(path, environ, folder)
+    shown = printed_path(str(path))
+    # The application folder itself is followed, not only the folder above it:
+    # applications/NAME may be a link into another record folder, whose questions would then
+    # get this record's answers. It is judged and read where it resolves, so a link changed
+    # after the check is not followed; the lines still name it as ``app``.
+    real = os.path.realpath(app)
+    if os.path.dirname(real) != os.path.realpath(os.path.join(folder, "applications")):
+        raise FormError("cannot run: %s is not an application in this record folder" % shown)
+    record = folder
+    storage.refuse_newer_holding(record)
+    list_path = storage.claims_paths(record)[0]
+    if not os.path.isfile(list_path):
+        raise FormError("cannot run: there is no claims list in the record folder %s; have your "
+                        "AI app propose sentences, approve them with track-record approve, then "
+                        "run again" % printed_path(record))
+    data, code = record_check.read_source(os.path.join(real, FORM_FILE_NAME))
+    if code == "missing":
+        raise FormError("cannot run: no %s in %s; save the form's questions there, one to a "
+                        "line, and run again" % (FORM_FILE_NAME, printed_path(app)))
+    if code is not None:
+        raise FormError("cannot run: %s cannot be read; check that it is a file you can open, "
+                        "and run again" % FORM_FILE_NAME)
+    questions = _questions(data)
+    _header, found = rows_of(os.path.join(record, FILE_NAME))
+    # The claim reader words an unopened list its own way, so a .csv list is tried before it.
+    if list_path.lower().endswith(".csv"):
+        _list_bytes(list_path)
+    entries, _sentences = claims.current_entries_and_sentences(list_path)
+    ids = _claim_ids(list_path)
+    # Approved and not withdrawn: current_entries gives a withdrawn approval its own status.
+    approved_ids = set(ids[number] for number, status, _prepared in entries
+                       if status == "approved" and number in ids)
+    rows = {}
+    for _number, cells in found:
+        if cells["key"] != "" and cells["key"] not in rows:
+            rows[cells["key"]] = cells
+    # The Company line of posting.md, read as status reads it; a missing one is None.
+    company = application.meta(real).get("company") or None
+    out = []
+    counts = {"found": 0, "confirm": 0, "needs": 0}
+    bad = False
+    for number, (question, key) in enumerate(questions, 1):
+        row = _row_of(key, rows)
+        kind, detail = _judge(question, key, row, today, company, approved_ids)
+        counts[kind] += 1
+        # Exit 1 follows the keys the lines give, whatever reason decided the line.
+        if key != "" and (row is None or _refusal(row, today) is not None):
+            bad = True
+        if kind == "found":
+            out.append("saved answer found %d: %s" % (number, printed_path(question)))
+            out.append("    key: %s" % printed_path(row["key"]))
+            out.append("    answer: %s" % printed_path(row["answer"]))
+        elif kind == "confirm":
+            out.append("to confirm %d: %s" % (number, printed_path(question)))
+            out.append("    key: %s" % printed_path(row["key"]))
+            out.append("    answer: %s" % printed_path(row["answer"]))
+            out.extend("    because: %s" % reason for reason in detail)
+        else:
+            out.append("needs you %d: %s" % (number, printed_path(question)))
+            out.append("    why: %s" % detail)
+    if questions:
+        out.append("form %s: %d questions: saved answer found %d, to confirm %d, needs you %d"
+                   % (printed_path(app), len(questions), counts["found"], counts["confirm"],
+                      counts["needs"]))
+    else:
+        out.append("form %s: 0 questions" % printed_path(app))
+    return Result(1 if bad else 0, True, "\n".join(out) + "\n", None)
+
+
+def form(path, environ, today=None):
+    """The Result of ``answers form APPLICATION``: which of the application's form questions
+    have a saved answer, which to confirm and which need the person. ``today`` (a datetime.date,
+    the UTC day when None) judges expiry, as it does for check."""
+    if today is None:
+        today = _today()
+    try:
+        return _form(path, environ, today)
+    except FormError as exc:
+        return Result(2, False, "", str(exc))
+    except tables.TableError as exc:
+        # rows_of has already printed the table's path, so it is not escaped a second time.
+        return Result(2, False, "", "cannot run: %s" % " ".join(str(exc).split()))
+    except (application.ApplicationError, find_lines.CannotRun, storage.StorageError,
+            claims.ListError, OSError, UnicodeError) as exc:
+        return Result(2, False, "", "cannot run: %s"
+                      % printed_path(" ".join(str(exc).split())))

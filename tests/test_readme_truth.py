@@ -148,7 +148,7 @@ class ReadmeTruthTest(unittest.TestCase):
         self.assertIn("To set up your record folder without being asked questions, run `track-record setup "
                       "--folder PATH`, with PATH replaced by the folder you keep your files in. "
                       "In a terminal, `track-record setup` alone asks you for it.", read(INSTALL))
-        self.assertIn("\nThirty-four tools ship:", read(AGENTS))
+        self.assertIn("\nThirty-five tools ship:", read(AGENTS))
         self.assertIn("lists the following commands, thirty-five in all,", read(CLI_SPEC))
         self.assertIn("## Revision 19 (not signed)\n\n"
                       "This lists `<cli> packet`",

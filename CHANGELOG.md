@@ -6,6 +6,35 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.49.0] - 2026-12-25
+
+`answers form` is new: for one application it shows which form questions
+have a saved answer. A no in `approve` can now carry your reason, and
+`change-page` ends with what the draft leaves out. `build` no longer reports
+your name or a plain heading as unlisted. It also does not report a count it
+reads as a year, such as `2000+ customers`; 0.48.0 did.
+
+### Added
+
+- `answers form` says, for one application, which of a form's questions have a saved answer, which to confirm and which need you. It fills and sends nothing. An application folder that is a link out of this record folder is refused. It lists an answer made only of spaces, line breaks or control and format characters (a zero-width space, for example) as needing you.
+- With `--no`, `approve` now takes `--reason N TEXT`. Your reason for refusing an entry is kept in the `note` cell of its row in your claims list, and is shown when the same sentence is proposed again and its source and quote are found.
+- `change-page` now ends with what the draft leaves out: approved sentences it does not use, old lines with no approved sentence, and sentences you said no to. `--left-out-reasons FILE` adds your app's reasons. Known limit: in a plain-text draft, lines with no blank line or bullet between them count as one, so an approved sentence beside an unapproved one can be listed as unused.
+
+### Changed
+
+- `find-lines` now says what to do when your record folder has no claims list.
+- `build`, on a page under an application folder, now prints `trail: added a row to this application's trail`, or `trail: no row added: the page is not directly in its application folder` (since 0.48.0).
+- When `trail.csv` is a link and `approve` or `build` has a row to add, it leaves the link and what it leads to as they are and says so on standard error; its exit status does not change (since 0.48.0).
+- The report page now says that `approve` and `build` add a row only when the file they are given is directly in that application's folder, and that withdrawals are not recorded (since 0.48.0).
+- `build` no longer reports your name or a section heading as unlisted when it finds no figure and no first-person sentence in it. Known limit: it can read a count from 1900 to 2099 as a year, as in `2000+ customers`, `2000 SQL queries` or `Led a 2000-person team`, and then does not report that heading; 0.48.0 did.
+- `build`, `version` and `finish` now read a number from 1900 to 2099 followed by a lower-case word, as in `2000 customers`, as a figure that needs approval, unless the word is `to`, `through`, `until`, `and`, `or` or `present`. `version` and `finish` passed such a heading in 0.48.0.
+
+### Fixed
+
+- `approve` no longer gives a new claim an id that a saved answer in `record/standing-answers.csv` still names, so an old saved answer cannot pass as approved for a different claim. If that file is there and cannot be read, a yes or no on a CSV claims list with an `id` column stops and names it.
+- A yes or no that runs at the same time as `approve --withdraw` no longer leaves a second header row in `approvals.csv`, which `claims` could not read.
+- The trail row `build` adds now holds the sha256 of the page as it was rendered, so a page edited while Chrome prints is no longer recorded as the one in the PDF.
+
 ## [0.48.0] - 2026-12-24
 
 `approve` and `build` now add rows to an application's decision trail. The trail is still not complete: withdrawals, `take-back`, `ready` and `panel` add no row.
