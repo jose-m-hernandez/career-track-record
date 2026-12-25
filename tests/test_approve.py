@@ -1618,6 +1618,49 @@ class SavedAnswerIds(Writing):
         self.refused_unwritten(STANDING_UNREAD,
                                lambda: self.decide("--yes", "1", shown=shown))
 
+    def utf16_saved_answers_file(self, bom, codec):
+        self.record_files(proposals=entry() + entry("Ran the team."))
+        before = CSV_HEADER + "approved,Counted the boxes.,,,,c2,\r\n"
+        self.write("record/record/claims.csv", before)
+        table = "key,source\r\nkept,record/claims.csv#c2\r\ngone,record/claims.csv#c7\r\n"
+        with open(self.path("record", "record", "standing-answers.csv"), "wb") as handle:
+            handle.write(bom + table.encode(codec))
+        code = self.decide("--yes", "1", "--no", "2")[0]
+        self.assertEqual(code, 0, "the decisions failed")
+        expected = (before + "approved,%s,%s,%s,,c8,\r\n" % (SENTENCE, SOURCE, QUOTE)
+                    + "refused,Ran the team.,,,,c9,\r\n")
+        self.assertTrue(self.read("record/claims.csv") == expected.encode("ascii"),
+                        "a saved answers file in UTF-16 hides the id it names")
+
+    def test_a_named_id_in_a_utf16_le_saved_answers_file_is_not_given_again(self):
+        self.utf16_saved_answers_file(b"\xff\xfe", "utf-16-le")
+
+    def test_a_named_id_in_a_utf16_be_saved_answers_file_is_not_given_again(self):
+        self.utf16_saved_answers_file(b"\xfe\xff", "utf-16-be")
+
+    def test_a_named_id_of_more_than_nine_digits_is_still_counted(self):
+        for named in (1000000000, 10000000000):
+            self.write("record/record/standing-answers.csv",
+                       "key,source\ngone,record/claims.csv#c%d\n" % named)
+            self.assertTrue(approve._named_claim_number(self.record) == named,
+                            "a long claim number a saved answer names is not counted")
+
+    def test_a_claim_number_of_five_thousand_digits_does_not_stop_the_run(self):
+        self.record_files(proposals=entry())
+        before = CSV_HEADER + "approved,Counted the boxes.,,,,c2,\r\n"
+        self.write("record/record/claims.csv", before)
+        self.write("record/record/standing-answers.csv",
+                   "key,source\nkept,record/claims.csv#c2\n"
+                   "long,record/claims.csv#c%s\n" % ("9" * 5000))
+        code = self.decide("--yes", "1")[0]
+        self.assertEqual(code, 0, "the decision failed on a long claim number")
+        # A Python with a digit limit passes the number over; one without reads it.
+        limit = getattr(sys, "get_int_max_str_digits", lambda: 0)()
+        following = 3 if 0 < limit < 5000 else int("9" * 5000) + 1
+        expected = before + "approved,%s,%s,%s,,c%d,\r\n" % (SENTENCE, SOURCE, QUOTE, following)
+        self.assertTrue(self.read("record/claims.csv") == expected.encode("ascii"),
+                        "not the next id expected after a claim number of 5000 digits")
+
 
 class HeaderUnderTheLock(Writing):
     def test_a_withdrawal_that_takes_the_lock_first_leaves_one_header_row(self):

@@ -92,3 +92,7 @@ Do not edit the series file while `run` or `score` is running: the lock only hol
 ## What it does not tell you
 
 Scores are uncalibrated: there is no strong anchor. The tool does not check for contradictions between parts or for unapproved claims. It takes your documents only from the files the plan names; a live reader command can use more than that.
+
+## A cap, set before you start
+
+**To test.** Write a cap on builds, letters and confirm runs before the first build. Put it in your notes, and keep it when a result disappoints. No command counts it: the plan's `limit` line counts the words or characters of a part, which is a different thing. A cap raised after a result is a cap on the result.

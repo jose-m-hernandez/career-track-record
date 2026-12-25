@@ -12,9 +12,13 @@ For the Write stage, after [writing a line](writing.md). It adds to [tailoring](
 - **To test: a cover letter is a letter.** It speaks to one reader about one posting, and does not repeat the résumé as sentences.
 - **To test: a letter keeps gaps and negative sentences off the page.** They belong in interview preparation.
 - **To test: a letter does not end on its thesis.** It ends on its close, and it stays a level above the résumé's technical detail: it says what the work meant, and the résumé says how.
+- **To test: a pitch, an essay and an outreach note do not end on the thesis either.** An essay also sits a level above the letter.
+- **To test: the shape is complexity, insight and result, each where it fits.** Not every role has all three; put each where the reader needs it.
+- **To test: each "it" or "the agent" has its noun earlier.** The reader has met the noun before meeting the word that stands for it.
 - **To test: omit freely, never misstate.** Leaving a line out costs nothing a claim needs; misstating one does. Prefer the recent and relevant lines to the complete list.
 - **To test: read the page once as the hiring manager, and mark each sentence that serves the writer.** Cut or move the marked sentences, then check that the reader still gets what the page is for.
 - **To test: a correction goes into every document that carries it.** A fact or wording fix applies to each résumé and letter that holds it. Rebuild each PDF and reread it: an old copy keeps the old wording, and a cut can leave a reference pointing at nothing.
+- **To test: a summary or linking line names no earlier employer.** Then the résumé can be cut at any job without a line pointing at one that was cut. When a title on record and a bigger one are both in use, the sourced title wins.
 
 ## A build plan before you build
 

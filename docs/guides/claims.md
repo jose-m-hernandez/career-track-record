@@ -125,3 +125,14 @@ The record says who made a change. It doesn't say who designed it, who directed 
 **A sentence can sit under the wrong job.** The gate checks each sentence against your list. It does not know which job's heading the sentence sits under, so an approved line moved from one job to another still passes it. For a Markdown résumé whose facts you have linked to jobs, the command under [Is each sentence under the right job?](#is-each-sentence-under-the-right-job) makes that comparison for the sentences it finds. For everything else, read each line under its heading before you send it and ask whether it happened in that job: another file format, a list with no facts linked, and the lines the command counts as `other lines`. If you have entered fact ids in the `facts` column of your claims list ([approve](approve.md)), follow each id to its fact and read the job that fact names ([facts table](gather.md#gather-evidence)). Invented example: "Wrote the filing rules for the records office." is approved from a records coordinator job. Placed under an earlier counter clerk job, it still passes.
 
 **Ids and folding.** The gate folds case, ligatures, invisible characters, curly quotes and some hyphens before it compares a sentence with an entry (spec, § 2, "Scope"), so two spellings of one sentence count as one. If you give claims ids of your own, as a `claims` table key, the ids need not fold that far. An id names one entry and a record can't repeat a key (`docs/record-model.md`, section "The check for each"), and the record check compares keys and references exactly (`docs/specs/record-check.md`, § 3.3, "Cell rules"); two lines that differ only in case may deserve two ids, even though the gate would treat their sentences as the same. The record check finds a repeated key and mints none (`docs/record-model.md`, section "What the model doesn't do"). The gate has no ids: it names a list entry by its number.
+
+## Rules to test on evidence
+
+**To test.** These are about how far a claim stands once someone disputes it. No command runs them.
+
+- **Read the primary source before you cut.** When someone calls a claim contradicted, read the source it rests on, not their summary of it.
+- **Reopen the evidence before you discard a claim.** A claim thrown out on a remembered source is one the record never checked.
+- **Two readings that nearly agree are not proof.** They may share one origin. Take a third reading, from a source with its own origin.
+- **Write "ask the owner", never "unsupported", when only the person can know** ([facts no file can hold](gather.md#facts-no-file-can-hold)).
+- **One inflated job makes a reader doubt all of them.** Check every job's title and dates together before the draft goes.
+- **Count commits by email address, not by display name.** [authorship](authorship.md) matches whole addresses only, and a display name can belong to two people or one person twice.

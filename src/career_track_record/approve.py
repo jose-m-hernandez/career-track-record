@@ -26,6 +26,7 @@ nothing when the list is no longer the one that was listed.
 """
 
 import bisect
+import codecs
 import collections
 import contextlib
 import datetime
@@ -56,6 +57,11 @@ _LISTED = "already in the claims list"
 # The refusals of revision 8, for an entry with a statement and for a quote from an answers file.
 _ANSWERS_SOURCE = "source is under sources/answers/; put it on a statement line"
 _OLD_LAYOUT = "your record folder cannot hold a statement yet; run track-record upgrade"
+# upgrade does nothing on a folder at the current layout, so a claims.csv there that lacks a
+# column gets the step to take by hand. The owner signed both wordings (spec revision 13).
+_NEEDS_COLUMNS = ("your record folder cannot hold a statement yet; record/claims.csv needs the "
+                  "columns own-statement and statement-file, so add whichever is missing after "
+                  "its last column, blank in every row")
 _NOT_AN_ANSWER = "statement file is not a file under sources/answers/"
 _STATEMENT_NOT_FOUND = "statement not found"
 _FIGURE_UNHELD = "a figure in the sentence is in neither the quote nor the statement"
@@ -75,7 +81,12 @@ _STANDING_UNREAD = ("record/standing-answers.csv cannot be read; check that it i
                     "open, and run again")
 _CHECK_FILES = "cannot write the record; check %s and %s"
 # How a saved answer names a claim approve made: the source cell record/claims.csv#c<number>.
+# The whole run of digits is taken; _usable_number decides what can be read.
 _NAMED_CLAIM = re.compile(rb"record/claims\.csv#c([0-9]+)")
+# The same name once a UTF-16 file (byte order mark first) is decoded. Trade-off: a UTF-16 file
+# with no byte order mark is still searched as bytes and its names are missed. Revisit if a
+# spreadsheet saves one that way.
+_NAMED_CLAIM_TEXT = re.compile(r"record/claims\.csv#c([0-9]+)")
 
 
 def _list_path(folder):
@@ -366,11 +377,25 @@ def _next_claim_number(data):
     return largest + 1
 
 
+def _usable_number(digits):
+    """The number ``digits`` spells, or 0 when Python would raise on it or on the number after
+    it, which is the next id: newer versions convert no more than 4,300 digits, older ones any
+    number of them. Trade-off: an id that long is passed over, so it could be given again."""
+    try:
+        number = int(digits)
+        str(number + 1)
+    except ValueError:
+        return 0
+    return number
+
+
 def _named_claim_number(folder):
     """The largest c-number that record/standing-answers.csv still names, else 0. A saved
     answer outlives a claim row the person deletes, so that number given again would let the
-    answer pass as the new claim's. The file is searched as bytes, so a table too broken to
-    read still counts. A file that is there and cannot be read refuses the run."""
+    answer pass as the new claim's. A UTF-16 file with a byte order mark is decoded and searched
+    as text; any other file is searched as bytes, so a table too broken to read still counts. A
+    file that is there and cannot be read, or a UTF-16 file that will not decode, refuses the
+    run."""
     path = os.path.join(folder, answers.FILE_NAME)
     try:
         os.lstat(path)
@@ -386,7 +411,17 @@ def _named_claim_number(folder):
             data = handle.read()
     except OSError:
         raise _Refused(_STANDING_UNREAD)
-    return max((int(number) for number in _NAMED_CLAIM.findall(data)), default=0)
+    if data[:2] in (codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE):
+        # Zero bytes come between the letters of a UTF-16 name, so the bytes search cannot see
+        # it; the decoded text can. The decoder reads the byte order mark either way round.
+        try:
+            text = data.decode("utf-16")
+        except UnicodeDecodeError:
+            raise _Refused(_STANDING_UNREAD)
+        numbers = _NAMED_CLAIM_TEXT.findall(text)
+    else:
+        numbers = _NAMED_CLAIM.findall(data)
+    return max((_usable_number(digits) for digits in numbers), default=0)
 
 
 def _dots_leave(folder, source, root):
@@ -497,21 +532,23 @@ def _quoted_from_answers(folder, source):
     return found is not None and statements.is_answers(found[0], folder)
 
 
-def _old_layout(folder):
-    """Whether the record folder cannot hold a statement yet (revision 8)."""
+def _no_statement_yet(folder):
+    """Why the record folder cannot hold a statement yet (revision 8), in the words to print,
+    or None when it can. An older layout.txt is asked first: upgrade adds the columns there."""
     try:
         version = storage.layout_version(folder)
     except storage.StorageError as exc:
         raise _Refused(str(exc))
     if version is not None and version < storage.LAYOUT_VERSION:
-        return True
+        return _OLD_LAYOUT
     path = _list_path(folder)
     if _is_csv(path) and os.path.isfile(path):
         table = record_check.load_table(path, "csv")
         header = [] if table.reason is not None else [tables.unguard(cell).strip()
                                                       for cell in table.header]
-        return not all(column in header for column in claims.STATEMENT_COLUMNS)
-    return False
+        if not all(column in header for column in claims.STATEMENT_COLUMNS):
+            return _NEEDS_COLUMNS
+    return None
 
 
 def _offer(folder, listed, prepared, sentence, source, quote, statement, snapshots):
@@ -576,8 +613,9 @@ def _quote_warnings(sentence, found):
 def _offer_statement(folder, prepared, sentence, source, quote, statement, data, snapshots):
     """``_offer`` from the layout check on, for an entry with a statement. With a quote it gets the
     warning lines of the quote's source sentence; the statement is not compared."""
-    if _old_layout(folder):
-        return None, _OLD_LAYOUT
+    refused = _no_statement_yet(folder)
+    if refused is not None:
+        return None, refused
     labelled, name = statement
     label, words = claims.split_label(labelled)
     if label is None:

@@ -29,7 +29,8 @@ Each "no" is something to fix.
 - **Does each role add something no other role does?** If two rows say the same, keep the point where it is strongest, and give the other role a different point or less space.
 - **Does a section stay off its neighbour's ground?** Don't list the same tools or duties under two roles.
 - **Is each result in the job that earned it?** An archive you built in one job and still used in the next belongs to the first.
-- **Does a handoff stop short of claiming cause?** Later is not "because". "Then I moved to" does not say "which led to".
+- **Does each role build on the one before and change what the reader believes?** Each case holds a decision and what followed from it, and the cases build on one another.
+- **Does a handoff stop short of claiming cause?** Later is not "because". "Then I moved to" does not say "which led to". A later job does not show that the earlier one caused it.
 - **Is your part plain?** Say whether you built it, led it, helped with it or worked beside it.
 - **Do three roles in a row read as one career?** Read a role with the one before and the one after. Three separate résumés is a finding.
 - **Is space in proportion?** An older role that adds one thing can take one line. A role you leave out leaves a gap in the dates, and a reader may ask about it.

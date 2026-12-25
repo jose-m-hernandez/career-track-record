@@ -77,7 +77,7 @@ Example cut order: "1. the 2016 internship line; 2. the second tools line; 3. th
 ## 5. Writing
 
 - Offer two or three wordings inside fixed facts; the person picks one.
-- Say what was done. No caveats, no record talk ("as confirmed by…") inside a sentence.
+- Say what was done. No caveats, no record talk ("as confirmed by…", or the passive "it is documented") inside a sentence. The shipped `general-writing` pack already flags "records show", so run it as well.
 - **To test: nothing that shows the looking-up.** Cut wording that tells the reader you searched your files or did research to find a line, such as "going back through my files" or "the clearest example I can find". The reader wants what you did, and the source stays with the claim ([approve](approve.md)). Where writing a record or doing research was the work itself, say so: "Wrote the stock-count instructions for two new clerks."
 - A rewrite never says more than its source.
 - Every rewrite, including one a reviewer or reader suggests, goes back through the claim check (`approve`, then `version`, which runs the claim check).

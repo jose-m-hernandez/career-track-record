@@ -858,6 +858,24 @@ def default_folder(environ):
     return chosen, False
 
 
+# The line of README.md that names the layout. upgrade changes it only where it is as the
+# program wrote it, so a line the person has edited stays theirs.
+_LAYOUT_LINE = "- `layout.txt`: which layout this folder follows (layout %d)."
+
+
+def _with_layout_told(data):
+    """The bytes of a README.md with that line changed from layout 1 to the current layout, or
+    None when the line is not there unchanged. Every other byte stays, its line end too."""
+    old = (_LAYOUT_LINE % 1).encode("utf-8")
+    lines = data.splitlines(keepends=True)
+    for index, line in enumerate(lines):
+        if line.rstrip(b"\r\n") == old:
+            new = (_LAYOUT_LINE % storage.LAYOUT_VERSION).encode("utf-8")
+            lines[index] = new + line[len(old):]
+            return b"".join(lines)
+    return None
+
+
 # What the two columns of revision 10 hold, in a new README.md and at the end of one upgraded.
 _STATEMENT_GUIDE = {
     "own-statement": "your own words: or confirmed wording:, then the words a line rests on; "
@@ -881,8 +899,7 @@ def _readme(version=storage.LAYOUT_VERSION):
              "This folder holds everything track-record keeps for you. It is yours: nothing in "
              "it is sent anywhere by track-record. Your AI app sends what it reads to its "
              "model provider.", "",
-             "- `layout.txt`: which layout this folder follows (layout %d)."
-             % version,
+             _LAYOUT_LINE % version,
              "- `sources/`: your original material, kept exactly as you gave it. Answers you "
              "give to questions are saved here too, dated, before they are used, and so, under "
              "`sources/answers/`, is wording drafted for you that you confirmed is true.",
@@ -1356,27 +1373,79 @@ def _requirement_lines_and_notices(text, cap=_PLAIN_CAP):
     return found, notices
 
 
+def _counted(text):
+    """The words that count, in the order written. A letter is any Unicode letter, composed
+    first so that an accent typed apart stays in its word."""
+    return [word for word in _WORD.findall(_typed(unicodedata.normalize("NFC", text).lower()))
+            if word not in _STOP and len(word) > 2]
+
+
 def _words(text):
-    """The words that count, as {first five letters: the first whole word with them}. Words are
-    matched on those five letters so that "trained" meets "training", and shown whole. A letter
-    is any Unicode letter, composed first so that an accent typed apart stays in its word."""
+    """The words that count, as {first five letters: the first whole word with them}. These
+    keys are what a line of a posting is counted out of."""
     found = {}
-    for word in _WORD.findall(_typed(unicodedata.normalize("NFC", text).lower())):
-        if word not in _STOP and len(word) > 2:
-            found.setdefault(word[:5], word)
+    for word in _counted(text):
+        found.setdefault(word[:5], word)
     return found
+
+
+def _without_plural(word):
+    """``word`` without a plural (or "he files") ending, as near as spelling alone can tell."""
+    if len(word) > 4 and word.endswith("ies"):
+        return word[:-3] + "y"
+    if word.endswith(("sses", "ches", "shes", "xes", "zzes")):
+        return word[:-2]
+    if len(word) > 3 and word.endswith("s") and not word.endswith(("ss", "us", "is")):
+        return word[:-1]
+    return word
+
+
+def _forms(word):
+    """``word`` with a plural, verb or doer ending added. Two spellings that words sharing
+    five letters need are taken too: a doubled last letter ("equipped") and "y" to "ie"
+    ("carried")."""
+    stems = [word]
+    if word[-1] not in "aeiouwxy":
+        stems.append(word + word[-1])
+    forms = {stem + ending for stem in stems for ending in ("ed", "ing", "er", "or")}
+    forms |= {word + ending for ending in ("s", "es", "d", "r")}
+    if word.endswith("y"):
+        forms |= {word[:-1] + "ied", word[:-1] + "ier"}
+    return forms
+
+
+def _same_word(one, other):
+    """Whether two counted words are one word for the first look: their first five letters
+    agree, and where either, without its plural, is five letters or fewer, one is the other
+    or one of its ``_forms``. So "stores" meets "store" and not "storeroom". The second test
+    only takes matches away. Known limits: longer words meet on five letters alone
+    ("contract", "contrast"), and an ending can spell another word ("quart", "quarter").
+    Telling those apart takes a word list; weigh one if they show up in real postings."""
+    if one[:5] != other[:5]:
+        return False
+    base_one, base_other = _without_plural(one), _without_plural(other)
+    if min(len(base_one), len(base_other)) > 5:
+        return True
+    return any(a == b or a in _forms(b) or b in _forms(a)
+               for a in (one, base_one) for b in (other, base_other))
 
 
 def first_look(posting, resume):
     """Rows (posting line, words your résumé shares, share) for a quick first look. The words
     are the posting line's own. It counts shared words only; it says nothing about whether you
     meet the requirement."""
-    have = _words(resume)
+    have = set(_counted(resume))
     rows = []
     for line in requirement_lines(posting)[:20]:
         wanted = _words(line)
-        shared = sorted(wanted[stem] for stem in wanted.keys() & have.keys())
-        rows.append((line, shared, "%d of %d" % (len(shared), len(wanted)) if wanted else "-"))
+        # Every word of the line is tried, so their order does not change the count. A key
+        # still counts once, and shows the first of its words that matched.
+        met = {}
+        for word in _counted(line):
+            if any(_same_word(word, held) for held in have):
+                met.setdefault(word[:5], word)
+        rows.append((line, sorted(met.values()),
+                     "%d of %d" % (len(met), len(wanted)) if wanted else "-"))
     return rows
 
 
@@ -3012,17 +3081,33 @@ def _holds_exactly(path, data):
         return False
 
 
-def _tell_columns(folder):
-    """README.md written whole when it is missing, else with the two columns told at its end."""
+def _tell_columns(folder, layout_line=False):
+    """README.md written whole when it is missing, else with the two columns told at its end.
+    With ``layout_line``, its line about layout.txt is brought to the current layout too."""
     path = os.path.join(folder, "README.md")
     if not os.path.lexists(path) and _create(path, _readme().encode("utf-8")):
         return
     if not os.path.isfile(path):
         return
     with open(path, "rb") as handle:
-        told = _with_columns_told(handle.read())
-    if told is not None:
-        storage.write_new_or_replace(path, told)
+        held = handle.read()
+    data = (_with_layout_told(held) if layout_line else None) or held
+    data = _with_columns_told(data) or data
+    if data != held:
+        storage.write_new_or_replace(path, data)
+
+
+def _has_layout_line_to_change(folder):
+    """Whether README.md holds the line _with_layout_told changes, for the preview. A file that
+    cannot be read answers no; the run with --yes reads it again and stops there."""
+    path = os.path.join(folder, "README.md")
+    if not os.path.isfile(path):
+        return False
+    try:
+        with open(path, "rb") as handle:
+            return _with_layout_told(handle.read()) is not None
+    except OSError:
+        return False
 
 
 NOT_A_FILE = "%s is not a file; nothing was changed"
@@ -3084,13 +3169,17 @@ def _upgrade_columns(folder, version, yes):
     _check_inside(os.path.dirname(path), folder)
     if not yes:
         _data, count = _two_columns_added(_claims_bytes(path))
+        line = ("- change README.md's line about layout.txt from layout 1 to layout 2\n"
+                if _has_layout_line_to_change(folder) else "")
         return 0, ("Upgrading %s would:\n"
                    "- add the columns own-statement and statement-file to record/claims.csv, "
                    "blank in each of its %d row%s\n"
                    "- change layout.txt from layout %d to layout %d\n"
                    "- add what the two columns hold to the end of README.md\n"
+                   "%s"
                    "Nothing is moved or deleted. Run again with --yes to do it.\n"
-                   % (folder, count, "" if count == 1 else "s", version, storage.LAYOUT_VERSION))
+                   % (folder, count, "" if count == 1 else "s", version, storage.LAYOUT_VERSION,
+                      line))
     with storage.locked(os.path.dirname(path)):
         # approve takes this lock too, but an editor or another program does not, so the file
         # is read again just before the write, and a file that changed or appeared meanwhile
@@ -3104,11 +3193,18 @@ def _upgrade_columns(folder, version, yes):
             if _claims_bytes(path) == read:
                 storage.write_new_or_replace(path, data)
                 break
-    _tell_columns(folder)
+    _tell_columns(folder, layout_line=True)
     storage.write_new_or_replace(os.path.join(folder, storage.LAYOUT_FILE),
                                  storage.LAYOUT_TEXT.encode("utf-8"))
-    return 0, "upgraded %s to layout %d; no approval changed\n" % (folder,
-                                                                  storage.LAYOUT_VERSION)
+    said = "upgraded %s to layout %d; no approval changed\n" % (folder, storage.LAYOUT_VERSION)
+    # upgrade writes no roles.txt (storage spec section 2), so the person is told the command
+    # that does. Anything already at the name, a link or a folder included, is left unsaid.
+    if not os.path.lexists(os.path.join(folder, "record", "roles.txt")):
+        quoted = shlex.quote(folder)
+        said += ("upgrade does not make record/roles.txt, which the roles command and claims "
+                 "--placement read; to make it, run track-record setup --folder %s, which also "
+                 "makes %s your record folder\n" % (quoted, quoted))
+    return 0, said
 
 
 def _refuse_linked_files(folder):

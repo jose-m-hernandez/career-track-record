@@ -21,10 +21,14 @@ Two or three wordings for each line, each from the same source and quote, each w
 - **To test: a named thing over a category.** "Reply templates" over "support materials".
 - **To test: one status signal to a line.** A line that shows rank, scale and praise at once shows none of them well.
 - **To test: the verb matches who did the work, checked both ways.** Read the record before you weaken "built" to "helped", and before you strengthen "helped" to "led" ([claims](claims.md), "Beyond the gate").
-- **To test: no shrinking qualifier.** Cut words that only make your own part sound smaller. Keep every word that says who did the work or how sure you are, such as "helped", the team, or "about": those are part of the claim.
-- **To test: a hedged-only line is cut.** If the only true wording of a line is hedged, cut the line rather than keep it softened. A hedge that says how sure you are stays in any line you do keep, as the rule above says. An accurate `helped`, a team credit or `about` is not a hedge.
+- **To test: no shrinking qualifier.** Cut words that only make your own part sound smaller. Keep every word that says who did the work, such as "helped" or the team, and "about" where a number is approximate: those are part of the claim. A how-sure hedge does not go into the sentence; the doubt stays in the record.
+- **To test: a hedged-only line is cut.** If the only true wording of a line is hedged, cut the line rather than keep it softened. Write the claim at the strength the evidence allows, and keep the doubt in the record. An accurate `helped`, a team credit or `about` is not a hedge.
 - **To test: check again after any rewrite or reorder.** Read each verb's tense and whether its action is complete, and count the numbers again. "Replacing" is not "replaced".
 - **To test: a reader's overreading tightens the line.** When a test reader restates a line as claiming more than you did ("led" for "helped", a team result for your part), tighten the line to what you did; do not argue with the reader. Check that the tightened line is still word for word true.
+- **To test: no negative about the person's experience without a source.** A sentence such as "never led a team" is a claim too. One with no source stays off the line.
+- **To test: no result beside its own error count.** Do not set a result next to a count of your own errors in reaching it. The line states the result, and the count stays in the record.
+- **To test: describe an internal tool by what it does.** "The stock-count tool, which flags a shelf whose count differs from the system" over the tool's name alone; a reader outside the team cannot judge a name.
+- **To test: give a colleague the title on record.** Not a title rounded up or down: if the record says "shift lead", write "shift lead", not "manager".
 
 ## A sell pass, before any reader reads
 

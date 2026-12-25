@@ -5,7 +5,7 @@ You saved a job posting as a `.txt` file. `save-posting` writes the file beside 
     track-record save-posting postings/care-manager.txt
     track-record save-posting postings/support-lead.txt --url "https://example.com/jobs/support-lead?utm_source=newsletter" --fetched-at 2026-12-19T09:30:00Z
 
-It writes `postings/care-manager.txt.meta.json`, which holds `format`, `source_url`, `bytes` and `sha256`; `keywords demand --postings postings --terms terms.tsv` then runs on it. Without `--url` the source is recorded as `pasted`. With `--url` the sidecar also holds `fetched_at`: the time you give, or the time of the write when you give none. Give `--fetched-at` with the time you saved the posting; without it the sidecar records when `save-posting` ran. Neither is when the employer published it. `keywords` ignores `fetched_at`.
+It writes `postings/care-manager.txt.meta.json`, which holds `format`, `source_url`, `bytes` and `sha256`; `keywords demand --postings postings --terms terms.tsv` can then read it. That command also needs `terms.tsv`, a term table you write first, with at least one term marked `must-find`; `save-posting` does not make it, and [keywords](keywords.md#a-worked-example) shows its columns. Without `--url` the source is recorded as `pasted`. With `--url` the sidecar also holds `fetched_at`: the time you give, or the time of the write when you give none. Give `--fetched-at` with the time you saved the posting; without it the sidecar records when `save-posting` ran. Neither is when the employer published it. `keywords` ignores `fetched_at`.
 
 ## What it never does
 

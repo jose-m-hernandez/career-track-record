@@ -268,24 +268,28 @@ class HeadingClaimsTest(unittest.TestCase):
         self.assertEqual(result.exit_code, 0, result.text + result.error)
         self.assertIn("claims: OK", result.text)
 
+    # Known limit: a count such as "2000+ customers" or "2000 SQL queries" is read as a year.
     def test_a_count_that_looks_like_a_year_is_reported(self):
         for heading in ("Supported 2000 customers", "Acme, 2019-2023 remote"):
             with self.subTest(heading=heading):
                 self.assert_reported(HEADED.replace("Experience", heading),
                                      "4: unlisted: " + heading)
 
+    def test_a_year_range_written_with_a_word_is_not_a_figure(self):
+        # The word sits straight after a year, where any other lower-case word would make it
+        # a count.
+        for dates in ("2019 to 2023", "2019 through 2023", "2019 until 2023", "2019 and 2023",
+                      "2019 or 2023", "2019 present"):
+            with self.subTest(dates=dates):
+                page = HEADED.replace("Experience", "Acme, " + dates)
+                self.assertFalse(application.holds_claim(build.parse_source(page)[2]))
+
     def test_a_year_before_a_hyphenated_word_is_reported(self):
         for heading in ("Closed 2000 to-do items", "Sold 2000 and-up seats",
                         "Wrote 2000 or-gate tests", "Built 2000 present-day tools"):
             with self.subTest(heading=heading):
-                self.assert_reported(HEADED.replace("Experience", heading),
-                                     "4: unlisted: " + heading)
-
-    def test_a_year_range_written_with_to_is_not_a_figure(self):
-        result = self.built(HEADED.replace("Experience", "Acme, 2019 to 2023"),
-                            "Mira Tern", "Organizes tools & supplies.")
-        self.assertEqual(result.exit_code, 0, result.text + result.error)
-        self.assertIn("claims: OK", result.text)
+                page = HEADED.replace("Experience", heading)
+                self.assertTrue(application.holds_claim(build.parse_source(page)[2]))
 
     def test_an_unapproved_role_line_and_bullet_are_still_reported(self):
         page = HEADED.replace("- Organizes tools & supplies.",
@@ -382,8 +386,10 @@ class LabelStaysWithItsBulletsTest(unittest.TestCase):
                                          {self.first_bullet_page(where)})
 
     def test_a_paragraph_of_two_lines_above_bullets_is_not_kept_with_them(self):
-        # The control: only a one-line paragraph is a label. These are the counts at which
-        # this one has both lines at a page foot and its bullet overleaf, label rule or not.
+        # The control: only a one-line paragraph is a label. At one count this one has both
+        # lines at a page foot and its bullet overleaf, label rule or not. It is one count
+        # because the space before a paragraph that follows a bullet moves the two lines
+        # down, so at the next count they cross to the next page together.
         first = "Looked after the tools " * 6
         second = "and kept each one in its place on the long wall."
         left_behind = []
@@ -395,7 +401,7 @@ class LabelStaysWithItsBulletsTest(unittest.TestCase):
             self.assertNotIn(first + second, where, "the paragraph did not wrap")
             if ends[0] < where["• Fixed the potting bench."]:
                 left_behind.append(count)
-        self.assertEqual(left_behind, [30, 31])
+        self.assertEqual(left_behind, [30])
 
 
 class BuildOutputTest(unittest.TestCase):

@@ -6,6 +6,37 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.50.0] - 2026-12-25
+
+### Added
+
+- A guide for one review round on a draft: who takes each step, and whether the step stops the draft or only warns. The order is one to test, and [review before you send](docs/review.md) still sets the gate order ([docs/guides/review-round.md](docs/guides/review-round.md)).
+
+### Changed
+
+- When `upgrade` moves a layout 1 folder and finds nothing at `record/roles.txt`, it now says that it does not make that file, which `roles` and `claims --placement` read, and gives the `setup` command that does.
+- Writing guides, rules to test: give no negative about your experience without a source, set no result beside a count of your own errors, describe an internal tool by what it does and give a colleague the title on record ([writing](docs/guides/writing.md)); a pitch, an essay and an outreach note do not end on the thesis, and a summary or linking line names no earlier employer, the shape is complexity, insight and result, each where it fits, and each "it" or "the agent" has its noun earlier ([composition](docs/guides/composition.md)); gaps and negatives stay out of a first message ([outreach](docs/guides/outreach.md)); cut a sentence that answers an objection the reader did not make ([tone](docs/guides/tone.md)); and shares of one thing add up to about 100% ([number questions](docs/guides/number-questions.md)).
+- The writing guide now says, as a rule to test, that a how-sure hedge does not go into the sentence and the doubt stays in the record ([writing](docs/guides/writing.md)). The method rules also rule out the passive "it is documented" inside a sentence ([method rules](docs/guides/method-rules.md)).
+- Evidence guides: rules to test on a disputed claim ([claims](docs/guides/claims.md)) and on reading the history against a claim ([authorship](docs/guides/authorship.md)). A later copy of a page you wrote about yourself does not raise a grade, and a number is graded by how it was measured, apart from the claim around it ([grades](docs/guides/grades.md)). The career spine guide says that a later job does not show that the earlier one caused it ([career spine](docs/guides/career-spine.md)).
+- The employer research guide says to stop when an archive cannot be reached, to open a document before you say what a project was, to list the work samples as a step of their own and to keep one note for each job, revised in place ([research one employer](docs/guides/research-employer.md)).
+- Rules to test on variant rounds, among them a placebo arm in every round and no threshold moved after you have seen data ([panel](docs/guides/panel.md), [ab](docs/guides/ab.md)), and a cap on builds, letters and confirm runs written before the first build ([packet](docs/guides/packet.md)).
+- Rules to test before and after a draft: search your record for the company's name first and put the gap list to the person before the build plan ([tailoring](docs/guides/tailoring.md)); practise the hard questions a test reader raised, with each answer beside what the record says ([interview answers](docs/guides/interview-answers.md)).
+- The drafts guide says which greetings `--facts-only` leaves out ([drafts](docs/guides/drafts.md)), and the absence guide's example declaration now starts with a comment line ([absence](docs/guides/absence.md)).
+- Five guides now say what a second read-through found the tools do: `ready` stops with `cannot run:` and exit `2` when it has no verdict on your barred list ([ready](docs/guides/ready.md)); the `ANSWERS` line of `record --ingest` names the folder `sources/answers/` ([record](docs/guides/record.md)); `keywords demand` needs a term table with a `must-find` term, which `save-posting` does not make ([save-posting](docs/guides/save-posting.md)); `--facts-only` belongs to `drafts extract`, and `claims` needs `--control` ([start](docs/guides/start.md)); and the shipped example PDF has no bullet marks, so a bullet limit on it is `DEAD` ([page-budget](docs/guides/page-budget.md)).
+
+### Fixed
+
+- `answers check` refuses an approved saved answer that shows nothing, such as spaces or a tab, as it refuses an empty one; it used to count it as filled. `answers form` says of such a row that it breaks a rule and exits `1`; it used to exit `0`, saying for a row of spaces or tabs that no answer is saved, and for some other characters that show nothing that one was found. A `CONFIRM` row holding only a character that shows nothing, such as a combining mark, now says that no answer is saved; it used to say `to confirm`.
+- `answers form` no longer gives one record's saved answers to another record's questions through a symbolic link: it refuses an `applications` folder linked into another record, reads `record/standing-answers.csv` only where it stays inside the record folder, and reads `posting.md` or `form-questions.txt` only where it stays inside the application folder. So a `record/` folder or a saved answers table that is a link to somewhere outside the record folder is now refused, even when it does not lead into another record.
+- When a question's key has a stray space and two saved rows differ only by it, `answers form` no longer always takes the row written the same way: when both rows are `APPROVED` it gives the answer of the row with the clean key, and a row that is not `APPROVED` decides over one that is.
+- `approve` reads the claim ids a `record/standing-answers.csv` saved as UTF-16 with a byte order mark still names, so it does not give one of them to a new claim. A UTF-16 file that cannot be decoded now refuses the run; it used to go on.
+- On newer versions of Python, `approve` no longer stops with an internal error when a saved answer names a claim with a number thousands of digits long (more than 4,300); it passes that number over.
+- The first look that `start` prints no longer counts `stores` as `storeroom`: a word of five letters or fewer now matches a longer word only when that word is the short one with a plural, verb or doer ending. So `React` no longer matches `React.js`, `drive` no longer matches `driven`, and `prove` no longer matches `proven`. It still only counts shared words.
+- `upgrade` of a layout 1 folder now changes the line in your record folder's `README.md` that says which layout the folder follows from 1 to 2, where that line is still as the program wrote it, and the preview says so. A folder upgraded before keeps the old line.
+- When `approve` cannot offer a statement because `record/claims.csv` in an up-to-date folder lacks a column, it now says to add whichever of `own-statement` and `statement-file` is missing. It used to say to run `upgrade`, which had nothing to do there.
+- `answers form` now finds a company's saved answer when the company name has a space at its start or end in the saved key, such as `per_company:Acme ` with a trailing space, or has one after `per_company:` on the form line. `answers check` is unchanged.
+- In the built-in PDF, a paragraph that follows a bulleted list, in a résumé or a letter, now has the same space above it as one plain paragraph has above the next.
+
 ## [0.49.0] - 2026-12-25
 
 `answers form` is new: for one application it shows which form questions

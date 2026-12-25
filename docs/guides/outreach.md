@@ -24,6 +24,7 @@ One draft, two to six sentences. You read it, change it and send it yourself.
 - **To test: no boast about your own speed or effort.** "I can turn this around fast" asks the reader to take your word. One concrete thing you did that fits their problem does more.
 - **To test: one proof, not a list.** Pick the one approved sentence that answers their problem. The rest belongs in the résumé.
 - **To test: no flattery you could not source.** If you cannot say where you learned a detail about them, leave it out.
+- **To test: gaps and negatives stay out of a first message.** As in a letter ([composition](composition.md)), they belong in interview preparation.
 
 ## A reply to a recruiter
 

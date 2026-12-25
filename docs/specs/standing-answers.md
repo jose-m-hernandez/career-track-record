@@ -1,8 +1,8 @@
 # Standing answers table and `<cli> answers check`: spec
 
-Status: revision 2 signed; revision 3 signed by the owner on 2026-12-22 (sha256 789153dcdeabfa6641f470ed616a66f08670abdf55d5e2d14be54c12e5abc5ac, of the file as it then read; the status words changed after are not in it); revision 4 signed by the owner on 2026-12-23 (sha256 2fd5afc978c7c99184fdc3552e6db5784cf467ed0e8900713c46336ab34924b9, of the file as it then read marked draft; the status words changed after are not in it). Revision 5 signed by the owner on 2026-12-24 (sha256 a0c439013d96d87e8cdf0e1616fef0b7bacef645896b50ac2de4ca6ed7ba0f33, of the draft of the wording as he signed it, which is not in this repository). Revision 6 was signed by the owner on 2026-12-24 (sha256 dae9d05663f3628dd6a8e204cb115908fce600ec81ca015dc0364c37f2e9178a, of the wording as he signed it, which is not in this repository).
+Status: revision 2 signed; revision 3 signed by the owner on 2026-12-22 (sha256 789153dcdeabfa6641f470ed616a66f08670abdf55d5e2d14be54c12e5abc5ac, of the file as it then read; the status words changed after are not in it); revision 4 signed by the owner on 2026-12-23 (sha256 2fd5afc978c7c99184fdc3552e6db5784cf467ed0e8900713c46336ab34924b9, of the file as it then read marked draft; the status words changed after are not in it). Revision 5 signed by the owner on 2026-12-24 (sha256 a0c439013d96d87e8cdf0e1616fef0b7bacef645896b50ac2de4ca6ed7ba0f33, of the draft of the wording as he signed it, which is not in this repository). Revision 6 was signed by the owner on 2026-12-24 (sha256 dae9d05663f3628dd6a8e204cb115908fce600ec81ca015dc0364c37f2e9178a, of the wording as he signed it, which is not in this repository). Revision 7 was signed by the owner on 2026-12-25 (sha256 981e814ab7cd5c3f06def53fc63ba45b04c2c302a262032a8e568d86d7da5908, of the wording as he signed it, which is not in this repository). Revision 8 was signed by the owner on 2026-12-25 (sha256 d63e4b4ad7c3706dae703965c2e029c82391ae1da3608a56a16c9f5acb9f786a, of the wording as he signed it, which is not in this repository).
 Date: 2026-12-21.
-Revision: 6. Adds the lines `answers form` prints when it cannot run (the last section; signed 2026-12-24). Revision 5. Adds `answers form` (the last section; signed 2026-12-24). Revision 4. Revision 2's signed spec (sha256 5a75dff494238d98e129b966b2d0e5ca25fe29d08f47cc080aa4365db7d27ed5) is reproduced below verbatim. Its owner signed it on 2026-12-20, as it stood at commit d6b49409 of branch standing-answers-table. Its own Status line says "draft, not signed" because it is the text as it was signed; the signature is recorded here. Revision 3, in its own section after the signed text, was signed by the owner on 2026-12-22 (the Status line has the hash): it adds rule J (a `per_company` row is filled only for the company named with `--company`). Revision 4, in its own section, was signed by the owner on 2026-12-23 (the Status line has the hash): it changes which words rule 5 matches.
+Revision: 8. Adds two lines `answers form` prints when a file leads out of its folder (the last section; signed 2026-12-25). Revision 7. Says that `answers form` drops spaces at the start or end of a company name (the section at the end; signed 2026-12-25). Revision 6. Adds the lines `answers form` prints when it cannot run (the last section; signed 2026-12-24). Revision 5. Adds `answers form` (the last section; signed 2026-12-24). Revision 4. Revision 2's signed spec (sha256 5a75dff494238d98e129b966b2d0e5ca25fe29d08f47cc080aa4365db7d27ed5) is reproduced below verbatim. Its owner signed it on 2026-12-20, as it stood at commit d6b49409 of branch standing-answers-table. Its own Status line says "draft, not signed" because it is the text as it was signed; the signature is recorded here. Revision 3, in its own section after the signed text, was signed by the owner on 2026-12-22 (the Status line has the hash): it adds rule J (a `per_company` row is filled only for the company named with `--company`). Revision 4, in its own section, was signed by the owner on 2026-12-23 (the Status line has the hash): it changes which words rule 5 matches.
 
 A change after the signed text goes in its own section after it, headed "Revision N (draft, not signed)" until the owner signs it, and does not edit the signed text.
 
@@ -214,3 +214,20 @@ For one application's form questions: track-record answers form --help
 - `cannot run: there is no claims list in the record folder <folder>; have your AI app propose sentences, approve them with track-record approve, then run again`
 - `cannot run: record/claims.csv cannot be read; check that it is a file you can open, and run again`
 - `cannot run: form-questions.txt is not UTF-8 text; save it as UTF-8 and run again`
+
+## Revision 7 (signed 2026-12-25)
+
+The signed text above is left as written. Where this section and it disagree, this section governs.
+
+**Revision 5, section N, form rule 6.** It becomes:
+
+> 6. A `per_company` row not keyed to this application's company (rule J; the company is the posting's `Company:` line, compared with case ignored, spaces at the start or end of either name dropped, and each run of spaces read as one hyphen): `not saved for this company`.
+
+`answers check` is not changed by this sentence.
+
+## Revision 8 (signed 2026-12-25)
+
+`answers form` also cannot run, with exit `2`, when the application's `posting.md` leads out of the application folder, or `record/standing-answers.csv` leads out of the record folder. It prints one of these lines:
+
+- `cannot run: posting.md cannot be read; check that it is a file you can open, and run again`
+- `cannot run: record/standing-answers.csv cannot be read; check that it is a file you can open, and run again`

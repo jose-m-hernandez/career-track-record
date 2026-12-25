@@ -21,6 +21,8 @@ Invented example. A fact says a team had six engineers. One source is a signed o
 
 What a person tells you goes in at a low grade, however much you trust them. A former colleague says your title was "Lead", and nothing you can reopen says so. The fact is worth entering, at the lowest grade your list has for a spoken word.
 
+A later copy of a page the person wrote about themselves does not raise a grade ([a copy is one source](#a-copy-is-one-source)).
+
 In this method, a grade rises when a source that can be reopened backs it. The record check doesn't enforce this; it sees only the rows you write. Say the colleague's message later turns up in your email, or a company page lists the title. The rise follows rule 1 ([METHOD.md](../../METHOD.md), "Never overwrite"): you add a new entry, at the higher grade, that points at the old one and says what backed it. The first entry stays where it was, at its low grade, so a reader can see what was believed and when it changed. The record check treats this as it treats any correction: the new row says which row it corrects, and sits after it (`docs/record-model.md`, section "Append-only with corrections").
 
 Invented example. Entry 14 says "title: Lead", grade D, source "a colleague's message, remembered". Entry 31 corrects entry 14. It says "title: Lead", grade B, source "company page, saved 2026-02-01", reason "the page lists the title". Entry 14 is unedited.
@@ -41,7 +43,7 @@ Invented example. Entry 22 says "started 2019-03", grade B, source "résumé 202
 
 A figure inside a fact is a fact of its own. "Cut the backlog by forty percent" holds a claim about what happened and a number, and the number needs a source that shows forty, not a source that shows only that a backlog existed.
 
-A well-sourced sentence doesn't lift a figure that has no source of its own. If the project page you can reopen says the team "cleared the backlog" and says nothing of forty percent, the sentence has a good source and the number has none. Grade the number by what backs it. If that is your own estimate, grade it as your own estimate, and enter it as a separate fact so that its grade shows. A résumé line built from it is only as firm as that weakest part.
+A well-sourced sentence doesn't lift a figure that has no source of its own. If the project page you can reopen says the team "cleared the backlog" and says nothing of forty percent, the sentence has a good source and the number has none. Grade the number by what backs it. If that is your own estimate, grade it as your own estimate, and enter it as a separate fact so that its grade shows. A résumé line built from it is only as firm as that weakest part. A number is graded by how it was measured, apart from the claim around it.
 
 ## Two counts that land close are not two sources
 

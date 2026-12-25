@@ -160,6 +160,17 @@ What a command does here: `panel` and `ab` run the reads, and `drafts` keeps the
 
 Add `prompt: <file>` to your plan to give every read your own `PROMPT.txt`. Resolve the path as you would the posting path. Ask for the line `READ: none` and the score fields required by every lens. Ask for `PRIOR` too, with `nothing` as the answer from a reader that knows nothing about the person: a reply with no `PRIOR`, or with any other value, is flagged on that read. Ask for `DOUBTS` as well if a rule counts doubts. Use `SCORE` for lenses without criteria and `CRITERION-<name>` for each named criterion. The tool hashes your prompt at freeze. The built-in prompt speaks of one career document, so a panel can read a cover letter as it reads a résumé; a prompt file lets you word the read for the kind of document you give it.
 
+## Rules to test on rounds
+
+**To test.** Every variant round carries a placebo arm: an unchanged copy of the parent, read through the same lenses under a plan of its own. The anchors above are not one: they show whether a lens can tell strong from weak.
+
+- **A new version may rest on its parent's reads only when the change is small.** A change to the summary or the opening lines needs its own cold read, as [review before you send](../review.md) says.
+- **Fix before you count.** When the first lenses flag a line, fix that line before the later lenses are counted. A changed line is a new draft under a new plan.
+
+- **Write down what the test does not cover,** next to the plan, before the first read.
+- **Never move a threshold after you have seen data.** The plan is frozen first; a changed rule is a new plan.
+- **Check that both texts came through the same extractor,** with the same flags. A difference voids the comparison ([review before you send](../review.md), gate 4).
+- **Carry a named list of flags from one round to the next,** and see whether each fix closed its flag ([review before you send](../review.md), "Count each flag across rounds").
 ## Write a reader of your own
 
 A reader is a program that the plan's reader line names. The tool runs it once per read, with the read folder as its working folder and no argument, and whatever it prints on standard output is the reply. The rules that are the same for `ab` and `panel` are in the [`ab` guide](ab.md#write-a-reader-of-your-own); this section is what differs for `panel`. The question of whether the reader may know who you are is the one in "Is the reader blind?" there, and it applies here too.

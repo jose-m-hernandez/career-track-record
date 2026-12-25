@@ -43,6 +43,10 @@ A list to start from, if you have none:
 - A colon, or a hyphen with a space on each side, standing where a dash would go.
 - A technical name with no plain words beside it. Keep the proper name where it is accurate, and explain it once, where it first appears: "a cron job (a task the computer runs on a timer)".
 
+## A named thing to cut
+
+**To test: defending a point nobody raised.** A sentence that answers an objection the reader did not make is a thing to cut. The sample pack flags some phrasings of this; finding the rest is a read.
+
 ## Coming
 
 Later: more default rules for the voice and tone check.

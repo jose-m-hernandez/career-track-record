@@ -6,6 +6,8 @@ Is the PDF within the number of pages and the bullet lengths you set? This check
 
 Those numbers are an example, not a default. There is no default limit.
 
+`resume.pdf` stands for your own file. The shipped `examples/good.pdf`, used in [parse](parse.md), has no bullet marks, so with either bullet limit it is `DEAD` and the run exits `2`. With `--max-pages` alone its pages are judged.
+
 ## Options
 
 - `--control TEXT`: text that must be in the file, such as your name; letter case is ignored. Every run needs one, so a file read as blank or garbled can't pass as clean. You can give it more than once; finding any one is enough.

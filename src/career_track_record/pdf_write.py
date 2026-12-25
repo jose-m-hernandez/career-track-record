@@ -268,6 +268,10 @@ def _space_before(blocks, index):
     if kind != "contact" and above == "contact":
         # The body starts below the rule; a letter's salutation sits lower still.
         return max(before, 19.0 if kind == "paragraph" else 11.0)
+    if kind == "paragraph" and above == "bullet":
+        # A job's plain line after its last bullet: the bullet leaves 2.5pt, so this makes
+        # 8pt, as after a paragraph and as the HTML does (build.py _STYLE).
+        return before + 5.5
     return before
 
 
