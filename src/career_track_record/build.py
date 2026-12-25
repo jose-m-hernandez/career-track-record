@@ -524,9 +524,12 @@ def _check_claims(lines, defaults):
     if not list_path.is_file():
         raise claims.ListError("the list file cannot be read")
     # Imported here because application imports this module. Which contact lines, names and
-    # section headings go unchecked is the rule version and finish use, so build does not fail
-    # a page they accept for its name or a plain heading. Only those lines: build is not told
-    # whether the page is a letter or a résumé, so a greeting and a sign-off stay checked.
+    # section headings go unchecked is decided by the code version and finish use, so there is
+    # one rule for what a year is (docs/specs/storage.md, section 2 and revision 15). The cost:
+    # a count from 1900 to 2099 with no lower-case word after it ("2000+ customers") is read as
+    # a year and not reported. Revisit by changing the signed year rule and holds_claim, not by
+    # adding a second test here. Only those lines: build is not told whether the page is a
+    # letter or a résumé, so a greeting and a sign-off stay checked.
     from career_track_record.application import holds_claim, is_contact_line
     checked = [(line.number, line.text) for line in lines
                if not (line.kind == "contact" and is_contact_line(line.text))

@@ -76,3 +76,14 @@ imported history shows the rewrite or import, not the original work.
   and any transcript. Shallow and
   partial clones are refused because missing history can change the result.
   The command reads local objects only and never downloads missing history.
+
+## Reading the history against a claim
+
+**To test.** These are about a claim that rests on who made a change. No command checks them.
+
+- **Where a claim and the history disagree, name the other author and the commit.** Say whose change it was and which commit shows it, so the disagreement can be read, not argued.
+- **Check whether a title belonged to a colleague.** A title that a claim gives you may have been a colleague's.
+- **A header in a built file shows who wrote it, not who shipped it.** The person who shipped it may be someone else.
+- **A launch post proves the product, not who built it.** Keep "shipped" for a merged change you can point at ([grades](grades.md#shipped-means-merged)).
+- **A screenshot does not prove use, and money spent is not revenue.** Each needs its own source before a line says it.
+- **Cite the merged change, not a draft branch.** A branch that was never merged is not the work the line describes.

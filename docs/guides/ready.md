@@ -71,7 +71,7 @@ You name your barred list with `BARRED_STRINGS_PATH`, or by keeping it as `barre
     OK    resume.txt: 0 of 2 entries (control found; 44 chars)
     NOT READY  sheet.md: 1 problems
 
-With a list configured and no `--control`, or with a file the check cannot read or that holds no control, there is no verdict.
+With a list configured and no `--control`, or with a file the check cannot read or that holds no control, there is no verdict: `ready` prints one `cannot run: ...` line and exits `2`.
 
 ## Your own required checks
 

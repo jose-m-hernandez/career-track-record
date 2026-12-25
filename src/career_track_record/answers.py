@@ -133,6 +133,10 @@ def _refusal(cells, today):
     if approved is not None and approved > today:
         return "approved_on %s is later than today, %s" % (cells["approved_on"],
                                                            today.isoformat())
+    # An answer that shows nothing is refused as an empty one is (rule 3), here so that check
+    # and form refuse the same rows. Last, so a row with another fault keeps that reason.
+    if status == "APPROVED" and _blank(cells["answer"]):
+        return "APPROVED needs an answer"
     return None
 
 
@@ -145,6 +149,26 @@ def _shown(value):
     one_line = " ".join(value.split())
     cut = "..." if len(one_line) > 40 else ""
     return '"%s%s"' % (printed_path(one_line[:40]), cut)
+
+
+# Characters that show nothing but are not separators, controls or marks: the Hangul fillers,
+# and the braille blank. Listed one by one because their categories (Lo, So) also hold letters
+# and symbols, so no category can name them.
+_SHOWS_NOTHING = frozenset("\u115f\u1160\u3164\uffa0\u2800")
+
+
+def _blank(answer):
+    """True when an answer shows nothing a person can see: every character is a separator or
+    a control or format character (Unicode categories Z and C), a combining mark (Mn, Me) or
+    one of _SHOWS_NOTHING. So an empty cell, spaces, a line break, a zero-width space or a
+    lone combining mark all count. A letter with a combining mark on it is not blank, because
+    the letter is visible. One helper for check and form, so the two never disagree. Trade-off:
+    a mark with no letter under it reads as blank; revisit if a visible symbol lands here."""
+    for ch in answer:
+        category = unicodedata.category(ch)
+        if not (category[0] in "CZ" or category in ("Mn", "Me") or ch in _SHOWS_NOTHING):
+            return False
+    return True
 
 
 def judge(cells, today, company=None):
@@ -247,10 +271,11 @@ class FormError(Exception):
 
 
 def _hyphened(text):
-    """A company or key name as revision 5 reads it for rule 6: letter case ignored, each run
-    of spaces one hyphen. Both sides go through it. ``check`` does not read spaces this way, so
-    this is kept apart from ``_company_matches``, which check's rule J still uses."""
-    return re.sub(" +", "-", text).casefold()
+    """A company or key name as rule 6 reads it (revisions 5 and 7): letter case ignored,
+    spaces at the start or end dropped, each run of spaces one hyphen. Both sides go through
+    it. ``check`` does not read spaces this way, so this is kept apart from
+    ``_company_matches``, which check's rule J still uses."""
+    return re.sub(" +", "-", text.strip(" ")).casefold()
 
 
 def _company_keyed(cells, company):
@@ -336,17 +361,42 @@ def _questions(data):
     return questions
 
 
+def _clean_key(key):
+    """``key`` without its stray spaces: those around it and, in a per_company key, those
+    around the company name, which rule 6 drops too."""
+    key = key.strip()
+    if key.startswith(COMPANY_KEY_PREFIX):
+        return COMPANY_KEY_PREFIX + key[len(COMPANY_KEY_PREFIX):].strip()
+    return key
+
+
 def _row_of(key, rows):
-    """The row a line's key finds, or None; ``rows`` maps each key to its first row. The row
-    whose key equals it exactly; else the only row whose key equals it when both are stripped,
-    so a stray space in the file or the table still pairs. Two such rows and no exact one is
-    None: a guess could print the answer of a row the person did not mean."""
+    """The row a line's key finds, or None; ``rows`` maps each key to its first row. Keys are
+    paired without their stray spaces (``_clean_key``), so a stray space in the file or the
+    table still pairs; one such row is taken. Of several, two count: the exact row, whose key
+    is the line's byte for byte, and the clean row, whose key has no stray space. With only one
+    of the two, it is taken; with neither, None, since a guess could give the answer of a row
+    the person did not mean. With both, the clean row, unless one of them is not APPROVED: that
+    one decides. A line spaced unlike both rows has no exact row, so the clean row is taken even
+    beside a twin that is not APPROVED.
+    Trade-off: when neither is APPROVED, a PERSON or OPEN row, which prints no answer, goes
+    before a CONFIRM one, and otherwise the exact row. Revisit if a table needs such twins."""
     if key == "":
         return None
-    if key in rows:
-        return rows[key]
-    near = [row for name, row in rows.items() if name.strip() == key.strip()]
-    return near[0] if len(near) == 1 else None
+    wanted = _clean_key(key)
+    near = [row for name, row in rows.items() if _clean_key(name) == wanted]
+    if len(near) == 1:
+        return near[0]
+    exact, clean = rows.get(key), rows.get(wanted)
+    if clean is None:
+        return exact
+    if exact is None or exact is clean:
+        return clean
+    held = [row for row in (exact, clean) if row["status"] != "APPROVED"]
+    if not held:
+        return clean
+    silent = [row for row in held if row["status"] in ("PERSON", "OPEN")]
+    return (silent or held)[0]
 
 
 def _judge(question, key, row, today, company, approved_ids):
@@ -377,12 +427,9 @@ def _judge(question, key, row, today, company, approved_ids):
         return "needs", "not saved for this company"
     if row["scope"] == "per_claim" and row["source"].split("#", 1)[1] not in approved_ids:
         return "needs", "its claim is not approved"
-    # Only here: ``check`` still counts an answer of spaces or tabs as an answer.
-    # TODO(blank-answers): have check read such a cell as empty too.
-    # Blank is a cell with nothing a person can see: every character a separator or a control
-    # or format character (categories Z and C), so spaces, a no-break space, a line break and a
-    # zero-width space all count. An empty cell is blank too.
-    if all(unicodedata.category(ch)[0] in "CZ" for ch in row["answer"]):
+    # A blank answer is not saved, whatever it shows. Only a CONFIRM row gets here with one:
+    # _refusal has already stopped a blank APPROVED row.
+    if _blank(row["answer"]):
         return "needs", "no answer is saved"
     because = []
     if not _held(row["question_pattern"], question):
@@ -398,6 +445,16 @@ def _judge(question, key, row, today, company, approved_ids):
     return "found", None
 
 
+def _within(path, root):
+    """True when ``path`` is ``root`` or lies below it. Both must be resolved already
+    (os.path.realpath), so no link can make a path look inside a folder it is not in."""
+    try:
+        return os.path.commonpath([path, root]) == root
+    except ValueError:
+        # On Windows two drives have no common path, so neither is inside the other.
+        return False
+
+
 def _form(path, environ, today):
     """The Result of ``answers form``, or a FormError. Nothing is written."""
     # The configured record folder, as find_lines._left_out takes it: the application must sit
@@ -407,18 +464,31 @@ def _form(path, environ, today):
     shown = printed_path(str(path))
     # The application folder itself is followed, not only the folder above it:
     # applications/NAME may be a link into another record folder, whose questions would then
-    # get this record's answers. It is judged and read where it resolves, so a link changed
+    # get this record's answers. The applications folder is followed too, and must still lie
+    # inside this record folder: a link there into another record would make the two
+    # resolved parents agree. It is judged and read where it resolves, so a link changed
     # after the check is not followed; the lines still name it as ``app``.
     real = os.path.realpath(app)
-    if os.path.dirname(real) != os.path.realpath(os.path.join(folder, "applications")):
-        raise FormError("cannot run: %s is not an application in this record folder" % shown)
     record = folder
+    record_real = os.path.realpath(record)
+    apps_real = os.path.realpath(os.path.join(record_real, "applications"))
+    if os.path.dirname(real) != apps_real or not _within(apps_real, record_real):
+        raise FormError("cannot run: %s is not an application in this record folder" % shown)
+    # A file the run reads from the application folder must resolve inside it. Trade-off: a
+    # posting or questions file kept behind a link out of the folder is refused, not read;
+    # copy it into the folder to use it. Revisit if a shared questions file has to stay outside.
+    if not _within(os.path.realpath(os.path.join(real, "posting.md")), real):
+        raise FormError("cannot run: posting.md cannot be read; check that it is a file you can "
+                        "open, and run again")
     storage.refuse_newer_holding(record)
     list_path = storage.claims_paths(record)[0]
     if not os.path.isfile(list_path):
         raise FormError("cannot run: there is no claims list in the record folder %s; have your "
                         "AI app propose sentences, approve them with track-record approve, then "
                         "run again" % printed_path(record))
+    if not _within(os.path.realpath(os.path.join(real, FORM_FILE_NAME)), real):
+        raise FormError("cannot run: %s cannot be read; check that it is a file you can open, "
+                        "and run again" % FORM_FILE_NAME)
     data, code = record_check.read_source(os.path.join(real, FORM_FILE_NAME))
     if code == "missing":
         raise FormError("cannot run: no %s in %s; save the form's questions there, one to a "
@@ -427,7 +497,14 @@ def _form(path, environ, today):
         raise FormError("cannot run: %s cannot be read; check that it is a file you can open, "
                         "and run again" % FORM_FILE_NAME)
     questions = _questions(data)
-    _header, found = rows_of(os.path.join(record, FILE_NAME))
+    # Answers are printed from this table, so it must resolve inside this record folder:
+    # record/ or the file may be a link into another record. Trade-off: a table kept outside
+    # the folder behind a link is refused too. Revisit if one has to be shared that way.
+    table = os.path.join(record, FILE_NAME)
+    if not _within(os.path.realpath(table), record_real):
+        raise FormError("cannot run: %s cannot be read; check that it is a file you can open, "
+                        "and run again" % FILE_NAME)
+    _header, found = rows_of(table)
     # The claim reader words an unopened list its own way, so a .csv list is tried before it.
     if list_path.lower().endswith(".csv"):
         _list_bytes(list_path)

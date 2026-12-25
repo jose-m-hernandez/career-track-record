@@ -209,7 +209,7 @@ If your configured record folder has a claims list, `record/claims.csv`, or
 each visible source line with the approved
 entries using the [claims matching rules](../specs/claims.md). Matching happens within
 each line. A contact line made wholly of contact details (an email or web address, a phone
-number, a place or a street address) is not compared, linked or not. Your name or a section heading is compared only when it holds a first-person sentence or a figure other than a year, as `finish` does. A number from 1900 to 2099 followed by a space and a lower-case word, as in `2000 customers`, counts as a figure, not a year, unless the word is `to`, `through`, `until`, `and`, `or` or `present`.
+number, a place or a street address) is not compared, linked or not. Your name or a section heading is compared only when it holds a first-person sentence or a figure other than a year, as `version` and `finish` do. A number from 1900 to 2099 followed by a space and a lower-case word, as in `2000 customers`, counts as a figure, not a year, unless the word is `to`, `through`, `until`, `and`, `or` or `present`.
 A count written another way, such as `2000+ customers`,
 `2000 SQL queries` or `Led a 2000-person team`, is read as a year and
 not reported, so check such a heading yourself.

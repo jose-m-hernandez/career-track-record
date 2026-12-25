@@ -21,6 +21,7 @@ The files are made up. Make a folder with these four.
 
 `absence.txt`, the declaration:
 
+    # an invented declaration
     label: no-vendor-terms
     list: terms.txt
     search:

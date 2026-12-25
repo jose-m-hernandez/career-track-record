@@ -3,6 +3,7 @@ polish. All data is invented."""
 
 import io
 import os
+import shlex
 import sys
 import unittest
 from pathlib import Path
@@ -142,6 +143,10 @@ FROM_1 = ("- add the columns own-statement and statement-file to record/claims.c
           "to the end of README.md\n")
 FROM_NONE = "- add layout.txt\n- add README.md\n- add record/\n- add applications/\n\n"
 DONE_1 = "upgraded %s to layout 2; no approval changed\n"
+# Follows DONE_1 when nothing is at record/roles.txt; {0} is the folder, quoted for the shell.
+NO_ROLES = ("upgrade does not make record/roles.txt, which the roles command and claims "
+            "--placement read; to make it, run track-record setup --folder {0}, which also makes "
+            "{0} your record folder\n")
 DONE_NONE = "upgraded %s to layout 2; the earlier files are still there\n"
 CLAIMS = "record/claims.csv"
 BOTH = ((), ("--yes",))
@@ -223,7 +228,8 @@ class UpgradeLinkedFiles(StorageCase):
                                                  (None, "plain"), (None, "missing"))):
             folder = self.folder("u5 %d" % number, layout, claims_csv=kind, readme=kind)
             steps, done = (FROM_1, DONE_1) if layout else (FROM_NONE, DONE_NONE)
-            for extra, printed in zip(BOTH, (PLAN % (folder, steps), done % folder)):
+            said = done % folder + (NO_ROLES.format(shlex.quote(folder)) if layout else "")
+            for extra, printed in zip(BOTH, (PLAN % (folder, steps), said)):
                 with self.subTest(layout=layout, kind=kind, extra=extra):
                     code, out, err = self.run_cli("upgrade", "--folder", folder, *extra)
                     self.assertEqual(code, 0, "upgrade did not exit 0")

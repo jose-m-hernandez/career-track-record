@@ -239,3 +239,15 @@ A plan joins a series with the `series` key, a path to the file relative to the 
 - `aa-band` (`ab`): the only value is `on`. A SUPPORTED whose margin (pairs for the version the rule names, minus pairs for the other) is no bigger than the A/A band becomes TIE; REFUTED and INCONCLUSIVE are unchanged. The result gains an `A/A band` line and a `margin` line for each SUPPORTED hypothesis. A plan without the key is scored as before. An amendment may not add, drop or change it. Spec: [docs/specs/reader-ab-aa-band.md](../specs/reader-ab-aa-band.md) § 2, § 3 and § 4.
 - `series` (`ab`): a series file, as a path relative to the plan's folder; the plan must hold exactly one comparison and at least one hypothesis. When the result is written, the tool adds a row, or an item to a row's `result` cell, to that file. See "Keep a series of drafts". Spec: [docs/specs/series.md](../specs/series.md) § 4, § 5 and § 6.
 - `series-note` (`ab`): one line, without a tab, for the `note` column of the row the plan adds; it needs `series`. Spec: [docs/specs/series.md](../specs/series.md) § 4.
+
+## Rules to test on rounds
+
+**To test.** Every variant round carries a placebo arm. In `ab` that is the control, one version read against itself, which every run makes.
+
+- **A new version may rest on its parent's reads only when the change is small.** A larger change gets its own reads. A change to the summary or the opening lines needs its own cold read, as [review before you send](../review.md) says.
+- **Fix before you count.** When a first read flags a line, fix that line before the later pairs are counted. A changed line is a new draft under a new plan.
+
+- **Write down what the test does not cover,** next to the plan, before the first read.
+- **Never move a threshold after you have seen data.** The plan is frozen first; a changed rule is a new plan.
+- **Check that both texts came through the same extractor,** with the same flags. A difference voids the comparison ([review before you send](../review.md), gate 4).
+- **Carry a named list of flags from one round to the next,** and see whether each fix closed its flag ([review before you send](../review.md), "Count each flag across rounds").

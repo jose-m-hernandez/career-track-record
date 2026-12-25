@@ -12,22 +12,23 @@ Name the folders you will search for this job. A result from them says nothing a
 
 ## The order
 
-1. **Look at the shape before you read.** Run [`gather inventory`](gather.md) on the folders you named. It shows how many files there are, which are exact copies and which it did not open. Where two folders hold the same tree, choose one and write down which.
-2. **Read what you wrote yourself first:** a self-review, notes, a talk, a handover, a case study. [`gather mine`](gather.md#gather-mine) offers files that hold your name or address. Treat a folder's name as a lead only: your best write-up may sit in a folder named for charts or exports. Keep your own verbs. "Helped design" does not become "designed".
-3. **Settle the title and dates** from records made at the time ([the record nearest the job](grades.md#the-record-nearest-the-job)).
-4. **For code, read who wrote it.** [`authorship`](authorship.md) counts commits under your address in a local Git repository. [`gather authors`](gather-authors.md) counts file headers where there is no history. Neither says who led the work.
-5. **Keep four things apart:** what you wrote, designed and shipped, and what effect it had ([walkthrough](walkthrough.md#1-gather-find-out-what-you-did)). An announcement shows that a product existed, not that you made it. For "shipped", see [shipped means merged](grades.md#shipped-means-merged).
-6. **Ask for what no file holds** ([facts no file can hold](gather.md#facts-no-file-can-hold)).
-7. **Write down what you looked for and did not find,** and where you looked. One search is thin support for "there is none" ([choosing the place and the entries](absence.md#choosing-the-place-and-the-entries)). If nobody searched on purpose for passwords or private records, write ["not audited"](absence.md#not-audited-never-clean).
-8. **Enter each fact** with its source and grade, after you [reopen the source](gather.md#reopen-the-source-in-the-run-that-files-the-fact). [`gather evidence`](gather.md#gather-evidence) and [`record`](record.md) check that the tables hold together. Neither says a fact is true.
+1. **Look at the shape before you read.** Run [`gather inventory`](gather.md) on the folders you named. It shows how many files there are, which are exact copies and which it did not open. Where two folders hold the same tree, choose one and write down which. If the archive cannot be reached, say so and stop: write down what could not be opened, and write no line about what was in it.
+2. **Read what you wrote yourself first:** a self-review, notes, a talk, a handover, a case study. [`gather mine`](gather.md#gather-mine) offers files that hold your name or address. Treat a file, folder or program name as a lead only, and open the document before you say what a project was. Your best write-up may sit in a folder named for charts or exports. Keep your own verbs. "Helped design" does not become "designed".
+3. **List the work samples as a step of their own,** not left to the end ([work samples](gather.md#work-samples)).
+4. **Settle the title and dates** from records made at the time ([the record nearest the job](grades.md#the-record-nearest-the-job)).
+5. **For code, read who wrote it.** [`authorship`](authorship.md) counts commits under your address in a local Git repository. [`gather authors`](gather-authors.md) counts file headers where there is no history. Neither says who led the work.
+6. **Keep four things apart:** what you wrote, designed and shipped, and what effect it had ([walkthrough](walkthrough.md#1-gather-find-out-what-you-did)). An announcement shows that a product existed, not that you made it. For "shipped", see [shipped means merged](grades.md#shipped-means-merged).
+7. **Ask for what no file holds** ([facts no file can hold](gather.md#facts-no-file-can-hold)).
+8. **Write down what you looked for and did not find,** and where you looked. One search is thin support for "there is none" ([choosing the place and the entries](absence.md#choosing-the-place-and-the-entries)). If nobody searched on purpose for passwords or private records, write ["not audited"](absence.md#not-audited-never-clean).
+9. **Enter each fact** with its source and grade, after you [reopen the source](gather.md#reopen-the-source-in-the-run-that-files-the-fact). [`gather evidence`](gather.md#gather-evidence) and [`record`](record.md) check that the tables hold together. Neither says a fact is true.
 
 ## One note for the job
 
-When the rows are in, write a short note for the job beside your record. The tables are the record, and the note is a reading of them. Where they disagree, settle it in the tables first, by adding a row and never editing one in place ([METHOD.md](../../METHOD.md), rule 1), then rewrite the note. Keep one note for each job and date each change.
+When the rows are in, write a short note for the job beside your record. The tables are the record, and the note is a reading of them. Where they disagree, settle it in the tables first, by adding a row and never editing one in place ([METHOD.md](../../METHOD.md), rule 1), then rewrite the note. Keep one note for each job, revise it in place, and date each change: never a second file for the same job.
 
 1. **The job:** title, dates, team and who you reported to.
 2. **The arc in one sentence:** what you were hired to do, what changed, and what you were trusted with by the end.
-3. **The best thing you wrote at the time.**
+3. **The single best thing you made at the time.**
 4. **What shipped,** in order.
 5. **What you did not build,** including names that mislead, such as a folder called `search-rewrite` for work you only reviewed.
 6. **Corrections** to older summaries, each with its source.

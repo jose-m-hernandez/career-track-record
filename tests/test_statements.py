@@ -5,6 +5,7 @@ rows of the draft's known answers (T1 to T3, K1 to K46). All data is invented.""
 import hashlib
 import io
 import os
+import shlex
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
@@ -491,7 +492,10 @@ class LayoutOne(Case):
             "- add what the two columns hold to the end of README.md\n"
             "Nothing is moved or deleted. Run again with --yes to do it.\n") % folder)), "the two values differ")
         self.assertTrue(self.snapshot() == before, "a dry run changed something")
-        self.assertTrue((upgrade("--yes")) == ((0, "upgraded %s to layout 2; no approval changed\n" % folder)), "the two values differ")
+        no_roles = ("upgrade does not make record/roles.txt, which the roles command and claims "
+                    "--placement read; to make it, run track-record setup --folder {0}, which "
+                    "also makes {0} your record folder\n").format(shlex.quote(folder))
+        self.assertTrue((upgrade("--yes")) == ((0, "upgraded %s to layout 2; no approval changed\n" % folder + no_roles)), "the two values differ")
         header, found = tables.read(self.path("record", "record", "claims.csv"))
         self.assertTrue((header) == (columns + ["own-statement", "statement-file"]), "the two values differ")
         self.assertTrue((found) == ([row + ["", ""] for row in rows]), "the two values differ")

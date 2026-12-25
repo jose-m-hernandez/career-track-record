@@ -23,6 +23,8 @@ An answer you can say in about two minutes, written so you can read it once and 
 - **To test: invent nothing that you do not remember.** No dates, scenes or struggles to fill a story. If you do not remember the month, say it was before or after something you do remember. A gap said plainly costs less than a detail you have to defend.
 - **To test: every number you say passes the page's three tests.** Relevant to this listener, scaled so they can tell big from small, and something you could explain the source of ([number questions](number-questions.md)).
 - **To test: a gap is answered plainly.** Say you have not done it, say the nearest thing you have done, and stop. Do not apologise in advance or argue the question.
+- **To test: practise the hard questions that a test reader raised.** Write each question down with the line it is about, and practise the answer.
+- **To test: keep each answer beside what the record says.** Next to the written answer, put what the record says, so a follow-up can be checked against the record.
 
 ## Practice, with a second reader
 

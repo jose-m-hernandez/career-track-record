@@ -1303,6 +1303,13 @@ class FirstLookWholeWords(FirstRun):
         self.assertEqual(rows, [("Company training on supplies",
                                  ["company", "supplies", "training"], "3 of 3")])
 
+    def test_a_short_word_never_meets_a_word_with_other_first_five_letters(self):
+        # The ending rule only takes matches away: "plan" does not reach "planning", nor
+        # "file" "filing", though each is the short word with an ending.
+        rows = application.first_look("Clerk at Acme Widgets\n- Planning and filing\n",
+                                      "Alex Example\nWrote a plan, kept the file\n")
+        self.assertEqual(rows, [("Planning and filing", [], "0 of 2")])
+
     def test_an_accented_letter_stays_in_its_word(self):
         # The second résumé spells the é as "e" and a combining accent.
         for held in ("Café", "Cafe\u0301"):

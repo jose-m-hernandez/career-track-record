@@ -226,6 +226,35 @@ class Rule3Status(TableCase):
         self.assertRefused(FILLED.replace("city,", "state,", 1).replace(",Springfield,", ",,"),
                            '"state": APPROVED needs an answer')
 
+    def test_approved_with_an_answer_of_spaces_or_tabs_is_refused(self):
+        # Check read these as filled before; an answer that shows nothing is the empty one.
+        for answer in ("   ", "\t"):
+            with self.subTest(answer=answer):
+                self.assertRefused(FILLED.replace("city,", "state,", 1)
+                                   .replace(",Springfield,", ",%s," % answer),
+                                   '"state": APPROVED needs an answer')
+
+    def test_approved_with_a_character_that_shows_nothing_is_refused(self):
+        # Fillers, a braille blank, combining marks alone, a variation selector.
+        for answer in ("\u3164", "\u2800", "\u034f", "\ufe0f", "\u115f", "\u1160", "\uffa0",
+                       "\u0301"):
+            with self.subTest(answer=answer):
+                self.assertRefused(FILLED.replace("city,", "state,", 1)
+                                   .replace(",Springfield,", ",%s," % answer),
+                                   '"state": APPROVED needs an answer')
+
+    def test_control_one_visible_character_or_a_letter_with_a_mark_is_filled(self):
+        for answer in ("x", "e\u0301", "\u3164x"):
+            with self.subTest(answer=answer):
+                code, out, err = self.check(FILLED, FILLED.replace("city,", "state,", 1)
+                                                    .replace(",Springfield,", ",%s," % answer))
+                self.assertEqual((code, err), (0, ""))
+                self.assertEqual(self.counts(out),
+                                 "filled 2, asked 0, left open 0, expired 0, refused 0")
+
+    def test_control_a_draft_with_spaces_for_an_answer_is_accepted(self):
+        self.assertAccepted("draft,a draft,text,   ,all,CONFIRM,,,,,")
+
     def test_control_a_draft_with_an_empty_answer_is_accepted(self):
         self.assertAccepted("draft,a draft,text,,all,CONFIRM,,,,,")
 
@@ -677,6 +706,72 @@ class Form(TableCase):
         self.assertEqual(out.splitlines()[:3], ["saved answer found 1: Your current city?",
                                                 "    key: city", "    answer: Springfield"])
 
+    def test_an_applications_folder_linked_into_another_record_is_refused(self):
+        # The application's own path resolves into another record, and so does its parent.
+        self.record_with(FILLED)
+        self.application("other-record", "theirs", "Your current city?\tcity")
+        os.symlink(os.path.join(self.tmp.name, "other-record", "applications"),
+                   os.path.join(self.record, "applications"))
+        self.assertEqual(self.form("theirs"), (2, "", "cannot run: theirs is not an application "
+                                                      "in this record folder\n"))
+
+    def test_a_questions_file_linked_into_another_application_is_refused(self):
+        self.record_with(FILLED)
+        self.application("my-record", "job")
+        self.application("other-record", "theirs", "Your current city?\tcity")
+        os.remove(os.path.join(self.app, "form-questions.txt"))
+        os.symlink(os.path.join(self.tmp.name, "other-record", "applications", "theirs",
+                                "form-questions.txt"),
+                   os.path.join(self.app, "form-questions.txt"))
+        self.assertEqual(self.form(), (2, "", "cannot run: form-questions.txt cannot be read; "
+                                              "check that it is a file you can open, and run "
+                                              "again\n"))
+
+    def test_an_answers_table_linked_into_another_record_is_refused(self):
+        self.record_with()
+        self.folder_with("other-record", FILLED)
+        self.application("my-record", "job", "Your current city?\tcity")
+        refused = (2, "", "cannot run: record/standing-answers.csv cannot be read; check that it "
+                          "is a file you can open, and run again\n")
+        kept = os.path.join(self.record, "record")
+        table = os.path.join(kept, "standing-answers.csv")
+        other = os.path.join(self.tmp.name, "other-record", "record")
+        os.remove(table)
+        os.symlink(os.path.join(other, "standing-answers.csv"), table)
+        self.assertEqual(self.form(), refused)
+        # The same through record/ itself.
+        shutil.rmtree(kept)
+        os.symlink(other, kept)
+        self.assertEqual(self.form(), refused)
+        # Control: a link that stays inside the record folder is read.
+        os.remove(kept)
+        self.folder_with("my-record", FILLED)
+        os.rename(table, os.path.join(kept, "kept.csv"))
+        os.symlink("kept.csv", table)
+        code, out, err = self.form()
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(out.splitlines()[2], "    answer: Springfield")
+
+    def test_a_posting_linked_out_of_the_folder_is_refused(self):
+        self.record_with(FILLED)
+        self.application("my-record", "job", "Your current city?\tcity")
+        self.put("other-record/posting.md", "Company: Example Co\n")
+        os.remove(os.path.join(self.app, "posting.md"))
+        os.symlink(os.path.join(self.tmp.name, "other-record", "posting.md"),
+                   os.path.join(self.app, "posting.md"))
+        self.assertEqual(self.form(), (2, "", "cannot run: posting.md cannot be read; check "
+                                              "that it is a file you can open, and run again\n"))
+
+    def test_control_a_questions_file_linked_within_the_folder_is_read(self):
+        self.record_with(FILLED)
+        self.application("my-record", "job")
+        self.put("my-record/applications/job/questions-v2.txt", "Your current city?\tcity\n")
+        os.remove(os.path.join(self.app, "form-questions.txt"))
+        os.symlink("questions-v2.txt", os.path.join(self.app, "form-questions.txt"))
+        code, out, err = self.form()
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(out.splitlines()[0], "saved answer found 1: Your current city?")
+
     # Keys that differ only by a space at one end.
     SPACED = ("work,able to work,text,Yes,all,APPROVED,person,2026-12-01,,sources/a.md,",
               "work ,able to work,text,,all,PERSON,,,,,",
@@ -684,7 +779,9 @@ class Form(TableCase):
               "two ,two words,text,One,all,CONFIRM,,,,,",
               " two,two words,text,Other,all,CONFIRM,,,,,")
 
-    def test_a_line_key_finds_its_exact_row_before_any_stripping(self):
+    def test_of_an_exact_and_a_clean_row_the_one_not_approved_decides(self):
+        # The line's "work " is one row's key byte for byte, and "work" is that key without the
+        # space. The PERSON row decides, so its APPROVED twin's answer is not printed.
         self.record_with(*self.SPACED)
         self.application("my-record", "job", "Are you able to work?\twork ",
                          "Your home town?\ttown ")
@@ -696,6 +793,21 @@ class Form(TableCase):
                           "saved answer found 2: Your home town?",
                           "    key: town ",
                           "    answer: Shelbyville"])
+
+    def test_a_stray_line_key_never_prints_the_answer_of_its_stray_twin(self):
+        self.record_with(
+            "notice,able to give notice,text,two weeks,all,APPROVED,person,2026-12-01,,"
+            "sources/a.md,",
+            "notice ,able to give notice,text,STRAY old answer,all,APPROVED,person,2026-12-01,,"
+            "sources/a.md,")
+        self.application("my-record", "job", "Are you able to give notice?\tnotice ")
+        code, out, _err = self.form()
+        self.assertEqual(code, 0)
+        self.assertEqual(out.splitlines()[:3],
+                         ["saved answer found 1: Are you able to give notice?",
+                          "    key: notice",
+                          "    answer: two weeks"])
+        self.assertNotIn("STRAY", out)
 
     def test_a_stray_space_still_pairs_the_only_row_it_can_mean(self):
         self.record_with(FILLED, *self.SPACED)
@@ -720,8 +832,7 @@ class Form(TableCase):
                                                 '    why: no row has the key "two"'])
 
     def test_an_answer_with_nothing_a_person_can_see_is_not_saved(self):
-        self.record_with('spaces,current city,text,"   ",all,APPROVED,person,2026-12-01,,'
-                         'sources/a.md,',
+        self.record_with('spaces,current city,text,"   ",all,CONFIRM,,,,,',
                          'tab,home town,text,"\t",all,CONFIRM,,,,,',
                          'nbsp,current city,text,"\u00a0",all,CONFIRM,,,,,',
                          'break,home town,text,"\n",all,CONFIRM,,,,,',
@@ -743,6 +854,22 @@ class Form(TableCase):
                           "saved answer found 6: Your home town?", "    key: visible",
                           "    answer:  Shelbyville ",
                           self.summary(6, 1, 0, 5)])
+
+    def test_an_approved_row_that_shows_nothing_is_a_refused_row_in_form_too(self):
+        # check refuses these, so form says the row breaks a rule and exits 1.
+        self.record_with(*('%s,current city,text,"%s",all,APPROVED,person,2026-12-01,,'
+                           'sources/a.md,' % (key, answer) for key, answer in
+                           (("spaces", "   "), ("tab", "\t"), ("zero", "\u200b"))))
+        self.application("my-record", "job", "Your current city?\tspaces",
+                         "Your current city?\ttab", "Your current city?\tzero")
+        code, out, err = self.form()
+        self.assertEqual((code, err), (1, ""))
+        why = "    why: that row breaks a rule; run answers check"
+        self.assertEqual(out.splitlines(),
+                         ["needs you 1: Your current city?", why,
+                          "needs you 2: Your current city?", why,
+                          "needs you 3: Your current city?", why,
+                          self.summary(3, 0, 0, 3)])
 
     def test_each_reason_for_needs_you_in_order_and_no_answer_is_printed(self):
         for row, line, why, status in self.NEEDS:

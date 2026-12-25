@@ -12,6 +12,8 @@ Your app also asks whether you know someone at the employer or someone who could
 
 ## Start from the requirements
 
+**To test: search the record by the company's name first.** Before matching any requirement, search the record for the company's name and for the person's own stories about it.
+
 Take the posting and list its requirements, each as one line. For each, do one of two things:
 
 1. Point to the approved claim that answers it. An approved claim is a sentence your claims list marks `approved`. How far it stands depends on the facts behind it ([claims](claims.md), "Beyond the gate"; [METHOD.md](../../METHOD.md), rule 5).
@@ -63,3 +65,9 @@ A tailored draft selects and reorders. It makes no new fact. Choosing which appr
 You can check this with a shipped command. Run the claim gate on the finished draft: it fails any sentence that your list hasn't approved, and a changed sentence is a new sentence ([claims](claims.md); [docs/specs/claims.md](../specs/claims.md), § 4, "Sentences, folding and matching", under "Matching", "Covering" and "Results", and § 8, decision 3). That check is on the words of the draft. Whether a sentence answers a posting's requirement is yours to judge.
 
 For where each claim goes on the page, see [putting the page together](composition.md).
+
+## Before the build
+
+**To test.** This comes before a build plan is written. No command checks it. For copying approved lines exactly, see [putting the page together](composition.md#a-build-plan-before-you-build).
+
+- **Put the gap list to the person before you plan the build.** Each open requirement, with the question asked about it, goes to the person first; the plan starts from their answers.

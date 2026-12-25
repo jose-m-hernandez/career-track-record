@@ -27,7 +27,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | ci/lens_eval.py | not recorded | not recorded | not recorded |
 | ci/requirements-build.txt | claude-code | claude-sonnet-5-5 | 2026-11-16 |
 | ci/run_shards.py | claude-code | claude-haiku-5-5, claude-sonnet-5-5 | 2026-12-16 |
-| docs/README.md | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-24 |
+| docs/README.md | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-25 |
 | docs/commands.md | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-24 |
 | docs/decisions/2026-10-19-claude-md-is-a-one-line-bridge-to-agents-md.md | not recorded | not recorded | not recorded |
 | docs/decisions/2026-10-19-the-changelog-follows-keep-a-changelog-and-semver.md | not recorded | not recorded | not recorded |
@@ -58,53 +58,54 @@ This ledger lists every file in the repository once, with the harness and model 
 | docs/decisions/2026-12-19-two-outside-programs-a-reader-command-and-chrome-with-renderer-chrome.md | claude-code | claude-haiku-5-5, claude-sonnet-5-5 | 2026-12-22 |
 | docs/decisions/2026-12-22-the-fixed-programs-ctr-starts.md | claude-code | claude-sonnet-5-6 | 2026-12-23 |
 | docs/exit-codes.md | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-24 |
-| docs/guides/ab.md | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-23 |
-| docs/guides/absence.md | claude-code | claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-23 |
+| docs/guides/ab.md | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-25 |
+| docs/guides/absence.md | claude-code | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-25 |
 | docs/guides/answers.md | claude-code | claude-haiku-5-5, claude-opus-5-6, claude-sonnet-5-6 | 2026-12-25 |
 | docs/guides/approve.md | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-25 |
-| docs/guides/authorship.md | claude-code, codex | claude-sonnet-5-6, gpt-6 | 2026-12-22 |
+| docs/guides/authorship.md | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-25 |
 | docs/guides/barred.md | claude-code | claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-23 |
 | docs/guides/build.md | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-25 |
-| docs/guides/career-spine.md | claude-code | claude-sonnet-5-6 | 2026-12-22 |
+| docs/guides/career-spine.md | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-25 |
 | docs/guides/change-page.md | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-25 |
-| docs/guides/claims.md | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-23 |
-| docs/guides/composition.md | claude-code | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-22 |
-| docs/guides/drafts.md | claude-code | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-23 |
+| docs/guides/claims.md | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-25 |
+| docs/guides/composition.md | claude-code | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-25 |
+| docs/guides/drafts.md | claude-code | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-25 |
 | docs/guides/find-lines.md | claude-code | claude-sonnet-5-6 | 2026-12-22 |
 | docs/guides/gather-authors.md | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-21 |
 | docs/guides/gather-fleet.md | codex | gpt-6 | 2026-12-15 |
 | docs/guides/gather.md | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-23 |
-| docs/guides/grades.md | claude-code | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-22 |
-| docs/guides/interview-answers.md | claude-code | claude-sonnet-5-5 | 2026-12-21 |
+| docs/guides/grades.md | claude-code | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-25 |
+| docs/guides/interview-answers.md | claude-code | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-25 |
 | docs/guides/keyword-count.md | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-22 |
 | docs/guides/keywords.md | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-23 |
 | docs/guides/method-rules.md | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-25 |
 | docs/guides/number-questions.md | claude-code | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-25 |
-| docs/guides/outreach.md | claude-code | claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-22 |
-| docs/guides/packet.md | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-23 |
-| docs/guides/page-budget.md | claude-code | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-22 |
-| docs/guides/panel.md | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-22 |
+| docs/guides/outreach.md | claude-code | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-25 |
+| docs/guides/packet.md | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-25 |
+| docs/guides/page-budget.md | claude-code | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-25 |
+| docs/guides/panel.md | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-25 |
 | docs/guides/parse.md | claude-code | claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-23 |
 | docs/guides/pay-answer.md | claude-code | claude-opus-5-6, claude-sonnet-5-6 | 2026-12-22 |
 | docs/guides/polish.md | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-23 |
-| docs/guides/ready.md | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
+| docs/guides/ready.md | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-25 |
 | docs/guides/recall.md | claude-code | claude-sonnet-5-5 | 2026-11-20 |
-| docs/guides/record.md | claude-code | claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-23 |
-| docs/guides/research-employer.md | claude-code | claude-sonnet-5-6 | 2026-12-22 |
+| docs/guides/record.md | claude-code | claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-25 |
+| docs/guides/research-employer.md | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-25 |
 | docs/guides/resume-topics.md | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-23 |
-| docs/guides/save-posting.md | claude-code | claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-22 |
+| docs/guides/review-round.md | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-25 |
+| docs/guides/save-posting.md | claude-code | claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-25 |
 | docs/guides/scoring.md | claude-code | claude-sonnet-5-5 | 2026-11-20 |
 | docs/guides/setup.md | claude-code | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-25 |
 | docs/guides/start.md | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-25 |
 | docs/guides/structure-read.md | claude-code | claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-22 |
-| docs/guides/tailoring.md | claude-code | claude-haiku-5-5, claude-sonnet-5-5 | 2026-12-25 |
+| docs/guides/tailoring.md | claude-code | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-25 |
 | docs/guides/testing-a-review.md | claude-code | claude-sonnet-5-5 | 2026-11-20 |
-| docs/guides/tone.md | claude-code | claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-22 |
+| docs/guides/tone.md | claude-code | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-25 |
 | docs/guides/trail.md | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-24 |
 | docs/guides/try.md | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | docs/guides/walkthrough.md | claude-code | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-23 |
 | docs/guides/wrapped-compounds.md | claude-code, codex | claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-23 |
-| docs/guides/writing.md | claude-code | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-22 |
+| docs/guides/writing.md | claude-code | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-25 |
 | docs/install.md | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-25 |
 | docs/lead-visual.svg | not recorded | not recorded | not recorded |
 | docs/mapping-visual.svg | not recorded | not recorded | not recorded |
@@ -331,7 +332,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | src/career_track_record/pdf_links.py | claude-code | claude-sonnet-5-6 | 2026-12-23 |
 | src/career_track_record/pdf_read.py | not recorded | not recorded | not recorded |
 | src/career_track_record/pdf_text.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-22 |
-| src/career_track_record/pdf_write.py | claude-code, codex | claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-23 |
+| src/career_track_record/pdf_write.py | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-25 |
 | src/career_track_record/placement.py | claude-code | claude-sonnet-5-6 | 2026-12-22 |
 | src/career_track_record/polish.py | claude-code | claude-sonnet-5-6 | 2026-12-23 |
 | src/career_track_record/posting_file.py | claude-code | claude-haiku-5-5, claude-sonnet-5-5 | 2026-12-22 |
@@ -720,7 +721,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | tests/test_file_limits.py | not recorded | not recorded | not recorded |
 | tests/test_find_lines.py | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-25 |
 | tests/test_finish_no_letter.py | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-22 |
-| tests/test_first_run.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-24 |
+| tests/test_first_run.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-25 |
 | tests/test_forced_failures.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-12-16 |
 | tests/test_freeze_reader_warning.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-16 |
 | tests/test_gather_authors.py | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-21 |

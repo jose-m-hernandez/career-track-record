@@ -57,6 +57,7 @@ You say yes or no to each proposed sentence, and you get one page: the sentences
 **Check before you send**
 
 - [Review before you send](review.md): the order of the checks, and what "ready" means
+- [The review round](guides/review-round.md): who takes each step on a draft, and which steps block
 - [One page of changes, gaps and choices](guides/change-page.md)
 - [Wording you never want to send](guides/barred.md)
 - [Hype, hedges and filler](guides/tone.md)
