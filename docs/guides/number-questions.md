@@ -18,7 +18,7 @@ A new entry in your own words, dated, marked as your own account. Grade it lower
 
 "I don't remember" is a full answer. The line stays without a number.
 
-`approve` offers a sentence only with a quote from a file in your record folder's `sources/` ([approve](approve.md)), and an answer given in a chat is in no file. For an answer to reach the page, write it in your own words into a file in `sources/`, or have your app save its word-for-word transcript there once you have read it and said yes. Say at the top that it is your own account, when you gave it and what you were asked. In the sources table its `kind` is `testimony` and its `source-date` is the day you gave it, and a fact that rests only on testimony takes your lowest grade.
+`approve` offers a sentence with a quote from a file in your record folder's `sources/`, or with a statement line that points to a file under `sources/answers/` ([approve](approve.md)); an answer given in a chat is in no file. For an answer to reach the page, write it in your own words into a file in `sources/`, or have your app save its word-for-word transcript there once you have read it and said yes. Say at the top that it is your own account, when you gave it and what you were asked. In the sources table its `kind` is `testimony` and its `source-date` is the day you gave it, and a fact that rests only on testimony takes your lowest grade.
 
 ## What the asker must not do
 

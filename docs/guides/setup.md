@@ -33,6 +33,8 @@ Besides the config, `setup` writes `layout.txt`, `README.md` and the six tables 
 
 A folder that already holds things, such as `postings/`, `drafts/` and `plans/` from an earlier `setup`, a `.DS_Store` or files of your own, gains the layout beside them, and nothing there is moved. A record folder from an earlier version, one with `claims-list.txt`, `approvals.tsv` or `terms.tsv` at its top and no `layout.txt`, is left as it is: `setup` still records it, says `Config written; nothing was made in the record folder.` in place of `Setup done.`, and names `track-record upgrade --folder PATH`, which shows what would move. One of the links to nothing named above stops `setup` on such a folder too, before anything is written. A folder at layout 1 keeps working; the same command moves it to layout 2, which holds lines that rest on your word, and after that a copy of track-record 0.43.0 refuses the folder.
 
+After an upgrade, run `track-record status`, then the [claims check](claims.md) on a page you already use, to see that each sentence still passes.
+
 `approve` reads the files in `sources/` when it lists a proposal, so the old résumés and letters you keep there are the ones it quotes. See [the approve guide](approve.md).
 
 One more file is optional and is not in those lines: `ready-checks.txt`, which names the checks [`ready`](ready.md) requires in place of its default four.

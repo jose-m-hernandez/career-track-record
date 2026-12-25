@@ -523,11 +523,14 @@ def _check_claims(lines, defaults):
         return 0, "claims: skipped (no configured claims list)\n"
     if not list_path.is_file():
         raise claims.ListError("the list file cannot be read")
-    # Imported here because application imports this module. The rule for a contact line is
-    # the one version and finish use.
-    from career_track_record.application import is_contact_line
+    # Imported here because application imports this module. Which contact lines, names and
+    # section headings go unchecked is the rule version and finish use, so build does not fail
+    # a page they accept for its name or a plain heading. Only those lines: build is not told
+    # whether the page is a letter or a résumé, so a greeting and a sign-off stay checked.
+    from career_track_record.application import holds_claim, is_contact_line
     checked = [(line.number, line.text) for line in lines
-               if not (line.kind == "contact" and is_contact_line(line.text))]
+               if not (line.kind == "contact" and is_contact_line(line.text))
+               and not (line.kind in ("name", "section") and not holds_claim(line))]
     findings = claims.check_source_lines(list_path, checked)
     if not findings:
         noted = statements.on_your_word(list_path, checked)
@@ -693,9 +696,11 @@ def _profile_note(folder):
             % barred.printed_path(folder))
 
 
-def _record_built(app, source, out, code, claims_report):
-    """One trail row for a PDF this run wrote, holding file names only. It never fails the
-    build; None when the row could not be added."""
+def _record_built(app, source, stored, out, code, claims_report):
+    """One trail row for a PDF this run wrote, holding file names only. The row's sha256 is of
+    ``stored``, the page as this run read and rendered it, not of the file as it is now: it can
+    be edited while Chrome prints. It never fails the build; None when the row could not be
+    added."""
     try:
         digest = hashlib.sha256(out.read_bytes()).hexdigest()[:12]
     except OSError:
@@ -706,7 +711,8 @@ def _record_built(app, source, out, code, claims_report):
         result += ", claims not checked"
     return trail.record_after(app, kind="change",
                               what="built %s (sha256 %s); %s" % (out.name, digest, result),
-                              evidence=os.path.basename(os.path.realpath(source)))
+                              evidence=os.path.basename(os.path.realpath(source)),
+                              evidence_sha256=hashlib.sha256(stored).hexdigest())
 
 
 def run(*, source, out, max_pages, force, environ, renderer="builtin", version_id="",
@@ -823,7 +829,7 @@ def run(*, source, out, max_pages, force, environ, renderer="builtin", version_i
         app, direct = trail.application_of(source)
         if app is not None and not direct:
             report.append(NOT_DIRECT)
-        elif app is not None and _record_built(app, source, out, worst,
+        elif app is not None and _record_built(app, source, stored, out, worst,
                                                claims_report) is not None:
             report.append(ADDED)
     # "PDF written" above must not read as success when a check did not pass.

@@ -5,7 +5,7 @@ repository. This file is your instructions. It applies to every task here.
 
 ## Status
 
-Thirty-four tools ship: `track-record barred`, `track-record keywords`,
+Thirty-five tools ship: `track-record barred`, `track-record keywords`,
 `track-record tone`, `track-record ab`, `track-record claims`,
 `track-record approve`, `track-record panel`, `track-record record`, `track-record absence`,
 `track-record drafts`, `track-record wrapped-compounds`, `track-record parse`,
@@ -13,7 +13,7 @@ Thirty-four tools ship: `track-record barred`, `track-record keywords`,
 `track-record gather evidence`, `track-record gather authors`, `track-record authorship`, `track-record page-budget`, `track-record change-page`,
 `track-record gather fleet`,
 `track-record packet`, `track-record build`, `track-record try`,
-`track-record answers check`, `track-record note`, `track-record trail`, `track-record report`
+`track-record answers check`, `track-record answers form`, `track-record note`, `track-record trail`, `track-record report`
 `track-record save-posting`, `track-record keyword-count`, `track-record polish lock`, `track-record polish compare`, `track-record find-lines` and `track-record roles`,
 and a setup command
 (see [docs/commands.md](docs/commands.md)). Six application commands carry one posting from start to the files to send:

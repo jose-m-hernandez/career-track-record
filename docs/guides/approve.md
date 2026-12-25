@@ -6,7 +6,7 @@ Your AI app runs the command for you. You read the listing it shows you, and you
 
 `approve` uses the record folder set by `track-record start` or `track-record setup`. Put the proposals file inside that folder and cite files under its `sources/` directory. With the current layout, the command writes `record/claims.csv` and `record/approvals.csv`. In an earlier record folder it uses `claims-list.txt` and `approvals.tsv` at the top level. The `--list` option belongs to `claims`. [Storage layout](../specs/storage.md)
 
-In a new `claims.csv`, `approve` gives each added claim a stable `id` such as `c1` and leaves `facts` blank for you to enter the fact ids separated by spaces. An older five-column CSV keeps its columns and gets no ids; ids appear only when the list has an `id` column (then add `id` and `facts` to every row, blank where you have none, and `approve` gives each new claim the next free id above the highest `c<number>`), and `claims-list.txt` carries no ids.
+In a new `claims.csv`, `approve` gives each added claim a stable `id` such as `c1` and leaves `facts` blank for you to enter the fact ids separated by spaces. An older five-column CSV keeps its columns and gets no ids; ids appear only when the list has an `id` column (then add `id` and `facts` to every row, blank where you have none, and `approve` gives each new claim the next free id above the highest `c<number>`), and `claims-list.txt` carries no ids. A new id is also higher than any that a saved answer in `record/standing-answers.csv` still names, so deleting a claim's row does not hand its id, and that saved answer with it, to another claim. If `record/standing-answers.csv` is there but cannot be read, `approve` stops until it can, for a no as well as a yes, when your claims list is a CSV with an `id` column.
 
 ## Before you start
 
@@ -16,7 +16,7 @@ In a new `claims.csv`, `approve` gives each added claim a stable `id` such as `c
 
 ## What your app puts in `proposals.txt`
 
-`proposals.txt` sits in your record folder. Each proposal is two lines. Fields are separated by a tab character, not by spaces:
+`proposals.txt` sits in your record folder. To have your yes or no added to an application's decision trail, put the file directly in that application's folder instead ([decision trail](trail.md)). Each proposal is two lines. Fields are separated by a tab character, not by spaces:
 
 ```text
 proposed	Led forty engineers.	sources/resume-2019.txt
@@ -39,6 +39,7 @@ Your app must follow these duties when it writes the file. The command cannot te
 4. **An old document is an earlier statement, not proof.** Do not describe a proposal as proven by its source.
 5. **No grade.** A proposal carries no grade, in a field or in the sentence text.
 6. **Show the whole listing.** Show the whole listing, and give no yes or no the person did not give.
+7. **Follow the reasons.** Before it writes `proposals.txt` or a draft, your app reads the refused rows of your claims list and their notes, and does not offer a sentence a reason rules out. No command checks this. It records a reason only in your words, never its own.
 
 ## Your own words, or confirmed wording
 
@@ -80,7 +81,7 @@ shown: 915cf12291d12456d2d264b34f5937c2ee5dc661d48839179ecec3277c0269f9
 ```
 
 - Each `offered` block is one proposal the command will put in front of you, numbered from 1. Read the whole block. The `line` lines are the old text around the quote, so you see what the old document says beside the sentence.
-- A `not offered` line is a proposal the command will not show you. Its source is not a file in `sources/`, or the file cannot be read, its quote is not in that file, the sentence is already on your claims list, or the sentence or the quote has fewer than three words. A short one is still offered in two cases: the sentence and the quote are exactly the words of a `Title:` line in that source, or a statement line gives the short sentence and it is a whole line of that file under `sources/answers/`. A `not offered` line shows no sentence and no quote. If a line of fewer than three words is your job title, keep it: start that line with `Title: ` and put it directly under your name in your version, and have the same line in a plain text file under `sources/` (your résumé there if it is plain text), with that file as the source and the title alone as the sentence and as the quote. Or save the title as a line of its own in a file under `sources/answers/` and give it on a statement line.
+- A `not offered` line is a proposal the command will not show you. Its source is not a file in `sources/`, or the file cannot be read, its quote is not in that file, the sentence is already on your claims list, or the sentence or the quote has fewer than three words. A short one is still offered in two cases: the sentence and the quote are exactly the words of a `Title:` line in that source, or a statement line gives the short sentence and it is a whole line of that file under `sources/answers/`. A `not offered` line shows no sentence and no quote. If a line of fewer than three words is your job title, keep it: start that line with `Title: ` and put it directly under your name in your version, and have the same line in a plain text file under `sources/` (your résumé there if it is plain text), with that file as the source and the title alone as the sentence and as the quote. Or save the title as a line of its own in a file under `sources/answers/` and give it on a statement line. `your record folder cannot hold a statement yet` usually means the folder is from an earlier version, and `track-record upgrade --yes` moves it (without `--yes` it only lists what would change). If `upgrade` answers `nothing to do`, then `record/claims.csv` lacks two columns: add `own-statement` and `statement-file` after its last column, blank in every row.
 - The last line, `shown:`, is a fingerprint of this listing. Your yes or no must carry it.
 
 ## Saying yes or no
@@ -89,6 +90,7 @@ shown: 915cf12291d12456d2d264b34f5937c2ee5dc661d48839179ecec3277c0269f9
 
 - `--shown` takes the `shown:` value of the listing you just read, copied as it is.
 - `--yes` and `--no` take the numbers of offered entries, separated by commas and no spaces, for example `--yes 1,3 --no 2`. You may give one or both, and you need not decide every entry. A number cannot be in both lists.
+- With a no you may give a reason: `--no 2 --reason 2 "I helped; I did not lead"`. Your app and the company that runs it can read it.
 - A yes writes the sentence, its source and its quote to your claims list as approved. A no writes the sentence as refused. The approval table beside the claims list records each decision in a dated row.
 - If the proposals file or your claims list changed after the listing, or a change under `sources/` altered what the listing showed, the command refuses and writes nothing. List the proposals again and decide on the new listing.
 
@@ -140,3 +142,4 @@ A draft that passes has only sentences that are on your claims list as approved 
 - **Whether a sentence is true.** No command decides that. Your yes is yours.
 - **Whether a record row is genuine.** A row written by hand or by your app passes `--require-approval-record`.
 - `approve` does not defend against another program changing your files while it runs.
+- A reworded form of a refused sentence is a new sentence; only your app's reading of the reason stops it.

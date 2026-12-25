@@ -4,6 +4,7 @@ The invented record in examples/first-release/ is copied to a scratch folder for
 and the command is run in this process through ``cli.main`` with an environment built from
 nothing. All data here is invented."""
 
+import csv
 import io
 import os
 import shutil
@@ -72,6 +73,7 @@ class ExampleCase(Case):
         self.assertEqual((code, err), (1, ""))
         self.assertEqual(out, "claims: FAIL  draft.txt: 2 of 6 sentences not approved\n"
                               "keywords: Keywords: reporting (100% of postings, 0 in copy)\n"
+                              "left out: 1 approved sentences, 0 old lines, 1 refused\n"
                               "page: change-page.md\n")
         self.assertEqual(self.page(), read(os.path.join(EXAMPLE, "expected-change-page.md")))
 
@@ -221,6 +223,270 @@ class RefusalCase(Case):
     def test_two_drafts_are_refused(self):
         code, out, err = self.run_cli(ARGS + ["draft.txt"])
         self.assertEqual((code, out), (2, ""))
+        self.assertNoPage()
+
+
+WROTE = "Wrote reply templates for common billing questions."
+DANA = "Dana Example, Oakland, California"
+RESUME = "sources/resume-2023.txt"
+NONE_USED = "none: the draft uses every approved sentence\n"
+NONE_OLD = "none: every line in the quoted files has an approved sentence\n"
+NONE_REFUSED = "none: you have said no to no sentence\n"
+
+
+class LeftOutCase(Case):
+    """The section ``What this draft leaves out``. Each case changes the invented record in
+    its own scratch copy."""
+
+    def section(self):
+        return self.page().split("## What this draft leaves out\n", 1)[1]
+
+    def write_source(self, name, text):
+        os.makedirs(os.path.dirname(os.path.join(self.record, name)), exist_ok=True)
+        self.write(name, text)
+
+    def append(self, name, text):
+        with open(os.path.join(self.record, name), "a", encoding="utf-8") as handle:
+            handle.write(text)
+
+    def add_approved(self, sentence, source, quote):
+        """An approved entry with its quote, and its row in approvals.tsv."""
+        self.append("claims-list.txt", "approved\t%s\t%s\nquote\t%s\n" % (sentence, source, quote))
+        key = claims.record_key(claims.prepare(sentence), source, quote)
+        self.append("approvals.tsv", "2026-12-24\tapproved\t%s\tnone\n" % key)
+
+    def test_an_approved_sentence_not_in_the_draft_is_listed_and_one_in_it_is_not(self):
+        self.run_cli(ARGS)
+        section = self.section()
+        self.assertIn("#6  %s\n    holds: reply-templates\n" % WROTE, section)
+        self.assertNotIn("#1  " + DANA, section)
+
+    def test_a_withdrawn_approved_sentence_is_not_listed_as_approved(self):
+        key = claims.record_key(claims.prepare(WROTE), RESUME,
+                                "Wrote reply templates for common billing questions")
+        self.append("approvals.tsv", "2026-12-24\twithdrawn\t%s\tnone\n" % key)
+        code, out, err = self.run_cli(ARGS)
+        self.assertEqual(out.split("\n")[2], "left out: 0 approved sentences, 1 old lines, "
+                                             "1 refused")
+        self.assertIn(NONE_USED, self.section())
+        # Not in the approved list, and its line now has no approved quote, so it is an old line.
+        self.assertNotIn("#6  " + WROTE, self.section())
+        self.assertIn("%s line 6: %s\n" % (RESUME, WROTE), self.section())
+
+    def test_an_approved_sentence_wrapped_over_two_lines_counts_as_used(self):
+        self.write("draft.txt", APPROVED_DRAFT + "- Wrote reply templates for common billing\n"
+                                                 "  questions.\n")
+        self.run_cli(ARGS)
+        self.assertIn(NONE_USED, self.section())
+
+    def test_an_approved_sentence_on_a_line_with_an_unapproved_one_does_not_count(self):
+        self.write("draft.txt", APPROVED_DRAFT + "- Wrote reply templates for common billing "
+                                                 "questions. Sent a weekly summary to the "
+                                                 "manager.\n")
+        self.run_cli(ARGS)
+        self.assertIn("#6  %s\n" % WROTE, self.section())
+
+    def test_a_page_format_draft_uses_the_sentences_find_lines_uses(self):
+        self.write("draft.txt", "# Dana Example\nContact: dana@example.com\n\n## Experience\n\n"
+                                "Support Coordinator, Example Health Clinic, 2019 to 2023\n"
+                                "- Answered patient calls and booked about 40 appointments a "
+                                "day.\n"
+                                "- Trained two new front desk staff on the booking system.\n"
+                                "- %s\n" % WROTE)
+        self.run_cli(ARGS)
+        section = self.section()
+        self.assertNotIn("#3  ", section)
+        self.assertNotIn("#5  ", section)
+        self.assertNotIn("#6  ", section)
+        self.assertIn("#1  %s" % DANA, section)
+
+    def test_a_page_draft_with_other_line_ends_or_a_byte_order_mark_uses_its_title_line(self):
+        self.write_source("sources/title.txt", "Title: Operations Manager\n")
+        self.add_approved("Operations Manager", "sources/title.txt", "Operations Manager")
+        page = ("# Dana Example\nTitle: Operations Manager\nContact: dana@example.com\n\n"
+                "## Experience\n\n- %s\n" % WROTE).encode("utf-8")
+        cases = (("crlf", page.replace(b"\n", b"\r\n")), ("cr", page.replace(b"\n", b"\r")),
+                 ("byte order mark", b"\xef\xbb\xbf" + page))
+        for label, data in cases:
+            with self.subTest(draft=label):
+                with open(os.path.join(self.record, "draft.txt"), "wb") as handle:
+                    handle.write(data)
+                self.run_cli(ARGS)
+                section = self.section()
+                os.remove(os.path.join(self.record, "change-page.md"))
+                self.assertIn("#1  %s" % DANA, section)
+                self.assertNotIn("#7  ", section)
+
+    def test_a_sentence_holding_a_gap_term_comes_first_with_holds(self):
+        self.write("draft.txt", APPROVED_DRAFT + "- %s\n" % WROTE)
+        self.write_source("sources/extra.txt", "Filed insurance paperwork each week.\n"
+                                               "Ran a monthly report of booking volume.\n")
+        self.add_approved("Filed insurance paperwork each week.", "sources/extra.txt",
+                          "Filed insurance paperwork each week")
+        self.add_approved("Ran a monthly report of booking volume.", "sources/extra.txt",
+                          "Ran a monthly report of booking volume")
+        self.run_cli(ARGS)
+        section = self.section()
+        holding = "#8  Ran a monthly report of booking volume.\n    holds: reporting\n"
+        self.assertIn(holding, section)
+        self.assertLess(section.index(holding), section.index("#7  Filed insurance"))
+
+    def test_old_lines_are_listed_unless_an_approved_quote_covers_them(self):
+        self.write_source("sources/extra.txt", "Ran the front desk for three clinics.\n"
+                                               "Led the scheduling project.\n"
+                                               "Front desk.\n"
+                                               "Kept the schedule tidy.\n")
+        self.write_source("sources/unread.txt", "Nothing approved is quoted from this file.\n")
+        self.add_approved("Ran the front desk for three clinics.", "sources/extra.txt",
+                          "Ran the front desk for three clinics")
+        self.append("claims-list.txt", "refused\tKept the schedule tidy.\n")
+        code, out, err = self.run_cli(ARGS)
+        self.assertEqual((code, err), (1, ""))
+        section = self.section()
+        self.assertIn("sources/extra.txt line 2: Led the scheduling project.\n", section)
+        self.assertIn("sources/extra.txt line 4: Kept the schedule tidy.\n", section)
+        self.assertNotIn("line 1: Ran the front desk", section)
+        self.assertNotIn("line 3: Front desk.", section)
+        self.assertNotIn("unread", section)
+
+    def test_a_file_spelled_two_ways_is_covered_by_the_quotes_of_both(self):
+        self.write_source("sources/extra.txt", "Ran the front desk for three clinics.\n"
+                                               "Led the scheduling project.\n"
+                                               "Ordered the printer paper monthly.\n"
+                                               "Kept the supply closet stocked.\n")
+        # On a disk that ignores case, a third spelling that differs as a path even when
+        # resolved. Elsewhere it would name no file, so the second spelling is used again.
+        ignores_case = os.path.exists(os.path.join(self.record, "sources", "Extra.txt"))
+        third = "sources/Extra.txt" if ignores_case else "./sources/extra.txt"
+        for sentence, source in (("Ran the front desk for three clinics", "sources/extra.txt"),
+                                 ("Led the scheduling project", "./sources/extra.txt"),
+                                 ("Ordered the printer paper monthly", third)):
+            self.add_approved(sentence + ".", source, sentence)
+        self.run_cli(ARGS)
+        section = self.section()
+        # The one line no quote covers is listed once, under the first spelling on the list.
+        self.assertIn("\nsources/extra.txt line 4: Kept the supply closet stocked.\n", section)
+        self.assertEqual(section.count(" line "), 1)
+
+    def test_a_list_with_nothing_refused_says_none(self):
+        text = read(os.path.join(self.record, "claims-list.txt"))
+        self.write("claims-list.txt", text.replace("refused\tKept the front desk schedule.\n", ""))
+        self.write("draft.txt", APPROVED_DRAFT + "- %s\n" % WROTE)
+        self.run_cli(ARGS)
+        section = self.section()
+        self.assertIn(NONE_USED, section)
+        self.assertIn(NONE_OLD, section)
+        self.assertIn(NONE_REFUSED, section)
+
+    def test_a_refused_sentence_shows_the_note_from_a_csv_list(self):
+        rows = [["status", "sentence", "source", "quote", "note", "id", "facts"],
+                ["approved", DANA, RESUME, DANA, "", "c1", ""],
+                ["refused", "Kept the front desk schedule.", "", "", "I did not keep it",
+                 "c2", ""],
+                ["refused", "Led forty engineers.", "", "", "I helped; I did not lead", "c3", ""],
+                ["refused", "Ran the books.", "", "", "", "c4", ""]]
+        # The layout's place for a CSV list is record/claims.csv, with approvals.csv beside it.
+        os.makedirs(os.path.join(self.record, "record"))
+        with open(os.path.join(self.record, "record", "claims.csv"), "w", encoding="utf-8",
+                  newline="") as handle:
+            csv.writer(handle).writerows(rows)
+        with open(os.path.join(self.record, "record", "approvals.csv"), "w", encoding="utf-8",
+                  newline="") as handle:
+            csv.writer(handle).writerows(
+                [["date", "decision", "key", "shown"],
+                 ["2026-12-24", "approved", claims.record_key(claims.prepare(DANA), RESUME, DANA),
+                  "none"]])
+        args = [os.path.join("record", "claims.csv") if item == "claims-list.txt" else item
+                for item in ARGS]
+        self.run_cli(args)
+        section = self.section()
+        self.assertIn("#2  Kept the front desk schedule.\n    your reason: I did not keep it\n",
+                      section)
+        self.assertIn("#3  Led forty engineers.\n    your reason: I helped; I did not lead\n",
+                      section)
+        self.assertIn("#4  Ran the books.\n    no reason recorded\n", section)
+
+    def test_a_csv_list_from_another_place_shows_the_reason_for_a_refused_row(self):
+        rows = [["status", "sentence", "source", "quote", "note", "id", "facts"],
+                ["refused", "Kept the front desk schedule.", "", "", "I did not keep it",
+                 "c1", ""]]
+        # A CSV list given with --list from outside the record folder: its notes still show.
+        folder = os.path.join(self.dir, "elsewhere")
+        os.makedirs(folder)
+        list_path = os.path.join(folder, "claims.csv")
+        with open(list_path, "w", encoding="utf-8", newline="") as handle:
+            csv.writer(handle).writerows(rows)
+        args = [list_path if item == "claims-list.txt" else item for item in ARGS]
+        code, out, err = self.run_cli(args)
+        self.assertEqual((code, err), (1, ""))
+        self.assertIn("#1  Kept the front desk schedule.\n    your reason: I did not keep it\n",
+                      self.section())
+
+    def test_an_approved_source_that_is_not_a_file_does_not_stop_the_page(self):
+        # An address and a record id are quoted, and neither is a file under sources/.
+        self.add_approved("Ran the Example archive project.", "https://example.invalid/profile",
+                          "Ran the Example archive project")
+        self.add_approved("Led the quarterly audit.", "2026-12-24-0042",
+                          "Led the quarterly audit")
+        code, out, err = self.run_cli(ARGS)
+        self.assertEqual((code, err), (1, ""))
+        self.assertIn("left out: 3 approved sentences, 0 old lines, 1 refused\n", out)
+        self.assertTrue(os.path.isfile(os.path.join(self.record, "change-page.md")))
+        section = self.section()
+        self.assertIn("#7  Ran the Example archive project.\n", section)
+        self.assertIn("#8  Led the quarterly audit.\n", section)
+        self.assertIn(NONE_OLD, section)
+        self.assertNotIn("example.invalid", section)
+        self.assertNotIn("could not read", section)
+
+    def test_each_heading_of_the_section_is_followed_by_its_list_or_none_line(self):
+        self.run_cli(ARGS)
+        section = self.section()
+        for title in change_page._LEFT_TITLES:
+            after = section.split("### " + title + "\n\n", 1)[1]
+            self.assertTrue(after.startswith(("```", "none: ")), title)
+
+    def test_the_section_is_the_last_one_on_the_page(self):
+        self.run_cli(ARGS)
+        page = self.page()
+        self.assertLess(page.index("## What this page does not show"),
+                        page.index("## What this draft leaves out"))
+        self.assertNotIn("\n## ", page.split("## What this draft leaves out\n", 1)[1])
+
+    def test_a_good_reasons_file_prints_each_reason(self):
+        self.write("reasons.txt", "# why\n%s\tOlder than the roles this posting asks about\n"
+                   % WROTE)
+        args = ARGS[:-1] + ["--left-out-reasons", "reasons.txt", "draft.txt"]
+        code, out, err = self.run_cli(args)
+        self.assertEqual((code, err), (1, ""))
+        self.assertIn("    your app's reason: Older than the roles this posting asks about\n",
+                      self.section())
+
+    def test_each_refused_reasons_file_stops_the_run_and_writes_no_page(self):
+        cases = [
+            (DANA + "\tfine\n",
+             "reasons.txt line 1: this is not an approved sentence the draft leaves out; "
+             "take the line out and run again"),
+            ("%s\tfirst\n%s\tsecond\n" % (WROTE, WROTE),
+             "reasons.txt line 2: this sentence already has a reason; keep one and run again"),
+            (WROTE + "\n",
+             "reasons.txt line 1: give the sentence, a tab, and the reason"),
+        ]
+        args = ARGS[:-1] + ["--left-out-reasons", "reasons.txt", "draft.txt"]
+        for text, message in cases:
+            with self.subTest(message=message):
+                self.write("reasons.txt", text)
+                code, out, err = self.run_cli(args)
+                self.assertEqual((code, out, err), (2, "", "cannot run: " + message + "\n"))
+                self.assertNoPage()
+
+    def test_the_reasons_option_given_twice_stops_the_run_and_writes_no_page(self):
+        self.write("reasons.txt", "")
+        args = ARGS[:-1] + ["--left-out-reasons", "reasons.txt",
+                            "--left-out-reasons", "reasons.txt", "draft.txt"]
+        code, out, err = self.run_cli(args)
+        self.assertEqual((code, out, err),
+                         (2, "", "cannot run: --left-out-reasons given twice\n"))
         self.assertNoPage()
 
 

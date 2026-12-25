@@ -1,17 +1,18 @@
-"""Tests for ``track-record answers check`` (docs/specs/standing-answers.md: revision 2, signed,
-and revision 3, a draft after it, not signed). All data is invented: Alex Rivera of Springfield is not a real person. Each refusal
-rule has a test that fails on code without the check and a control beside it that passes.
-The clock is fixed, so an expiry does not depend on the day the tests run."""
+"""Tests for ``track-record answers check`` and ``answers form``
+(docs/specs/standing-answers.md). All data is invented: Alex Rivera of Springfield is not a real
+person. Each refusal rule has a test that fails on code without the check and a control beside it
+that passes. The clock is fixed, so an expiry does not depend on the day the tests run."""
 
 from contextlib import redirect_stderr, redirect_stdout
 import datetime
 from io import StringIO
 import os
+import shutil
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from career_track_record import answers, config
+from career_track_record import answers, claims, config, record_check
 from career_track_record.cli import main
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -490,9 +491,9 @@ class CommandLine(TableCase):
 
     def test_usage_errors_exit_2(self):
         for args, line in (
-                (["answers"], "cannot run: answers needs a subcommand: check\n"),
-                (["answers", "fill"], "cannot run: unknown subcommand fill; answers has one: "
-                                      "check\n"),
+                (["answers"], "cannot run: answers needs a subcommand: check or form\n"),
+                (["answers", "fill"], "cannot run: unknown subcommand fill; answers has two: "
+                                      "check and form\n"),
                 (["answers", "check", "--all"], "cannot run: unknown option --all\n"),
                 (["answers", "check", "a.csv", "b.csv"],
                  "cannot run: answers check takes one FILE, not several\n")):
@@ -550,6 +551,408 @@ class CommandLine(TableCase):
         before = sorted(os.listdir(self.tmp.name))
         cli(["answers", "check", path])
         self.assertEqual(sorted(os.listdir(self.tmp.name)), before)
+
+
+def snapshot(folder):
+    """{path under ``folder``: the bytes of a file, or None for a folder}."""
+    found = {}
+    for root, folders, files in os.walk(folder):
+        for name in folders + files:
+            path = os.path.join(root, name)
+            data = None
+            if name in files:
+                with open(path, "rb") as handle:
+                    data = handle.read()
+            found[os.path.relpath(path, folder)] = data
+    return found
+
+
+class Form(TableCase):
+    """answers form (revision 5): which application folder is read, which row a line's key
+    finds, where each question lands, and what stops a run."""
+
+    CLAIM = "Ran stock counts."
+    PERSON = "city,current city,text,,all,PERSON,,,,,"
+    # One question each, in the order of revision 5 rule N: (the table's row, the line of the
+    # questions file, the reason printed, the exit status). The claim on the list is only
+    # proposed, and the posting's company is Example Co.
+    NEEDS = (
+        (FILLED, "Your current city?", "no saved answer is paired with it", 0),
+        # Rules 1 and 2 both fit: the earlier one is printed.
+        (FILLED, "What salary do you expect?", "no saved answer is paired with it", 0),
+        (FILLED, "What salary do you expect?\tcity", "a pay or referrer question", 0),
+        # A key that names no row gives exit 1, whatever reason decided the line.
+        (FILLED, "What salary do you expect?\ttown", "a pay or referrer question", 1),
+        (FILLED, "Your current city?\ttown", 'no row has the key "town"', 1),
+        (FILLED.replace(",person,", ",agent,"), "Your current city?\tcity",
+         "that row breaks a rule; run answers check", 1),
+        # Rules 4 and 5 both fit: a PERSON row that holds an answer is refused first.
+        ("city,current city,text,Springfield,all,PERSON,,,,,", "Your current city?\tcity",
+         "that row breaks a rule; run answers check", 1),
+        (PERSON, "Your current city?\tcity", "you answer this each time", 0),
+        ("city,current city,text,,all,OPEN,,,,,", "Your current city?\tcity",
+         "nobody knows yet", 0),
+        (FILLED.replace(",all,", ",per_application,"), "Your current city?\tcity",
+         "asked for each application", 0),
+        ("per_company:harbor-lane,current city,text,Springfield,per_company,APPROVED,person,"
+         "2026-12-01,,sources/a.md,", "Your current city?\tper_company:harbor-lane",
+         "not saved for this company", 0),
+        ("city,current city,text,Springfield,per_claim,APPROVED,person,2026-12-01,,"
+         "record/claims.csv#c-0001,", "Your current city?\tcity", "its claim is not approved",
+         0),
+        ("city,current city,text,,all,CONFIRM,,,,,", "Your current city?\tcity",
+         "no answer is saved", 0),
+    )
+    DRAFT = FILLED.replace(",APPROVED,person,2026-12-01,2027-06-01,", ",CONFIRM,,,,")
+    EXPIRED = FILLED.replace("2027-06-01", "2026-12-20")
+    NOT_HELD = 'the saved pattern "current city" is not in the question'
+    # (the table's row, the question, the because: lines it gets)
+    BECAUSE = (
+        (FILLED, "Where do you live?", (NOT_HELD,)),
+        (DRAFT, "Your current city?", ("the answer is a draft",)),
+        (EXPIRED, "Your current city?", ("the answer expired on 2026-12-20",)),
+        (DRAFT, "Where do you live?", (NOT_HELD, "the answer is a draft")),
+        (EXPIRED, "Where do you live?", (NOT_HELD, "the answer expired on 2026-12-20")),
+        # An empty pattern is never held.
+        (FILLED.replace("current city", ""), "Your current city?",
+         ('the saved pattern "" is not in the question',)),
+    )
+
+    def setUp(self):
+        super().setUp()
+        self.record = os.path.join(self.tmp.name, "my-record")
+        self.app = os.path.join(self.record, "applications", "job")
+        self.settings = {"CTR_CONFIG_DIR": os.path.join(self.tmp.name, "config"),
+                         "HOME": os.path.join(self.tmp.name, "home")}
+
+    def put(self, relative, text):
+        path = os.path.join(self.tmp.name, relative)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8", newline="") as handle:
+            handle.write(text)
+
+    def folder_with(self, name, *rows):
+        self.put(name + "/layout.txt", "record folder layout 2\n")
+        self.put(name + "/record/claims.csv", ",".join(claims.LAYOUT_COLUMNS) + "\n")
+        self.put(name + "/record/standing-answers.csv", "\n".join((HEADER,) + rows) + "\n")
+
+    def record_with(self, *rows):
+        self.folder_with("my-record", *rows)
+        config.write_config(self.record, self.settings)
+
+    def claim(self, status):
+        """A claims list of one entry, id c-0001."""
+        self.put("my-record/record/claims.csv", "%s\n%s,%s,sources/a.md,,,c-0001,,,\n"
+                 % (",".join(claims.LAYOUT_COLUMNS), status, self.CLAIM))
+
+    def summary(self, questions, found, confirm, needs):
+        return ("form %s: %d questions: saved answer found %d, to confirm %d, needs you %d"
+                % (self.app, questions, found, confirm, needs))
+
+    def application(self, record, name, *lines):
+        folder = record + "/applications/" + name + "/"
+        self.put(folder + "posting.md", "Company: Example Co\n")
+        self.put(folder + "form-questions.txt", "".join(line + "\n" for line in lines))
+
+    def form(self, name="job"):
+        return cli(["answers", "form", name], environ=self.settings)
+
+    def link(self, target, name):
+        os.symlink(target, os.path.join(self.record, "applications", name))
+
+    def test_a_link_into_another_record_folder_is_refused(self):
+        self.record_with(FILLED)
+        self.application("other-record", "theirs", "Your current city?\tcity")
+        os.makedirs(os.path.join(self.record, "applications"))
+        self.link(os.path.join(self.tmp.name, "other-record", "applications", "theirs"), "job")
+        self.assertEqual(self.form(), (2, "", "cannot run: job is not an application in this "
+                                              "record folder\n"))
+
+    def test_control_a_link_to_another_application_of_this_record_is_read(self):
+        self.record_with(FILLED)
+        self.application("my-record", "real", "Your current city?\tcity")
+        self.link("real", "alias")
+        code, out, err = self.form("alias")
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(out.splitlines()[:3], ["saved answer found 1: Your current city?",
+                                                "    key: city", "    answer: Springfield"])
+
+    # Keys that differ only by a space at one end.
+    SPACED = ("work,able to work,text,Yes,all,APPROVED,person,2026-12-01,,sources/a.md,",
+              "work ,able to work,text,,all,PERSON,,,,,",
+              "town ,home town,text,Shelbyville,all,APPROVED,person,2026-12-01,,sources/a.md,",
+              "two ,two words,text,One,all,CONFIRM,,,,,",
+              " two,two words,text,Other,all,CONFIRM,,,,,")
+
+    def test_a_line_key_finds_its_exact_row_before_any_stripping(self):
+        self.record_with(*self.SPACED)
+        self.application("my-record", "job", "Are you able to work?\twork ",
+                         "Your home town?\ttown ")
+        code, out, _err = self.form()
+        self.assertEqual(code, 0)
+        self.assertEqual(out.splitlines()[:5],
+                         ["needs you 1: Are you able to work?",
+                          "    why: you answer this each time",
+                          "saved answer found 2: Your home town?",
+                          "    key: town ",
+                          "    answer: Shelbyville"])
+
+    def test_a_stray_space_still_pairs_the_only_row_it_can_mean(self):
+        self.record_with(FILLED, *self.SPACED)
+        self.application("my-record", "job", "Your current city?\tcity ",
+                         "Your home town?\ttown")
+        code, out, _err = self.form()
+        self.assertEqual(code, 0)
+        self.assertEqual(out.splitlines()[:6],
+                         ["saved answer found 1: Your current city?",
+                          "    key: city",
+                          "    answer: Springfield",
+                          "saved answer found 2: Your home town?",
+                          "    key: town ",
+                          "    answer: Shelbyville"])
+
+    def test_a_key_two_rows_could_mean_finds_neither(self):
+        self.record_with(*self.SPACED)
+        self.application("my-record", "job", "Two words?\ttwo")
+        code, out, _err = self.form()
+        self.assertEqual(code, 1)
+        self.assertEqual(out.splitlines()[:2], ["needs you 1: Two words?",
+                                                '    why: no row has the key "two"'])
+
+    def test_an_answer_with_nothing_a_person_can_see_is_not_saved(self):
+        self.record_with('spaces,current city,text,"   ",all,APPROVED,person,2026-12-01,,'
+                         'sources/a.md,',
+                         'tab,home town,text,"\t",all,CONFIRM,,,,,',
+                         'nbsp,current city,text,"\u00a0",all,CONFIRM,,,,,',
+                         'break,home town,text,"\n",all,CONFIRM,,,,,',
+                         'zero,home town,text,"\u200b",all,CONFIRM,,,,,',
+                         'visible,home town,text," Shelbyville ",all,APPROVED,person,'
+                         '2026-12-01,2027-06-01,sources/a.md,')
+        self.application("my-record", "job", "Your current city?\tspaces",
+                         "Your home town?\ttab", "Your current city?\tnbsp",
+                         "Your home town?\tbreak", "Your home town?\tzero",
+                         "Your home town?\tvisible")
+        code, out, _err = self.form()
+        self.assertEqual(code, 0)
+        self.assertEqual(out.splitlines(),
+                         ["needs you 1: Your current city?", "    why: no answer is saved",
+                          "needs you 2: Your home town?", "    why: no answer is saved",
+                          "needs you 3: Your current city?", "    why: no answer is saved",
+                          "needs you 4: Your home town?", "    why: no answer is saved",
+                          "needs you 5: Your home town?", "    why: no answer is saved",
+                          "saved answer found 6: Your home town?", "    key: visible",
+                          "    answer:  Shelbyville ",
+                          self.summary(6, 1, 0, 5)])
+
+    def test_each_reason_for_needs_you_in_order_and_no_answer_is_printed(self):
+        for row, line, why, status in self.NEEDS:
+            with self.subTest(row=row, line=line):
+                self.record_with(row)
+                self.claim("proposed")
+                self.application("my-record", "job", line)
+                code, out, err = self.form()
+                self.assertEqual((code, err), (status, ""))
+                self.assertEqual(out.splitlines(),
+                                 ["needs you 1: " + line.split("\t")[0], "    why: " + why,
+                                  self.summary(1, 0, 0, 1)])
+                self.assertNotIn("Springfield", out)
+
+    def test_each_because_line_and_two_at_once(self):
+        for row, question, reasons in self.BECAUSE:
+            with self.subTest(row=row, question=question):
+                self.record_with(row)
+                self.application("my-record", "job", question + "\tcity")
+                code, out, err = self.form()
+                self.assertEqual((code, err), (0, ""))
+                self.assertEqual(out.splitlines(),
+                                 ["to confirm 1: " + question, "    key: city",
+                                  "    answer: Springfield"]
+                                 + ["    because: " + reason for reason in reasons]
+                                 + [self.summary(1, 0, 1, 0)])
+
+    def test_a_company_of_two_words_matches_a_hyphenated_key(self):
+        self.record_with("per_company:example-co,current city,text,Springfield,per_company,"
+                         "APPROVED,person,2026-12-01,,sources/a.md,")
+        self.application("my-record", "job", "Your current city?\tper_company:example-co")
+        code, out, err = self.form()
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(out.splitlines(),
+                         ["saved answer found 1: Your current city?",
+                          "    key: per_company:example-co", "    answer: Springfield",
+                          self.summary(1, 1, 0, 0)])
+
+    def test_a_withdrawn_claim_no_longer_carries_its_answer(self):
+        self.record_with("city,current city,text,Springfield,per_claim,APPROVED,person,"
+                         "2026-12-01,,record/claims.csv#c-0001,")
+        self.claim("approved")
+        self.application("my-record", "job", "Your current city?\tcity")
+        code, out, err = self.form()
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(out.splitlines()[0], "saved answer found 1: Your current city?")
+        key = claims.record_key(claims.prepare(self.CLAIM), "sources/a.md", "")
+        self.put("my-record/record/approvals.csv", "%s\n2026-12-02,withdrawn,%s,\n"
+                 % (",".join(claims.RECORD_COLUMNS), key))
+        code, out, err = self.form()
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(out.splitlines(),
+                         ["needs you 1: Your current city?", "    why: its claim is not approved",
+                          self.summary(1, 0, 0, 1)])
+
+    def test_the_three_counts_add_up_to_the_questions(self):
+        self.record_with(FILLED, "town,home town,text,Shelbyville,all,CONFIRM,,,,,")
+        self.application("my-record", "job", "# an invented form", "",
+                         "Your current city?\tcity", "Where do you live?\tcity",
+                         "Your home town?\ttown", "Your current city?",
+                         "What salary do you expect?", "Anything else?\tnone")
+        code, out, err = self.form()
+        self.assertEqual((code, err), (1, ""))
+        lines = out.splitlines()
+        for start, count in (("saved answer found ", 1), ("to confirm ", 2), ("needs you ", 3),
+                             ("    answer: ", 3)):
+            with self.subTest(start=start):
+                self.assertEqual(len([line for line in lines if line.startswith(start)]), count)
+        self.assertEqual(lines[-1], self.summary(6, 1, 2, 3))
+
+    def fresh(self):
+        """A record folder and application that run, for a case to break."""
+        shutil.rmtree(self.record, ignore_errors=True)
+        self.record_with(FILLED)
+        self.application("my-record", "job", "Your current city?\tcity")
+
+    def test_each_way_it_cannot_run_exits_2_with_nothing_on_standard_output(self):
+        table = os.path.join(self.record, answers.FILE_NAME)
+        questions = os.path.join(self.app, "form-questions.txt")
+        bare = os.path.join(self.record, "applications", "bare")
+
+        def nothing():
+            pass
+
+        def not_utf8():
+            with open(questions, "wb") as handle:
+                handle.write(b"Caf\xe9?\n")
+
+        def a_folder_for_the_questions():
+            os.remove(questions)
+            os.mkdir(questions)
+
+        cases = (
+            (nothing, [], "answers form needs an APPLICATION"),
+            (nothing, ["job", "job"], "answers form takes one APPLICATION, not several"),
+            (nothing, ["job", "--company", "x"], "unknown option --company"),
+            (nothing, ["job", "--today"], "--today needs a day as YYYY-MM-DD"),
+            (nothing, ["job", "--today=tomorrow"],
+             "--today tomorrow is not a day as YYYY-MM-DD"),
+            (nothing, ["nobody"], 'cannot find the application nobody; run "track-record '
+                                  'status" to list them'),
+            (lambda: os.mkdir(bare), ["bare"],
+             "%s is not an application folder (it has no posting.md)" % bare),
+            (lambda: os.remove(table), ["job"], "%s cannot be read: file missing" % table),
+            (lambda: self.put("my-record/record/standing-answers.csv", "key,answer\ncity,x\n"),
+             ["job"], "%s has no column question_pattern" % table),
+            (lambda: self.claim("maybe"), ["job"], "unknown status in entry #1"),
+            (lambda: os.remove(os.path.join(self.record, "record", "claims.csv")), ["job"],
+             "there is no claims list in the record folder %s; have your AI app propose "
+             "sentences, approve them with track-record approve, then run again" % self.record),
+            (lambda: os.remove(questions), ["job"],
+             "no form-questions.txt in %s; save the form's questions there, one to a line, and "
+             "run again" % self.app),
+            (a_folder_for_the_questions, ["job"],
+             "form-questions.txt cannot be read; check that it is a file you can open, and run "
+             "again"),
+            (not_utf8, ["job"],
+             "form-questions.txt is not UTF-8 text; save it as UTF-8 and run again"),
+            # A comment with two tabs is only a comment, so the line named is the second.
+            (lambda: self.application("my-record", "job", "# a\tb\tc",
+                                      "Your current city?\tcity\textra"), ["job"],
+             "form-questions.txt line 2 has more than one tab; keep the question and one key, "
+             "and run again"),
+        )
+        for break_it, args, message in cases:
+            with self.subTest(message=message):
+                self.fresh()
+                break_it()
+                self.assertEqual(cli(["answers", "form"] + args, environ=self.settings),
+                                 (2, "", "cannot run: %s\n" % message))
+
+    def test_a_claims_list_that_stops_reading_is_named(self):
+        # The claim reader opens the list itself, so only the form's own reads are failed here.
+        self.fresh()
+        claims_list = os.path.join(self.record, "record", "claims.csv")
+        read_source = record_check.read_source
+
+        def read(path):
+            return (None, "unreadable") if path == claims_list else read_source(path)
+
+        with patch.object(record_check, "read_source", read):
+            self.assertEqual(self.form(),
+                             (2, "", "cannot run: record/claims.csv cannot be read; check that "
+                                     "it is a file you can open, and run again\n"))
+
+    @unittest.skipIf(not hasattr(os, "geteuid") or os.geteuid() == 0,
+                     "needs a file mode that stops a read")
+    def test_a_claims_list_that_cannot_be_opened_is_named(self):
+        self.fresh()
+        claims_list = os.path.join(self.record, "record", "claims.csv")
+        os.chmod(claims_list, 0)
+        self.addCleanup(os.chmod, claims_list, 0o644)
+        self.assertEqual(self.form(),
+                         (2, "", "cannot run: record/claims.csv cannot be read; check that "
+                                 "it is a file you can open, and run again\n"))
+
+    def test_the_record_folder_is_byte_identical_after_a_run(self):
+        self.record_with(FILLED)
+        self.application("my-record", "job", "Your current city?\tcity")
+        self.application("my-record", "lost", "Your home town?\ttown")
+        self.application("my-record", "twice", "Your current city?\tcity\textra")
+        before = snapshot(self.record)
+        for name, status in (("job", 0), ("lost", 1), ("twice", 2)):
+            with self.subTest(name=name):
+                self.assertEqual(self.form(name)[0], status)
+        self.assertEqual(snapshot(self.record), before)
+
+    def test_the_help_texts(self):
+        for flag in ("-h", "--help"):
+            with self.subTest(flag=flag):
+                self.assertEqual(
+                    cli(["answers", "form", flag]),
+                    (0, "usage: track-record answers form APPLICATION [--today YYYY-MM-DD]\n\n"
+                        "Show which of a form's questions have a saved answer. Reads\n"
+                        "form-questions.txt in the application's folder. Fills and sends "
+                        "nothing.\n", ""))
+        code, out, err = cli(["answers", "--help"])
+        self.assertEqual((code, err), (0, ""))
+        self.assertTrue(out.endswith("\nFor one application's form questions: track-record "
+                                     "answers form --help\n"))
+
+    def test_an_application_of_another_record_folder_is_refused_by_its_path(self):
+        # A real past bug: the record folder was taken from the application's own path, so
+        # another record folder's answers were printed.
+        self.record_with(FILLED)
+        self.folder_with("other-record", FILLED.replace("Springfield", "Shelbyville"))
+        self.application("other-record", "theirs", "Your current city?\tcity")
+        theirs = os.path.join(self.tmp.name, "other-record", "applications", "theirs")
+        self.assertEqual(self.form(theirs),
+                         (2, "", "cannot run: %s is not an application in this record folder\n"
+                          % theirs))
+
+    def test_control_an_application_of_this_record_is_read_by_its_path(self):
+        self.record_with(FILLED)
+        self.application("my-record", "job", "Your current city?\tcity")
+        code, out, err = self.form(self.app)
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(out.splitlines()[0], "saved answer found 1: Your current city?")
+
+    def test_an_earlier_record_folder_with_a_text_claims_list_runs(self):
+        # A real past bug: claims-list.txt was read as a CSV table and stopped the run.
+        self.put("my-record/claims-list.txt", "approved\t%s\tsources/a.md\n" % self.CLAIM)
+        self.put("my-record/record/standing-answers.csv", HEADER + "\n" + FILLED + "\n")
+        config.write_config(self.record, self.settings)
+        self.application("my-record", "job", "Your current city?\tcity")
+        code, out, err = self.form()
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(out.splitlines(),
+                         ["saved answer found 1: Your current city?", "    key: city",
+                          "    answer: Springfield", self.summary(1, 1, 0, 0)])
 
 
 if __name__ == "__main__":

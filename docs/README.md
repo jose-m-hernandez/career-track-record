@@ -16,7 +16,7 @@ To go from your old résumés and a job posting to a checked draft and one page 
 
     Follow docs/guides/change-page.md in career-track-record: use my old résumés in sources/ and the posting I saved in postings/, have me approve each proposed sentence, write the draft from my approved sentences, and give me the change page.
 
-You say yes or no to each proposed sentence, and you get one page: the sentences in the draft that you have not approved, which searched terms from your saved postings the draft does not say, and some of the choices made for you on the way: the terms searched, any placeholders, how your old lines were split, and what you approved. It does not show what your app left out. The [change-page guide](guides/change-page.md) has the steps.
+You say yes or no to each proposed sentence, and you get one page: the sentences in the draft that you have not approved, which searched terms from your saved postings the draft does not say, and some of the choices made for you on the way: the terms searched, any placeholders, how your old lines were split, and what you approved. It also shows what the draft leaves out, so you can bring it back. The [change-page guide](guides/change-page.md) has the steps.
 
 ## Do one part well
 

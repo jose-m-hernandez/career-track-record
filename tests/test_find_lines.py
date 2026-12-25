@@ -173,6 +173,13 @@ class FindLinesCase(unittest.TestCase):
         os.remove(os.path.join(self.record, storage.CLAIMS_CSV))
         self.cannot("--word", "import")
 
+    def test_no_claims_list_names_the_remedy(self):
+        os.remove(os.path.join(self.record, storage.CLAIMS_CSV))
+        self.assertEqual(self.find("--word", "import"),
+                         (2, [], "cannot run: there is no claims list in the record folder %s; "
+                                 "have your AI app propose sentences, approve them with "
+                                 "track-record approve, then run again\n" % self.record))
+
     def test_10_17_no_approved_line(self):
         rows = [["proposed", ONE], ["refused", TWO]]
         storage.write_new_or_replace(os.path.join(self.record, storage.CLAIMS_CSV),

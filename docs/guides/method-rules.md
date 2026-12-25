@@ -25,7 +25,7 @@ Advice on file type differs between sources (some career centres prefer Word fil
 List the posting's must-haves in the posting's own words. For each, give the best evidence and mark it:
 
 - **on record**: an approved sentence with a quote from the person's sources;
-- **the person's account**: their own answer, saved dated in `sources/` and approved;
+- **the person's account**: their own answer, saved dated in `sources/` (under `sources/answers/` for a statement line) and approved;
 - **adjacent**: close but not the same thing, said plainly as such;
 - **gap**: nothing yet.
 

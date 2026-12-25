@@ -17,12 +17,15 @@ draft must be UTF-8 text, not a PDF. Behaviour: docs/guides/change-page.md.
 import os
 import re
 
-from career_track_record import barred, claims, keywords, reader_harness, write_guard
+from career_track_record import (approve, barred, claims, find_lines, keywords, quote_check,
+                                 reader_harness, write_guard)
 from career_track_record.barred import printed_path
 
 Result = barred.Result
 
 CLAIMS_FLAGS = "--require-local-sources --require-approval-record"
+_CHECK_EXITED = ("the claims check exited 2: the draft is DEAD or a source cannot be read; "
+                 "run track-record claims %s on the draft to see which" % CLAIMS_FLAGS)
 _NONE_CLOSE = ("    closest approved sentence: none (more than half the words differ from every "
                "approved sentence)")
 _FINDING = re.compile(r"([0-9]+): (unlisted|(proposed|refused), entry #([0-9]+)): (.*)\Z",
@@ -43,8 +46,8 @@ DOES_NOT_SHOW = (
     "did not list.",
     "Who said yes. A row in `approvals.tsv` shows that a yes or no was written down, not who "
     "gave it.",
-    "Which old résumé lines your app did not propose, which approved sentences it left out of "
-    "the draft, or why it ordered them as it did.",
+    "Old lines in a file nothing was approved from, whether your app's reasons are true, or why "
+    "it ordered the draft as it did.",
 )
 
 
@@ -58,16 +61,18 @@ def _reason(error):
     return error[len(prefix):] if error.startswith(prefix) else error
 
 
-def run(*, draft, list_path, controls, postings, terms, placeholders, out, environ=None):
+def run(*, draft, list_path, controls, postings, terms, placeholders, out, environ=None,
+        left_out_reasons=None):
     """Write the page for one draft. Never raises."""
     try:
         return _run(draft, list_path, list(controls), postings, terms, placeholders, out,
-                    {} if environ is None else environ)
+                    {} if environ is None else environ, left_out_reasons)
     except Exception:
         return barred.internal_error(_cannot("internal error"))
 
 
-def _run(draft, list_path, controls, postings, terms, placeholders, out, environ):
+def _run(draft, list_path, controls, postings, terms, placeholders, out, environ,
+         left_out_reasons=None):
     if draft.lower().endswith(".pdf"):
         return _cannot("the draft is a PDF; give the UTF-8 text extracted from it")
     refusal = _output_refusal(out, environ)
@@ -76,14 +81,18 @@ def _run(draft, list_path, controls, postings, terms, placeholders, out, environ
     listed, problem = _read_placeholders(placeholders)
     if problem is not None:
         return _cannot(problem)
+    reasons = []
+    if left_out_reasons is not None:
+        reasons, problem = _read_reasons(left_out_reasons)
+        if problem is not None:
+            return _cannot(problem)
 
     checked = claims.run(list_path=list_path, files=[draft], controls=controls,
                          require_local_sources=True, require_approval_record=True)
     if not checked.ran:
         return _cannot("claims: " + _reason(checked.error))
     if checked.exit_code == 2:
-        return _cannot("the claims check exited 2: the draft is DEAD or a source cannot be read; "
-                       "run track-record claims %s on the draft to see which" % CLAIMS_FLAGS)
+        return _cannot(_CHECK_EXITED)
     try:
         rows = keywords.load_terms(terms)
     except keywords.KeywordError as exc:
@@ -94,26 +103,44 @@ def _run(draft, list_path, controls, postings, terms, placeholders, out, environ
     try:
         entries, quotes, _unsourced, sentences, sources, stated = \
             claims._read_list_and_sources(list_path)
+        live, _live_sentences = claims.current_entries_and_sentences(list_path)
         record = _read_record(claims.record_path(list_path))
         withdrawn = claims.withdrawn_numbers(list_path, entries, quotes, sources, stated)
     except claims.ListError as exc:
         return _cannot(str(exc))
+    try:
+        with open(list_path, "rb") as handle:
+            list_data = handle.read()
+    except OSError:
+        return _cannot("the claims list cannot be read")
     with open(draft, "rb") as handle:
-        draft_text = handle.read().decode("utf-8", errors="replace")
+        # Line ends and the byte order mark as build reads a page: the page parser takes neither,
+        # and a draft it refuses is matched as plain text, where a "Title:" line keeps its label.
+        data = handle.read().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+    draft_text = data.decode("utf-8-sig", errors="replace")
 
     status, findings, other = _parse_claims(checked.text, printed_path(draft))
+    unapproved_only = _unapproved_only(scanned, rows, postings, findings, draft_text)
+    left_out, counts, problem = _left_out(
+        list_path=list_path, list_data=list_data, reasons_path=left_out_reasons,
+        reasons=reasons, live=live, sentences=sentences, quotes=quotes,
+        used=_used(live, draft_text), scanned=scanned, rows=rows,
+        unapproved_only=unapproved_only)
+    if problem is not None:
+        return _cannot(problem)
     page = _page(
         paths=(draft, list_path, postings, terms, placeholders),
         claims_status=status, findings=findings, other=other,
         scanned=scanned, listed=listed, draft_text=draft_text,
-        unapproved_only=_unapproved_only(scanned, rows, postings, findings, draft_text),
+        unapproved_only=unapproved_only,
         entries=entries, quotes=quotes, sentences=sentences, sources=sources, record=record,
-        stated=stated, withdrawn=withdrawn)
+        stated=stated, withdrawn=withdrawn, left_out=left_out)
     if not _write(out, page.encode("utf-8")):
         return _cannot("cannot write the page")
     summary = scanned.text.split(_PATTERNS, 1)[0].rsplit("\n", 1)[-1]
-    text = ("claims: %s\nkeywords: %s\npage: %s\n"
-            % (status, summary, printed_path(out)))
+    text = ("claims: %s\nkeywords: %s\nleft out: %d approved sentences, %d old lines, "
+            "%d refused\npage: %s\n"
+            % (status, summary, counts[0], counts[1], counts[2], printed_path(out)))
     return Result(checked.exit_code, True, text=text)
 
 
@@ -151,6 +178,60 @@ def _read_placeholders(path):
         if line and not line.startswith("#"):
             found.append(line)
     return found, None
+
+
+def _read_reasons(path):
+    """((line number, sentence, reason) for each kept line, None) or (None, the cannot-run
+    message). Read like ``_read_placeholders``: blank lines and lines starting with # are
+    skipped. Each kept line is the sentence, a tab, and the reason; the first tab splits it."""
+    try:
+        with open(path, "rb") as handle:
+            data = handle.read()
+    except (OSError, ValueError, TypeError):
+        return None, "the left-out reasons list cannot be read"
+    if data.startswith(_BOM):
+        data = data[len(_BOM):]
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        return None, "the left-out reasons list is not valid UTF-8"
+    found = []
+    for number, line in enumerate(claims._LINE_BREAK.split(text), 1):
+        stripped = line.strip()
+        if stripped == "" or stripped.startswith("#"):
+            continue
+        sentence, tab, reason = line.partition("\t")
+        if not tab or reason.strip() == "":
+            return None, ("%s line %d: give the sentence, a tab, and the reason"
+                          % (printed_path(path), number))
+        found.append((number, sentence, reason.strip()))
+    return found, None
+
+
+def _used(live, draft_text):
+    """The numbers of the approved entries the draft uses, by the rule ``find-lines`` uses.
+
+    A page-format draft is checked line by line as ``find-lines`` checks it. A plain-text draft
+    has no such lines, so each block (a bullet or a paragraph, its wrapped lines joined) is one
+    line: it uses the approved entry whose sentence it is, or else the entries the claim check
+    used on it, when that check finds nothing wrong with it. A line that holds an approved and
+    an unapproved sentence uses neither, as the claim check says."""
+    used = find_lines._passed(live, draft_text, "resume")
+    if used is not None:
+        return used
+    text = claims._LINE_BREAK.sub("\n", draft_text)
+    approved = dict((prepared, number) for number, status, prepared in live
+                    if status == "approved")
+    used = set()
+    for start, end in claims._blocks(text):
+        block = text[start:end]
+        if claims.prepare(block) in approved:
+            used.add(approved[claims.prepare(block)])
+            continue
+        for _number, findings, covered in claims.check_lines(live, [(1, block)]):
+            if not findings:
+                used |= covered
+    return used
 
 
 def _read_record(path):
@@ -253,6 +334,152 @@ def _unapproved_only(scanned, rows, postings, findings, draft_text):
     return found
 
 
+def _gaps(scanned, unapproved_only):
+    """The term families the page lists under the searched terms the draft does not say."""
+    return [f for f in scanned.families if f["gap"] or f["family"] in unapproved_only]
+
+
+_NONE_LEFT = ("none: the draft uses every approved sentence",
+              "none: every line in the quoted files has an approved sentence",
+              "none: you have said no to no sentence")
+_LEFT_TITLES = ("Approved sentences this draft does not use",
+                "Old lines with no approved sentence",
+                "Sentences you said no to")
+
+
+def _holds(sentence, gaps, patterns):
+    """The gap families whose patterns count in ``sentence``, in the gap list's order."""
+    text = _squashed(sentence)
+    return [family["family"] for family in gaps
+            if sum(keywords._count(regex, text) for regex in patterns[family["family"]])]
+
+
+def _left_out(*, list_path, list_data, reasons_path, reasons, live, sentences, quotes, used,
+              scanned, rows, unapproved_only):
+    """(the lines of the section, (a, b, c) the counts printed, the cannot-run message or None).
+
+    The section comes last on the page, after the checks it reads, because it lists what those
+    checks did not use. "Used" is the claim check's match, as ``find-lines`` gives it: a fact
+    said in other words is not used, so it counts as left out."""
+    gaps = _gaps(scanned, unapproved_only)
+    patterns = dict((entry["family"], [v["regex"] for v in entry["variants"]])
+                    for entry in keywords._build_families(rows))
+    approved = [(number, prepared) for number, status, prepared in live if status == "approved"]
+    unused = [(number, prepared) for number, prepared in approved if number not in used]
+    held = dict((number, _holds(sentences[number], gaps, patterns)) for number, _p in unused)
+    # Sorted on whether a gap term holds, stably: the claims list order is kept inside each group.
+    unused = sorted(unused, key=lambda item: not held[item[0]])
+
+    given = {}
+    by_sentence = dict((prepared, number) for number, prepared in unused)
+    for line_number, sentence, reason in reasons:
+        number = by_sentence.get(claims.prepare(sentence))
+        if number is None:
+            return None, (0, 0, 0), ("%s line %d: this is not an approved sentence the draft "
+                                     "leaves out; take the line out and run again"
+                                     % (printed_path(reasons_path), line_number))
+        if number in given:
+            return None, (0, 0, 0), ("%s line %d: this sentence already has a reason; keep one "
+                                     "and run again" % (printed_path(reasons_path), line_number))
+        given[number] = reason
+
+    approved_numbers = set(number for number, _p in approved)
+    cited = {}
+    for number, _status, source, quote in quotes:
+        if number in approved_numbers:
+            cited.setdefault(source, []).append(quote)
+    # Resolved, as claims resolves it: approve's source check needs the record folder's real path.
+    folder = os.path.realpath(claims._source_folder(list_path))
+    # One file can be spelled two ways ("./", a link, or other letter case on a disk that ignores
+    # case). Its quotes are gathered by the file itself, under the spelling the claims list gives
+    # first: taken apart, each spelling lists the lines the other one covers as old.
+    files = {}
+    for source, source_quotes in cited.items():
+        # Not a file under sources/ (an address, a record id, a path outside it, a missing
+        # file) has nothing to read here, so it is skipped.
+        found = approve._source_path(folder, source)
+        if found is None:
+            continue
+        info = os.stat(found[0])
+        files.setdefault((info.st_dev, info.st_ino), (source, []))[1].extend(source_quotes)
+    snapshots = {}
+    old = []
+    for source, file_quotes in sorted(files.values()):
+        # A file that is there but cannot be read gets one "could not read" line and does not
+        # stop the page: the page is written from what can be read, and the line is not counted
+        # as an old line.
+        data, _reason = approve._read_source(folder, source, snapshots)
+        covered, whole = _covered_lines(file_quotes, source, data)
+        if whole is None:
+            old.append((source, None, None))
+            continue
+        for number, text in enumerate(whole, 1):
+            line = text.strip()
+            if number not in covered and len(claims._words(claims.prepare(line))) >= 3:
+                old.append((source, number, line))
+
+    refused = [(number, prepared) for number, status, prepared in live if status == "refused"]
+    notes = approve._refusal_notes(list_path, list_data, live)
+
+    first = [["#%d  %s" % (number, printed_path(sentences[number]))]
+             + (["    holds: " + ", ".join(held[number])] if held[number] else [])
+             + (["    your app's reason: " + printed_path(given[number])]
+                if number in given else [])
+             for number, _p in unused]
+    second = [["could not read: %s" % printed_path(source)] if number is None
+              else ["%s line %d: %s" % (printed_path(source), number, printed_path(line))]
+              for source, number, line in old]
+    third = []
+    for number, prepared in refused:
+        note = notes.get(prepared)
+        third.append(["#%d  %s" % (number, printed_path(sentences[number])),
+                      ("    your reason: " + printed_path(note)) if note
+                      else "    no reason recorded"])
+
+    out = ["## What this draft leaves out", ""]
+    empty = (not first, not second, not third)
+    blocks = (first, second, third)
+    for index, (title, items, none) in enumerate(zip(_LEFT_TITLES, blocks, _NONE_LEFT)):
+        if index:
+            out.append("")
+        out.extend(["### " + title, ""])
+        if empty[index]:
+            out.append(none)
+            continue
+        body = []
+        for item in items:
+            if body and index != 1:
+                body.append("")
+            body.extend(item)
+        out.extend(_fence(body))
+    # The counts are the old lines only: a "could not read" line is not a line the page lists.
+    old_lines = len([1 for _source, number, _line in old if number is not None])
+    return out, (len(first), old_lines, len(third)), None
+
+
+def _covered_lines(quotes, source, data):
+    """(the line numbers that the approved quotes of one source cover, the lines of the file)
+    for a source whose bytes are ``data``, or (set(), None) when no lines can be given: the
+    file is unread (``data`` is None), or ``quote_check.matches`` cannot give its lines. The
+    caller prints one "could not read" line for such a file and goes on with the page. The
+    reason is not printed: the claims check already refuses an approved source it cannot read,
+    so a file reaching this point is one it read, and a second wording would only confuse."""
+    if data is None:
+        return set(), None
+    covered = set()
+    for quote in quotes:
+        found, why = approve._lines_of(quote, source, data)
+        if found is None and why:
+            return set(), None
+        if found is not None:
+            for start, end in found[3]:
+                covered.update(range(found[2][start], found[2][end - 1] + 1))
+    whole, _why = quote_check.matches(quotes[0], source, data=data)
+    if whole is None:
+        return set(), None
+    return covered, whole[0]
+
+
 def _lines_named(lines):
     if len(lines) == 1:
         return "line %d, a sentence" % lines[0]
@@ -304,7 +531,8 @@ def _code(text):
 
 
 def _page(*, paths, claims_status, findings, other, scanned, listed, draft_text,
-          unapproved_only, entries, quotes, sentences, sources, record, stated, withdrawn):
+          unapproved_only, entries, quotes, sentences, sources, record, stated, withdrawn,
+          left_out):
     draft, list_path, postings, terms, placeholders = paths
     out = []
     add = out.append
@@ -367,7 +595,7 @@ def _page(*, paths, claims_status, findings, other, scanned, listed, draft_text,
     summary = head.rsplit("\n", 1)[-1]
     add("The keyword scan printed: %s" % _code(summary))
     add("")
-    gaps = [f for f in scanned.families if f["gap"] or f["family"] in unapproved_only]
+    gaps = _gaps(scanned, unapproved_only)
     if gaps:
         for family in gaps:
             name = family["family"] + (" (chosen)" if family["chosen"] else "")
@@ -513,4 +741,7 @@ def _page(*, paths, claims_status, findings, other, scanned, listed, draft_text,
     add("")
     for line in DOES_NOT_SHOW:
         add("- " + line)
+    # Last on the page: the section reads what the checks above did not use, so it ends the page.
+    add("")
+    out.extend(left_out)
     return "\n".join(out) + "\n"

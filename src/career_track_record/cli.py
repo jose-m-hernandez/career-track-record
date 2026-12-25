@@ -440,9 +440,9 @@ exit: 0 no errors, 1 errors found, 2 it cannot run
 """
 
 
-# The text of approve.md section 14, byte for byte.
+# The text of approve.md section 14 as revision 11 changes it, byte for byte.
 _APPROVE_HELP = """\
-usage: track-record approve --proposals FILE [--shown H [--yes LIST] [--no LIST]]
+usage: track-record approve --proposals FILE [--shown H [--yes LIST] [--no LIST [--reason N TEXT]...]]
        track-record approve --withdraw N
 
 Show proposed claims with the old text or the statement behind them, and record your yes or no.
@@ -451,6 +451,7 @@ Show proposed claims with the old text or the statement behind them, and record 
   --shown H         the hash the listing ended with
   --yes LIST        entry numbers you approve, separated by commas
   --no LIST         entry numbers you refuse, separated by commas
+  --reason N TEXT   your reason for refusing entry N (repeatable)
   --withdraw N      withdraw approved entry N of your claims list
   -h, --help        show this summary and exit
 
@@ -518,21 +519,24 @@ exit: 0 clean, 1 a term found, 2 DEAD or cannot run
 
 _CHANGE_PAGE_HELP = """\
 usage: track-record change-page --list FILE --control TEXT [--control TEXT]...
-    --postings DIR --terms FILE --placeholders FILE --out FILE DRAFT
+    --postings DIR --terms FILE --placeholders FILE [--left-out-reasons FILE]
+    --out FILE DRAFT
 
 Write one page that shows what a draft changed or added, what the saved posting
 asks for that it does not say, and the choices made for you: the terms searched,
 your app's placeholders, how old lines were split into claims, and what was
-approved. It runs claims with --require-local-sources and
---require-approval-record, and keywords report. It writes one new file, the
-page, and changes nothing else. It never says which approved entry covers a
-line that passes.
+approved. It ends with what the draft leaves out. It runs claims with
+--require-local-sources and --require-approval-record, and keywords report. It
+writes one new file, the page, and changes nothing else. It never says which
+approved entry covers a line that passes.
 
   --list FILE          your claims list; approvals.tsv is read beside it
   --control TEXT       a string the draft must hold (repeatable, any one counts)
   --postings DIR       the folder of saved postings
   --terms FILE         the term table
   --placeholders FILE  the placeholders your app used, one per line; empty if none
+  --left-out-reasons FILE
+                       your app's reasons for leaving approved sentences out
   --out FILE           the page to write; it must not exist
   -h, --help           show this summary and exit
 
@@ -1431,7 +1435,67 @@ folder that setup chose is read.
 It reads one file, writes nothing and fills nothing.
 
 exit status: 0 no row refused, 1 a row refused, 2 cannot run
+
+For one application's form questions: track-record answers form --help
 """
+
+_ANSWERS_FORM_HELP = """\
+usage: track-record answers form APPLICATION [--today YYYY-MM-DD]
+
+Show which of a form's questions have a saved answer. Reads
+form-questions.txt in the application's folder. Fills and sends nothing.
+"""
+
+
+def _parse_answers_form(args):
+    """(APPLICATION, today) of ``answers form``. Raises _OptionError on any problem."""
+    positional = []
+    today = None
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        i += 1
+        if arg == "--":
+            positional.extend(args[i:])
+            break
+        if not arg.startswith("-") or arg == "-":
+            positional.append(arg)
+            continue
+        name, equals, value = arg.partition("=")
+        if name != "--today":
+            raise _OptionError("unknown option %s" % barred.printed_path(name))
+        if not equals:
+            if i >= len(args):
+                raise _OptionError("--today needs a day as YYYY-MM-DD")
+            value = args[i]
+            i += 1
+        today = answers.day(value)
+        if today is None:
+            raise _OptionError("--today %s is not a day as YYYY-MM-DD"
+                               % barred.printed_path(value))
+    if not positional:
+        raise _OptionError("answers form needs an APPLICATION")
+    if len(positional) > 1:
+        raise _OptionError("answers form takes one APPLICATION, not several")
+    return positional[0], today
+
+
+def _main_answers_form(args, environ):
+    # Help is the form's own help here, and the answers help only for check and bare answers.
+    if _asks_for_help(args):
+        _out(_ANSWERS_FORM_HELP)
+        return 0
+    try:
+        path, today = _parse_answers_form(args)
+    except _OptionError as exc:
+        _err("cannot run: %s\n" % exc)
+        return 2
+    result = answers.form(path, environ, today=today)
+    if not result.ran:
+        _err(result.error + "\n")
+        return result.exit_code
+    _out(result.text)
+    return result.exit_code
 
 
 def _parse_answers(args):
@@ -1439,9 +1503,9 @@ def _parse_answers(args):
     if _asks_for_help(args):
         return {"help": True}
     if not args:
-        raise _OptionError("answers needs a subcommand: check")
+        raise _OptionError("answers needs a subcommand: check or form")
     if args[0] != "check":
-        raise _OptionError("unknown subcommand %s; answers has one: check"
+        raise _OptionError("unknown subcommand %s; answers has two: check and form"
                            % barred.printed_path(args[0]))
     files = []
     today = None
@@ -1480,6 +1544,8 @@ def _parse_answers(args):
 
 
 def _main_answers(args, environ):
+    if args[:1] == ["form"]:
+        return _main_answers_form(args[1:], environ)
     try:
         opts = _parse_answers(args)
     except _OptionError as exc:
@@ -1567,7 +1633,7 @@ def _main_parse(args):
     return result.exit_code
 
 
-_APPROVE_OPTIONS = ("--proposals", "--shown", "--yes", "--no", "--withdraw")
+_APPROVE_OPTIONS = ("--proposals", "--shown", "--yes", "--no", "--reason", "--withdraw")
 # An entry number as approve.md sections 5 and 6 write it: no sign, space or leading zero.
 _APPROVE_NUMBER = re.compile(r"[1-9][0-9]*")
 
@@ -1599,6 +1665,23 @@ def _parse_approve(args):
         name, equals, value = arg.partition("=")
         if name not in _APPROVE_OPTIONS:
             raise _OptionError("unknown option %s" % barred.printed_path(name))
+        if name == "--reason":
+            # Two values, N then TEXT; with --reason=N, N is the value and TEXT the next token.
+            # As for the other options, a separate token that looks like an option is no value.
+            if equals:
+                number = value
+            elif i < len(args) and not (args[i].startswith("-") and args[i] != "-"):
+                number = args[i]
+                i += 1
+            else:
+                missing = missing or _OptionError("--reason needs a value")
+                continue
+            if i >= len(args) or (args[i].startswith("-") and args[i] != "-"):
+                missing = missing or _OptionError("--reason needs a value")
+                continue
+            given.setdefault(name, []).append((number, args[i]))
+            i += 1
+            continue
         if not equals:
             if i >= len(args) or (args[i].startswith("-") and args[i] != "-"):
                 missing = missing or _OptionError("%s needs a value" % name)
@@ -1615,10 +1698,12 @@ def _parse_approve(args):
     if "--withdraw" not in given and "--proposals" not in given:
         raise _OptionError("approve needs --proposals FILE")
     for name in _APPROVE_OPTIONS:
-        if len(given.get(name, ())) > 1:
+        # --reason may be given many times, once for each number; approve.decide checks them.
+        if name != "--reason" and len(given.get(name, ())) > 1:
             raise _OptionError("%s given twice" % name)
     found = dict((name[2:], given[name][0] if name in given else None)
-                 for name in _APPROVE_OPTIONS)
+                 for name in _APPROVE_OPTIONS if name != "--reason")
+    found["reason"] = given.get("--reason")  # a list of (N, TEXT) pairs in the order given, or None
     for name in ("yes", "no"):
         if found[name] is None:
             continue
@@ -1653,12 +1738,13 @@ def _main_approve(args, environ):
     if opts["withdraw"] is not None:
         result = approve.withdraw(folder=defaults.folder, number=opts["withdraw"],
                                   environ=environ)
-    elif opts["shown"] is None and opts["yes"] is None and opts["no"] is None:
+    elif all(opts[name] is None for name in ("shown", "yes", "no", "reason")):
+        # A reason alone is not a listing: it goes to decide, which refuses it.
         result = approve.run(proposals=opts["proposals"], folder=defaults.folder)
     else:
         result = approve.decide(proposals=opts["proposals"], folder=defaults.folder,
                                 shown=opts["shown"], yes=opts["yes"], no=opts["no"],
-                                environ=environ)
+                                reason=opts["reason"], environ=environ)
     if not result.ran:
         _err(result.error + "\n")
         return result.exit_code
@@ -1903,7 +1989,9 @@ def _main_absence(args, environ):
 
 
 _CHANGE_PAGE_SINGLE = ("--list", "--postings", "--terms", "--placeholders", "--out")
-_CHANGE_PAGE_VALUE_OPTIONS = ("--control",) + _CHANGE_PAGE_SINGLE
+# --left-out-reasons is optional and given at most once, so it is not in _CHANGE_PAGE_SINGLE,
+# which lists the options that must be given.
+_CHANGE_PAGE_VALUE_OPTIONS = ("--control", "--left-out-reasons") + _CHANGE_PAGE_SINGLE
 
 
 def _parse_change_page(args):
@@ -1955,12 +2043,14 @@ def _main_change_page(args, environ):
     if opts.get("help"):
         _out(_CHANGE_PAGE_HELP)
         return 0
-    if _newer_given(*opts["drafts"], *(opts[name] for name in _CHANGE_PAGE_SINGLE)):
+    reasons = opts.get("--left-out-reasons")
+    if _newer_given(*opts["drafts"], reasons, *(opts[name] for name in _CHANGE_PAGE_SINGLE)):
         return 2
     result = change_page.run(
         draft=opts["drafts"][0], list_path=opts["--list"], controls=opts["controls"],
         postings=opts["--postings"], terms=opts["--terms"],
-        placeholders=opts["--placeholders"], out=opts["--out"], environ=environ)
+        placeholders=opts["--placeholders"], out=opts["--out"], environ=environ,
+        left_out_reasons=reasons)
     if not result.ran:
         _err(result.error + "\n")
         return result.exit_code

@@ -3,6 +3,8 @@
 Date: 2026-12-13
 
 > **Updated 2026-12-13:** the posting gaps also list a term family that the draft uses only in sentences `claims` prints as not approved. The page finds them by counting the term table's patterns in those printed sentences, so they come from the output of both commands; it adds no check. The rule is unchanged.
+>
+> **Updated 2026-12-24:** the page now ends with "What this draft leaves out". The rule below does not cover its list of old lines with no approved sentence: no other command prints that list, so `change-page` reads the files under `sources/` that an approved sentence quotes and lists each line of three words or more that no such quote covers. With `--left-out-reasons` the page also prints your app's reason under a sentence. It adds no check and changes nothing `claims` prints.
 
 ## The rule
 

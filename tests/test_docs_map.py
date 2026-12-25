@@ -28,7 +28,7 @@ START = os.path.join(DOCS, "guides", "start.md")
 # The commands that only group others, with the ones under them.
 GROUPS = {"gather": ("inventory", "mine", "evidence", "authors", "fleet"),
           "polish": ("lock", "compare"),
-          "answers": ("check",)}
+          "answers": ("check", "form")}
 
 LINK = re.compile(r"(?<!!)\[[^\]]*\]\(([^)\s]+)\)|!\[[^\]]*\]\(([^)\s]+)\)")
 HEADING = re.compile(r"^#{1,6} (.*?)\s*$")

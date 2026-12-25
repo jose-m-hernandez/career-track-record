@@ -4,8 +4,9 @@ LinkedCase makes, with one application started in it."""
 
 import hashlib
 import os
+from unittest.mock import patch
 
-from career_track_record import trail
+from career_track_record import build, chrome_print, trail
 from tests.support.linked_case import LinkedCase
 
 PAGE = """\
@@ -68,6 +69,22 @@ class BuildTrailTest(LinkedCase):
             self.assertFalse(self.dir in str(cell), "a row holds a full path")
         self.assertTrue(lines_of(out).count(ADDED) == 1, "the added line is not printed once")
         self.assertTrue(err == "", "a warning was printed for a row that was added")
+
+    def test_a_page_edited_while_it_prints_is_recorded_as_it_was_rendered(self):
+        page = self.page_in("page.md")
+        rendered = self.read(page)
+
+        def print_pdf(_html, pdf, _environ):
+            self.write(page, PAGE + "- Counted 40 aisles.\n")
+            pdf.write_bytes(build.render_pdf(build.parse_source(PAGE)))
+
+        with patch.object(chrome_print, "print_pdf", side_effect=print_pdf):
+            self.build(page, "edited.pdf", "--renderer", "chrome")
+        row = trail.read(self.app)[-1]
+        self.assertTrue(self.read(page) != rendered, "the page was not edited: nothing is proved")
+        self.assertTrue(row["what"].startswith("built edited.pdf (sha256 "), "no build row")
+        self.assertTrue(row["sha256"] == hashlib.sha256(rendered).hexdigest(),
+                        "sha256 is not that of the page as rendered")
 
     def test_a_failing_claims_check_is_recorded_and_the_line_comes_before_the_paragraph(self):
         page = self.page_in("page.md")
