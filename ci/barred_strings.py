@@ -1082,9 +1082,21 @@ def _add_wide_hits(found, data, entries, strip=False, want_lines=True, probes=No
             found.setdefault(number, line)
 
 
+def _common_prefix(strings):
+    """The longest run of characters every string starts with: by character, not by path component, because these are
+    search strings. Written here because newer Python warns, on stderr, about the standard library helper in os.path
+    that did this."""
+    # What the smallest and the largest share, every string sorted between them shares too.
+    first, last = min(strings), max(strings)
+    for index, char in enumerate(first):
+        if char != last[index]:
+            return first[:index]
+    return first
+
+
 def _literal_alternatives(needles, depth=8):
     """Factor common prefixes in a regex that checks only for literal presence."""
-    prefix = os.path.commonprefix(needles)
+    prefix = _common_prefix(needles)
     if prefix == needles[0]:
         # Every longer alternative contains the shortest one at the same offset.
         return re.escape(prefix)

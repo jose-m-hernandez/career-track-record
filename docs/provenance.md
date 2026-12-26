@@ -21,7 +21,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | SECURITY.md | not recorded | not recorded | not recorded |
 | SUPPORT.md | claude-code | claude-sonnet-5-5 | 2026-11-20 |
 | ci/__init__.py | not recorded | not recorded | not recorded |
-| ci/barred_strings.py | claude-code | claude-sonnet-5-6 | 2026-12-24 |
+| ci/barred_strings.py | claude-code | claude-sonnet-5-6 | 2026-12-26 |
 | ci/forced_failures.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-11-23 |
 | ci/hygiene.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-26 |
 | ci/lens_eval.py | not recorded | not recorded | not recorded |
@@ -693,8 +693,8 @@ This ledger lists every file in the repository once, with the harness and model 
 | tests/test_barred_pdf_layout.py | claude-code | claude-opus-5-5, claude-sonnet-5-6 | 2026-12-23 |
 | tests/test_barred_soft_hyphen.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-12-16 |
 | tests/test_barred_split.py | claude-code | claude-sonnet-5-6 | 2026-12-23 |
-| tests/test_barred_strings.py | claude-code | claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-24 |
-| tests/test_barred_vendored.py | claude-code | claude-sonnet-5-6 | 2026-12-24 |
+| tests/test_barred_strings.py | claude-code | claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-26 |
+| tests/test_barred_vendored.py | claude-code | claude-sonnet-5-6 | 2026-12-26 |
 | tests/test_build.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-25 |
 | tests/test_build_layout.py | claude-code | claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-24 |
 | tests/test_build_links.py | claude-code | claude-sonnet-5-6 | 2026-12-23 |

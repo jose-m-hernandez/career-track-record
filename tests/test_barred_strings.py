@@ -746,6 +746,27 @@ class PathsModeTests(Base):
             [("2", "2"), ("3", "1"), ("4", "1"), ("5", "1")],
         )
 
+    def test_literal_alternatives_factor_character_prefixes_without_commonprefix(self):
+        # Newer Python warns on stderr when os.path.commonprefix is called. The builder is called directly because
+        # scan_paths swallows any error from it and scans without the probe.
+        for needles, pattern in (
+            (["moss", "quillfeather", "quillflower"], "(?:moss|quillf(?:eather|lower))"),  # part of a word
+            (["quill", "quillow", "quillowmere"], "quill"),  # one entry is the start of the others
+            (["drum", "drumlin", "drumroll"], "drum"),
+            (["ashby lane", "brindle", "corvo"], "(?:ashby\\ lane|brindle|corvo)"),  # no common prefix
+        ):
+            with self.subTest(needles=needles):
+                with unittest.mock.patch.object(
+                    MOD.os.path, "commonprefix", side_effect=AssertionError("deprecated call"),
+                ):
+                    built = MOD._literal_alternatives(needles)
+                self.assertEqual(built, pattern)
+                probe = re.compile(built)
+                for needle in needles:
+                    self.assertTrue(probe.search("zz " + needle + " zz"), needle)
+                for text in ("", "zz", "qui", "dru", "mos", "ashby", "quillf", "quillfea"):
+                    self.assertEqual(bool(probe.search(text)), any(needle in text for needle in needles), text)
+
     def test_hit_line_and_summary(self):
         target = self.write("a.txt", "one\ntwo qzxw alpha\n")
         result = self.scan(target)
