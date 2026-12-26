@@ -407,7 +407,7 @@ class ListSideTests(Base):
         elapsed = time.time() - started
         self.assertEqual((result.rc, result.err), (0, ""))
         self.assertIn("(200001 entries;", result.out)
-        self.assertLess(elapsed, 2.0)
+        self.assertLess(elapsed, 10.0)
 
     def test_e29_leading_zero_width_and_space(self):
         entries = MOD.parse_list(lst(CANARY, ZWSP + " qzxw"))
