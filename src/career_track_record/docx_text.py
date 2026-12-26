@@ -3,7 +3,7 @@
 A .docx file is a zip archive; its body is word/document.xml. Each paragraph becomes one line,
 a list paragraph starts with "- ", a heading style becomes a Markdown heading, and a table row
 becomes one line with its cells joined by " | ". Pictures, text boxes, headers, footers,
-footnotes and comments are not read.
+footnotes, endnotes and comments are not read; unread_parts names the ones that hold words.
 
 Known limit: numbered lists lose their numbers, and a heading is found only by a style named
 Heading or Title.
@@ -17,6 +17,17 @@ import xml.etree.ElementTree as ElementTree
 
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _MOST_BYTES = 50 * 1024 * 1024
+_DOCUMENT = "word/document.xml"
+# The parts outside the body that text() does not read, in the order unread_parts names them.
+# Text boxes are inside the body and are checked apart, in document.xml.
+_UNREAD_PARTS = (
+    ("header", re.compile(r"word/header\d*\.xml\Z")),
+    ("footer", re.compile(r"word/footer\d*\.xml\Z")),
+    ("footnotes", re.compile(r"word/footnotes\.xml\Z")),
+    ("endnotes", re.compile(r"word/endnotes\.xml\Z")),
+)
+_NOT_WORD = ("this is not a Word .docx file; save it from Word as .docx, or as plain text, and "
+             "try again")
 
 
 class DocxError(Exception):
@@ -98,28 +109,93 @@ def _style(paragraph):
     return name, listed
 
 
-def text(path, struck=None):
-    """The text of the .docx file at ``path``, one line per paragraph. With ``struck``, a list,
-    the words of each struck-through span are added to it; the text is the same."""
+def _parts(path, wanted, tolerant=False):
+    """[(name, bytes)] for each part of the .docx at ``path`` (a path or a file object) whose name
+    ``wanted`` accepts, in archive order. The errors are the ones text() has always given. With
+    ``tolerant``, a part that cannot be read (damaged, or over the size limit) is given as None
+    instead of stopping the read."""
     try:
         with zipfile.ZipFile(path) as archive:
-            info = archive.getinfo("word/document.xml")
-            if info.file_size > _MOST_BYTES:
-                raise DocxError("the Word file's text is over 50 MB")
-            data = archive.read(info)
+            found = []
+            for info in archive.infolist():
+                if not wanted(info.filename):
+                    continue
+                if info.file_size > _MOST_BYTES and not tolerant:
+                    raise DocxError("the Word file's text is over 50 MB")
+                if not tolerant:
+                    found.append((info.filename, archive.read(info)))
+                    continue
+                try:
+                    if info.file_size > _MOST_BYTES:
+                        raise ValueError("over the size limit")
+                    found.append((info.filename, archive.read(info)))
+                except (zipfile.BadZipFile, KeyError, NotImplementedError, EOFError,
+                        ValueError, RuntimeError, zlib.error):
+                    found.append((info.filename, None))
+            return found
     except RuntimeError:
         raise DocxError("the Word file is protected with a password; open it in Word, remove "
                         "the password, save it and try again")
     except (zipfile.BadZipFile, KeyError, NotImplementedError, EOFError, ValueError,
             zlib.error):
-        raise DocxError("this is not a Word .docx file; save it from Word as .docx, or as "
-                        "plain text, and try again")
+        raise DocxError(_NOT_WORD)
     except OSError:
         raise DocxError("cannot read the Word file")
+
+
+def _root(data):
+    try:
+        return ElementTree.fromstring(data)
+    except ElementTree.ParseError:
+        raise DocxError("the Word file is damaged; open it in Word, save it again and retry")
+
+
+def _has_words(root):
+    """Whether the text under ``root`` holds a letter, or seven or more digits (a phone number).
+    A page number alone does not count: a page number has few digits and no letter."""
+    text = "".join(node.text for node in root.iter(_W + "t") if node.text)
+    return (any(char.isalpha() for char in text)
+            or sum("0" <= char <= "9" for char in text) >= 7)
+
+
+def _part_holds_words(data):
+    """Whether a part outside the body is named: it holds words, or it cannot be read, so its
+    words are unknown and it cannot be shown empty."""
+    if data is None:
+        return True
     try:
         root = ElementTree.fromstring(data)
     except ElementTree.ParseError:
-        raise DocxError("the Word file is damaged; open it in Word, save it again and retry")
+        return True
+    return _has_words(root)
+
+
+def unread_parts(path):
+    """The names, in the order header, footer, footnotes, endnotes, text boxes, of the parts of
+    the .docx at ``path`` that hold words text() does not read, or that cannot be read. A part
+    with no letter and fewer than seven digits in its text, such as an empty footnotes part, is
+    not named. ``path`` is a path or a file object. A damaged word/document.xml raises DocxError
+    as text() does; a damaged part outside the body does not."""
+    document = _parts(path, lambda name: name == _DOCUMENT)
+    if not document or document[0][1] is None:
+        raise DocxError(_NOT_WORD)
+    body = _root(document[0][1])
+    notes = _parts(path, lambda name: any(pattern.match(name) for _label, pattern in _UNREAD_PARTS),
+                   tolerant=True)
+    named = [label for label, pattern in _UNREAD_PARTS
+             if any(pattern.match(name) and _part_holds_words(data) for name, data in notes)]
+    if any(_has_words(box) for box in body.iter(_W + "txbxContent")):
+        named.append("text boxes")
+    return named
+
+
+def text(path, struck=None):
+    """The text of the .docx file at ``path``, one line per paragraph. With ``struck``, a list,
+    the words of each struck-through span are added to it; the text is the same."""
+    found = _parts(path, lambda name: name == _DOCUMENT)
+    if not found:
+        raise DocxError(_NOT_WORD)
+    root = _root(found[0][1])
     body = root.find(_W + "body")
     if body is None:
         return ""

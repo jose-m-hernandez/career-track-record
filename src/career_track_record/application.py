@@ -165,6 +165,21 @@ _POSTAL_ITEM = (_PLACE + r"(?:" + _US_STATE + r",? [0-9]{5}(?:-[0-9]{4})?"
                 r"|(?:(?:AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT) )?[A-Z][0-9][A-Z] ?[0-9][A-Z][0-9]"
                 r"|[A-Z]{1,2}[0-9][A-Z0-9]? ?[0-9][A-Z]{2})")
 _CITY_STATE_ITEM = (r"[A-Z][A-Za-z'’.-]*(?: [A-Z][A-Za-z'’.-]*){0,2}, " + _US_STATE)
+# A city and a country (storage spec, section 2, revision 17): one to three capitalised words, a
+# comma, and one name from this fixed list. It is a contact item only beside an email address or
+# a phone number, or after "Location:" or "Address:" (_COUNTRY_CONTEXT, is_contact_line), so it is
+# kept out of _DETAIL, which start and the claim check also use to find a detail among words.
+# The list is the signed one; a country added later is a signed change, not a new name here.
+_COUNTRIES = ("Argentina", "Australia", "Austria", "Belgium", "Brazil", "Canada", "Chile", "China",
+              "Colombia", "Czechia", "Denmark", "Egypt", "Finland", "France", "Germany", "Greece",
+              "Hungary", "India", "Indonesia", "Ireland", "Israel", "Italy", "Japan", "Kenya",
+              "Malaysia", "Mexico", "Netherlands", "New Zealand", "Nigeria", "Norway", "Pakistan",
+              "Peru", "Philippines", "Poland", "Portugal", "Romania", "Singapore", "South Africa",
+              "South Korea", "Spain", "Sweden", "Switzerland", "Thailand", "Turkey", "Ukraine",
+              "United Arab Emirates", "United Kingdom", "United States", "Vietnam", "UK", "USA")
+_CITY_COUNTRY_ITEM = (r"[A-Z][A-Za-z'’.-]*(?: [A-Z][A-Za-z'’.-]*){0,2}, (?:%s)(?![A-Za-z])"
+                      % "|".join(re.escape(name) for name in
+                                 sorted(_COUNTRIES, key=len, reverse=True)))
 _UNIT = r"(?:Apt|Apartment|Suite|Ste|Unit|Floor|Fl)\.? #?[0-9]+[A-Za-z]?"
 _STREET_ITEM = (r"(?:" + _UNIT + r", )?[0-9]+[A-Za-z]? (?:(?:[A-Z][A-Za-z'’.-]*|[0-9]+(?:st|nd|rd|th))"
                 r" ){1,4}(?:St|Street|Ave|Avenue|Rd|Road|Blvd|Boulevard|Ln|Lane|Dr|Drive|Way|Ct|Court|"
@@ -173,10 +188,22 @@ _STREET_ITEM = (r"(?:" + _UNIT + r", )?[0-9]+[A-Za-z]? (?:(?:[A-Z][A-Za-z'’.-]
 # Any one contact detail. Alone, it finds a detail among other words (start's contact note).
 _DETAIL = "|".join((_EMAIL_ITEM, _WEB_ITEM, _PHONE_ITEM, _POSTAL_ITEM, _CITY_STATE_ITEM,
                     _STREET_ITEM))
-_ITEM = (r"(?:(?i:contact|e-?mail|phone|tel|telephone|mobile|cell|web|website|portfolio|linkedin|"
-         r"github|address|location)(?: ?: ?| ))?(?:%s)" % _DETAIL)
+_LABEL = (r"(?:(?i:contact|e-?mail|phone|tel|telephone|mobile|cell|web|website|portfolio|linkedin|"
+          r"github|address|location)(?: ?: ?| ))?")
+_ITEM = r"%s(?:%s)" % (_LABEL, _DETAIL)
 _CONTACT_LINE = re.compile(r"%s(?: ?[|·•◦,] ?%s)*" % (_ITEM, _ITEM))
+# The same line with a city and country item allowed as well. Used only by is_contact_line, which
+# then also asks _COUNTRY_CONTEXT for the email, phone or label that makes that item count.
+_ITEM_WITH_COUNTRY = r"%s(?:%s|%s)" % (_LABEL, _DETAIL, _CITY_COUNTRY_ITEM)
+_CONTACT_LINE_WITH_COUNTRY = re.compile(r"%s(?: ?[|·•◦,] ?%s)*" % (_ITEM_WITH_COUNTRY,
+                                                                   _ITEM_WITH_COUNTRY))
+_COUNTRY_CONTEXT = re.compile(r"(?i)(?:location|address) ?: ?")
 _CONTACT_LABEL = re.compile(r"\Acontact\s*:\s*", re.I)
+# Markdown heading marks and the spaces after them, at the start of a contact line's text. A
+# contact line that is written "# name email" (the first line of a résumé with --name) or
+# "Contact: # name email" would otherwise keep them, and build would refuse the page line
+# "Contact: # ...". Only the start is taken off, so the rest of the line is unchanged.
+_HEADING_MARKS = re.compile(r"\A#+\s*")
 _BULLET = re.compile(r"[•\-*–·▪►◦]\s*")
 # One of _BULLET's marks standing alone, not glued to the text after it like the "-" of "-5%".
 _LONE_BULLET = re.compile(r"[•\-*–·▪►◦](?:\s|\Z)")
@@ -227,8 +254,17 @@ def _typed(text):
 
 
 def is_contact_line(line):
-    """Whether the whole line is contact items; a sentence that only mentions one is not."""
-    return bool(_CONTACT_LINE.fullmatch(" ".join(line.split()).strip(" |·")))
+    """Whether the whole line is contact items; a sentence that only mentions one is not.
+    A city and country item (_CITY_COUNTRY_ITEM) counts only when the line also holds an email
+    address or a phone number, or starts with "Location:" or "Address:". Doubt means no: a
+    country alone, such as "Toronto, Canada", still needs approval."""
+    text = " ".join(line.split()).strip(" |·")
+    if _CONTACT_LINE.fullmatch(text):
+        return True
+    if not _CONTACT_LINE_WITH_COUNTRY.fullmatch(text):
+        return False
+    return bool(re.search(_EMAIL_ITEM, text) or re.search(_PHONE_ITEM, text)
+                or _COUNTRY_CONTEXT.match(text))
 
 
 def _own_contact(line):
@@ -373,12 +409,12 @@ def _bullet_text(parts):
     return _or_today("- ", read(parts), read(unmarked))
 
 
-def leading_sign_notes(text):
+def leading_sign_notes(text, name=None):
     """A note for each résumé line that loses a < or > from its start (after any bullet mark
     or marks such as "**"): v1 drops that sign, so start tells the person what v1 reads and
-    which words to add for "less than" or "more than" in a version."""
+    which words to add for "less than" or "more than" in a version. ``name`` as in _page."""
     notes = []
-    for line in _page(text)[1]:
+    for line in _page(text, name)[1]:
         sign, read = _lost_sign(line.first)
         if sign is None:
             continue
@@ -392,16 +428,20 @@ def leading_sign_notes(text):
     return notes
 
 
-def contact_label_notes(text):
+def contact_label_notes(text, name=None):
     """At most one note: v1 put "Contact: " before a contact line of the résumé that did not start
     with it (it had no label, or another one such as "Email:"). version --from stops on that line
-    until "Contact: " is in the person's own file."""
-    labelled = [line for line in _page(text)[1] if line.mark == "Contact: " and line.held
+    until "Contact: " is in the person's own file. ``name`` as in _page."""
+    labelled = [line for line in _page(text, name)[1] if line.mark == "Contact: " and line.held
                 and not _CONTACT_LABEL.match(_without_mark(_without_pairs(line.first)))]
     if not labelled:
         return []
-    return ['note: v1 has "Contact: " before a contact line of your résumé. '
-            'Put the same label in your own file before you run version --from on it.']
+    # The signed wording (card W144, item 5, 2026-12-25). version --from takes a page, not the
+    # plain text v1 was made from, so the note gives the way to a page to edit and load back.
+    return ['note: v1 has "Contact: " before a contact line of your résumé. version --from takes '
+            'a résumé only in the page format (docs/guides/build.md), so edit a page written out '
+            'from v1: track-record drafts extract APP/resume.md v1 --out FILE, then run: '
+            'track-record version APP resume --from FILE --change "contact line"']
 
 
 def _lost_sign(line):
@@ -441,16 +481,17 @@ def _takes_from_address(line):
     return False
 
 
-def change_notes(text):
+def change_notes(text, name=None):
     """start's note for the résumé lines that v1 holds differently from the person's text: each
     is named once, except those that hold the line as typed without its paired marks, which
     are counted unless a "_" or "__" pair came out of a web address or path. Bullet and "#"
     marks, a heading's capitals and final ":", a "Contact:" or "Title:" label, "|" between
     contact details and runs of spaces or tabs are not changes. A no-break space counts as a
     space: Word and PDF text is full of them, and a listed line would look the same as the
-    person's."""
+    person's. ``name`` as in _page; a line 1 that is the name, capitals aside, is listed as
+    the name v1 holds, since the name is not the person's line as typed."""
     listed, counted = [], 0
-    for line in _page(text)[1]:
+    for line in _page(text, name)[1]:
         held = line.held[len(line.mark):]
 
         def reads_as(said):
@@ -491,12 +532,30 @@ def _struck_note(words):
             % barred.printed_path(words))
 
 
-def struck_notes(text):
+def struck_notes(text, name=None):
     """A note for each struck-through span of a résumé line that v1 holds without its "~~": the
-    words stay, so the person has to hear that they now read as live text."""
+    words stay, so the person has to hear that they now read as live text. ``name`` as in
+    _page."""
     return [_struck_note(struck)
-            for line in _page(text)[1] if line.held and "~~" not in line.held
+            for line in _page(text, name)[1] if line.held and "~~" not in line.held
             for struck in _STRUCK.findall(line.raw)]
+
+
+def unread_word_notes(parts):
+    """start's note for a Word résumé whose ``parts`` (docx_text.unread_parts) hold words that v1
+    does not have: none for no part. The owner signed the wording on 2026-12-25 (ticket
+    DEV-20261224-41); the parts are named as the note lists them."""
+    if not parts:
+        return []
+    named = parts[0]
+    if len(parts) == 2:
+        named = "%s and %s" % tuple(parts)
+    elif len(parts) > 2:
+        named = "%s and %s" % (", ".join(parts[:-1]), parts[-1])
+    return ['note: start does not read the %s of a Word file, so v1 does not hold the words '
+            'there. To add any you need, edit a page written out from v1: track-record drafts '
+            'extract APP/resume.md v1 --out FILE, then run: track-record version APP resume '
+            '--from FILE --change "words start did not read"' % named]
 
 
 # The contact line v1 holds when no line under the name, or under its title line, is a contact
@@ -568,13 +627,17 @@ def _after_title(lines, at):
     return at
 
 
-def _untitled_title(text):
+def _untitled_title(text, name=None):
     """For a résumé with one line, not labelled "Title:", between the name and the contact
     lines: (the title line that line would make, the contact lines under it, the v1 lines that
     hold them all now). None otherwise, and when v1 already reads the line as a contact line, a
-    heading or a bullet."""
+    heading or a bullet. With ``name``, the line under the name is line 1 only when line 1 is
+    that name; otherwise this advice is not given (its steps build the page from line 1 as the
+    name, so they would not match the page)."""
     own = [line.strip() for line in text.split("\n") if line.strip()]
     if len(own) < 3:
+        return None
+    if name is not None and not _is_name(own[0], name):
         return None
     under = _typed(own[1])
     if (under.startswith("#") or _without_signs(under).rstrip(":").lower() in _SECTION_WORDS
@@ -582,7 +645,7 @@ def _untitled_title(text):
             or is_contact_line(under.lstrip("-")) or _own_contact(under)):
         return None
     page = to_build_markdown("\n".join(
-        [own[0], "Title: " + _without_pairs(under)] + own[2:])).split("\n")
+        [own[0], "Title: " + _without_pairs(under)] + own[2:]), name).split("\n")
     if not page[1].startswith("Title: "):
         return None
     contacts = []
@@ -592,7 +655,7 @@ def _untitled_title(text):
         contacts.append(line)
     if not contacts:
         return None
-    said = _page(text)[1]
+    said = _page(text, name)[1]
     # A line v1 joined to the one above has no line of its own, so it is not named twice.
     theirs = own[1:2 + len(contacts)]
     return page[1], contacts, [line.held for line in said[1:1 + len(theirs)] if line.first in theirs]
@@ -670,12 +733,12 @@ def _title_words(heading):
 def _contact_text(line):
     """A contact line's details as v1 reads them, before cleaning."""
     # A contact line that already starts "Contact:" keeps one label, not two.
-    line = _CONTACT_LABEL.sub("", _without_mark(line), count=1)
+    line = _HEADING_MARKS.sub("", _CONTACT_LABEL.sub("", _without_mark(line), count=1), count=1)
     return _PIPE.sub(" · ", line).strip(" ·")
 
 
 def _contact_said(line):
-    line = _CONTACT_LABEL.sub("", _without_mark(line), count=1)
+    line = _HEADING_MARKS.sub("", _CONTACT_LABEL.sub("", _without_mark(line), count=1), count=1)
     return re.sub(r"\s*\|\s*", " · ", line).strip(" ·")
 
 
@@ -713,20 +776,39 @@ def _with_link(number, held, written):
         "\"Contact:\" line under your name, or take the link out, then run start again" % number)
 
 
-def to_build_markdown(text):
+def to_build_markdown(text, name=None):
     """Best-effort Markdown in build's form from a résumé's plain text: the first line is the
     name, a "Title:" line directly after it stays there, contact lines follow, known section
     names become headings and marked lines bullets.
     Another line in capitals is kept as written, so it needs a yes like any line. Paired
     bold, italic and code marks are taken out; what kind a line is, and whether it joins the
     bullet above, is still read with them in. The result is a first draft for the person and
-    their AI app to correct, not a finished page."""
-    return _page(text)[0]
+    their AI app to correct, not a finished page. ``name`` is start's --name (see _page)."""
+    return _page(text, name)[0]
 
 
-def _page(text):
+def _is_name(line, name):
+    """Whether the résumé line ``line`` is ``name``, its words as typed, capitals aside."""
+    said = " ".join(_without_pairs(line).lstrip("#").split())
+    return said.casefold() == " ".join(name.split()).casefold()
+
+
+def _holds_detail(line):
+    """Whether the résumé line holds a contact detail anywhere in it, alone or among other
+    words. A line that is not wholly contact items is still written as a "Contact:" line here,
+    and the claim check still asks for a yes on it, so the rule is not widened for that check."""
+    return bool(re.search(_DETAIL, " ".join(_without_mark(_without_pairs(line)).split())))
+
+
+def _page(text, name=None):
     """(``to_build_markdown``'s page, a _Line for each résumé line in order). One walk makes
-    both, so the notes cannot quote a line the page does not hold."""
+    both, so the notes cannot quote a line the page does not hold.
+
+    ``name`` is what start --name gives: the page's "# " line is that name, and the résumé's
+    first line is then read as a line under it. It is dropped only when it is that name; it
+    is written as a "Contact:" line when it holds a contact detail; otherwise it is kept as an
+    ordinary line. Without ``name`` the first line is the name, as it always was. Nothing else
+    about the page depends on it."""
     stripped, written = _link_labels([line.strip() for line in text.split("\n")])
     own = [line for line in stripped if line != ""]
     # (file line number, the line as written if it holds a link) for each line of ``own``.
@@ -747,24 +829,40 @@ def _page(text):
     out, said = [], []
     if not lines:
         return "", said
-    # What kind each line is comes from the line as written; its text, from the line without
-    # its paired marks (_held, _bullet_text).
-    first = _held("# ", lines[0].lstrip("#").strip(),
-                  _without_pairs(lines[0]).lstrip("#").strip())
-    out.append(_with_link(links[0][0], "# " + (first or "Your Name"), links[0][1]))
-    said.append(_Line(own[0], own[0], "# " + first if first else "", "# ", _unhashed))
-    rest = lines[1:]
+    if name is None:
+        # What kind each line is comes from the line as written; its text, from the line without
+        # its paired marks (_held, _bullet_text).
+        first = _held("# ", lines[0].lstrip("#").strip(),
+                      _without_pairs(lines[0]).lstrip("#").strip())
+        out.append(_with_link(links[0][0], "# " + (first or "Your Name"), links[0][1]))
+        said.append(_Line(own[0], own[0], "# " + first if first else "", "# ", _unhashed))
+        rest = lines[1:]
+    else:
+        # The name is the name, whatever line 1 says. A line 1 that is the name and holds no link
+        # is dropped, so nothing is lost: the name is on the "# " line. Otherwise line 1 is the
+        # first line of the résumé under the name, and the rules below read it as any line.
+        first = _held("# ", name, name)
+        out.append("# " + (first or "Your Name"))
+        if _is_name(lines[0], name) and links[0][1] is None:
+            said.append(_Line(own[0], own[0], "# " + first if first else "", "# ", _unhashed))
+            rest = lines[1:]
+        else:
+            rest = lines[:]
     title = _title_line(rest[0]) if rest else None
     if title:
         rest.pop(0)
         out.append(title)
-        said.append(_Line(own[1], own[1], title, "Title: ", _title_said))
+        # The title's own line: line 1 when the name is not dropped, else the line after it.
+        said.append(_Line(own[len(said)], own[len(said)], title, "Title: ", _title_said))
     contacts = []
     # A "·" alone is a row of a PDF whose dot found no room beside the detail before it or after
     # it. It holds nothing, and it does not end the contact lines.
+    # With ``name``, line 1 (no said entry yet) that holds a contact detail is a contact line:
+    # written "Contact: <line>", so the detail is kept under its label, not lost as a body line.
     while rest and (is_contact_line(rest[0].lstrip("-"))
                     or (contacts and rest[0] == chr(0xb7))
-                    or (not contacts and _own_contact(rest[0]))):
+                    or (not contacts and _own_contact(rest[0]))
+                    or (not said and _holds_detail(rest[0]))):
         line = rest.pop(0)
         unmarked = _contact_text(_without_pairs(line))
         # A label in bold is still the label: without this it could stay, and be said twice.
@@ -1205,6 +1303,13 @@ def _refuse_linked_source_list(folder, resume, resume_data, resume_text):
         return
     if not os.path.isfile(path):
         _refuse("6", path)
+    if _adds_a_source_row(folder, path, resume, resume_data, resume_text):
+        _refuse("5", path)
+
+
+def _adds_a_source_row(folder, path, resume, resume_data, resume_text):
+    """Whether this run of start would add a row to the source list at ``path``: a file it
+    keeps is not named there yet. Writes nothing."""
     header, rows = tables.read(path)
     # The column the row is added by: the last of that name (_add_source_row_locked).
     at = dict((column, index) for index, column in enumerate(header))
@@ -1217,8 +1322,16 @@ def _refuse_linked_source_list(folder, resume, resume_data, resume_text):
     if os.path.splitext(resume)[1].lower() == ".docx":
         extract = os.path.splitext(os.path.basename(kept))[0] + "-text.txt"
         wanted.append(_kept_name(folder, extract, resume_text.encode("utf-8"), coming)[0])
-    if any(one.replace(os.sep, "/") not in listed for one in wanted):
-        _refuse("5", path)
+    return any(one.replace(os.sep, "/") not in listed for one in wanted)
+
+
+def _refuse_read_only_source_list(folder, resume, resume_data, resume_text):
+    """Stop, before start writes anything, when record/sources.csv is read only and this run
+    would add a row to it. A list that already names what this run keeps does not stop it. An
+    earlier record folder keeps its own message."""
+    path = os.path.join(folder, "record", "sources.csv")
+    storage.refuse_read_only(path, lambda: not earlier_folder(folder) and _adds_a_source_row(
+        folder, path, resume, resume_data, resume_text))
 
 
 def _add_source_row(folder, relative, maker, kind,
@@ -1516,12 +1629,17 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
                " ".join(part for part in (
                    '--company "Company Name"' if not company else "",
                    '--role "Job Title"' if not role else "") if part)))
+    # --name is the page's name line (_page). Blank means not given, as without the flag.
+    page_name = " ".join((name or "").split()) or None
     # Made before anything is written: it refuses a link it cannot keep.
-    draft = to_build_markdown(resume_text)
+    draft = to_build_markdown(resume_text, page_name)
     line = dead_link_line(chosen, "start")
     if line is not None:
         raise ApplicationError(line[len("Stopped: "):])
     _refuse_linked_source_list(chosen, resume, resume_data, resume_text)
+    # The one file that start changes rather than makes: a config it cannot save is a warning,
+    # and everything else is new.
+    _refuse_read_only_source_list(chosen, resume, resume_data, resume_text)
     out.extend(ensure_folder(chosen, environ))
     try:
         current = config.load_defaults(environ)
@@ -1592,7 +1710,7 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
         shape = "v1 follows the page format"
     except build.BuildError as error:
         shape = "it needs work before it can become a PDF (%s)" % error
-    untitled = _untitled_title(resume_text)
+    untitled = _untitled_title(resume_text, page_name)
     hint = 'a job title directly under the name starts "Title: "'
     if untitled and hint not in shape:
         shape += "; " + hint
@@ -1634,11 +1752,13 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
             out.append("note: %s in an edited copy, then add it with: track-record version "
                        "%s resume --from FILE --change \"what changed\""
                        % (_REPLACE_PLACEHOLDER, shlex.quote(_command_path(app))))
-    out.extend(contact_label_notes(resume_text))
-    out.extend(leading_sign_notes(resume_text))
-    out.extend(struck_notes(resume_text))
+    out.extend(contact_label_notes(resume_text, page_name))
+    out.extend(leading_sign_notes(resume_text, page_name))
+    out.extend(struck_notes(resume_text, page_name))
     out.extend(map(_struck_note, word_struck))
-    out.extend(change_notes(resume_text))
+    if word_resume:
+        out.extend(unread_word_notes(docx_text.unread_parts(io.BytesIO(resume_data))))
+    out.extend(change_notes(resume_text, page_name))
     offer = approval_offer(chosen, app, "resume", first, draft)
     if offer:
         out.append("Every line of the résumé needs your yes before finish, job lines (title, "
@@ -1776,8 +1896,9 @@ def _above_greeting(body):
     return [], None
 
 
-# A name or section heading is read by the claim check only when it holds a figure or a
-# first-person sentence; a contact line only when it is not wholly contact items.
+# A name or section heading is read by the claim check for approval only when it holds a figure
+# or a first-person sentence; a contact line only when it is not wholly contact items. A refused
+# one is reported all the same (_refused_without_approval).
 _FIGURE = re.compile(
     r"[0-9$€£¥₹%]|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
     r"thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|"
@@ -1786,9 +1907,11 @@ _FIGURE = re.compile(
 # A year, or a year range such as 2019-2023 or 2019 to 2023, dates a heading and is not a
 # claim; a count or an amount beside it still is. A count can look like a year, as in
 # "2000 customers", so a number followed by a space and a lower-case word stays a figure,
-# unless the word is one that joins or ends a date range, with no hyphen after it. Limits: a
-# count before a capitalised noun ("2000 Customers") or written "2000+" is still read as a year.
-_YEAR = re.compile(r"(?<![0-9.,$€£¥₹])\b(?:19|20)[0-9]{2}\b(?![.,]?[0-9]|\s*%)"
+# unless the word is one that joins or ends a date range, with no hyphen after it. A comma
+# refuses a year only after a digit ("1,2019" is a number with a thousands separator); "Acme,2019"
+# is still a year. Limits: a count before a capitalised noun ("2000 Customers") or written
+# "2000+" is still read as a year.
+_YEAR = re.compile(r"(?<![0-9.$€£¥₹])(?<![0-9],)\b(?:19|20)[0-9]{2}\b(?![.,]?[0-9]|\s*%)"
                    r"(?!\s+(?!(?:to|through|until|and|or|present)(?![\w-]))[a-z])")
 _FIRST_PERSON = re.compile(r"\b(?:I|I['’](?:m|ve|d|ll)|we|we['’](?:re|ve|d|ll))(?![\w'’])",
                            re.I)
@@ -1805,8 +1928,8 @@ def holds_claim(line):
 
 
 def _claim_lines(lines, document):
-    """The lines a claim check reads: everything but a sign-off, the name signed under it, a
-    letter's greeting, which is its first body line and nowhere else (a date-only line above it
+    """The lines a claim check reads for approval: everything but a sign-off, the name signed
+    under it, a letter's greeting, which is its first body line and nowhere else (a date-only line above it
     is set aside too), the name and section headings that hold no figure and no first-person
     sentence, and contact lines made wholly of contact items. A title line is always read."""
     lines = list(lines)
@@ -1834,13 +1957,28 @@ def unapproved_line_count(unapproved):
 
 
 def claim_check(record, lines, document):
-    """[(line number, reason, text)] of lines your claims list has not approved."""
+    """[(line number, reason, text)] of lines your claims list has not approved, in page order."""
     list_path = storage.claims_paths(record)[0]
     if not os.path.isfile(list_path):
         return [(line.number, "no claims list yet", line.text)
                 for line in _claim_lines(lines, document)]
-    checks = line_checks(claims.current_entries(list_path), lines, document)
-    return [finding for _number, findings, _used in checks for finding in findings]
+    entries = claims.current_entries(list_path)
+    found = [finding for _number, findings, _used in line_checks(entries, lines, document)
+             for finding in findings]
+    found.extend(_refused_without_approval(entries, lines))
+    return sorted(found, key=lambda finding: finding[0])
+
+
+def _refused_without_approval(entries, lines):
+    """[(line number, reason, text)] of each name, section heading and contact line that needs
+    no yes but is, or holds, a refused sentence (storage spec, section 2, revision 17).
+    Only refusals are kept. A line refused as a whole is not offered for a yes; one that only
+    holds a refused sentence can be (approval_offer), as a body line can. build._check_claims
+    applies the same rule to the same lines: change both together."""
+    unread = [(line.number, line.text) for line in lines
+              if line.kind in ("name", "contact", "section") and not holds_claim(line)]
+    return [finding for _number, findings, _used in claims.check_lines(entries, unread)
+            for finding in findings if finding[1].startswith("refused")]
 
 
 def on_word_note(record, lines, document):
@@ -1930,6 +2068,26 @@ def _tokens(text):
 
 # ------------------------------------------------------------------ status
 
+def _refuse_leaving_links(app):
+    """Stop, with exit 2, when a file status reads from the application folder is a link whose
+    end lies outside it: status must not show a file it did not read (storage spec, revision 18).
+    Each such file gets the signed line 21, in the order status reads them. Nothing is read or
+    written when it stops. The CLI puts "Stopped: " before the message, so each line after the
+    first carries its own "Stopped: " after the newline here."""
+    leaking = [os.path.join(app, name) for name in _STATUS_LINKED_FILES
+               if linked.leads_out_of(os.path.join(app, name), app)]
+    if leaking:
+        raise ApplicationError("\nStopped: ".join(linked.said("21", path, start="Stopped: ")
+                                                 for path in leaking))
+
+
+# The files status reads, in the order it reads them (storage spec, revision 18). A link that takes
+# one of them out of the application folder gets line 21, and every such file is named. The folders
+# tests/ and final/ are not here: the signed wording does not cover linked folders. Revisit if
+# it ever does.
+_STATUS_LINKED_FILES = ("posting.md", "research.md", "requirement-map.md", "resume.md", "letter.md")
+
+
 def status(app_path, environ):
     if app_path is None:
         chosen, _configured = default_folder(environ)
@@ -1948,6 +2106,8 @@ def status(app_path, environ):
         return "Applications in %s\n\n%s" % (chosen, table_text(["Application", "Where"],
                                                                 rows, whole=(0,)))
     record, app = application(app_path, environ)
+    _refuse_leaving_links(app)
+    storage.refuse_dangling_layout(record)
     info, rows, warnings = status_board(record, app)
     out = ["%s, %s (%s)" % (info.get("role", "?"), info.get("company", "?"),
                             os.path.basename(app)), "",
@@ -2047,7 +2207,8 @@ def version_list(app_path, environ):
     """What ``status APPLICATION --versions`` prints (storage spec section 3b): a header and
     one tab-separated line for each saved version. It reads only. The whole list is built
     before it is returned, so a failure prints no part of it."""
-    _record, app = application(app_path, environ)
+    record, app = application(app_path, environ)
+    storage.refuse_dangling_layout(record)
     name = os.path.basename(app)
     if not name.isprintable():
         raise ApplicationError("the application folder's name holds a character that cannot "
@@ -2558,27 +2719,33 @@ def _as_written(data):
     return len(parts) == 3 and _stamped(parts[2]) == data
 
 
-def _write_proposals(app, document, ident, data):
+def _write_proposals(app, document, ident, data, pending=None):
     """(path, names kept) after writing ``data`` to the first proposals name that is free,
     already holds it, or is still as track-record wrote it. A file holding anything else is
-    the person's and is left as it is."""
+    the person's and is left as it is. With ``pending``, a list, nothing is written: the write
+    is added to it as (path, data, new_only) for the caller to make."""
     number, kept = 1, []
     while True:
         name = "%s-%s-proposals%s.txt" % (document, ident,
                                           "" if number == 1 else "-%d" % number)
         path = os.path.join(app, name)
         if not os.path.lexists(path):
-            storage.write_new_or_replace(path, data, new_only=True)
-            return path, kept
+            new_only = True
+            break
         if not os.path.islink(path) and os.path.isfile(path):
             found = _read_bytes(path)
             if found == data:
                 return path, kept
             if _as_written(found):
-                storage.write_new_or_replace(path, data)
-                return path, kept
+                new_only = False
+                break
         kept.append(name)
         number += 1
+    if pending is None:
+        storage.write_new_or_replace(path, data, new_only=new_only)
+    else:
+        pending.append((path, data, new_only))
+    return path, kept
 
 
 _REPLACE_PLACEHOLDER = ("replace \"%s\" with your own contact details" % CONTACT_PLACEHOLDER)
@@ -2590,7 +2757,7 @@ def _placeholder_numbers(lines):
                if line.kind == "contact" and "Contact: " + line.text == CONTACT_PLACEHOLDER)
 
 
-def approval_offer(record, app, document, ident, text):
+def approval_offer(record, app, document, ident, text, pending=None):
     """Lines that offer every line not approved yet, which is word for word in a file under
     sources/, for approval in one step: a proposals file beside the versions file, one
     proposal per line with the line as its own quote, and the approve commands to list it and
@@ -2601,7 +2768,8 @@ def approval_offer(record, app, document, ident, text):
     sources/ holds it as a title line (source_holds_title).
     A line repeated on the page is proposed once, because approve refuses a file that holds a
     sentence twice. A proposals file the person edited is never written over.
-    Nothing is offered, and nothing is written, when every line is approved."""
+    Nothing is offered, and nothing is written, when every line is approved. ``pending`` is
+    passed to _write_proposals, for a caller that offers lines of more than one document."""
     try:
         lines = build.parse_source(text)
     except build.BuildError:
@@ -2622,7 +2790,10 @@ def approval_offer(record, app, document, ident, text):
     named = []  # (page line number, text) of each line counted in elsewhere, in page order
     offered, offered_lines = set(), 0
     placeholders = _placeholder_numbers(lines)
-    for line in _claim_lines(lines, document):
+    # Every line in numbers, not only _claim_lines: a refused name, heading or contact line is
+    # counted by claim_check. Refused as a whole it is listed with the lines that cannot be
+    # offered; one that only holds a refused sentence can be offered, as a body line can.
+    for line in lines:
         if line.number not in numbers or line.number in placeholders:
             continue
         prepared = claims.prepare(line.text)
@@ -2675,7 +2846,7 @@ def approval_offer(record, app, document, ident, text):
         # to sources/), so the file named below always holds what the counts say. A listing
         # shown from the old file no longer matches its --shown value, so approve refuses it.
         path, kept = _write_proposals(app, document, ident,
-                                      _stamped("".join(entries).encode("utf-8")))
+                                      _stamped("".join(entries).encode("utf-8")), pending)
         if kept:
             out.append("%s %s changes of yours, so %s kept as %s; the lines offered now are in "
                        "%s." % (" and ".join(kept), "holds" if len(kept) == 1 else "hold",
@@ -2779,6 +2950,13 @@ def _size_rows(paths):
     return rows
 
 
+def _render_checked(staged_pdf, lines, identity, title, max_pages):
+    """Make the PDF at ``staged_pdf`` and return the checks of it as read back from there."""
+    data = build.render_pdf(lines, version_id=identity, title=title)
+    storage.write_new_or_replace(staged_pdf, data)
+    return _check_final(staged_pdf, lines, identity, max_pages)  # made in this run: dots
+
+
 def _make_final(markdown, pdf, text, lines, identity, title, max_pages):
     """Check a staged pair before publishing it under unused names."""
     final = os.path.dirname(markdown)
@@ -2786,9 +2964,7 @@ def _make_final(markdown, pdf, text, lines, identity, title, max_pages):
     with tempfile.TemporaryDirectory(prefix=".finish-", dir=final) as stage:
         staged_pdf = os.path.join(stage, os.path.basename(pdf))
         staged_md = os.path.join(stage, os.path.basename(markdown))
-        data = build.render_pdf(lines, version_id=identity, title=title)
-        storage.write_new_or_replace(staged_pdf, data)
-        checks = _check_final(staged_pdf, lines, identity, max_pages)  # made in this run: dots
+        checks = _render_checked(staged_pdf, lines, identity, title, max_pages)
         if all(ok for _name, ok, _detail in checks):
             storage.write_new_or_replace(staged_md, text.encode("utf-8"))
             # Publish the PDF first and reserve its name without overwriting another run.
@@ -2832,6 +3008,36 @@ def _refuse_linked_list_before_finishing(app, company, ready):
             _refuse("11" if os.path.isfile(path) else "12", path)
 
 
+def _final_title(person, document, company):
+    """The title written into a finished PDF."""
+    return "%s %s %s" % (person, TITLE[document], company)
+
+
+def _refuse_read_only_list_before_finishing(app, company, ready, max_pages):
+    """Stop before anything is saved in final/ when versions.csv is read only and this run
+    would add a row to it. A row is added only for a new pair that passes its checks, so when,
+    and only when, the file is read only, each new pair is first made in a temporary folder
+    outside the record and checked there. A run whose new pairs all fail, or that has none,
+    goes on. Revisit if a row is ever added for a pair that is not saved."""
+    def saves_a_pair():
+        for document, ident, text, lines in ready:
+            identity = storage.version_id(app, document, ident, text)
+            _markdown, pdf, made = _final_name(app, document, lines[0].text, company, ident, text,
+                                               identity)
+            if made:
+                continue
+            with tempfile.TemporaryDirectory() as trial:
+                checks = _render_checked(
+                    os.path.join(trial, os.path.basename(pdf)), lines, identity,
+                    _final_title(lines[0].text, document, company),
+                    max_pages.get(document) if max_pages else None)
+            if all(ok for _name, ok, _detail in checks):
+                return True
+        return False
+
+    storage.refuse_read_only(os.path.join(app, storage.VERSIONS_CSV), saves_a_pair)
+
+
 def finish(app_path, *, versions, max_pages, environ, no_letter=False):
     record, app = application(app_path, environ)
     before = _finish_state(app)
@@ -2841,8 +3047,8 @@ def finish(app_path, *, versions, max_pages, environ, no_letter=False):
     problems = []
     ready = []
     offers = []
+    pending = []  # the proposals files to write, once both documents have been looked at
     held = []  # the documents with a line not approved, for the next step below
-    short_held = False  # whether one of those lines has under three words
     for document in DOCUMENTS:
         if no_letter and document == "letter":
             continue  # the letter is not read at all
@@ -2870,21 +3076,23 @@ def finish(app_path, *, versions, max_pages, environ, no_letter=False):
                             % (document, ident, number, reason, shown))
         if unapproved:
             held.append(document)
-            failing = set(row[0] for row in unapproved)
-            short_held = short_held or statements.any_short(
-                line.text for line in _claim_lines(lines, document) if line.number in failing)
-        offers.extend(approval_offer(record, app, document, ident, text))
+        offers.extend(approval_offer(record, app, document, ident, text, pending))
         if document == "letter":
             for part, ok, where in letter_parts(lines, company):
                 if not ok:
                     problems.append("letter %s: %s missing: %s" % (ident, part, where))
         ready.append((document, ident, text, lines))
+    # All are checked before any is written, so a read-only one leaves the others as they were.
+    for path, _data, new_only in pending:
+        if not new_only:
+            storage.refuse_read_only(path)
+    for path, data, new_only in pending:
+        storage.write_new_or_replace(path, data, new_only=new_only)
     if problems:
         next_step = []
         if held:
             # The one next step for a line not approved.
-            on_statement = short_held and statements.can_hold(
-                storage.claims_paths(record)[0], record)
+            on_statement = statements.can_hold(storage.claims_paths(record)[0], record)
             next_step.append(
                 build.next_step_for(on_statement)
                 + ", then add the edited file with: track-record version %s %s --from "
@@ -2896,6 +3104,7 @@ def finish(app_path, *, versions, max_pages, environ, no_letter=False):
                    + "".join("%s\n" % line for line in next_step + offers))
     _check_inside(os.path.join(app, "final"), record)
     _refuse_linked_list_before_finishing(app, company, ready)
+    _refuse_read_only_list_before_finishing(app, company, ready, max_pages)
     if no_letter:
         out.append("letter: none, by --no-letter")
     rows = []
@@ -2911,7 +3120,7 @@ def finish(app_path, *, versions, max_pages, environ, no_letter=False):
         if made:
             checks = _check_final(pdf, lines, identity, page_limit, already_made=True)
         else:
-            title = "%s %s %s" % (person, TITLE[document], company)
+            title = _final_title(person, document, company)
             checks = _make_final(markdown, pdf, text, lines, identity, title, page_limit)
             if all(ok for _name, ok, _detail in checks):
                 _add_pdf_row(record, app, document, ident, text, pdf)
@@ -3091,10 +3300,28 @@ def _tell_columns(folder, layout_line=False):
         return
     with open(path, "rb") as handle:
         held = handle.read()
-    data = (_with_layout_told(held) if layout_line else None) or held
-    data = _with_columns_told(data) or data
+    data = _readme_told(held, layout_line)
     if data != held:
         storage.write_new_or_replace(path, data)
+
+
+def _readme_told(held, layout_line):
+    """The bytes upgrade writes for a README.md that holds ``held``."""
+    data = (_with_layout_told(held) if layout_line else None) or held
+    return _with_columns_told(data) or data
+
+
+def _refuse_read_only_readme(folder, layout_line=False):
+    """Stop, before upgrade writes anything, when README.md is read only and _tell_columns
+    would change it."""
+    path = os.path.join(folder, "README.md")
+
+    def changes():
+        with open(path, "rb") as handle:
+            held = handle.read()
+        return _readme_told(held, layout_line) != held
+
+    storage.refuse_read_only(path, changes)
 
 
 def _has_layout_line_to_change(folder):
@@ -3164,7 +3391,7 @@ def _two_columns_added(data):
 def _upgrade_columns(folder, version, yes):
     """From layout 1 to layout 2 (storage spec revision 10). claims.csv is written first, then
     README.md, and layout.txt last, so a run that stops between them is finished by running it
-    again."""
+    again. A read-only one of the three that would be written stops the run before the first."""
     path = os.path.join(folder, storage.CLAIMS_CSV)
     _check_inside(os.path.dirname(path), folder)
     if not yes:
@@ -3180,6 +3407,11 @@ def _upgrade_columns(folder, version, yes):
                    "Nothing is moved or deleted. Run again with --yes to do it.\n"
                    % (folder, count, "" if count == 1 else "s", version, storage.LAYOUT_VERSION,
                       line))
+    # In the order they are written; the lock below can make record/, so this comes first.
+    storage.refuse_read_only(
+        path, lambda: _two_columns_added(_claims_bytes(path))[0] is not None)
+    _refuse_read_only_readme(folder, layout_line=True)
+    storage.refuse_read_only(os.path.join(folder, storage.LAYOUT_FILE))
     with storage.locked(os.path.dirname(path)):
         # approve takes this lock too, but an editor or another program does not, so the file
         # is read again just before the write, and a file that changed or appeared meanwhile
@@ -3308,6 +3540,8 @@ def upgrade(folder, yes, environ):
                                        "nothing was changed" % target)
             continue
         writes.append((target, data))
+    # README.md is the one file here that upgrade changes; every other one is made new.
+    _refuse_read_only_readme(folder)
     for part in ("sources", "record", "applications"):
         os.makedirs(os.path.join(folder, part), exist_ok=True)
     for target, data in writes:

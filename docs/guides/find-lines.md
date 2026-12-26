@@ -2,6 +2,8 @@
 
 Find the lines you have already approved that hold a word, and see which saved versions used each one. It lists. It does not rank, suggest or reword, and it changes no file.
 
+It searches one record folder: the one `--folder` names, else the one `setup` or `start` saved ([setup](setup.md)), else `my-record` ([where your files live](start.md#where-your-files-live)). A saved folder that cannot be found, or a settings file that cannot be read, counts as nothing saved, so `my-record` is searched instead. When the folder searched is not there, or holds no claims list, the search stops with `cannot run:`.
+
     track-record find-lines --word "load*"
 
 With an invented record holding three approved lines and one saved résumé, it prints:
@@ -17,7 +19,7 @@ With an invented record holding three approved lines and one saved résumé, it 
 
 - `--word` takes a word or a phrase. Give it more than once to list lines that hold any one of them. A word matches whole: `import` does not find `importer`. A `*` at the end means "starts with". Put such a word in quotation marks, or your shell may read the `*` itself.
 - `--not-in APPLICATION` leaves out the lines that the application's latest résumé version already uses.
-- `--folder FOLDER` names the record folder. Without it, your usual one is used.
+- `--folder FOLDER` names the record folder. Without it, your saved record folder is used, as above.
 
 The exit status is `0` when the search ran, whether or not a line matched. It is `1` when a versions file or a version could not be read; the output names each one, and "used in" may be incomplete. It is `2` when the search cannot run.
 

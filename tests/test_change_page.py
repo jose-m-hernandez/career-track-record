@@ -121,6 +121,16 @@ class ExampleCase(Case):
         self.assertIn("Closest approved sentence, entry #6, 4 of 11 words differ", page)
         self.assertLess(added, page.index("Sent a weekly summary of [number]"))
 
+    def test_the_signed_sentence_about_lines_needing_nothing_prints_when_lines_are_listed(self):
+        # Card item 3 (2026-12-25), the New block character for character. The default ARGS page
+        # lists changed and added lines, so the sentence prints there.
+        self.run_cli(ARGS)
+        self.assertIn(
+            'A line listed above that is only your name, a section heading with no figure and no '
+            '"I" or "we" in it, or a line the tool reads as contact details needs nothing from '
+            'you: `build` and `finish` do not ask a yes for it. The claims check on this page asks '
+            'a yes for every line, these included.', self.page())
+
     def test_the_gap_and_the_patterns_come_from_the_keyword_scan(self):
         self.run_cli(ARGS)
         page = self.page()
@@ -279,12 +289,16 @@ class LeftOutCase(Case):
         self.run_cli(ARGS)
         self.assertIn(NONE_USED, self.section())
 
-    def test_an_approved_sentence_on_a_line_with_an_unapproved_one_does_not_count(self):
+    def test_an_approved_sentence_on_a_line_with_an_unapproved_one_counts(self):
         self.write("draft.txt", APPROVED_DRAFT + "- Wrote reply templates for common billing "
                                                  "questions. Sent a weekly summary to the "
                                                  "manager.\n")
         self.run_cli(ARGS)
-        self.assertIn("#6  %s\n" % WROTE, self.section())
+        self.assertNotIn("#6  " + WROTE, self.section())
+        # The unapproved sentence on that line is still listed, as changed or added, not approved.
+        changed = self.page().split("## Sentences changed or added", 1)[1]
+        changed = changed.split("## Searched terms", 1)[0]
+        self.assertIn("Sent a weekly summary to the manager.", changed)
 
     def test_a_page_format_draft_uses_the_sentences_find_lines_uses(self):
         self.write("draft.txt", "# Dana Example\nContact: dana@example.com\n\n## Experience\n\n"
@@ -299,6 +313,16 @@ class LeftOutCase(Case):
         self.assertNotIn("#5  ", section)
         self.assertNotIn("#6  ", section)
         self.assertIn("#1  %s" % DANA, section)
+
+    def test_a_page_format_bullet_with_an_unapproved_sentence_still_counts_its_approved_one(self):
+        self.write("draft.txt", "# Dana Example\nContact: dana@example.com\n\n## Experience\n\n"
+                                "Support Coordinator, Example Health Clinic, 2019 to 2023\n"
+                                "- Answered patient calls and booked about 40 appointments a "
+                                "day.\n"
+                                "- Trained two new front desk staff on the booking system.\n"
+                                "- %s Sent a weekly summary to the manager.\n" % WROTE)
+        self.run_cli(ARGS)
+        self.assertNotIn("#6  ", self.section())
 
     def test_a_page_draft_with_other_line_ends_or_a_byte_order_mark_uses_its_title_line(self):
         self.write_source("sources/title.txt", "Title: Operations Manager\n")
@@ -405,6 +429,10 @@ class LeftOutCase(Case):
         self.assertIn("#3  Led forty engineers.\n    your reason: I helped; I did not lead\n",
                       section)
         self.assertIn("#4  Ran the books.\n    no reason recorded\n", section)
+        # A CSV list has approvals.csv beside it: the page names that file and never the .tsv.
+        page = self.page()
+        self.assertIn("approvals.csv", page)
+        self.assertNotIn("approvals.tsv", page)
 
     def test_a_csv_list_from_another_place_shows_the_reason_for_a_refused_row(self):
         rows = [["status", "sentence", "source", "quote", "note", "id", "facts"],

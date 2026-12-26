@@ -10,6 +10,8 @@ With no option, `setup` asks where the folder should be the first time. On a lat
 
     cannot run: setup needs --folder when it is not run in a terminal
 
+When it asks, it offers three places: a folder named `career-record` in your home folder, the default; `my-record` in the folder you are standing in, which stays private only while git ignores it; and a path you type. A relative path, typed or given to `--folder`, is taken from the folder you are standing in. [`start`](start.md#where-your-files-live), run before any `setup`, chooses differently.
+
 ## What it writes
 
 One config file, which names the record folder, and the folders below. The config is `$CTR_CONFIG_DIR/config.json` if that variable is set, else `$XDG_CONFIG_HOME/track-record/config.json`, else `~/.config/track-record/config.json`. These are the lines a run with `--folder` prints. The folder and config paths here are invented:
@@ -73,7 +75,7 @@ Once `setup` has named a folder, `barred`, `claims`, `tone` and `keywords` look 
     keywords --postings: /home/you/my-record/postings (not checked)
     keywords --terms: /home/you/my-record/record/terms.csv (not checked)
 
-`keywords --postings` is the `postings/` folder you make yourself, as listed above; until it holds a `.txt` posting, `keywords` refuses with `postings folder has no .txt files`. To scan one application's posting instead, give `--postings` that application's `posting/` folder.
+`keywords --postings` is the `postings/` folder you make yourself, as listed above; until `record/terms.csv` has a row, `keywords` refuses with `term table has no rows`; then, until `postings/` holds a `.txt` posting, it refuses with `postings folder has no .txt files`. To scan one application's posting instead, give `--postings` that application's `posting/` folder.
 
 For `barred`, which lists its default as `$BARRED_STRINGS_PATH`, else your record folder, see [the barred guide](barred.md).
 

@@ -37,10 +37,10 @@ With no barred list configured, `track-record ready sheet.md` prints this and ex
 
 | Check | Command |
 | --- | --- |
-| `Claims` | `track-record claims` |
-| `Wording` | `track-record tone` |
-| `Keywords` | `track-record keywords report` |
-| `Fresh reader` | `track-record panel score` |
+| `Claims` | `track-record claims --list FILE --control TEXT FILE [FILE ...]` |
+| `Wording` | `track-record tone FILE [FILE ...]` |
+| `Keywords` | `track-record keywords report --postings DIR --terms FILE --copy FILE [FILE ...]` |
+| `Fresh reader` | `track-record panel score PLAN` |
 
 The order to run them in is [the review method](../review.md).
 

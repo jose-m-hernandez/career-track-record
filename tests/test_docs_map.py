@@ -26,7 +26,7 @@ INDEX = os.path.join(DOCS, "README.md")
 START = os.path.join(DOCS, "guides", "start.md")
 
 # The commands that only group others, with the ones under them.
-GROUPS = {"gather": ("inventory", "mine", "evidence", "authors", "fleet"),
+GROUPS = {"gather": ("inventory", "mine", "evidence", "add", "authors", "fleet"),
           "polish": ("lock", "compare"),
           "answers": ("check", "form")}
 

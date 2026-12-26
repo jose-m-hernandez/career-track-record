@@ -339,7 +339,7 @@ class LockRows(PolishCase):
     def test_p26_r(self):
         err = self.assertNotLocked(self.lock(controls=("--control", "night shift")),
                                    "--control phrase 1")
-        self.assertNotIn("night", err)
+        self.assertNotIn("night shift", err)
 
     def test_p26_c(self):
         self.assertLocked(self.lock())

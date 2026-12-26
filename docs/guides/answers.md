@@ -9,7 +9,7 @@ Application forms ask the same questions again and again. Keep the answers you h
 
 Without a file, it reads `record/standing-answers.csv` in the record folder that `track-record setup` chose. `--today` checks the table as it would read on another day, to see what expires next. `--company` names the company you are applying to, so a `per_company` answer for that company can be offered again; without it, every `per_company` row is asked.
 
-The full rules are in [the spec](../specs/standing-answers.md): revision 2, and revisions 3, 4, 5 and 6 after it, signed by its owner.
+The full rules are in [the spec](../specs/standing-answers.md): revision 2, and revisions 3, 4, 5, 6, 7, 8 and 9 after it, signed by its owner.
 
 ## The table
 
@@ -30,6 +30,16 @@ An invented example, for Alex Rivera of Springfield, is `tests/fixtures/standing
 - `expires_on` is the first day you are asked again. Leave it empty for an answer that never goes stale.
 
 Your AI app may add a row only as `CONFIRM`. A row stays a draft until you change it to `APPROVED` with `person` in `approved_by`.
+
+### Make the file
+
+No command creates this table. Save it yourself, or have your AI app save it, as `record/standing-answers.csv` in your record folder: UTF-8, comma-separated, with the line of column names first and all eleven names on it. Every row has a cell for each column, empty or not, and a cell that holds a comma goes in double quotes. An invented start, two drafts the check accepts and counts as asked:
+
+    key,question_pattern,answer_type,answer,scope,status,approved_by,approved_on,expires_on,source,note
+    notice_period,notice period,text,Two weeks,all,CONFIRM,,,,,
+    per_company:example-corp,previously employed,yes_no,No,per_company,CONFIRM,,,,,
+
+A record folder from an earlier version, one with `claims-list.txt`, `approvals.tsv` or `terms.tsv` at its top and no `layout.txt`, has no `record/` folder yet. Run `track-record upgrade --folder PATH` to read what it would change, then run it again with `--yes` ([setup](setup.md#what-it-writes)).
 
 ## What it prints
 
@@ -71,6 +81,10 @@ Before you send an answer about pay, level or a commitment, read it against [the
 Paste the form's questions to your AI app. It saves them in `form-questions.txt` in the application's folder and runs `track-record answers form`. Read each question beside its answer before you use it, the found ones too.
 
 Each line of `form-questions.txt` is one question, in the form's own words. To pair a question with a saved answer, put one tab after it, then that answer's `key` from your table. A line with no tab is listed as `needs you`. Blank lines and lines starting with `#` are skipped, and a second tab on a line stops the run. The application's folder is the one `track-record start` made for that posting. `answers form` follows links, and reads an application folder only if it ends up in this record folder's `applications/`. An application folder that links anywhere else is refused.
+
+`answers form` has no `--company` option. It reads the company from the `Company:` line of the application's `posting.md`, which `start` wrote, and compares it with the name in a `per_company` key with letter case ignored and each run of spaces read as one hyphen, so `per_company:example-corp` matches `Company: Example Corp`.
+
+It exits `0` when the run finishes, `1` when a line names a key that no row has, or a row that breaks a rule (that question is listed as `needs you`), and `2` when it cannot run.
 
 Your app must follow these duties:
 

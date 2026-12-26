@@ -499,8 +499,8 @@ def _publish(staged, target, source, force):
 def next_step_for(on_statement):
     """The Next line of build and finish for a line not approved, without its closing words.
     approve takes a proposals file and a line under three words only as a title line or a
-    statement (docs/guides/approve.md); ``on_statement`` says a failing line is that short and
-    the record folder can hold a statement."""
+    statement (docs/guides/approve.md); ``on_statement`` says the record folder can hold a
+    statement, so the line that names the statement is the true one."""
     start = ("Next: approve a line with track-record approve --proposals FILE, which lists it, "
              "then the same command with --shown and --yes (docs/guides/approve.md); ")
     if on_statement:
@@ -528,13 +528,26 @@ def _check_claims(lines, defaults):
     # one rule for what a year is (docs/specs/storage.md, section 2 and revision 15). The cost:
     # a count from 1900 to 2099 with no lower-case word after it ("2000+ customers") is read as
     # a year and not reported. Revisit by changing the signed year rule and holds_claim, not by
-    # adding a second test here. Only those lines: build is not told whether the page is a
-    # letter or a résumé, so a greeting and a sign-off stay checked.
+    # adding a second test here. Contact lines made wholly of contact items are not read; a
+    # greeting and a sign-off stay checked, since build is not told whether the page is a letter
+    # or a résumé.
     from career_track_record.application import holds_claim, is_contact_line
-    checked = [(line.number, line.text) for line in lines
-               if not (line.kind == "contact" and is_contact_line(line.text))
-               and not (line.kind in ("name", "section") and not holds_claim(line))]
+    # A name or heading that holds no claim is not read for approval, but a refused phrase in it
+    # is: a refused sentence is refused wherever it sits. A contact line of contact items is the
+    # same: not read for approval, but a refused phrase that is the whole line is reported
+    # (storage spec, section 2, revision 17). Only refused findings are kept from ``headings``, so
+    # no contact line adds a yes to ask.
+    plain = [line for line in lines
+             if not (line.kind == "contact" and is_contact_line(line.text))]
+    checked = [(line.number, line.text) for line in plain
+               if not (line.kind in ("name", "section") and not holds_claim(line))]
+    headings = [(line.number, line.text) for line in plain
+                if line.kind in ("name", "section") and not holds_claim(line)]
+    headings += [(line.number, line.text) for line in lines
+                 if line.kind == "contact" and is_contact_line(line.text)]
     findings = claims.check_source_lines(list_path, checked)
+    findings += [finding for finding in claims.check_source_lines(list_path, headings)
+                 if finding[1].startswith("refused")]
     if not findings:
         noted = statements.on_your_word(list_path, checked)
         return 0, "claims: OK, all source lines approved\n" + (
@@ -543,9 +556,7 @@ def _check_claims(lines, defaults):
     for number, reason, text in findings:
         report.append("  line %d: %s: %s" % (number, reason, text))
     # The one next step for an unapproved line.
-    failing = set(number for number, _reason, _text in findings)
-    on_statement = (statements.any_short(text for number, text in checked if number in failing)
-                    and statements.can_hold(list_path))
+    on_statement = statements.can_hold(list_path)
     report.append(next_step_for(on_statement) + ".")
     return 1, "\n".join(report) + "\n"
 

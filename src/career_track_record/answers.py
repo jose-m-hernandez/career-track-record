@@ -26,7 +26,8 @@ import os
 import re
 import unicodedata
 
-from career_track_record import application, claims, find_lines, record_check, storage, tables
+from career_track_record import (application, claims, find_lines, linked, record_check, storage,
+                                 tables)
 from career_track_record.barred import printed_path
 
 FILE_NAME = "record/standing-answers.csv"
@@ -143,12 +144,19 @@ def _refusal(cells, today):
 def _shown(value):
     """A cell as printed in a line of output: quoted, cut at 40 characters, on one line, so a
     key or cell holding a line break or a long text never breaks the line it is printed in.
+    Runs of spaces and line breaks inside it print as one space. A space or line break at its
+    start prints as one space inside the quotes, and so does one at its end, unless the cut
+    applies, when the "..." stands at the end. A cell of only spaces prints as one space.
     Control and format characters are printed as escapes, so a cell cannot move or reorder
     the terminal. Escaped after the cut, which counts the cell's own characters and can then
     never split an escape in half."""
-    one_line = " ".join(value.split())
-    cut = "..." if len(one_line) > 40 else ""
-    return '"%s%s"' % (printed_path(one_line[:40]), cut)
+    body = " ".join(value.split())
+    if body == "":
+        return '" "' if value else '""'
+    lead = " " if value[:1].isspace() else ""
+    cut = "..." if len(body) > 40 else ""
+    end = " " if cut == "" and value[-1:].isspace() else ""
+    return '"%s%s%s%s"' % (lead, printed_path(body[:40]), end, cut)
 
 
 # Characters that show nothing but are not separators, controls or marks: the Hangul fillers,
@@ -455,11 +463,28 @@ def _within(path, root):
         return False
 
 
+def _refuse_leaving_layout(path, folder):
+    """Raise FormError when the application's layout.txt is a link whose end lies outside the
+    application folder (standing-answers spec, revision 9). application() reads that file, through
+    storage.refuse_newer_holding, before any other check, so this runs before it: a higher layout
+    number behind such a link gets this line, not the layout message. The application is named
+    as application() names it. Trade-off: a layout.txt that leads to nothing inside the folder is
+    not refused here, because nothing reads through it."""
+    named = str(path)
+    if not os.path.isdir(named):
+        named = os.path.join(folder, "applications", named)
+    app = os.path.abspath(named)
+    if linked.leads_out_of(os.path.join(app, storage.LAYOUT_FILE), app):
+        raise FormError("cannot run: layout.txt cannot be read; check that it is a file you can "
+                        "open, and run again")
+
+
 def _form(path, environ, today):
     """The Result of ``answers form``, or a FormError. Nothing is written."""
     # The configured record folder, as find_lines._left_out takes it: the application must sit
     # in it, or the check would compare a folder with itself and print another record's answers.
     folder = application.default_folder(environ)[0]
+    _refuse_leaving_layout(path, folder)
     _record, app = application.application(path, environ, folder)
     shown = printed_path(str(path))
     # The application folder itself is followed, not only the folder above it:

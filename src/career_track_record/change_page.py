@@ -6,9 +6,10 @@ The page is put together only from what already exists: the unapproved lines tha
 prints (run with --require-local-sources and --require-approval-record) and the closest approved
 sentence it prints under each; the gaps and the patterns searched that ``keywords report``
 prints, with, as a gap too, a term family that the draft uses only inside the sentences
-``claims`` printed as not approved; the claims list and ``approvals.tsv`` beside it; and the
-placeholder list the person's app wrote. It never says which approved entry covers a line that
-passes, because ``claims`` does not say. What it cannot show, it says it cannot show.
+``claims`` printed as not approved; the claims list and the approval record beside it
+(``approvals.csv`` or ``approvals.tsv``); and the placeholder list the person's app wrote. It
+never says which approved entry covers a line that passes, because ``claims`` does not say.
+What it cannot show, it says it cannot show.
 
 It writes one new file, the page, and changes nothing else. It starts no outside program: the
 draft must be UTF-8 text, not a PDF. Behaviour: docs/guides/change-page.md.
@@ -17,8 +18,8 @@ draft must be UTF-8 text, not a PDF. Behaviour: docs/guides/change-page.md.
 import os
 import re
 
-from career_track_record import (approve, barred, claims, find_lines, keywords, quote_check,
-                                 reader_harness, write_guard)
+from career_track_record import (application, approve, barred, build, claims, keywords,
+                                 quote_check, reader_harness, write_guard)
 from career_track_record.barred import printed_path
 
 Result = barred.Result
@@ -209,15 +210,25 @@ def _read_reasons(path):
 
 
 def _used(live, draft_text):
-    """The numbers of the approved entries the draft uses, by the rule ``find-lines`` uses.
+    """The numbers of the approved entries the draft uses.
 
-    A page-format draft is checked line by line as ``find-lines`` checks it. A plain-text draft
-    has no such lines, so each block (a bullet or a paragraph, its wrapped lines joined) is one
-    line: it uses the approved entry whose sentence it is, or else the entries the claim check
-    used on it, when that check finds nothing wrong with it. A line that holds an approved and
-    an unapproved sentence uses neither, as the claim check says."""
-    used = find_lines._passed(live, draft_text, "resume")
-    if used is not None:
+    A page-format draft is parsed as a page, and each of its lines uses the approved entries the
+    claim check covered on it, whether or not that line also holds an unapproved sentence. A
+    plain-text draft has no such lines, so each block (a bullet or a paragraph, its wrapped lines
+    joined) is one line: it uses the approved entry whose sentence it is, or else the entries the
+    claim check covered on it, again whether or not it holds an unapproved sentence. In both
+    forms an approved sentence sharing a line with an unapproved one still counts as used; the
+    unapproved sentence is the claim check's finding, shown on the page."""
+    try:
+        lines = build.parse_source(draft_text)
+    except build.BuildError:
+        lines = None
+    if lines is not None:
+        # Counted with findings present, as the plain-text branch below does: the unapproved
+        # sentence on a bullet is the finding, and the approved one on it still counts as used.
+        used = set()
+        for _number, _findings, covered in application.line_checks(live, lines, "resume"):
+            used |= covered
         return used
     text = claims._LINE_BREAK.sub("\n", draft_text)
     approved = dict((prepared, number) for number, status, prepared in live
@@ -228,15 +239,17 @@ def _used(live, draft_text):
         if claims.prepare(block) in approved:
             used.add(approved[claims.prepare(block)])
             continue
-        for _number, findings, covered in claims.check_lines(live, [(1, block)]):
-            if not findings:
-                used |= covered
+        # Counted even when the block has findings: covered holds only approved entry numbers,
+        # and an unapproved sentence beside one must not take the approved one's use away.
+        for _number, _findings, covered in claims.check_lines(live, [(1, block)]):
+            used |= covered
     return used
 
 
 def _read_record(path):
-    """The rows of ``approvals.tsv`` as (date, decision, key), in file order; none when the file
-    is missing. ``claims --require-approval-record`` has already read and accepted it."""
+    """The rows of the approval record (``approvals.csv`` or ``approvals.tsv``) as (date,
+    decision, key), in file order; none when the file is missing. ``claims
+    --require-approval-record`` has already read and accepted it."""
     if not os.path.lexists(path):
         return []
     try:
@@ -534,6 +547,9 @@ def _page(*, paths, claims_status, findings, other, scanned, listed, draft_text,
           unapproved_only, entries, quotes, sentences, sources, record, stated, withdrawn,
           left_out):
     draft, list_path, postings, terms, placeholders = paths
+    # The approval record is the file beside the list: approvals.csv for a CSV list, else
+    # approvals.tsv. The page names the file that was read, so it never names the other one.
+    record_name = os.path.basename(claims.record_path(list_path))
     out = []
     add = out.append
     add("# Change page")
@@ -542,9 +558,9 @@ def _page(*, paths, claims_status, findings, other, scanned, listed, draft_text,
         % tuple(_code(printed_path(p)) for p in paths))
     add("")
     add("`track-record change-page` wrote this page from what `claims %s` and "
-        "`keywords report` printed, from your claims list and `approvals.tsv`, and from the "
+        "`keywords report` printed, from your claims list and `%s`, and from the "
         "placeholder list your app wrote. It runs no check of its own, and it does not say "
-        "whether any sentence is true." % CLAIMS_FLAGS)
+        "whether any sentence is true." % (CLAIMS_FLAGS, record_name))
     add("")
 
     add("## Sentences changed or added")
@@ -580,6 +596,13 @@ def _page(*, paths, claims_status, findings, other, scanned, listed, draft_text,
             add("%d. Line %d, %s, entry #%d: %s" % (number, line, kind, entry, _code(sentence)))
         add("")
     if findings:
+        # Signed wording (card W144, item 3, 2026-12-25). It names no build or finish output
+        # beyond what those commands do: they ask no yes for these lines.
+        add("A line listed above that is only your name, a section heading with no figure and no "
+            "\"I\" or \"we\" in it, or a line the tool reads as contact details needs nothing from "
+            "you: `build` and `finish` do not ask a yes for it. The claims check on this page asks "
+            "a yes for every line, these included.")
+        add("")
         add("The closest approved sentence is the one with the fewest changed words. It is "
             "shown only: it approves nothing.")
         add("")
@@ -708,7 +731,7 @@ def _page(*, paths, claims_status, findings, other, scanned, listed, draft_text,
         if not second:
             shown_rows.append(row)
     if record:
-        add("Each row of `approvals.tsv`, in file order:")
+        add("Each row of `%s`, in file order:" % record_name)
         add("")
         unmatched = 0
         refused = 0
@@ -734,13 +757,14 @@ def _page(*, paths, claims_status, findings, other, scanned, listed, draft_text,
                 % (unmatched, "row" if unmatched == 1 else "rows"))
         add("")
     else:
-        add("`approvals.tsv` holds no row.")
+        add("`%s` holds no row." % record_name)
         add("")
 
     add("## What this page does not show")
     add("")
     for line in DOES_NOT_SHOW:
-        add("- " + line)
+        # The tuple keeps the .tsv name; the page names the record this run read, not the old one.
+        add("- " + line.replace("approvals.tsv", record_name))
     # Last on the page: the section reads what the checks above did not use, so it ends the page.
     add("")
     out.extend(left_out)

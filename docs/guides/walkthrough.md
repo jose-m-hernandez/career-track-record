@@ -278,7 +278,7 @@ grep '^- ' draft.txt > lines.txt
 track-record claims --control "reply" --require-local-sources --require-approval-record lines.txt
 ```
 
-Your name and a short heading such as "Experience" cannot pass the strict run: `approve` offers no sentence of fewer than three words (except a title on a `Title:` line that a file under `sources/` holds), and an entry you type by hand has no approval row. Keep such entries out of your claims list, because one there fails every strict run. Check the whole draft against a copy of the list, with your name, title and heading added by you:
+Your name and a short heading such as "Experience" do not pass the strict run here. `approve` offers a sentence of fewer than three words in two cases only: a title on a `Title:` line that a file under `sources/` holds, and a whole line of a file under `sources/answers/`, given on a statement line ([approve](approve.md#your-own-words-or-confirmed-wording)). This walk uses neither for them, and an entry you type by hand has no approval row. Keep such entries out of your claims list, because one there fails every strict run. Check the whole draft against a copy of the list, with your name, title and heading added by you:
 
 ```sh
 cp record/record/claims.csv draft-list.csv
@@ -361,7 +361,7 @@ track-record wrapped-compounds --control "Ada Example" "$CLONE/examples/good.pdf
 track-record page-budget --control "Ada Example" --max-pages 2 "$CLONE/examples/good.pdf"
 ```
 
-`0 bullet(s) looked at` means the command found no bullet mark in this PDF, so no bullet was measured. Do not add `--max-bullet-lines` to this run: with no bullet to measure it reports DEAD. On your own PDF, `--max-bullet-lines N` checks each bullet against N. `0 split compounds looked at` means no hyphenated word was found split across two lines; the command has no setting for that, and `tests/fixtures/barred/hyphmid.pdf` in the repository shows a finding.
+`0 bullet(s) looked at` means the command found no bullet mark in this PDF, so no bullet was measured. Do not add `--max-bullet-lines` to this run: with no bullet to measure it reports DEAD. On your own PDF, `--max-bullet-lines N` checks each bullet against N. `0 split compounds looked at` means no hyphenated word was found split across two lines; the command has no setting for that, and `tests/fixtures/barred/hyphmid.pdf` in the repository shows a finding: from `$CLONE`, `track-record wrapped-compounds --control "Example Corp" tests/fixtures/barred/hyphmid.pdf` ends with a FAIL line for it. With `--control "Ada Example"` the same command stops at DEAD, control not found.
 
 ## 6. Test: what a reader takes from it
 

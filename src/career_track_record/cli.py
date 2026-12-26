@@ -11,6 +11,7 @@ from career_track_record import (ab, absence, answers, application, approve, aut
                                  build,
                                  change_page, claims, config, drafts, drafts_journey, drafts_sends,
                                  find_lines,
+                                 gather_add,
                                  gather_authors, gather_evidence, gather_fleet, gather_inventory,
                                  gather_mine, keyword_count, keywords, page_budget, packet,
                                  panel, parse, placement, polish, reader_harness, ready,
@@ -553,6 +554,7 @@ usage: track-record gather inventory DECLARATION
                                        [--group SUBSTR ...] [--list SUBSTR]
        track-record gather fleet SNAPSHOT --prefix PREFIX [--exclude-repo NAME ...]
                                  [--snapshot-date YYYY-MM-DD] [--list]
+       track-record gather add PROPOSALS [--yes]
 
 Find out what is in the folders the declaration names, and check your evidence tables.
 
@@ -571,6 +573,9 @@ Find out what is in the folders the declaration names, and check your evidence t
   fleet       count distinct repos declaring a package with a plain string prefix
               in JSON or JSON.gz (shape A reads only node, shape B reads a repo map)
               Repeat --exclude-repo to omit repos. --list shows the sorted names.
+
+  add         add jobs, sources and facts your app proposes, once each quote is
+              found in its file
 
 Inventory and mine never open files whose names suggest a credential.
 Authors reads every matching regular file. It exits 0 with at least one header,
@@ -2489,17 +2494,47 @@ def _parse_fleet(args):
                         "show_list": given.get("--list", False)}}
 
 
+def _parse_add(args):
+    """Parse the words after ``gather add``. Raises _OptionError on any problem."""
+    paths = []
+    flags = set()
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        i += 1
+        if arg == "--":
+            paths.extend(args[i:])
+            break
+        if not arg.startswith("-") or arg == "-":
+            paths.append(arg)
+            continue
+        name, equals, _value = arg.partition("=")
+        if name != "--yes":
+            raise _OptionError("unknown option %s" % barred.printed_path(name))
+        if equals:
+            raise _OptionError("--yes takes no value")
+        if name in flags:
+            raise _OptionError("--yes given twice")
+        flags.add(name)
+    if len(paths) != 1:
+        raise _OptionError("gather add takes one PROPOSALS file")
+    return {"subcommand": "add", "proposals": paths[0], "yes": "--yes" in flags}
+
+
 def _parse_gather(args):
     """Parse the command line of ``gather``. Raises _OptionError on any problem."""
     if _asks_for_help(args):
         return {"help": True}
     if not args:
-        raise _OptionError("gather needs a subcommand: inventory, mine, evidence, authors or fleet")
-    if args[0] not in _GATHER_SUBCOMMANDS:
+        raise _OptionError("gather needs a subcommand: inventory, mine, evidence, authors, "
+                           "fleet or add")
+    if args[0] not in _GATHER_SUBCOMMANDS and args[0] != "add":
         if args[0].startswith("-") and args[0] != "-":
             raise _OptionError("unknown option %s"
                                % barred.printed_path(args[0].partition("=")[0]))
         raise _OptionError("unknown gather subcommand %s" % barred.printed_path(args[0]))
+    if args[0] == "add":
+        return _parse_add(args[1:])
     if args[0] == "authors":
         return _parse_authors(args[1:])
     if args[0] == "fleet":
@@ -2528,6 +2563,30 @@ _GATHER_SUBCOMMANDS = {"inventory": gather_inventory, "mine": gather_mine,
                        "fleet": gather_fleet}
 
 
+def _main_add(opts, environ):
+    if _newer_given(opts["proposals"]):
+        return 2
+    try:
+        defaults = config.load_defaults(environ)
+    except config.ConfigError as exc:
+        _err(exc.line() + "\n")
+        return 2
+    if defaults is None:
+        _err("cannot run: no record folder is set up; %s\n" % config.fix_text())
+        return 2
+    try:
+        result = gather_add.run(opts["proposals"], folder=defaults.folder, yes=opts["yes"],
+                                environ=environ)
+    except KeyboardInterrupt:
+        _err("cannot run: gather add: interrupted\n")
+        return 2
+    if not result.ran:
+        _err(result.error + "\n")
+        return result.exit_code
+    _out(result.text)
+    return result.exit_code
+
+
 def _main_gather(args, environ):
     try:
         opts = _parse_gather(args)
@@ -2537,6 +2596,8 @@ def _main_gather(args, environ):
     if opts.get("help"):
         _out(_GATHER_HELP)
         return 0
+    if opts.get("subcommand") == "add":
+        return _main_add(opts, environ)
     command = opts.pop("subcommand")
     if _newer_given(opts["folder"] if command == "authors" else opts["declaration"]):
         return 2
@@ -3112,10 +3173,15 @@ def _main_trail(args, environ):
     _record, app = places
     try:
         if plain[0] == "show":
+            # A trail.csv link out of the application folder is not read (storage spec, rev. 18).
+            trail.refuse_leaving_link(app)
             text = trail.show(app)
         else:
             new = trail.confirm(app, plain[2], found["text"])
             text = "confirmed %s in %s\n" % (plain[2], new)
+    except trail.LinkedOutError as exc:
+        _err("%s\n" % exc.line())
+        return 2
     except trail.LinkedError as exc:
         _err("%s\n" % exc.line("trail confirm"))
         return 2

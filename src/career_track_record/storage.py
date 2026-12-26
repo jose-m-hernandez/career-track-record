@@ -89,6 +89,16 @@ def layout_version(folder):
     return number
 
 
+def refuse_dangling_layout(folder):
+    """Raise StorageError when layout.txt in ``folder`` is a link leading to no file. Such a
+    folder is not an earlier one, but layout_version still reads it as one, as every command
+    did before; only ``status`` calls this to stop on it."""
+    path = os.path.join(folder, LAYOUT_FILE)
+    if os.path.islink(path) and not os.path.exists(path):
+        raise StorageError("cannot read %s; check that the record folder is on this computer"
+                           % path)
+
+
 def refuse_newer_holding(path):
     """Raise NewerLayoutError when the nearest layout line at or above ``path``, as written or
     with links followed, says a newer layout. A layout 1 folder inside a newer one keeps
@@ -150,6 +160,11 @@ def write_new_or_replace(path, data, *, new_only=False):
     """Write ``data`` (bytes) at ``path`` through a new file beside it and a rename, so that an
     interruption leaves the old file or the new one. With ``new_only``, refuse a path that is
     already there. The folder is made when missing."""
+    if not new_only:
+        # A rename over a read-only file succeeds without complaint, so the mode is checked
+        # here, before anything is made: the file keeps its bytes and mode. Revisit if a caller
+        # must replace a read-only file on purpose.
+        refuse_read_only(path)
     folder = os.path.dirname(os.path.abspath(path))
     os.makedirs(folder, exist_ok=True)
     if new_only and os.path.lexists(path):
@@ -498,6 +513,25 @@ def refuse_versions_file_with_no_file(path, event):
         raise StorageError(linked.said(number, path, start="Stopped: "))
 
 
+def refuse_read_only(path, writes=None):
+    """Stop, with the system's permission error, when the file at ``path`` is there, cannot be
+    written and this run would write it. A run that writes several files asks this of each one
+    before its first write, so that a refusal leaves nothing half done. ``writes`` says whether
+    this run would write the file and is called only when the file cannot be written, so a run
+    on writable files does nothing extra; without it the answer is yes. A file that is not
+    there is made new and is never refused."""
+    if (os.path.isfile(path) and not os.access(path, os.W_OK)
+            and (writes is None or writes())):
+        raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), path)
+
+
+def refuse_read_only_versions_csv(path):
+    """Stop, before the first write of a run that adds a version, when the versions.csv beside
+    the versions file at ``path`` is read only. The versions file is written first, so a
+    refusal that waited for versions.csv would leave that file changed."""
+    refuse_read_only(os.path.join(os.path.dirname(os.path.abspath(path)), VERSIONS_CSV))
+
+
 def _add_version(path, text, change, day, event=None, record=None):
     found = versions(path)
     body = "\n".join(line.rstrip() for line in text.replace("\r\n", "\n").replace("\r", "\n")
@@ -514,6 +548,7 @@ def _add_version(path, text, change, day, event=None, record=None):
         return found[-1][0]
     if event in ("version", "take-back"):
         refuse_linked_version_files(path, event)
+        refuse_read_only_versions_csv(path)
     change = " ".join(change.split()) or "edited"
     ident = "v%d" % (int(found[-1][0][1:]) + 1 if found else 1)
     parent = found[-1][0] if found else "none"

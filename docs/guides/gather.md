@@ -1,6 +1,6 @@
 # `track-record gather`
 
-Old files about your work are often spread over several folders, with the same document saved more than once. `gather` has three commands. `gather inventory` lists what is in the folders you name before anything reads them for content: how many files there are, which are identical copies, and which it did not open. [`gather mine`](#gather-mine) then reads the listed files and says which hold your name or address. Run them in that order, with one declaration file.
+Old files about your work are often spread over several folders, with the same document saved more than once. `gather` has six commands. Start with two. `gather inventory` lists what is in the folders you name before anything reads them for content: how many files there are, which are identical copies, and which it did not open. [`gather mine`](#gather-mine) then reads the listed files and says which hold your name or address. Run those two in that order, with one declaration file.
 
 Before you point it at a folder:
 
@@ -244,6 +244,24 @@ Screenshots of a tool you built, diagrams, mockups, creative work and source fil
 | safe to show | the person's own yes: see "[True is not the same as citable](grades.md#true-is-not-the-same-as-citable)" |
 
 Where there is a choice, prefer a sample that shows the person's own tool with real data, and only where the person says it is safe to show. `gather mine` cannot read text inside an image, so the person says what a sample shows.
+
+## `gather add`
+
+Your AI app reads the files in `sources/` and writes a proposals file, one line per fact. This command checks that each line's quote is in its source, then adds the jobs, sources and facts to your record.
+
+The file is a CSV with these twelve columns:
+
+    job,employer,title,start,end,source,maker,source-date,kind,statement,fact-date,quote
+
+`job`, `source`, `statement` and `quote` must be filled. Leave any other cell empty if you don't know it. `source` is a file under `sources/`, such as `sources/offer-letter.txt`, and must be a text file or a PDF. A Word file can't be quoted. A quote is three or more whole words, as they appear in the source.
+
+    track-record gather add proposals.csv
+
+This writes nothing. It prints one line for each proposal: `ADD`, `HAVE`, or why it is refused. If your record already holds every line, it says only that. Correct or delete the refused lines, then add:
+
+    track-record gather add proposals.csv --yes
+
+It never overwrites a row. Each new fact has grade D and `confirmed` set to `no`. Only the quote is checked: the statement, the job's details and the source's details are written as your app gave them, so read each row in `record/facts.csv`, `record/jobs.csv` and `record/sources.csv` before you set `confirmed` to `yes`.
 
 ## `gather evidence`
 

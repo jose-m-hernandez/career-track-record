@@ -6,6 +6,37 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.51.0] - 2026-12-26
+
+### Added
+
+- `gather add`: add jobs, sources and facts your app proposes, once each quote is found in its file ([docs/specs/gather-add.md](docs/specs/gather-add.md), DEV-20261225-07).
+
+### Changed
+
+- The maintainer barred-strings scan (`ci/barred_strings.py`) is now a byte-for-byte copy of the maintainer's canonical scanner: a file in history that is not UTF-8 is read leniently and counted instead of stopping the scan (`--require-utf8` stops there), PDF text is read, an archive still stops the scan, the list rules are stricter and the messages differ. A listed word in UTF-16 text with neither a NUL byte nor a byte-order mark can still be missed. The check that its fold and word-edge rule give the same answer as `track-record barred` for each assigned character outside the private-use planes is now in `tests/test_fold_agreement.py` (DEV-20261218-29).
+- `start` names each part of a Word résumé that holds words it does not read (the header, footer, footnotes, endnotes or text boxes) and gives the way to add those words with `drafts extract` and `version --from`; a part with no words is not named; a part with seven or more digits (a phone number) counts, and a damaged part outside the body is named rather than stopping `start` (DEV-20261224-41).
+- The gather guide's rule for meeting notes and transcripts, not named here when it was added in 0.30.1 and not changed now: read the passage line by line with the speaker cue confirmed, and never grade a transcript highly on a quote cut short (`docs/guides/gather.md`).
+- A city and a country, such as `London, United Kingdom` or `Toronto, Canada`, is a contact item when the same line holds an email address or a phone number, or when it follows `Location:` or `Address:`. The country must be on the list in the storage spec, section 2 ([storage](docs/specs/storage.md)).
+- A name, a section heading or a contact line that is, as a whole line, one of your refused sentences is now reported by `build`, `start`, `status`, `version`, `take-back`, `finish` and `report --html`, as a refused line in the body is. A line refused as a whole is not offered for your yes in one step. When only one of its sentences is refused, the line is reported too, and `start`, `version`, `take-back` and `finish` can offer the whole line for your yes, as they do a body line.
+- `start`'s note that v1 put `Contact: ` before a contact line of your résumé now says how to edit the page and load it back with `version --from`.
+- `change-page` says that a listed line which is only your name, a section heading with no figure and no "I" or "we", or a contact line needs no yes from you, because `build` and `finish` ask none for it. The claims check on that page still asks for every line ([change-page](docs/guides/change-page.md)).
+
+### Fixed
+
+- `setup` checks that it can write its config before it makes the record folder; when the config folder could not be written, it used to make the record folder, stop, and leave it behind.
+- `answers check` prints a refused value with the space at its start or end inside the quotes; it used to drop it, so a status of `APPROVED` with a space after it was reported as not one of `APPROVED` and the other three words.
+- A file marked read only is no longer replaced by `note`, `trail confirm`, `version`, `take-back`, `finish`, `start`, `upgrade`, `report --html`, `record --ingest` or `setup`: the file keeps its bytes and mode, and the command stops with the system's permission error, or with the existing `cannot write the config` (`setup`) or `cannot write the facts table` (`record --ingest`) line. A read-only `versions.csv` stops `version` and `take-back` before the version file is written, and `finish`, `start`, `upgrade` and `setup` stop on a read-only file they would change before they change or make anything else, except that `finish` does not stop for a read-only `trail.csv`: it warns and still saves its other files. A trail row that cannot be added after a step is done, and a folder choice that `start` cannot save, are still warnings.
+- `build` no longer asks for approval of a heading such as `## Acme,2019-2023`, which has no space after the comma: a year after a comma is a year, as it is with a space. A number such as `1,2019` is still compared as a figure.
+- `change-page` names the approval record it read: `approvals.csv` beside a CSV claims list, where it used to name `approvals.tsv` on the whole page.
+- `change-page` no longer lists an approved sentence as unused when its paragraph or bullet also holds a sentence you have not approved, in a plain-text draft or a page-format draft; the approved one counts as used, and the unapproved one is still listed as changed or added.
+- `build` and `finish` name the statement line as the next step for an unapproved line in any record folder that can hold one, even when no unapproved line has under three words; they used to say that a line under three words cannot be proposed, which was not true there.
+- The walking skill now passes the page limits you agreed to `finish`; it used to leave `finish` at its own limits of 2 pages for the résumé and 1 for the letter.
+- A contact line written with Markdown heading marks, such as `# Name, email` (the first line of a résumé with `--name`) or `Contact: # ...`, drops the marks; `build` used to refuse the page line `Contact: # ...` that it made.
+- `status` stops with exit `2` when `posting.md`, `research.md`, `requirement-map.md`, `resume.md` or `letter.md` in the application folder is a link to a file outside that folder. It names each such file and reads none of them.
+- `trail show` stops with exit `2` when `trail.csv` in the application folder is a link to a file outside that folder, and reads none of it.
+- `answers form` stops with a `cannot run: layout.txt cannot be read` line when the application's `layout.txt` is a link to a file outside the application folder.
+
 ## [0.50.0] - 2026-12-25
 
 ### Added

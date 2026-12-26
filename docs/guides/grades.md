@@ -21,7 +21,7 @@ Invented example. A fact says a team had six engineers. One source is a signed o
 
 What a person tells you goes in at a low grade, however much you trust them. A former colleague says your title was "Lead", and nothing you can reopen says so. The fact is worth entering, at the lowest grade your list has for a spoken word.
 
-A later copy of a page the person wrote about themselves does not raise a grade ([a copy is one source](#a-copy-is-one-source)).
+A public page the person wrote about themselves is never evidence for the record, and a later copy of it does not raise a grade ([a copy is one source](#a-copy-is-one-source)).
 
 In this method, a grade rises when a source that can be reopened backs it. The record check doesn't enforce this; it sees only the rows you write. Say the colleague's message later turns up in your email, or a company page lists the title. The rise follows rule 1 ([METHOD.md](../../METHOD.md), "Never overwrite"): you add a new entry, at the higher grade, that points at the old one and says what backed it. The first entry stays where it was, at its low grade, so a reader can see what was believed and when it changed. The record check treats this as it treats any correction: the new row says which row it corrects, and sits after it (`docs/record-model.md`, section "Append-only with corrections").
 
@@ -53,7 +53,7 @@ Invented example. A records clerk's folder is said to hold 120 files by one coun
 
 ## The record nearest the job
 
-**To test.** For a job's title and dates, weigh each source by how near it was written to the job. Papers made at the time (an offer letter, a form from the human-resources office, an org chart, a benefits statement, an email signature, a colleague's contact list, which also shows what team you were on) come first. A résumé written near the job comes next, and one written years later last. Write the kind of each source beside the date or title it gives. A document found wrong about one job is read with suspicion on the others it covers. When two sources of different weight disagree, show all of them to the person with their kind. The app never settles it: the person does, at step 1.3 and the step that confirms facts ([walk the method](../../skills/walk-the-method/SKILL.md)). This is a rule to test, not a law, and no command ranks sources.
+**To test.** For a job's title and dates, weigh each source by how near it was written to the job. Papers made at the time (an offer letter, a form from the human-resources office, an org chart, a benefits statement, an email signature, a colleague's contact list, which also shows what team you were on) come first. A résumé written near the job comes next, and one written years later last. Write the kind of each source beside the date or title it gives. A document found wrong about one job is read with suspicion on the others it covers. When two sources of different weight disagree, show all of them to the person with their kind. The app never settles it: the person does, at step 1.9, the step that confirms facts ([walk the method](../../skills/walk-the-method/SKILL.md)). This is a rule to test, not a law, and no command ranks sources.
 
 Invented example. An offer letter says "records clerk". A résumé from the year of the job says "records clerk". A résumé written six years later says "records lead". All three go to the person, each marked with its kind. The later résumé's title is not chosen for them.
 

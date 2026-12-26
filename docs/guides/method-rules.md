@@ -77,7 +77,7 @@ Example cut order: "1. the 2016 internship line; 2. the second tools line; 3. th
 ## 5. Writing
 
 - Offer two or three wordings inside fixed facts; the person picks one.
-- Say what was done. No caveats, no record talk ("as confirmed by…", or the passive "it is documented") inside a sentence. The shipped `general-writing` pack already flags "records show", so run it as well.
+- Say what was done. No caveats, no record talk ("as confirmed by…", or the passive "it is documented") inside a sentence. The shipped `general-writing` pack already flags "records show", so run it as well, from the repository root: `track-record tone --rules examples/tone/general-writing.json FILE`. A run without `--rules` does not flag it.
 - **To test: nothing that shows the looking-up.** Cut wording that tells the reader you searched your files or did research to find a line, such as "going back through my files" or "the clearest example I can find". The reader wants what you did, and the source stays with the claim ([approve](approve.md)). Where writing a record or doing research was the work itself, say so: "Wrote the stock-count instructions for two new clerks."
 - A rewrite never says more than its source.
 - Every rewrite, including one a reviewer or reader suggests, goes back through the claim check (`approve`, then `version`, which runs the claim check).
@@ -116,7 +116,7 @@ An application form's questions are claims too. A required answer the person can
 
 ## 10. The keyword pass
 
-Account for every keyword the posting asks for, in a table that [`track-record keyword-count`](keyword-count.md) then checks. The command counts and compares. Everything in this rule is the app's work and the person's judgement.
+Account for every keyword the posting asks for, in a table that [`track-record keyword-count`](keyword-count.md) then checks. The table is tab-separated: its first line is `posting-sha256: ` followed by the posting's SHA-256 (`shasum -a 256 FILE` prints it), and its second line names the columns `lines`, `term`, `variants`, `value`, `initial`, `evidence`, `skip`, `decision`, `final`, `flag` and `limit`, separated by tabs; [keyword-count](keyword-count.md) gives the rest. The command counts and compares. Everything in this rule is the app's work and the person's judgement.
 
 - **Read every line of the posting**, the preferences included. Mark each role-specific term, or mark the line as having none and say why.
 - **Group variants only when they mean the same thing here.** Point each term to a supported passage, or give a reason to skip it.

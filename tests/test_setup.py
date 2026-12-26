@@ -871,8 +871,28 @@ class RerunCases(SetupCase):
         self.assertRefused(done, 2, "cannot run: setup: cannot write the config")
         self.assertEqual(self.cfg_bytes(), before)
         self.assertEqual(sorted(os.listdir(self.cfg_dir)), ["config.json"])
-        self.assertLayout(new)
+        self.assertFalse(os.path.lexists(new))
         self.assertLayout(old)
+
+    def test_s33_a_read_only_config_file_is_kept_and_refused(self):
+        self.need_permission_checks()
+        self.first(self.p("old"))
+        before = self.cfg_bytes()
+        os.chmod(self.cfg, 0o444)
+        self.addCleanup(os.chmod, self.cfg, 0o600)
+        new = self.p("new")
+        done = self.run_setup("--folder", new, folder=new)
+        self.assertRefused(done, 2, "cannot run: setup: cannot write the config")
+        self.assertEqual(self.cfg_bytes(), before)
+        self.assertEqual(stat.S_IMODE(os.stat(self.cfg).st_mode), 0o444)
+
+    def test_s33_a_read_only_config_stops_setup_before_the_folder_is_made(self):
+        self.need_permission_checks()
+        self.first(self.p("old"))
+        os.chmod(self.cfg, 0o444)
+        self.addCleanup(os.chmod, self.cfg, 0o600)
+        done = self.run_setup("--folder", self.p("new"), writes=[])
+        self.assertRefused(done, 2, "cannot run: setup: cannot write the config")
 
     def test_s33_a_config_folder_that_cannot_be_made_is_message_8(self):
         blocker = write(os.path.join(self.tmp, "blocker"))
@@ -880,6 +900,50 @@ class RerunCases(SetupCase):
         done = self.run_setup("--folder", folder, folder=folder,
                               extra={"CTR_CONFIG_DIR": os.path.join(blocker, "sub")})
         self.assertRefused(done, 2, "cannot run: setup: cannot write the config")
+
+    def test_s33_a_new_folder_is_not_left_when_the_config_folder_cannot_be_written(self):
+        self.need_permission_checks()
+        os.mkdir(self.cfg_dir)
+        self.read_only(self.cfg_dir)
+        new = self.p("new")
+        done = self.run_setup("--folder", new, writes=[])
+        self.assertRefused(done, 2, "cannot run: setup: cannot write the config")
+        self.assertFalse(os.path.lexists(new))
+        self.assertEqual(os.listdir(self.cfg_dir), [])
+
+    def test_s33_a_new_folder_is_not_left_when_the_config_parent_cannot_be_written(self):
+        self.need_permission_checks()
+        parent = self.p("ro")
+        os.mkdir(parent)
+        self.read_only(parent)
+        new = self.p("new")
+        done = self.run_setup("--folder", new, writes=[],
+                              extra={"CTR_CONFIG_DIR": os.path.join(parent, "cfg")})
+        self.assertRefused(done, 2, "cannot run: setup: cannot write the config")
+        self.assertFalse(os.path.lexists(new))
+        self.assertEqual(os.listdir(parent), [])
+
+    def test_s33_a_new_folder_is_not_left_when_a_file_is_where_the_config_folder_goes(self):
+        blocker = write(os.path.join(self.tmp, "blocker"))
+        new = self.p("new")
+        done = self.run_setup("--folder", new, writes=[],
+                              extra={"CTR_CONFIG_DIR": os.path.join(blocker, "sub")})
+        self.assertRefused(done, 2, "cannot run: setup: cannot write the config")
+        self.assertFalse(os.path.lexists(new))
+
+    def test_s33_an_existing_folder_with_your_file_is_unchanged_when_the_config_is_refused(self):
+        self.need_permission_checks()
+        folder = self.p("mine")
+        os.mkdir(folder)
+        notes = write(os.path.join(folder, "notes.txt"), "my own notes\n")
+        os.mkdir(self.cfg_dir)
+        self.read_only(self.cfg_dir)
+        before = snapshot(folder)
+        done = self.run_setup("--folder", folder, writes=[])
+        self.assertRefused(done, 2, "cannot run: setup: cannot write the config")
+        self.assertEqual(snapshot(folder), before)
+        self.assertEqual(sorted(os.listdir(folder)), ["notes.txt"])
+        self.assertTrue(os.path.isfile(notes))
 
     def test_s33_no_config_is_written_when_the_folder_is_refused(self):
         repo = self.repo()

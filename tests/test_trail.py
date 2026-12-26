@@ -622,6 +622,31 @@ class Commands(TrailCase):
         self.assertTrue("Apply to Example Corp" in out and "because: close to home" in out,
                         "trail show did not list the row")
 
+    @unittest.skipIf(getattr(os, "geteuid", lambda: 1)() == 0,
+                     "root can write a read-only file, so there is nothing to refuse")
+    def test_note_leaves_a_read_only_trail_as_it_is(self):
+        app = self.started()
+        code, _out, _err = self.run_cli("note", app, "--kind", "decision", "--what",
+                                        "Apply to Example Corp")
+        self.assertTrue(code == 0, "the first note did not exit 0")
+        path = Path(app, trail.FILE)
+        kept = path.read_bytes()
+        os.chmod(path, 0o444)
+        try:
+            code, out, err = self.run_cli("note", app, "--kind", "decision", "--what",
+                                          "Apply to Example Corp")
+            mode = path.stat().st_mode & 0o777
+            after = path.read_bytes()
+        finally:
+            os.chmod(path, 0o600)
+        self.assertTrue(code != 0, "note on a read-only trail exited 0")
+        self.assertTrue(after == kept, "note changed the bytes of a read-only trail")
+        self.assertTrue(mode == 0o444, "note changed the mode of a read-only trail")
+        self.assertTrue(out == "", "note printed on standard output for a refusal")
+        self.assertTrue(err.startswith("cannot run: [Errno 13] Permission denied: ")
+                        and err.endswith("trail.csv'\n"),
+                        "note did not print the system's permission error for trail.csv")
+
     def test_report_says_a_step_file_that_is_not_utf8_cannot_be_read(self):
         app = self.started()
         self.run_cli("note", app, "--kind", "decision", "--what", "Apply to Example Corp")

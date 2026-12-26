@@ -123,6 +123,7 @@ ENV_HELPERS = (
     ("test_barred.py", "clean_env"),
     ("test_barred_pdf_layout.py", "clean_env"),
     ("test_barred_soft_hyphen.py", "clean_env"),
+    ("test_barred_strings.py", "clean_env"),
     ("test_cli.py", "track"),
     ("test_cli.py", "track_with_broken_stdout"),
     ("test_help_lines.py", "help_of"),
@@ -139,7 +140,7 @@ ENV_HELPERS = (
 )
 
 ENV_CLASSES = (
-    ("test_barred_strings.py", "Case"),
+    ("test_barred_strings.py", "Base"),
     ("test_claims.py", "ClaimsCase"),
     ("test_claims_sources.py", "NotRegularFiles"),
     ("test_quote_check.py", "QuoteCase"),
