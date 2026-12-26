@@ -1,6 +1,6 @@
 # The commands
 
-Nineteen checks for the career copy you send, six tools for gathering evidence, a change page for a draft, a PDF builder, and a setup command. Beside them, six commands carry one application from start to finish, and five keep its decision trail, your standing answers and a saved posting in order.
+Nineteen checks for the career copy you send, seven tools for gathering evidence, a change page for a draft, a PDF builder, and a setup command. Beside them, six commands carry one application from start to finish, and five keep its decision trail, your standing answers and a saved posting in order.
 
 You can ask your AI app in plain words, and it picks the command. Each question below is one you might ask. `track-record COMMAND --help` prints a command's options, and [exit codes](exit-codes.md) says what each command returns to a script.
 
@@ -22,6 +22,7 @@ You can ask your AI app in plain words, and it picks the command. Each question 
 | `track-record gather inventory` | What is in these folders, which files are identical copies, and which were not opened? | [gather](guides/gather.md) |
 | `track-record gather mine` | Which of those files hold my name or address? | [gather mine](guides/gather.md#gather-mine) |
 | `track-record gather evidence` | Do my tables of jobs, sources and facts point at each other, and is each fact confirmed and graded? | [gather evidence](guides/gather.md#gather-evidence) |
+| `track-record gather add` | Is each proposed fact's quote in its file? With `--yes`, add those that are. | [gather add](guides/gather.md#gather-add) |
 | `track-record gather authors` | Who do the headers say created these files, and when? | [gather authors](guides/gather-authors.md) |
 | `track-record gather fleet` | How many distinct repositories declare a package with this prefix in one snapshot? | [gather fleet](guides/gather-fleet.md) |
 | `track-record authorship` | How much of a local Git repository's history carries my author address? | [authorship](guides/authorship.md) |

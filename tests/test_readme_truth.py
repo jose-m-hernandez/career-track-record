@@ -142,13 +142,13 @@ class ReadmeTruthTest(unittest.TestCase):
 
     def test_the_public_counts_agree(self):
         self.assertTrue(read(README).startswith("# "))
-        self.assertIn("\nNineteen checks for the career copy you send, six tools for gathering "
+        self.assertIn("\nNineteen checks for the career copy you send, seven tools for gathering "
                       "evidence, a change page for a draft, a PDF builder, and a setup command.", read(COMMANDS))
         self.assertIn("| [The commands](docs/commands.md) |", read(README))
         self.assertIn("To set up your record folder without being asked questions, run `track-record setup "
                       "--folder PATH`, with PATH replaced by the folder you keep your files in. "
                       "In a terminal, `track-record setup` alone asks you for it.", read(INSTALL))
-        self.assertIn("\nThirty-five tools ship:", read(AGENTS))
+        self.assertIn("\nThirty-six tools ship:", read(AGENTS))
         self.assertIn("lists the following commands, thirty-five in all,", read(CLI_SPEC))
         self.assertIn("## Revision 19 (not signed)\n\n"
                       "This lists `<cli> packet`",

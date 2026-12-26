@@ -463,3 +463,23 @@ ONE_CONTACT_HASHES = {
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CountryItems(unittest.TestCase):
+    """A city and a country is a contact item only beside an email address or a phone number, or
+    after "Location:" or "Address:" (storage spec, section 2, revision 17; card W144 item 2)."""
+
+    def test_a_city_and_country_alone_needs_approval(self):
+        self.assertFalse(application.is_contact_line("London, United Kingdom"))
+        self.assertFalse(application.is_contact_line("Toronto, Canada"))
+
+    def test_a_country_beside_an_email_is_a_contact_line(self):
+        self.assertTrue(application.is_contact_line(
+            "Regional Manager, France | mira@example.invalid"))
+
+    def test_a_country_after_location_is_a_contact_line(self):
+        self.assertTrue(application.is_contact_line("Location: London, United Kingdom"))
+
+    def test_a_name_not_on_the_list_is_not_a_country(self):
+        self.assertFalse(application.is_contact_line(
+            "Kitchener, Canadaville | mira@example.invalid"))

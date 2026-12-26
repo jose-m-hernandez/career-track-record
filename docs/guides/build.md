@@ -2,8 +2,8 @@
 
 Edit one UTF-8 Markdown file to make a résumé or cover letter. The command writes the
 PDF itself, with nothing else installed: no browser and no Poppler. If `pdftotext` (from
-Poppler) is installed, the checks use it; if not, they read back the PDF this command
-wrote. `--renderer chrome` prints the same page with a local Chrome or Chromium instead.
+Poppler) is installed, the checks use it; if not, the default renderer's checks read back the PDF this command
+wrote. `--renderer chrome` prints the same page with a local Chrome or Chromium instead; its checks need `pdftotext`, and without it they report DEAD and the run exits `2`.
 `build` makes a PDF from the Markdown you already have and leaves that file as it is.
 For an application made with `track-record start`, `finish` makes the two files to send,
 the Markdown and the PDF, and checks one against the other ([start](start.md)).
@@ -84,8 +84,9 @@ points. Neither command opens the address.
 
 `build`, `start`, `version` and `finish` judge the line by its label. A label that is a
 contact detail, such as `www.example.invalid/mira`, needs no approval, and a label such as
-`GitHub` needs approval. `approve` cannot propose a line under three
-words.
+`GitHub` needs approval. `approve` takes a label under three words, as that
+one is, only on a statement line, when it is a whole line of a file under
+`sources/answers/` ([approve](approve.md#your-own-words-or-confirmed-wording)).
 `change-page`, `polish` and `track-record claims` run directly on the Markdown file are
 different: they check the file as written, so they read the link with its address and treat
 the line as not approved.

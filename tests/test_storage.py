@@ -10,6 +10,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import sys
 import tempfile
 import threading
@@ -1048,6 +1049,101 @@ class Upgrade(StorageCase):
         code, _out, _err = self.run_cli("upgrade", "--folder", folder, "--yes")
         self.assertEqual(code, 0, "the retry did not finish")
         self.assertTrue(storage.layout_version(folder) == 2, "the folder has no layout")
+
+
+class DanglingLayoutLink(unittest.TestCase):
+    """A layout.txt that is a link leading nowhere is not an earlier folder, so status stops on
+    it. layout_version keeps reading it as earlier, as every other command did before."""
+
+    def test_status_refuses_a_dangling_layout_link(self):
+        with tempfile.TemporaryDirectory() as folder:
+            os.symlink(os.path.join(folder, "nowhere.txt"),
+                       os.path.join(folder, storage.LAYOUT_FILE))
+            with self.assertRaises(storage.StorageError):
+                storage.refuse_dangling_layout(folder)
+
+
+@unittest.skipIf(getattr(os, "geteuid", lambda: 1)() == 0,
+                 "the mode does not stop the root user")
+class ReadOnlyStopsFirst(StorageCase):
+    """finish, upgrade and start stop at a read-only file they would write before they change
+    or make anything else."""
+
+    def snapshot(self):
+        """Every file and folder under the test's folder: its mode, and a file's bytes."""
+        found = {}
+        for path in Path(self.dir).rglob("*"):
+            found[str(path)] = (stat.S_IMODE(path.stat().st_mode),
+                                path.read_bytes() if path.is_file() else None)
+        return found
+
+    def stops_first(self, target, *args):
+        """Run with ``target`` read only: the system's refusal of it, and nothing differs."""
+        os.chmod(target, 0o444)
+        before = self.snapshot()
+        code, _out, err = self.run_cli(*args)
+        self.assertTrue(self.snapshot() == before, "something was changed or made")
+        self.assertEqual(code, 2, "the run did not exit 2")
+        self.assertTrue(err == "Stopped: Permission denied: %s\n" % target,
+                        "the line does not name the read-only file")
+
+    def test_finish_makes_no_file_at_a_read_only_versions_csv(self):
+        app = self.started()
+        Finished.approve_all(self, app)
+        resume = os.path.join(app, "resume.md")
+        storage.add_version(resume, PAGE, "page form")
+        code = self.run_cli("finish", app, "--no-letter")[0]
+        self.assertEqual(code, 0, "the first finish did not finish")
+        storage.add_version(resume, PAGE.replace("0142", "0143"), "a new phone number")
+        self.stops_first(os.path.join(app, "versions.csv"), "finish", app, "--no-letter")
+
+    def test_finish_keeps_the_resume_proposals_at_a_read_only_letter_one(self):
+        app = self.started()
+        documents = (("resume", PAGE + "- Kept the aisles clear.\n"),
+                     ("letter", PAGE.split("\n## ")[0].rstrip()
+                      + "\n\nCounted 900 shelves each week.\n\nI kept the stock room tidy.\n"))
+        for document, text in documents:
+            code = self.run_cli("version", app, document, "--from",
+                                self.write(document + "-in.md", text), "--change", "a change")[0]
+            self.assertEqual(code, 0, "version did not add the version")
+        # A file added since puts one more line of each on offer, so finish would write both
+        # proposals files again.
+        self.write("record/sources/note.txt",
+                   "Kept the aisles clear.\nI kept the stock room tidy.\n")
+        self.stops_first(os.path.join(app, "letter-v1-proposals.txt"), "finish", app)
+
+    def layout_one(self):
+        """A layout 1 folder whose upgrade writes claims.csv, README.md and layout.txt."""
+        folder = os.path.join(self.dir, "old")
+        self.write("old/layout.txt", "record folder layout 1\n")
+        self.write("old/README.md", "My notes.\n")
+        columns = [name for name in claims.LAYOUT_COLUMNS if name not in claims.STATEMENT_COLUMNS]
+        os.makedirs(os.path.join(folder, "record"))
+        Path(folder, "record", "claims.csv").write_bytes(tables.data(columns, []))
+        return folder
+
+    def test_upgrade_keeps_the_claims_list_at_a_read_only_readme(self):
+        folder = self.layout_one()
+        self.stops_first(os.path.join(folder, "README.md"), "upgrade", "--folder", folder,
+                         "--yes")
+
+    def test_upgrade_keeps_the_claims_list_at_a_read_only_layout_file(self):
+        folder = self.layout_one()
+        self.stops_first(os.path.join(folder, "layout.txt"), "upgrade", "--folder", folder,
+                         "--yes")
+
+    def test_upgrade_makes_nothing_in_an_earlier_folder_at_a_read_only_readme(self):
+        folder = os.path.join(self.dir, "old")
+        self.write("old/README.md", "My notes.\n")
+        self.stops_first(os.path.join(folder, "README.md"), "upgrade", "--folder", folder,
+                         "--yes")
+
+    def test_start_keeps_no_resume_at_a_read_only_source_list(self):
+        self.started()
+        folder = os.path.join(self.dir, "record")
+        self.stops_first(os.path.join(folder, "record", "sources.csv"), "start", "--resume",
+                         self.write("second/cv.txt", RESUME.replace("900", "950")), "--posting",
+                         self.write("second/posting.txt", POSTING), "--folder", folder)
 
 
 class SynthesisHeader(StorageCase):

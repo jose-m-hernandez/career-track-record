@@ -2,6 +2,7 @@
 invented."""
 
 import os
+import pathlib
 import shutil
 import unittest
 import zipfile
@@ -350,6 +351,31 @@ class VersionAndTakeBackAtLinks(ApplicationCase):
         os.link(path, other)
         self.ran(*self.command(app, "version", "resume", NEW_PAGE))
         self.assertFalse(os.path.samefile(path, other), "still one file")
+
+
+@unittest.skipIf(getattr(os, "geteuid", lambda: 1)() == 0,
+                 "root can write a read-only file, so there is nothing to refuse")
+class ReadOnlyVersionsCsv(ApplicationCase):
+    def test_a_read_only_versions_csv_stops_version_before_the_versions_file_is_written(self):
+        app = self.application()
+        version_file = os.path.join(app, "resume.md")
+        csv = os.path.join(app, "versions.csv")
+        kept = [pathlib.Path(path).read_bytes() for path in (version_file, csv)]
+        os.chmod(csv, 0o444)
+        try:
+            source = self.write(os.path.join(self.dir, "in", "edit.md"), NEW_PAGE)
+            code, _out, err = self.run_cli("version", app, "resume", "--from", source,
+                                           "--change", "a change")
+            after = [pathlib.Path(path).read_bytes() for path in (version_file, csv)]
+            mode = os.stat(csv).st_mode & 0o777
+        finally:
+            os.chmod(csv, 0o644)
+        self.assertTrue(code != 0, "version on a read-only versions.csv exited 0")
+        self.assertTrue(after == kept, "version wrote a file before refusing read-only csv")
+        self.assertTrue(mode == 0o444, "version changed the mode of a read-only versions.csv")
+        self.assertTrue(err.startswith("Stopped: Permission denied: ")
+                        and err.rstrip("\n").endswith("versions.csv"),
+                        "version did not print the system's permission error for versions.csv")
 
 
 class FinishAtLinks(ApplicationCase):
@@ -701,6 +727,75 @@ class Guides(unittest.TestCase):
                 text = handle.read()
             with self.subTest(number=number):
                 self.assertTrue(GUIDE[number] in text, "the signed sentence is not in the guide")
+
+
+# Storage spec revision 18 (card item 8, signed 2026-12-25). The two lines are copied from the
+# signed text; status and trail show print them with the exit 2 the spec names.
+STATUS_OUT = ('Stopped: <path> is a link that leads out of the application folder, so it was not '
+              'read. Replace the link with a copy of the file it leads to, then run status again')
+TRAIL_OUT = ('cannot run: <path> is a link that leads out of the application folder, so it was '
+             'not read. Replace the link with a copy of the file it leads to, then run trail show '
+             'again')
+
+
+class StatusAndTrailAtLinksOut(LinkedCase):
+    def app_with_a_link_out(self, name):
+        """A started application whose file ``name`` is a link out of the application folder
+        (a live file moved away, or a link to nothing where the file is not there)."""
+        app = self.started()
+        path = os.path.join(app, name)
+        if os.path.lexists(path):
+            self.live(path)
+        else:
+            self.dead(path)
+        return app, path
+
+    def test_status_is_a_positive_control_without_links(self):
+        self.folder("Sctl")
+        app = self.started()
+        self.ran("status", app)
+
+    def test_status_stops_at_each_file_a_link_takes_out(self):
+        # Order of the files as status reads them: posting, research, requirement map, resume,
+        # letter. Folders tests/ and final/ are not covered (card item 8).
+        for index, name in enumerate(("posting.md", "research.md", "requirement-map.md",
+                                      "resume.md", "letter.md")):
+            with self.subTest(name=name):
+                self.folder("S%d" % index)
+                app, path = self.app_with_a_link_out(name)
+                self.stops(("status", app), STATUS_OUT.replace("<path>", path))
+
+    def test_status_names_each_file_a_link_takes_out_in_reading_order(self):
+        # resume.md is linked first, but status reads posting.md before resume.md, so its line
+        # comes first. Each file gets its own Stopped: line; nothing else is printed.
+        self.folder("Sboth")
+        app = self.started()
+        resume = os.path.join(app, "resume.md")
+        posting = os.path.join(app, "posting.md")
+        self.live(resume)
+        self.live(posting)
+        self.stops(("status", app), "\n".join((STATUS_OUT.replace("<path>", posting),
+                                              STATUS_OUT.replace("<path>", resume))))
+
+    def test_trail_show_stops_at_a_trail_csv_link_out(self):
+        self.folder("Ttrail")
+        app = self.started()
+        path = os.path.join(app, "trail.csv")
+        if os.path.lexists(path):
+            self.live(path)
+        else:
+            self.dead(path)
+        self.stops(("trail", "show", app), TRAIL_OUT.replace("<path>", path))
+
+    def test_trail_show_control_a_regular_trail_csv_is_not_refused_as_a_link(self):
+        self.folder("Tctl")
+        app = self.started()
+        path = os.path.join(app, "trail.csv")
+        if os.path.lexists(path):
+            os.remove(path)
+        self.write(path, "")
+        _code, _out, err = self.run_cli("trail", "show", app)
+        self.assertFalse("leads out of the application folder" in err, "the link refusal printed for a regular trail.csv")
 
 
 if __name__ == "__main__":

@@ -17,6 +17,8 @@ Added: no approved sentence is close.
 
 1. Line 7: `Sent a weekly summary of [number] support requests to the clinic manager.`
 
+A line listed above that is only your name, a section heading with no figure and no "I" or "we" in it, or a line the tool reads as contact details needs nothing from you: `build` and `finish` do not ask a yes for it. The claims check on this page asks a yes for every line, these included.
+
 The closest approved sentence is the one with the fewest changed words. It is shown only: it approves nothing.
 
 Other lines the claims check printed:

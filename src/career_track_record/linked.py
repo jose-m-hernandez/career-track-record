@@ -58,6 +58,11 @@ LINES = {
         'warning: the step was done, but its row could not be added to trail.csv: <path> is a link',
     '20':
         'warning: the step was done, but its row could not be added to trail.csv: <path> is a link that leads to no file',
+    # Revision 18 (signed 2026-12-25, card W144 item 8): status and trail show read neither file.
+    '21':
+        'Stopped: <path> is a link that leads out of the application folder, so it was not read. Replace the link with a copy of the file it leads to, then run status again',
+    '22':
+        'cannot run: <path> is a link that leads out of the application folder, so it was not read. Replace the link with a copy of the file it leads to, then run trail show again',
 }
 # end signed lines
 
@@ -76,6 +81,22 @@ def leads_nowhere(path):
 def no_file(path):
     """Whether ``path`` is a link that does not lead to a file."""
     return os.path.islink(path) and not os.path.isfile(path)
+
+
+def leads_out_of(path, folder):
+    """Whether ``path`` is a link whose end lies outside ``folder``, wherever that end is, and
+    whether or not anything is there. Both are resolved first, so a link inside the folder that
+    leads out, or a folder that is itself a link, is judged by where things really are.
+    Trade-off: a file kept outside the folder behind a link is refused, not read; copy it in.
+    Revisit if a posting is meant to stay elsewhere."""
+    if not os.path.islink(path):
+        return False
+    real, root = os.path.realpath(path), os.path.realpath(folder)
+    try:
+        return os.path.commonpath([real, root]) != root
+    except ValueError:
+        # On Windows two drives have no common path, so the end is outside the folder.
+        return True
 
 
 def said(number, path, start=""):

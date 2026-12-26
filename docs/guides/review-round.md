@@ -7,10 +7,10 @@ For the Check stage, after the drafting rules in [writing a line](writing.md) an
 | step | who | blocks or warns |
 | --- | --- | --- |
 | 1 the writer's own read | writer | warns |
-| 2 claim check | `track-record claims` | blocks |
+| 2 claim check | `track-record claims --list LIST --control PHRASE FILE...` | blocks |
 | 3 commitments read, only for pay, level, dates or promises; an edit sends the draft back to step 2 | the person | blocks |
 | 4 craft reviewer | a reader who did not write it | warns |
-| 5 claim check on every rewrite | `track-record claims` | blocks |
+| 5 claim check on every rewrite | `track-record claims --list LIST --control PHRASE FILE...` | blocks |
 | 6 one read of the whole surface | writer | warns |
 | 7 the person decides; nothing is sent without their yes | the person | blocks |
 

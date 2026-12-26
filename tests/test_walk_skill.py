@@ -227,6 +227,14 @@ class WalkSkillCase(unittest.TestCase):
         for mark in SKILL_MARKS:
             self.assertIn(mark, [row[3] for row in rows])
 
+    def test_the_finish_step_passes_the_agreed_page_limits(self):
+        rows = [row for row in step_rows(read(SKILL)) if row[1] == (6, 13)]
+        self.assertEqual(len(rows), 1)
+        _, _, text, _, command = rows[0]
+        self.assertIn("--resume-pages N", command)
+        self.assertIn("--letter-pages N", command)
+        self.assertIn("step 4.8", text)
+
     def test_the_log_has_every_step_with_a_mark_the_skill_allows(self):
         marks = {"%d.%s" % row[1]: row[3] for row in step_rows(read(SKILL))}
         steps, _ = log_entries(read(LOG))

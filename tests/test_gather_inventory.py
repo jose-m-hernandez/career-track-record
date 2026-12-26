@@ -28,6 +28,7 @@ usage: track-record gather inventory DECLARATION
                                        [--group SUBSTR ...] [--list SUBSTR]
        track-record gather fleet SNAPSHOT --prefix PREFIX [--exclude-repo NAME ...]
                                  [--snapshot-date YYYY-MM-DD] [--list]
+       track-record gather add PROPOSALS [--yes]
 
 Find out what is in the folders the declaration names, and check your evidence tables.
 
@@ -46,6 +47,9 @@ Find out what is in the folders the declaration names, and check your evidence t
   fleet       count distinct repos declaring a package with a plain string prefix
               in JSON or JSON.gz (shape A reads only node, shape B reads a repo map)
               Repeat --exclude-repo to omit repos. --list shows the sorted names.
+
+  add         add jobs, sources and facts your app proposes, once each quote is
+              found in its file
 
 Inventory and mine never open files whose names suggest a credential.
 Authors reads every matching regular file. It exits 0 with at least one header,
@@ -414,7 +418,7 @@ class CommandLine(Case):
 
     def test_usage_errors(self):
         cases = (
-            (("gather",), "gather needs a subcommand: inventory, mine, evidence, authors or fleet"),
+            (("gather",), "gather needs a subcommand: inventory, mine, evidence, authors, fleet or add"),
             (("gather", "other"), "unknown gather subcommand other"),
             (("gather", "--bogus"), "unknown option --bogus"),
             (("gather", "inventory"), "gather inventory needs a DECLARATION file"),

@@ -24,6 +24,7 @@ What each number means for each tool, in the order of [the commands](commands.md
 - `track-record gather inventory`: Exit 0 means the list is complete, 1 means it is written but a file or folder is unreadable or not downloaded, and 2 means no list was written.
 - `track-record gather mine`: Exit 0 means every listed file to be searched was, 1 means some were not, and 2 means DEAD or the command could not run. 2 is not a pass, and never means "none found".
 - `track-record gather evidence`: Exit 0 means no finding, 1 means a finding, and 2 means DEAD or the command could not run. 2 is not a pass. A clean run says the tables hold together, not that a fact is true.
+- `track-record gather add`: Exit 0 means every line is one it would add or one you already hold, 1 means at least one line is refused (with `--yes` the others are still added), and 2 means DEAD or the command could not run. Without `--yes` nothing is written, whatever the exit.
 - `track-record gather authors`: Exit 0 means at least one header was found, even if some files could not be read, and 2 means no header was found, the control failed or the command could not run.
 - `track-record gather fleet`: Exit 0 means at least one declaring repository remains, 1 means packages matched but none remains after your exclusions, and 2 means DEAD, no package matched or the command could not run.
 - `track-record authorship`: Exit 0 means a result or an identity listing, and 2 means DEAD or the command could not run.

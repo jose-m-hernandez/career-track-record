@@ -126,8 +126,11 @@ class ContactLabel(FirstRun):
         self.assertNotIn("Contact", words)
         self.assertIn("avery.quintal@example.com", words)
 
-    LABEL_NOTE = ('note: v1 has "Contact: " before a contact line of your résumé. Put the same '
-                  'label in your own file before you run version --from on it.')
+    # The signed New block of card item 5 (2026-12-25), character for character.
+    LABEL_NOTE = ('note: v1 has "Contact: " before a contact line of your résumé. version --from '
+                  'takes a résumé only in the page format (docs/guides/build.md), so edit a page '
+                  'written out from v1: track-record drafts extract APP/resume.md v1 --out FILE, '
+                  'then run: track-record version APP resume --from FILE --change "contact line"')
 
     def test_start_says_once_when_it_added_the_label(self):
         unlabelled = RESUME.replace("Contact: avery.quintal@example.com | +1 555 0142",
@@ -1840,6 +1843,71 @@ class WordHyphens(FirstRun):
         self.assertIn("\nChanged cost by -5%\n", docx_text.text(path))
 
 
+class WordUnreadParts(FirstRun):
+    """start says which parts of a Word résumé hold words it does not read; invented text only."""
+
+    WORDS = ("Avery Quintal", "Contact: avery.quintal@example.com", "Experience", "Led the team.")
+    PREFIX = "note: start does not read the "
+    TAIL = (" of a Word file, so v1 does not hold the words there. To add any you need, edit a "
+            "page written out from v1: track-record drafts extract APP/resume.md v1 --out FILE, "
+            "then run: track-record version APP resume --from FILE --change "
+            "\"words start did not read\"")
+
+    def notes_for(self, parts):
+        """The note lines of start's output for a .docx whose body holds WORDS and whose other
+        parts are the ``parts`` given as {archive name: XML}."""
+        body = "".join("<w:p><w:r><w:t>%s</w:t></w:r></w:p>" % line for line in self.WORDS)
+        path = os.path.join(self.dir, "cv.docx")
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("word/document.xml",
+                             '<w:document xmlns:w="http://schemas.openxmlformats.org/'
+                             'wordprocessingml/2006/main"><w:body>%s</w:body></w:document>' % body)
+            for name, xml in parts.items():
+                archive.writestr(name, xml)
+        code, out, err = self.run_cli("start", "--resume", path,
+                                      "--posting", self.write("posting.txt", POSTING),
+                                      "--folder", os.path.join(self.dir, "record"))
+        self.assertEqual(code, 0, out + err)
+        return [line for line in out.split("\n") if line.startswith(self.PREFIX)]
+
+    @staticmethod
+    def part(tag, text):
+        return ('<w:%s xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                '<w:p><w:r><w:t>%s</w:t></w:r></w:p></w:%s>' % (tag, text, tag))
+
+    def test_one_part_with_words_is_named_in_one_note(self):
+        notes = self.notes_for({"word/header1.xml": self.part("hdr", "Acme Ltd, Leeds")})
+        self.assertEqual(notes, [self.PREFIX + "header" + self.TAIL])
+
+    def test_two_parts_are_named_with_and(self):
+        notes = self.notes_for({"word/header1.xml": self.part("hdr", "Acme Ltd, Leeds"),
+                                "word/footnotes.xml": self.part("footnotes", "A note.")})
+        self.assertEqual(notes, [self.PREFIX + "header and footnotes" + self.TAIL])
+
+    def test_three_parts_are_named_with_a_comma_and_and(self):
+        notes = self.notes_for({"word/footer1.xml": self.part("ftr", "Quintal footer"),
+                                "word/endnotes.xml": self.part("endnotes", "An end note."),
+                                "word/header1.xml": self.part("hdr", "Acme Ltd, Leeds")})
+        self.assertEqual(len(notes), 1, notes)
+        self.assertTrue(notes[0].startswith(self.PREFIX + "header, footer and endnotes"),
+                        notes[0])
+
+    def test_an_empty_footnotes_part_gets_no_note(self):
+        separator = ('<w:footnotes xmlns:w="http://schemas.openxmlformats.org/'
+                     'wordprocessingml/2006/main"><w:footnote w:type="separator" w:id="-1">'
+                     '<w:p><w:r><w:separator/></w:r></w:p></w:footnote></w:footnotes>')
+        self.assertEqual(self.notes_for({"word/footnotes.xml": separator}), [])
+
+    def test_a_file_with_none_of_these_parts_gets_no_note(self):
+        self.assertEqual(self.notes_for({}), [])
+
+    def test_a_damaged_header_is_named_and_start_finishes(self):
+        notes = self.notes_for({"word/header1.xml":
+                                '<w:hdr xmlns:w="http://schemas.openxmlformats.org/'
+                                'wordprocessingml/2006/main"><w:p><w:r><w:t>Acme'})
+        self.assertEqual(notes, [self.PREFIX + "header" + self.TAIL])
+
+
 class FirstLookLeftOutNotices(FirstRun):
     """A line left out as an eligibility notice is printed, whole, so a duty is not lost."""
 
@@ -2330,6 +2398,63 @@ class CompanyOnTheFirstLine(FirstRun):
         (code, out, err), _record = self.start_with("--company", "Quillmark Foods",
                                                     "--role", "Inventory Clerk")
         self.assertEqual(code, 0, out + err)
+
+
+class NameOnThePage(FirstRun):
+    """start --name is the name on the page's "# " line. The résumé's first line is then dropped
+    only when it is that name (capitals aside), written "Contact: <line>" when it holds a contact
+    detail, and kept as an ordinary line otherwise. Before this, --name never reached the page,
+    and a first line with a city and an email became the name (order W94, item 1a)."""
+
+    def first_version(self, resume, *extra):
+        """The lines of the first version of the résumé that start makes, as Markdown."""
+        record = os.path.join(self.dir, "record")
+        code, out, err = self.run_cli("start", "--resume", self.write("cv.txt", resume),
+                                      "--posting", self.write("posting.txt", POSTING),
+                                      "--folder", record, *extra)
+        self.assertEqual(code, 0, out + err)
+        apps = os.path.join(record, "applications")
+        app = os.path.join(apps, os.listdir(apps)[0])
+        return application.latest(app, "resume")[1].split("\n")
+
+    def test_the_name_is_the_name_line_and_a_first_line_that_is_it_is_not_repeated(self):
+        page = self.first_version("Pat Invented\nContact: pat.invented@example.com\n\n"
+                                  "Experience\n- Counted stock each week.\n",
+                                  "--name", "Pat Invented")
+        self.assertEqual(page[0], "# Pat Invented")
+        self.assertEqual(page.count("# Pat Invented"), 1)
+        self.assertIn("Contact: pat.invented@example.com", page)
+
+    def test_a_first_line_that_is_the_name_in_capitals_is_dropped(self):
+        page = self.first_version("PAT INVENTED\nContact: pat.invented@example.com\n\n"
+                                  "Experience\n- Counted stock each week.\n",
+                                  "--name", "Pat Invented")
+        self.assertEqual(page[0], "# Pat Invented")
+        self.assertNotIn("PAT INVENTED", "\n".join(page))
+
+    def test_a_first_line_with_a_contact_detail_is_written_as_a_contact_line(self):
+        page = self.first_version("Lyon, France pat.invented@example.com\nSenior Engineer\n\n"
+                                  "Experience\n- Counted stock each week.\n",
+                                  "--name", "Pat Invented")
+        self.assertEqual(page[0], "# Pat Invented")
+        self.assertIn("Contact: Lyon, France pat.invented@example.com", page)
+        self.assertNotIn("# Lyon, France pat.invented@example.com", page)
+
+    def test_a_first_line_that_is_neither_is_kept_as_an_ordinary_line_under_the_name(self):
+        page = self.first_version("Senior Engineer\nExperience\n- Counted stock each week.\n",
+                                  "--name", "Pat Invented")
+        self.assertEqual(page[0], "# Pat Invented")
+        self.assertIn("Senior Engineer", page)
+
+    def test_a_contact_line_loses_its_heading_marks_and_keeps_the_rest(self):
+        # The order's input (DEV-20261224-41): line 1 written with a heading mark and the name
+        # and an email. Its marks are dropped; the page line is "Contact: " and the text.
+        page = self.first_version("# Pat Invented pat.invented@example.invalid\n\n"
+                                  "Experience\n- Counted stock each week.\n",
+                                  "--name", "Pat Invented")
+        self.assertEqual(page[0], "# Pat Invented")
+        self.assertIn("Contact: Pat Invented pat.invented@example.invalid", page)
+        self.assertNotIn("Contact: # Pat Invented pat.invented@example.invalid", page)
 
 
 class LongNamesInStatus(FirstRun):

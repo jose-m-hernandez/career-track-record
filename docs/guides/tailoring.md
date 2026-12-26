@@ -39,14 +39,14 @@ For the third row, suppose you say, "I filed permits under the office's schedule
 
 1. Read the posting one line at a time, each line alone. For each, name the one story from your record that best answers it, and say why that one.
 2. Count how many posting lines each story answers. A story that answers four lines carries weight. A story that answers none is a candidate to cut when the page is too long.
-3. Read the posting once more as a whole and list where you and the posting disagree. List the ceilings too: a limit no wording fixes, such as a posting that asks for ten years when you have six.
+3. Read the posting once more as one sentence, as a whole, and list where you and the posting disagree. List the ceilings too: a limit no wording fixes, such as a posting that asks for ten years when you have six.
 4. Save the result as `mirror.md` in the application folder: per line, the story, the reason and the count, then the list of disagreements.
 
 Cut from a draft only what mirrors nothing in the posting. Check any story you keep against the map and your claims list, and add no new fact.
 
 This read is your app's judgement, and no reader has tested it. A story that looks expendable here can turn out to matter once readers weigh in, so treat the count as a prompt for questions, not as a ruling.
 
-Invented example, a records-clerk posting of three lines. "Experience with a filing system" is answered by the permit archive story. "Customer-facing work" is answered by the records counter story, and so is "handles a steady volume", so the counter story answers two lines. "Familiarity with a records-retention law" has no story, and the disagreement list says so.
+Invented example, a records-clerk posting of three lines. "Experience with a filing system" is answered by the permit archive story. "Customer-facing work" is answered by the records counter story. The counter story answers one line. "Familiarity with a records-retention law" has no story, and the disagreement list says so.
 
 ## One strong story for each
 
@@ -62,7 +62,7 @@ A tailored draft selects and reorders. It makes no new fact. Choosing which appr
 
 **To test: invent no motive, origin story or scene.** A letter's reason for wanting the role comes from the person's own saved words, not from the draft. If their account stops short, ask one question, as the method's gap questions do, rather than supply the reason yourself.
 
-You can check this with a shipped command. Run the claim gate on the finished draft: it fails any sentence that your list hasn't approved, and a changed sentence is a new sentence ([claims](claims.md); [docs/specs/claims.md](../specs/claims.md), § 4, "Sentences, folding and matching", under "Matching", "Covering" and "Results", and § 8, decision 3). That check is on the words of the draft. Whether a sentence answers a posting's requirement is yours to judge.
+You can check this with a shipped command. Run the claim gate on the finished draft, `track-record claims --list claims.txt --control "Your Name" draft.md`: it fails any sentence that your list hasn't approved, and a changed sentence is a new sentence ([claims](claims.md); [docs/specs/claims.md](../specs/claims.md), § 4, "Sentences, folding and matching", under "Matching", "Covering" and "Results", and § 8, decision 3). That check is on the words of the draft. Whether a sentence answers a posting's requirement is yours to judge.
 
 For where each claim goes on the page, see [putting the page together](composition.md).
 

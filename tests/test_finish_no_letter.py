@@ -1,7 +1,8 @@
 """`finish --no-letter` (docs/specs/storage.md section 3): the résumé files only, and the run
-says so. Without the option a missing, empty or unapproved letter still stops the run. All
-data is invented. Assertions follow the hygiene rule (ci/hygiene.py): a boolean and a fixed
-message."""
+says so. Without the option a missing, empty or unapproved letter still stops the run. Also: a
+refused name, section heading or contact line is reported by the commands that report a refused
+line of the body. All data is invented. Assertions follow the hygiene rule (ci/hygiene.py): a
+boolean and a fixed message."""
 
 import os
 import sys
@@ -12,7 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
 
 from career_track_record import claims, tables  # noqa: E402
-from tests.test_storage import PAGE, StorageCase  # noqa: E402
+from tests.test_storage import PAGE, POSTING, RESUME, StorageCase  # noqa: E402
 
 BODY = ["I admire Example Foods.", "Counted 900 shelves each week.",
         "I would count every aisle.", "Thank you for reading."]
@@ -142,6 +143,102 @@ class FinishNoLetter(StorageCase):
         self.assertEqual(code, 0, "status did not exit 0")
         self.assertTrue("letter lines approved" in out,
                         "status does not list the letter's lines once a letter exists")
+
+
+class RefusedHeaderLines(StorageCase):
+    """A name, section heading or contact line that is, as a whole line, a refused sentence is
+    reported by every command that reports a refused line of the body (storage spec, section 2,
+    revision 17), though none of the three is read for a yes. build's case is in test_build.py.
+    Each command runs first without the refusal, as its control."""
+
+    # The contact line of PAGE and of the v1 that start makes from RESUME: line 2 of both.
+    CONTACT = "avery.quintal@example.com · +1 555 0142"
+    PASSED = "every line it reads is approved"
+    COUNTED = "1 line not approved"
+
+    application = FinishNoLetter.application
+    add = FinishNoLetter.add
+    final = FinishNoLetter.final
+
+    def refuse(self, sentence):
+        listing = Path(self.dir, "record", "record", "claims.csv")
+        header, rows = tables.read(str(listing))
+        listing.write_bytes(tables.data(header, rows + [["refused", sentence, "", "", "", "",
+                                                         ""]]))
+
+    def said(self, *args):
+        code, out, _err = self.run_cli(*args)
+        return code, out
+
+    def test_finish_reports_a_refused_contact_line(self):
+        app = self.application()
+        code, out = self.said("finish", app, "--no-letter")
+        self.assertEqual(code, 0, "the control did not exit 0")
+        self.refuse(self.CONTACT)
+        code, out = self.said("finish", app, "--no-letter")
+        self.assertEqual(code, 1, "finish did not exit 1")
+        self.assertTrue("resume v2 line 2 is not approved (refused, entry #" in out,
+                        "finish did not report the contact line")
+
+    def finish_refuses(self, sentence, number):
+        app = self.application()
+        self.refuse(sentence)
+        code, out = self.said("finish", app, "--no-letter")
+        self.assertEqual(code, 1, "finish did not exit 1")
+        self.assertTrue("resume v2 line %d is not approved (refused, entry #" % number in out,
+                        "finish did not report the line")
+        self.assertTrue(self.final(app) == [], "finish made files")
+
+    def test_finish_reports_a_refused_name(self):
+        self.finish_refuses("Avery Quintal", 1)
+
+    def test_finish_reports_a_refused_heading(self):
+        self.finish_refuses("Experience", 4)
+
+    def test_version_and_take_back_report_a_refused_contact_line(self):
+        app = self.application()
+        source = self.write("again.md", PAGE)
+        runs = (("version", app, "resume", "--from", source, "--change", "again"),
+                ("take-back", app, source, "--document", "resume"))
+        for args in runs:
+            code, out = self.said(*args)
+            self.assertTrue(code == 0 and self.PASSED in out, "the control did not pass")
+        self.refuse(self.CONTACT)
+        for args in runs:
+            code, out = self.said(*args)
+            self.assertEqual(code, 0, "the command did not exit 0")
+            self.assertTrue("  line 2 (refused, entry #" in out and self.COUNTED in out,
+                            "the contact line was not reported")
+
+    def test_status_and_report_count_a_refused_contact_line(self):
+        app = self.application()
+
+        def pages(name):
+            code, out = self.said("status", app)
+            self.assertEqual(code, 0, "status did not exit 0")
+            page = os.path.join(self.dir, name)
+            code, _out = self.said("report", app, "--html", "--out", page)
+            self.assertEqual(code, 0, "report did not exit 0")
+            return out, Path(page).read_text(encoding="utf-8")
+
+        for shown in pages("before.html"):
+            self.assertTrue(self.PASSED in shown and self.COUNTED not in shown,
+                            "the control did not pass")
+        self.refuse(self.CONTACT)
+        for shown in pages("after.html"):
+            self.assertTrue(self.COUNTED in shown, "the contact line was not counted")
+
+    def test_start_lists_a_refused_contact_line(self):
+        self.application()  # the record folder and its approved list
+        args = ("start", "--resume", self.write("cv.txt", RESUME), "--posting",
+                self.write("posting.txt", POSTING), "--folder", os.path.join(self.dir, "record"))
+        listed = "    line 2: " + self.CONTACT
+        code, out = self.said(*args)
+        self.assertTrue(code == 0 and listed not in out, "the control lists the contact line")
+        self.refuse(self.CONTACT)
+        code, out = self.said(*args)
+        self.assertEqual(code, 0, "start did not exit 0")
+        self.assertTrue(listed in out, "start did not list the contact line")
 
 
 if __name__ == "__main__":

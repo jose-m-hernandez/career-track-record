@@ -236,6 +236,25 @@ class LinkedError(Exception):
         return linked.said(numbers[1 if self.dead else 0], self.path)
 
 
+class LinkedOutError(Exception):
+    """trail.csv is a link whose end lies outside the application folder, so show does not read
+    it (storage spec, revision 18). The message is the signed ``trail show`` line."""
+
+    def __init__(self, path):
+        Exception.__init__(self, linked.said("22", path))
+        self.path = path
+
+    def line(self):
+        return str(self)
+
+
+def refuse_leaving_link(folder):
+    """Raise LinkedOutError when the trail file in ``folder`` is a link out of it."""
+    path = os.path.join(folder, FILE)
+    if linked.leads_out_of(path, folder):
+        raise LinkedOutError(path)
+
+
 def confirm(folder, row_id, text, clock=None):
     """Confirm the exact words of a row written pending-confirm: add a correction row whose
     what is ``text``, confirmed yes, actor person and why CONFIRM_WHY: confirming is the

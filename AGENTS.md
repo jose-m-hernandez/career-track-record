@@ -5,12 +5,12 @@ repository. This file is your instructions. It applies to every task here.
 
 ## Status
 
-Thirty-five tools ship: `track-record barred`, `track-record keywords`,
+Thirty-six tools ship: `track-record barred`, `track-record keywords`,
 `track-record tone`, `track-record ab`, `track-record claims`,
 `track-record approve`, `track-record panel`, `track-record record`, `track-record absence`,
 `track-record drafts`, `track-record wrapped-compounds`, `track-record parse`,
 `track-record ready`, `track-record gather inventory`, `track-record gather mine`,
-`track-record gather evidence`, `track-record gather authors`, `track-record authorship`, `track-record page-budget`, `track-record change-page`,
+`track-record gather evidence`, `track-record gather add`, `track-record gather authors`, `track-record authorship`, `track-record page-budget`, `track-record change-page`,
 `track-record gather fleet`,
 `track-record packet`, `track-record build`, `track-record try`,
 `track-record answers check`, `track-record answers form`, `track-record note`, `track-record trail`, `track-record report`

@@ -230,6 +230,11 @@ def write_config(folder, environ=None):
     """Write the whole config to a temporary file in the config folder, then rename it over
     the config. The file is mode 0600 whatever the umask. Raises ConfigWriteError."""
     path = config_path(environ)
+    # A rename over a read-only config succeeds without complaint, so a config that exists and
+    # cannot be written is refused before the temporary file is made: it keeps its bytes and
+    # mode. Revisit if the config must ever be replaced on purpose.
+    if os.path.isfile(path) and not os.access(path, os.W_OK):
+        raise ConfigWriteError("cannot write the config")
     directory = os.path.dirname(path)
     temp = None
     try:

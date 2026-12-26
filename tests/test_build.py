@@ -223,12 +223,13 @@ class HeadingClaimsTest(unittest.TestCase):
     """A name or ## heading needs approval only when it holds a figure or a first-person
     sentence; a year or a year range is not a figure."""
 
-    def built(self, page, *approved):
+    def built(self, page, *approved, refused=()):
         with tempfile.TemporaryDirectory() as folder:
             (Path(folder) / "config.json").write_text(
                 json.dumps({"config-version": 1, "record-folder": folder}), encoding="utf-8")
             (Path(folder) / "claims-list.txt").write_text(
-                "".join("approved\t%s\n" % text for text in approved), encoding="utf-8")
+                "".join("approved\t%s\n" % text for text in approved)
+                + "".join("refused\t%s\n" % text for text in refused), encoding="utf-8")
             source = Path(folder) / "page.md"
             source.write_text(page, encoding="utf-8")
             return build.run(source=source, out=Path(folder) / "page.pdf", max_pages=None,
@@ -247,6 +248,24 @@ class HeadingClaimsTest(unittest.TestCase):
         result = self.built(page, "Organizes tools & supplies.")
         self.assertEqual(result.exit_code, 0, result.text + result.error)
         self.assertIn("claims: OK", result.text)
+
+    def test_a_refused_heading_is_reported_though_it_holds_no_claim(self):
+        # A refused sentence is refused wherever it sits, here in a heading that holds no claim.
+        page = "# Mira Tern\nContact: mira@example.invalid\n\n## Experience\n" \
+               "- Organizes tools & supplies.\n"
+        result = self.built(page, "Organizes tools & supplies.", refused=("Experience",))
+        self.assertEqual(result.exit_code, 1, result.text + result.error)
+        self.assertIn("\n  line 4: refused", result.text)
+
+    def test_a_refused_contact_line_is_reported_though_it_is_contact_details(self):
+        # Storage spec, revision 17 (W144 item 4): a contact line of contact items is not read for
+        # approval, but a refused sentence that is the whole line is reported. build stores the
+        # line's text without its "Contact: " marker.
+        page = "# Mira Tern\nContact: mira@example.invalid\n\n## Experience\n" \
+               "- Organizes tools & supplies.\n"
+        result = self.built(page, "Organizes tools & supplies.", refused=("mira@example.invalid",))
+        self.assertEqual(result.exit_code, 1, result.text + result.error)
+        self.assertIn("\n  line 2: refused", result.text)
 
     def test_a_heading_with_a_figure_is_reported(self):
         self.assert_reported(HEADED.replace("Experience", "Led 40 people"),
@@ -267,6 +286,16 @@ class HeadingClaimsTest(unittest.TestCase):
                             "Mira Tern", "Organizes tools & supplies.")
         self.assertEqual(result.exit_code, 0, result.text + result.error)
         self.assertIn("claims: OK", result.text)
+
+    def test_a_year_range_after_a_comma_with_no_space_is_not_a_figure(self):
+        result = self.built(HEADED.replace("Experience", "Acme,2019-2023"),
+                            "Mira Tern", "Organizes tools & supplies.")
+        self.assertEqual(result.exit_code, 0, result.text + result.error)
+        self.assertIn("claims: OK", result.text)
+
+    def test_a_number_with_a_thousands_comma_that_looks_like_a_year_is_reported(self):
+        self.assert_reported(HEADED.replace("Experience", "Acme 1,2019"),
+                             "4: unlisted: Acme 1,2019")
 
     # Known limit: a count such as "2000+ customers" or "2000 SQL queries" is read as a year.
     def test_a_count_that_looks_like_a_year_is_reported(self):
@@ -436,7 +465,7 @@ class BuildOutputTest(unittest.TestCase):
         self.assertIn('replaced 1 arrow with "->" on line 3', result.text.splitlines(),
                       result.error)
 
-    def test_no_statement_sentence_without_a_short_line_or_in_layout_1(self):
+    def test_statement_sentence_only_where_the_folder_can_hold_one(self):
         folder = self.out.parent
         (folder / "config.json").write_text(
             json.dumps({"config-version": 1, "record-folder": str(folder)}), encoding="utf-8")
@@ -448,12 +477,15 @@ class BuildOutputTest(unittest.TestCase):
             self.assertEqual(result.exit_code, 1, result.error)
             return result.text
 
-        # Every line under three words is approved, so no failing line is short.
+        # No failing line is short, and the claims list is a text list, which can hold a
+        # statement: the statement wording is the one that is true.
         claims_list.write_text("".join("approved\t%s\n" % text for text in (
             "Mira Tern", "mira@example.invalid", "Experience")), encoding="utf-8")
         text = built()
         self.assertIn("Next: approve a line", text)
-        self.assertNotIn("statement", text)
+        self.assertIn("or on a statement, when it is a whole line of a file under sources/answers/",
+                      text)
+        self.assertNotIn("cannot be proposed, except", text)
         # A layout 1 table has no statement columns, so it cannot hold one.
         claims_list.unlink()
         (folder / "record").mkdir()
@@ -462,6 +494,26 @@ class BuildOutputTest(unittest.TestCase):
         text = built()
         self.assertIn("a line under three words cannot be proposed", text)
         self.assertNotIn("statement", text)
+
+    def test_a_long_failing_line_in_a_folder_that_holds_statements_names_the_statement(self):
+        # No failing line is short ("Writes the weekly schedule." has four words), so only the
+        # folder decides the wording: it can hold a statement, so the statement wording is true.
+        folder = self.out.parent
+        (folder / "config.json").write_text(
+            json.dumps({"config-version": 1, "record-folder": str(folder)}), encoding="utf-8")
+        claims_list = folder / "claims-list.txt"
+        claims_list.write_text("".join("approved\t%s\n" % text for text in (
+            "Mira Tern", "mira@example.invalid", "Experience",
+            "Monitor, Fen Library | 2022-01 – Present", "Organizes tools & supplies.")),
+            encoding="utf-8")
+        result = build.run(source=self.source, out=self.out, max_pages=None, force=True,
+                           environ=self.child_env)
+        self.assertEqual(result.exit_code, 1, result.error)
+        self.assertIn("claims: FAIL, source lines without approval", result.text)
+        self.assertIn("Writes the weekly schedule.", result.text)
+        self.assertIn("or on a statement, when it is a whole line of a file under sources/answers/",
+                      result.text)
+        self.assertNotIn("cannot be proposed, except", result.text)
 
     def test_claims_failure_names_the_next_step_once(self):
         folder = self.out.parent

@@ -594,6 +594,7 @@ EACH_PATH = (
     "gather inventory {new}/f",
     "gather authors {new}",
     "gather fleet --prefix x {new}/f",
+    "gather add {new}/f",
     "drafts check {new}/f",
     "drafts check {out}/f --earlier {new}/f",
     "drafts extract {new}/f v1 --out {out}/a",

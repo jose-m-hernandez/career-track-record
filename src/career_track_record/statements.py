@@ -162,11 +162,6 @@ def can_hold(list_path, folder=None):
     return all(column in header for column in claims.STATEMENT_COLUMNS)
 
 
-def any_short(texts):
-    """Whether one of the page lines has fewer than three words."""
-    return any(len(claims.prepare(text).split()) < 3 for text in texts)
-
-
 def _named(numbers):
     return "%d line%s%s" % (len(numbers), "" if len(numbers) == 1 else "s",
                             " (%s)" % ", ".join(map(str, numbers)) if numbers else "")

@@ -59,7 +59,7 @@ The method this sits inside is in [the method rules](method-rules.md). The page 
 
 **To test.** Leave off a photo, a birth date and an identification number. Leave off a street address unless the employer asks for one. What a country expects differs, and nothing in this repository knows those expectations, so check them yourself. The method's writing rules also say to keep off the page a family member's name and health details ([method rules](method-rules.md), section 5, "keep off the page").
 
-**Command:** In a plain letter, `version` and `take-back` read a street address on a contact line as a contact detail, since a street address is one of the items the plain-letter rule reads ([start](start.md), [storage spec](../specs/storage.md)). In the page format, a contact line is checked only for searchable text (build.py), so a street address there is accepted too. `barred` reports wording from your own list (cli.py) and does not judge personal details. No command decides whether a personal detail belongs on the page. The first exchange with a reader needs no identification number, bank detail or photograph ([outreach](outreach.md)); that is a rule to test, not a check.
+**Command:** In a plain letter, `version` and `take-back` read a street address on a contact line as a contact detail, since a street address is one of the items the plain-letter rule reads ([start](start.md), [storage spec](../specs/storage.md)). In the page format, a contact line is checked for searchable text and for its Markdown form (build.py): it cannot hold `|`, so put each detail on its own `Contact:` line. A street address on one is accepted too. `barred` reports wording from your own list, the file `barred-list.txt` in your record folder (cli.py). Setup names that file but does not make it, so create it yourself; without it `barred` exits 2 with "the list file cannot be read". It does not judge personal details. No command decides whether a personal detail belongs on the page. The first exchange with a reader needs no identification number, bank detail or photograph ([outreach](outreach.md)); that is a rule to test, not a check.
 
 ## 10. Links
 
@@ -71,7 +71,7 @@ The method this sits inside is in [the method rules](method-rules.md). The page 
 
 **To test.** Give it its own heading, such as "## Volunteer and open-source work", and do not present it as a job: no job title, and no leading verb such as "led" unless the record shows you led. Keep the authorship verb matched to who did the work ([method rules](method-rules.md), section 4, "Authorship verb, both ways").
 
-**Command:** The claim check does not read a heading unless it holds a figure or a first-person sentence, so a heading such as "## My Projects" needs no approval and no command checks what sits under it (start.md). Which work to show is a judgement ([tailoring](tailoring.md)); no command makes it.
+**Command:** The claim check that `start`, `version`, `take-back` and `finish` run, and `build`, ask no approval for a heading unless it holds a figure or a first-person sentence, so "## My Projects" needs none there. `track-record claims`, run on a page file, reads every line and lists such a heading as `unlisted` unless your claims list holds it. Lines under a heading need approval like any other (start.md). Which work to show is a judgement ([tailoring](tailoring.md)); no command makes it.
 
 ## 12. Tense and style
 

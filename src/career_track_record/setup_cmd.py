@@ -199,6 +199,22 @@ def _check_files(session, folder, config_file):
                            % (application.NOT_A_FILE % printed_path(path)))
 
 
+def _check_config_place(session, path):
+    """Stop before anything is made when the config cannot be written: the folder it goes in,
+    or the nearest folder above it that exists, must be a folder this account can write into
+    and search. Checked by access rights, so a write that fails for another reason after this
+    (a full disk, say) still comes after the record folder is made. Revisit if setup must undo
+    what it made."""
+    place = os.path.dirname(path)
+    while not os.path.lexists(place):
+        above = os.path.dirname(place)
+        if above == place:
+            break
+        place = above
+    if not os.path.isdir(place) or not os.access(place, os.W_OK | os.X_OK):
+        session.refuse(2, "cannot run: setup: cannot write the config")
+
+
 def _make_folder(session, path, parents=False):
     """Create ``path`` with mode 0700 when it does not exist; an existing folder keeps its
     mode. Exits 2 naming ``path`` on any failure."""
@@ -284,6 +300,15 @@ def _run(session, folder_option):
     _check_folder(session, folder, asking)
     _check_dead_links(session, folder)
     _check_files(session, folder, path)
+    if not keep:
+        # write_config refuses these too, but only after the record folder is made, and a refusal
+        # then leaves that folder behind. Both checks read access rights, so they stop what they
+        # can see before anything is made.
+        try:
+            storage.refuse_read_only(path)
+        except PermissionError:
+            session.refuse(2, "cannot run: setup: cannot write the config")
+        _check_config_place(session, path)
     laid_out, notes = _create(session, folder)
     if not keep:
         try:

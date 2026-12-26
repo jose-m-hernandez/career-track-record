@@ -200,6 +200,16 @@ class Rule3Status(TableCase):
                                    .replace(",APPROVED,", ",%s," % status),
                                    '"state": status')
 
+    def test_a_status_with_a_space_at_its_end_or_start_is_printed_with_that_space(self):
+        # The line must not contradict itself: "APPROVED " is printed with its space, so the
+        # line shows why it is not one of the four words.
+        for status, printed in (("APPROVED ", '"APPROVED "'), (" APPROVED", '" APPROVED"')):
+            with self.subTest(status=status):
+                self.assertRefused(FILLED.replace("city,", "state,", 1)
+                                   .replace(",APPROVED,", ",%s," % status),
+                                   '"state": status %s is not one of APPROVED, CONFIRM, OPEN, '
+                                   'PERSON' % printed)
+
     def test_approved_without_approved_by_is_refused(self):
         self.assertRefused(FILLED.replace("city,", "state,", 1).replace(",person,", ",,"),
                            '"state": APPROVED needs approved_by')
@@ -761,6 +771,42 @@ class Form(TableCase):
                    os.path.join(self.app, "posting.md"))
         self.assertEqual(self.form(), (2, "", "cannot run: posting.md cannot be read; check "
                                               "that it is a file you can open, and run again\n"))
+
+    # Standing-answers spec, revision 9 (card item 7): the application's layout.txt.
+    LAYOUT_REFUSED = (2, "", "cannot run: layout.txt cannot be read; check that it is a file you "
+                             "can open, and run again\n")
+
+    def layout_linked_to(self, target):
+        os.symlink(target, os.path.join(self.app, "layout.txt"))
+
+    def test_a_layout_linked_out_of_the_folder_is_refused(self):
+        self.record_with(FILLED)
+        self.application("my-record", "job", "Your current city?\tcity")
+        self.put("other-record/layout.txt", "record folder layout 2\n")
+        self.layout_linked_to(os.path.join(self.tmp.name, "other-record", "layout.txt"))
+        self.assertEqual(self.form(), self.LAYOUT_REFUSED)
+
+    def test_a_linked_layout_with_a_higher_number_gets_the_link_line_not_the_layout_message(self):
+        # Read, this file would give "this record folder uses layout 9"; the check comes first.
+        self.record_with(FILLED)
+        self.application("my-record", "job", "Your current city?\tcity")
+        self.put("other-record/layout.txt", "record folder layout 9\n")
+        self.layout_linked_to(os.path.join(self.tmp.name, "other-record", "layout.txt"))
+        self.assertEqual(self.form(), self.LAYOUT_REFUSED)
+
+    def test_a_layout_linked_to_nothing_outside_the_folder_is_refused(self):
+        self.record_with(FILLED)
+        self.application("my-record", "job", "Your current city?\tcity")
+        self.layout_linked_to(os.path.join(self.tmp.name, "gone", "layout.txt"))
+        self.assertEqual(self.form(), self.LAYOUT_REFUSED)
+
+    def test_control_a_regular_layout_in_the_application_folder_is_read(self):
+        self.record_with(FILLED)
+        self.application("my-record", "job", "Your current city?\tcity")
+        self.put("my-record/applications/job/layout.txt", "record folder layout 2\n")
+        code, out, err = self.form()
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(out.splitlines()[0], "saved answer found 1: Your current city?")
 
     def test_control_a_questions_file_linked_within_the_folder_is_read(self):
         self.record_with(FILLED)
