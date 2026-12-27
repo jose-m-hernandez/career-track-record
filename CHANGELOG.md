@@ -6,6 +6,12 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.53.1] - 2026-12-27
+
+### Fixed
+
+- `start` now stops, before writing anything, when a folder sits where one of the record's tables belongs.
+
 ## [0.53.0] - 2026-12-27
 
 ### Changed

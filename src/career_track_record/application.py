@@ -1313,6 +1313,18 @@ def _create_table(path, columns):
         _create(path, tables.data(list(columns), []))
 
 
+def _refuse_folder_at_a_table(folder):
+    """Stop, before start writes anything, at a folder, or a link to one, where a table
+    belongs: a table is made only where nothing is, so the folder would be passed over.
+    record/sources.csv is ``_refuse_linked_source_list``'s, as a link there has a line of its
+    own. An earlier record folder keeps its own message."""
+    if earlier_folder(folder):
+        return
+    for name in TABLE_COLUMNS:
+        if name != "sources.csv":
+            _refuse_folder_at(os.path.join(folder, "record", name))
+
+
 def _refuse_linked_source_list(folder, resume, resume_data, resume_text):
     """Stop, before start writes anything, when a folder sits at record/sources.csv, or it
     is a link and this run would add a row to it, or it leads to no file. A list that already names what this run
@@ -1658,6 +1670,7 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
     line = dead_link_line(chosen, "start")
     if line is not None:
         raise ApplicationError(line[len("Stopped: "):])
+    _refuse_folder_at_a_table(chosen)
     _refuse_linked_source_list(chosen, resume, resume_data, resume_text)
     # The one file that start changes rather than makes: a config it cannot save is a warning,
     # and everything else is new.

@@ -299,7 +299,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | src/career_track_record/ab_reader_command.py | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-19 |
 | src/career_track_record/absence.py | claude-code, codex | claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-23 |
 | src/career_track_record/answers.py | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-26 |
-| src/career_track_record/application.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-26 |
+| src/career_track_record/application.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-27 |
 | src/career_track_record/approve.py | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-25 |
 | src/career_track_record/approve_warnings.py | claude-code | claude-sonnet-5-6 | 2026-12-23 |
 | src/career_track_record/authorship.py | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-22 |
@@ -915,7 +915,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | tests/test_lens_pass.py | claude-code | claude-sonnet-5-6 | 2026-12-22 |
 | tests/test_lens_plan.py | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-27 |
 | tests/test_lens_propose.py | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-26 |
-| tests/test_linked_files.py | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-26 |
+| tests/test_linked_files.py | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-27 |
 | tests/test_live_profile_check.py | claude-code | claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-24 |
 | tests/test_name_scan_fold.py | claude-code, codex | claude-opus-5-5, gpt-6 | 2026-12-19 |
 | tests/test_newer_layout.py | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-26 |
