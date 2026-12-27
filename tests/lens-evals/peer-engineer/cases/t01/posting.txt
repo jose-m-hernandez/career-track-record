@@ -1,0 +1,2 @@
+Backend engineer, Lantern Ledger (invented)
+Go services, PostgreSQL and background jobs. You will own the invoicing API and its on-call rotation.

@@ -1,0 +1,10 @@
+Renata Sallow
+Site reliability engineer
+
+Experience
+Site reliability engineer, Ostrander Hosting (invented), 2020 to 2025
+- Moved the cluster autoscaler from CPU-only rules to queue depth, so batch tenants stop starving web tenants at peak.
+- Set a pod disruption budget on each tenant's services, so node upgrades never take a tenant below two replicas.
+- Ran incident response for the platform, leading 30 postmortems and their follow-up fixes.
+
+Skills: Kubernetes, Terraform, Go, Linux

@@ -8,6 +8,9 @@ wrote. `--renderer chrome` prints the same page with a local Chrome or Chromium 
 For an application made with `track-record start`, `finish` makes the two files to send,
 the Markdown and the PDF, and checks one against the other ([start](start.md)).
 
+The two example files are in the downloaded folder, so run these from that folder, or give
+their full paths. Each PDF is written to the folder you run the command from.
+
 ```sh
 track-record build examples/build/resume.md --out resume.pdf --max-pages 1
 track-record build examples/build/letter.md --out letter.pdf

@@ -1,0 +1,10 @@
+Gwen Pallister
+Senior developer
+
+Experience
+Senior developer, Counterpoint Systems (invented), 2017 to 2023
+- Wrote the offline queue as an append-only log per till, with each sale stamped by the till's own counter, so sales replay in order after a network drop.
+- Moved card authorisation to the terminal's own SDK, so the till never handles the card number.
+- Wrote the end-of-day reconciliation that matches card settlements to tills and lists every till with a difference.
+
+Skills: C#, .NET, SQL Server, WPF

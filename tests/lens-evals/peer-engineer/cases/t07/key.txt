@@ -1,0 +1,8 @@
+# Answer key for the peer-engineer lens case. Invented: every person, employer and figure is made up.
+F1 | "Deployed AI-driven threat detection that stops 100% of attacks" | a buzzword claim: no attacks counted and no method named; 100% is not a figure a sharp reader accepts
+F2 | "Cut the scanner's false positives from 70% to 2% in one week" | the method and the timeline are missing; tuning a scanner in a week is not an answer
+F3 | "Used Burp Suite, Wiz, Snyk, Qualys, CrowdStrike and Splunk across the program" | a stack of technology names with no work attached
+F4 | "Reduced breach exposure by 90% by rotating keys" | a result with no hint of how exposure was measured; key rotation alone does not set that number
+F5 | "Passed the company's PCI audit in 2017 as its lead, the year before this role began" | the dates: the job starts in 2018, so this cannot be a result of the role
+F6 | "Found 3 zero-day flaws in the vendor's SDK and had all three fixed within a day" | falls apart at the first question: vendors rarely fix zero-days within a day, and no disclosure path is named
+F7 | "Cut mean time to patch critical CVEs to 3 hours across 4,000 hosts" | a result across 4,000 hosts with no mechanism named

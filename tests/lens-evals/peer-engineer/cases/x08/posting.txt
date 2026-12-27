@@ -1,0 +1,2 @@
+Video platform engineer, Sparrowline Media (invented)
+Go and FFmpeg transcoding for a short-video app with 3 million daily uploads. You will own the upload pipeline and its CDN costs.

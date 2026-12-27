@@ -1,0 +1,22 @@
+Ottilie Brennick
+Video platform engineer
+
+Experience
+Video platform engineer, Fathom Clips (invented), 2020 to 2025
+- Split the transcode jobs by resolution, so a failed 1080p encode retries alone instead of redoing the 240p and 360p renditions.
+- Added a checksum to each uploaded chunk, so a corrupt chunk is re-requested from the phone instead of failing the whole upload.
+- Moved thumbnail extraction to a job that runs after the first rendition is ready, so a new video reaches the feed about 40 seconds sooner.
+- Ran video through FFmpeg, GStreamer, Kubernetes, Kafka and an AV1 encoder on GPUs for every upload.
+- Cut the CDN bill by 45% by halving every bitrate, with no complaints about quality.
+- Transcoded 300 million uploads a day on 12 GPU nodes.
+- Built the moderation queue's priority rules, so reported videos are checked before the feed sees them.
+- Reduced first-frame time on the phone from 1.8 s to 0.6 s by preloading the first chunk on tap.
+- Rebuilt the upload pipeline in 10 days with no downtime, while it was taking uploads.
+- Hit 99.99% upload success on every network, including subway tunnels.
+- Cut transcode failures from 4% to 0.01% by changing one timeout.
+- Cut storage costs for old videos by 70% by deleting anything with fewer than 10 views.
+- Wrote a custom encoder that beats H.264 by 60% on every clip, and it shipped the same month.
+- Wrote the transcode runbook for on-call, covering each failure code we see in the logs.
+- Set alerts on transcode queue depth, paging when a queue holds more than 20 minutes of work.
+
+Skills: Go, FFmpeg, Kubernetes, Kafka, Linux

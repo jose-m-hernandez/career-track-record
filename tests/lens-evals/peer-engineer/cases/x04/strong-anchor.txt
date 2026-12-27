@@ -1,0 +1,10 @@
+Ravi Alderton
+Frontend engineer
+
+Experience
+Frontend engineer, Oakhurst Tools (invented), 2019 to 2024
+- Rewrote the loan list as a virtualised list, so a shelf with 4,000 items scrolls smoothly on a 2019 phone.
+- Built the offline queue for loan actions in IndexedDB, replaying them in order when the connection returns.
+- Added keyboard support to the date picker and tested it with a screen reader.
+
+Skills: TypeScript, React, IndexedDB

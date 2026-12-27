@@ -737,6 +737,10 @@ TRAIL_OUT = ('cannot run: <path> is a link that leads out of the application fol
              'not read. Replace the link with a copy of the file it leads to, then run trail show '
              'again')
 
+# Storage spec revision 20 (card item 4a, signed 2026-12-26), copied from the signed text.
+FINISH_OUT = ('Stopped: <path> is a link that leads out of the application folder, so it was not '
+              'read. Replace the link with a copy of the file it leads to, then run finish again')
+
 
 class StatusAndTrailAtLinksOut(LinkedCase):
     def app_with_a_link_out(self, name):
@@ -776,6 +780,32 @@ class StatusAndTrailAtLinksOut(LinkedCase):
         self.live(posting)
         self.stops(("status", app), "\n".join((STATUS_OUT.replace("<path>", posting),
                                               STATUS_OUT.replace("<path>", resume))))
+
+    def test_finish_stops_at_each_file_a_link_takes_out(self):
+        # A link to nothing where there is no letter yet; posting.md and resume.md are moved.
+        for index, name in enumerate(("posting.md", "resume.md", "letter.md")):
+            with self.subTest(name=name):
+                self.folder("F%d" % index)
+                app, path = self.app_with_a_link_out(name)
+                self.stops(("finish", app), FINISH_OUT.replace("<path>", path))
+
+    def test_finish_names_each_file_a_link_takes_out_in_reading_order(self):
+        self.folder("Fboth")
+        app = self.started()
+        resume = os.path.join(app, "resume.md")
+        posting = os.path.join(app, "posting.md")
+        self.live(resume)
+        self.live(posting)
+        self.stops(("finish", app, "--no-letter"),
+                   "\n".join((FINISH_OUT.replace("<path>", posting),
+                              FINISH_OUT.replace("<path>", resume))))
+
+    def test_finish_control_without_links_is_not_refused_as_a_link(self):
+        self.folder("Fctl")
+        app = self.started()
+        _code, _out, err = self.run_cli("finish", app, "--no-letter")
+        self.assertFalse("leads out of the application folder" in err,
+                         "the link refusal printed with no link")
 
     def test_trail_show_stops_at_a_trail_csv_link_out(self):
         self.folder("Ttrail")

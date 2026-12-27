@@ -1,0 +1,9 @@
+# Answer key for the peer-engineer lens case. Invented: every person, employer and figure is made up.
+F1 | "Ran video through FFmpeg, GStreamer, Kubernetes, Kafka and an AV1 encoder on GPUs for every upload" | a stack of technology names with no work attached
+F2 | "Cut the CDN bill by 45% by halving every bitrate, with no complaints about quality" | halving every bitrate does not leave quality unchanged, and no measure of quality is named
+F3 | "Transcoded 300 million uploads a day on 12 GPU nodes" | scale with no mechanism, and ten times the 3 million daily uploads in the posting
+F4 | "Rebuilt the upload pipeline in 10 days with no downtime, while it was taking uploads" | the timeline does not fit a full rebuild of a live pipeline
+F5 | "Hit 99.99% upload success on every network, including subway tunnels" | a result with no hint of how success was measured
+F6 | "Cut transcode failures from 4% to 0.01% by changing one timeout" | a result with no mechanism: one timeout does not remove most failures without a cause named
+F7 | "Cut storage costs for old videos by 70% by deleting anything with fewer than 10 views" | a result with no hint of what was deleted, how much was saved, or how the cost was measured
+F8 | "Wrote a custom encoder that beats H.264 by 60% on every clip, and it shipped the same month" | falls apart at the first question: no benchmark named, and a new encoder shipped the month it was written

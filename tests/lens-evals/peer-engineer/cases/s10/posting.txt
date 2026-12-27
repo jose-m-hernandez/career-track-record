@@ -1,0 +1,2 @@
+Identity engineer, Keystone Cloud (invented)
+Go services for OIDC sign-in, SAML bridges and session policy. You will own token issuance and the key rotation job.

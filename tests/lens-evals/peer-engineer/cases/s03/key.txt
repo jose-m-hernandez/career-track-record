@@ -1,0 +1,8 @@
+# Answer key for the peer-engineer lens case. Invented: every person, employer and figure is made up.
+F1 | "Built the delivery platform on Elixir, Phoenix, Ecto, Kafka, Cassandra, RabbitMQ, Redis and Consul" | a stack of technology names with no work attached
+F2 | "Handled 12 million messages a minute on a single Phoenix node" | scale with no mechanism: one node at this rate is not explained
+F3 | "Brought suppression lookups down from 300 ms to 1 ms across the whole list" | a result with no hint of how it was reached
+F4 | "Rewrote the bounce parser in 2019, and it shipped to every provider in 2018" | the timeline: the rewrite is dated after the release it is said to have made; falls apart on the first question
+F5 | "Raised inbox placement from 62% to 97% in one quarter for every customer" | a result with no hint of how it was reached
+F6 | "Leveraged AI-driven deliverability intelligence to optimise every send" | buzzword with no work attached
+F7 | "Stopped all spam complaints from the enterprise tier within one week of the spam check" | a result with no hint of how; no complaint count is given to check against

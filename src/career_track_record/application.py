@@ -85,6 +85,21 @@ class ApplicationError(Exception):
     """A step that cannot go on; the message says, in plain words, what to do next."""
 
 
+# The signed line (storage spec, revision 19) without its opening: the command line puts
+# "Stopped: " or "cannot run: " before it. FOLDER is printed as written.
+_SAVED_FOLDER_MISSING = (
+    "your record folder is not there: %s. Nothing was written. Connect the drive or restore the "
+    "folder, then run this again. To use another folder, run: track-record setup --folder FOLDER")
+
+
+class SavedFolderMissing(ApplicationError):
+    """The command would use the saved record folder, and it is not there. The path is escaped
+    here, so a caller prints the message as it is and never escapes it a second time."""
+
+    def __init__(self, folder):
+        ApplicationError.__init__(self, _SAVED_FOLDER_MISSING % barred.printed_path(folder))
+
+
 # ------------------------------------------------------------------ reading what the person gives
 
 def _check_input(path):
@@ -934,13 +949,20 @@ def _page(text, name=None):
 
 # ------------------------------------------------------------------ the record folder
 
-def default_folder(environ):
+def default_folder(environ, stop_if_missing=True):
     """The record folder: the configured one, else my-record in the downloaded folder (which
-    git ignores there), else my-record in the current folder."""
+    git ignores there), else my-record in the current folder. A configured folder that is not
+    there raises SavedFolderMissing, unless ``stop_if_missing`` is false."""
     try:
         defaults = config.load_defaults(environ)
     except config.NewerFolder as exc:
         raise storage.NewerLayoutError(exc.reason)
+    except config.MissingFolder as exc:
+        # Going on in my-record would split the person's applications in two, and start would
+        # then save that folder over theirs (storage spec, revision 19).
+        if stop_if_missing:
+            raise SavedFolderMissing(exc.folder)
+        defaults = None
     except config.ConfigError:
         defaults = None
     if defaults is not None:
@@ -1643,22 +1665,27 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
     out.extend(ensure_folder(chosen, environ))
     try:
         current = config.load_defaults(environ)
+        usual = None if current is None else current.folder
     except config.NewerFolder as exc:
         # The usual folder is another one, with a newer layout: it stays the usual one.
-        current = exc.defaults
+        usual = exc.defaults.folder
+    except config.MissingFolder as exc:
+        # Without --folder, default_folder stopped before this. With it, a saved folder that
+        # is not there stays saved (storage spec, revision 19).
+        usual = exc.folder
     except config.ConfigError:
-        current = None
-    if current is None:
+        usual = None
+    if usual is None:
         try:
             config.write_config(chosen, environ)
             out.append("later commands will use this record folder without asking; to choose "
                        'another, run "track-record setup --folder FOLDER"')
         except config.ConfigWriteError:
             out.append("could not save the folder choice; give --folder %s next time" % chosen)
-    elif os.path.abspath(current.folder) != chosen:
+    elif os.path.abspath(usual) != chosen:
         out.append("note: your usual record folder is %s; this application is in %s. Run "
                    "\"track-record setup --folder %s\" to make it the usual one."
-                   % (current.folder, chosen, chosen))
+                   % (usual, chosen, chosen))
     kept, new = _keep_source(chosen, os.path.basename(resume), resume_data)
     person = name or draft.split("\n")[0][2:]
     _add_source_row(chosen, kept, person, "resume")
@@ -1842,8 +1869,7 @@ def application(path, environ, folder=None):
 
 
 def meta(app):
-    with open(os.path.join(app, "posting.md"), encoding="utf-8") as handle:
-        return _posting_meta(handle.read())
+    return _posting_meta(_step_text(app, "posting.md"))
 
 
 def latest(app, document, ident=None):
@@ -2068,16 +2094,17 @@ def _tokens(text):
 
 # ------------------------------------------------------------------ status
 
-def _refuse_leaving_links(app):
-    """Stop, with exit 2, when a file status reads from the application folder is a link whose
-    end lies outside it: status must not show a file it did not read (storage spec, revision 18).
-    Each such file gets the signed line 21, in the order status reads them. Nothing is read or
-    written when it stops. The CLI puts "Stopped: " before the message, so each line after the
-    first carries its own "Stopped: " after the newline here."""
-    leaking = [os.path.join(app, name) for name in _STATUS_LINKED_FILES
+def _refuse_leaving_links(app, names, number):
+    """Stop, with exit 2, when a file in ``names`` that a command reads from the application
+    folder is a link whose end lies outside it: the command must not show or use a file it did
+    not read (storage spec, revisions 18 and 20). Each such file gets the signed line
+    ``number``, in the order of ``names``. Nothing is read or written when it stops. The CLI
+    puts "Stopped: " before the message, so each line after the first carries its own
+    "Stopped: " after the newline here."""
+    leaking = [os.path.join(app, name) for name in names
                if linked.leads_out_of(os.path.join(app, name), app)]
     if leaking:
-        raise ApplicationError("\nStopped: ".join(linked.said("21", path, start="Stopped: ")
+        raise ApplicationError("\nStopped: ".join(linked.said(number, path, start="Stopped: ")
                                                  for path in leaking))
 
 
@@ -2086,6 +2113,8 @@ def _refuse_leaving_links(app):
 # tests/ and final/ are not here: the signed wording does not cover linked folders. Revisit if
 # it ever does.
 _STATUS_LINKED_FILES = ("posting.md", "research.md", "requirement-map.md", "resume.md", "letter.md")
+# The files finish takes its words from (revision 20). tests/, final/ and layout.txt are not here.
+_FINISH_LINKED_FILES = ("posting.md", "resume.md", "letter.md")
 
 
 def status(app_path, environ):
@@ -2106,7 +2135,7 @@ def status(app_path, environ):
         return "Applications in %s\n\n%s" % (chosen, table_text(["Application", "Where"],
                                                                 rows, whole=(0,)))
     record, app = application(app_path, environ)
-    _refuse_leaving_links(app)
+    _refuse_leaving_links(app, _STATUS_LINKED_FILES, "21")
     storage.refuse_dangling_layout(record)
     info, rows, warnings = status_board(record, app)
     out = ["%s, %s (%s)" % (info.get("role", "?"), info.get("company", "?"),
@@ -2224,8 +2253,8 @@ def version_list(app_path, environ):
 
 
 def _step_text(app, name):
-    """One of the files the steps before a draft are read from. A file that is not UTF-8
-    text is refused, with its name on the error for the notice to give."""
+    """posting.md, or one of the files the steps before a draft are read from. A file that is
+    not UTF-8 text is refused, with its name on the error for the notice to give."""
     path = os.path.join(app, name)
     try:
         with open(path, encoding="utf-8") as handle:
@@ -2641,15 +2670,17 @@ def _page_format(document, text, source):
 
 
 # What the claim check says when it has read nothing unapproved. It names the lines it does not
-# read, so a reader does not take a passed check for a whole page approved.
+# read, and those it reads only for your refusals, so a reader does not take a passed check for a
+# whole page approved.
 _ALL_READ = "every line it reads is approved"
-_PASSED_RESUME = ("claim check: every line it reads is approved (not read: sign-off, your name "
-                  "where it repeats, contact-only lines, and your name or section headings with "
-                  "no figure other than a year, \"I\" or \"we\")")
-_PASSED_LETTER = ("claim check: every line it reads is approved (not read: the greeting and any "
-                  "date above it, sign-off, your name where it repeats, contact-only lines, and "
+_PASSED_RESUME = ("claim check: every line it reads is approved (not read: sign-off and your name "
+                  "where it repeats; read only for sentences you refused: contact-only lines, and "
                   "your name or section headings with no figure other than a year, \"I\" or "
                   "\"we\")")
+_PASSED_LETTER = ("claim check: every line it reads is approved (not read: the greeting and any "
+                  "date above it, sign-off, and your name where it repeats; read only for "
+                  "sentences you refused: contact-only lines, and your name or section headings "
+                  "with no figure other than a year, \"I\" or \"we\")")
 
 
 def _check_report(record, app, document, text):
@@ -2763,9 +2794,10 @@ def approval_offer(record, app, document, ident, text, pending=None):
     proposal per line with the line as its own quote, and the approve commands to list it and
     decide. A line is offered whole, as it stands on the page; nothing is shortened or split.
     The person still reads each line in the listing and gives the yes. A line under three
-    words, or one already in the claims list, cannot be offered (approve.md), and is counted;
-    the one exception is the page's title line, offered at any length when a file under
-    sources/ holds it as a title line (source_holds_title).
+    words, or one already in the claims list, cannot be offered (approve.md), and is counted,
+    a line you refused as a whole apart from the others. The one exception is the page's title
+    line, offered at any length when a file under sources/ holds it as a title line
+    (source_holds_title).
     A line repeated on the page is proposed once, because approve refuses a file that holds a
     sentence twice. A proposals file the person edited is never written over.
     Nothing is offered, and nothing is written, when every line is approved. ``pending`` is
@@ -2778,8 +2810,9 @@ def approval_offer(record, app, document, ident, text, pending=None):
     if not numbers:
         return []
     list_path = storage.claims_paths(record)[0]
-    listed = set(prepared for _n, _status, prepared in claims.current_entries(list_path)) \
-        if os.path.isfile(list_path) else set()
+    listed = {prepared: status
+              for _n, status, prepared in claims.current_entries(list_path)} \
+        if os.path.isfile(list_path) else {}
     sources, answers = [], []
     for shown, full in _source_files(record):
         (answers if statements.is_answers(full, record) else sources).append((shown, full))
@@ -2788,6 +2821,7 @@ def approval_offer(record, app, document, ident, text, pending=None):
     entries, short, elsewhere = [], 0, 0
     stated = 0  # lines offered as a statement with no label, from a file under sources/answers/
     named = []  # (page line number, text) of each line counted in elsewhere, in page order
+    refused = []  # (page line number, text) of each line that is, whole, a sentence you refused
     offered, offered_lines = set(), 0
     placeholders = _placeholder_numbers(lines)
     # Every line in numbers, not only _claim_lines: a refused name, heading or contact line is
@@ -2799,6 +2833,9 @@ def approval_offer(record, app, document, ident, text, pending=None):
         prepared = claims.prepare(line.text)
         if prepared in offered:
             offered_lines += 1
+            continue
+        if listed.get(prepared) == "refused":
+            refused.append((line.number, line.text))
             continue
         if prepared in listed or "\t" in line.text:
             elsewhere += 1
@@ -2904,11 +2941,24 @@ def approval_offer(record, app, document, ident, text, pending=None):
                        "is" if elsewhere == 1 else "are", "it is" if elsewhere == 1 else
                        "they are", "it is" if elsewhere == 1 else "they are",
                        "it" if elsewhere == 1 else "them"))
-        for number, text in named[:10]:
-            out.append("    line %d: %s" % (number, text if len(text) <= 80
-                                            else text[:80] + "..."))
-        if len(named) > 10:
-            out.append("    and %d more" % (len(named) - 10))
+        out.extend(_named_lines(named))
+    if refused:
+        count = len(refused)
+        out.append("  %d line%s %s not offered: you refused %s. Reword or remove %s, then add "
+                   "the version again." % (
+                       count, "" if count == 1 else "s", "is" if count == 1 else "are",
+                       "it" if count == 1 else "them", "it" if count == 1 else "them"))
+        out.extend(_named_lines(refused))
+    return out
+
+
+def _named_lines(named):
+    """The list under a "not offered" line: the first ten (number, text) pairs, each long text
+    cut, then how many more there are."""
+    out = ["    line %d: %s" % (number, text if len(text) <= 80 else text[:80] + "...")
+           for number, text in named[:10]]
+    if len(named) > 10:
+        out.append("    and %d more" % (len(named) - 10))
     return out
 
 
@@ -3040,6 +3090,7 @@ def _refuse_read_only_list_before_finishing(app, company, ready, max_pages):
 
 def finish(app_path, *, versions, max_pages, environ, no_letter=False):
     record, app = application(app_path, environ)
+    _refuse_leaving_links(app, _FINISH_LINKED_FILES, "23")
     before = _finish_state(app)
     info = meta(app)
     company = info.get("company", "")
@@ -3049,6 +3100,7 @@ def finish(app_path, *, versions, max_pages, environ, no_letter=False):
     offers = []
     pending = []  # the proposals files to write, once both documents have been looked at
     held = []  # the documents with a line not approved, for the next step below
+    reasons = []  # why each of those lines is not approved, for the same next step
     for document in DOCUMENTS:
         if no_letter and document == "letter":
             continue  # the letter is not read at all
@@ -3076,6 +3128,7 @@ def finish(app_path, *, versions, max_pages, environ, no_letter=False):
                             % (document, ident, number, reason, shown))
         if unapproved:
             held.append(document)
+            reasons.extend(reason for _number, reason, _shown in unapproved)
         offers.extend(approval_offer(record, app, document, ident, text, pending))
         if document == "letter":
             for part, ok, where in letter_parts(lines, company):
@@ -3094,7 +3147,7 @@ def finish(app_path, *, versions, max_pages, environ, no_letter=False):
             # The one next step for a line not approved.
             on_statement = statements.can_hold(storage.claims_paths(record)[0], record)
             next_step.append(
-                build.next_step_for(on_statement)
+                build.next_step_for(on_statement, reasons)
                 + ", then add the edited file with: track-record version %s %s --from "
                 "FILE --change \"what changed\"%s" % (
                     shlex.quote(_command_path(app)), held[0],

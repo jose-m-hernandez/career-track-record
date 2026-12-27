@@ -1,0 +1,10 @@
+Ines Carrow
+Network engineer
+
+Experience
+Network engineer, Tallowmere Games (invented), 2018 to 2022
+- Moved the server's snapshot sends to delta compression, so each tick sends only the fields that changed since the last state the client acknowledged.
+- Wrote lag compensation that rewinds hit checks to the shooter's acknowledged tick, capped at 250 ms.
+- Wrote the matchmaker's skill-rating update, with a unit test for each rating change.
+
+Skills: C++, UDP, Linux

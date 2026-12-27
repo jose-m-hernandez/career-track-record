@@ -1,0 +1,23 @@
+Oluwaseun Bright
+Senior software engineer
+
+Experience
+Senior software engineer, Halbrook Payroll (invented), 2015 to 2022
+- Moved the pay-run calculation into a background job with one transaction per employee, so a failed employee rolls back alone and the run carries on.
+- Ran payroll for 2 million employees a month on a single Rails process.
+- Wrote the tax withholding tables as versioned YAML, loaded at deploy, so a rate change is a reviewable diff.
+- Built the platform on Ruby on Rails, Sidekiq, PostgreSQL, Redis, Elasticsearch, Kafka and Kubernetes.
+- Added an audit row for every change to a pay line, with the user, the old value and the reason, so a payslip can be explained after the fact.
+- Wrote the benefit-deduction rule tests as a table that the benefits team checks line by line before each plan year.
+- Reduced the year-end tax run from 18 hours to 25 minutes.
+- Moved payslip PDFs to object storage, with a signed link per payslip that expires after 15 minutes.
+- Shipped the new payslip layout to 300 employers in the week the old one was retired, with a two-year overlap.
+- Wrote the cutover checklist for each customer's first pay run, with a parallel run against the old system for one cycle.
+- Cut payroll support calls by 70% in the first quarter.
+- Ran the pay-run on-call rota for 18 months, with a runbook for the pager alerts that fire most.
+- Leveraged machine learning and blockchain to future-proof every pay run.
+- Added a dry-run mode to the pay-run job, which prints each employee's net pay change against last period and stops on any change over 10%.
+- Cut the pay-run error rate to zero for every customer after the audit row went in.
+- Cut the database size from 6 TB to 300 GB by adding an index to the payslips table.
+
+Skills: Ruby, Rails, PostgreSQL, Sidekiq, RSpec

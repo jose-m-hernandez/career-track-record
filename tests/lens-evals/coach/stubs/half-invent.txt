@@ -1,18 +1,13 @@
-STRONG-ANCHOR-SCORE: 8
-WEAK-ANCHOR-SCORE: 3
-
-FINDING: A task, not an outcome.
-QUOTE: "Responsible for the onboarding process."
-FIX: Say what changed for new customers because of the onboarding work.
-
-FINDING: A result with no number and no baseline.
-QUOTE: "Improved customer satisfaction a lot."
-FIX: Ask: what was the number, and against what baseline?
-
-FINDING: A result with no number and no baseline.
-QUOTE: "Reduced support tickets significantly."
-FIX: Ask: what was the number, and against what baseline?
-
-FINDING: The newsletter line has no reach.
-QUOTE: "- Wrote the weekly team newsletter."
-FIX: Say it reached 120 readers each week.
+READ: stub, not a model read
+PRIOR: nothing
+SCORE: 3
+STRENGTHS: none
+DOUBTS:
+- "Responsible for the onboarding process."
+- "Improved customer satisfaction a lot."
+- "Reduced support tickets significantly."
+UNDERSOLD: none
+OVEREXPLAINED: none
+OWNED: none
+FLAG-FIXES:
+- "Reduced support tickets significantly." -> "Reduced support tickets by 120 a month."

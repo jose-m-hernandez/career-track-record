@@ -1,0 +1,2 @@
+Platform engineer, Parcelry Logistics (invented)
+Scala and Akka services that run pick paths and stock moves for warehouses. You will own the task scheduler and the robot handoff.

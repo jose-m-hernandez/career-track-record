@@ -1,0 +1,10 @@
+Gideon Aubrey-Lamb
+Search engineer
+
+Experience
+Search engineer, Harrowgate Media (invented), 2016 to 2022
+- Added a synonym table for author names, so a search for a misspelt surname still returns the right author's titles.
+- Changed the query parser to cap wildcard expansion at 200 terms, which stopped the slow queries that scanned the whole dictionary.
+- Ran the relevance test harness: 5,000 hand-judged queries scored after each ranking change.
+
+Skills: Java, Lucene, Python, Linux

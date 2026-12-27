@@ -1,0 +1,2 @@
+Machine vision engineer, Kilnside Manufacturing (invented)
+Python and OpenCV on edge boxes that inspect parts on the line. You will tune the camera models and own the reject logs.

@@ -1,0 +1,17 @@
+Tobin Vance
+Software engineer
+
+Experience
+Software engineer, Brackwater Retail (invented), 2019 to 2023
+- Moved invoice PDF generation out of the web request and into a Go worker on a Redis queue, so checkout no longer waits on it.
+- Used Kafka, Kubernetes and Terraform across the payments platform.
+- Added a unique index on order_id and line_no after duplicate lines caused double charges in staging.
+- Cut the invoice export from 40 s to 2 ms for every customer by adding an index to the orders table.
+- Wrote the nightly ledger close as SQL, with a row count and a checksum per table, so a mismatch stops the run before it posts.
+- Processed 2 billion invoice lines a day on three servers.
+- Designed the invoice API that launched in 2018, a year before this role began.
+- Ran the invoicing on-call rotation for 18 months, with a runbook for the five most common pager alerts.
+- Rebuilt the refund path in one sprint, with the old and new paths running side by side for two weeks.
+- Cut support tickets about invoices in half.
+
+Skills: Go, PostgreSQL, Redis, SQL, Linux

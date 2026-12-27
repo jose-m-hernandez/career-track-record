@@ -12,7 +12,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from career_track_record import application, claims, cli, storage, tables
+from career_track_record import application, barred, claims, cli, storage, tables
 from tests import test_keyword_count, test_polish
 
 MESSAGE = ("this record folder uses layout 3, newer than this copy of track-record knows; "
@@ -387,11 +387,16 @@ class NewerFallback(unittest.TestCase):
         self.refused("status", "Stopped: " + MESSAGE)
 
     def test_status_when_the_configured_folder_is_missing(self):
+        # It stops for the saved folder (storage spec, revision 19) before my-record, newer or
+        # not, is looked at.
         self.in_download_folder(3)
         self.env = {"CTR_CONFIG_DIR": os.path.join(self.dir, "gone")}
-        self.write("gone/config.json", '{"config-version": 1, "record-folder": "%s"}'
-                   % os.path.join(self.dir, "not-there"))
-        self.refused("status", "Stopped: " + MESSAGE)
+        saved = os.path.join(self.dir, "not-there")
+        self.write("gone/config.json", '{"config-version": 1, "record-folder": "%s"}' % saved)
+        self.refused("status", "Stopped: your record folder is not there: %s. Nothing was "
+                     "written. Connect the drive or restore the folder, then run this again. To "
+                     "use another folder, run: track-record setup --folder FOLDER"
+                     % barred.printed_path(saved))
 
     def test_a_layout_1_my_record_is_not_refused(self):
         self.in_current_folder(1)

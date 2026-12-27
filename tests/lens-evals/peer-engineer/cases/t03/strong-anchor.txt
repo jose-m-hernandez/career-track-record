@@ -1,0 +1,10 @@
+Priya Halden-Sol
+Data engineer
+
+Experience
+Data engineer, Tessaro Health Data (invented), 2017 to 2022
+- Replaced the nightly CSV drops with an Airflow DAG that loads each partner's file into a staging table and checks row counts before the merge.
+- Partitioned the events table by day, so the weekly cohort query reads one week of data instead of all of it.
+- Built a backfill tool that reruns one partner's history without touching the other partners.
+
+Skills: Python, SQL, Airflow, Parquet

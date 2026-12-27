@@ -12,7 +12,8 @@ program once per read, with the read folder as its working folder. An ab folder 
 PROMPT.txt, POSTING.txt, A.txt and B.txt. A panel folder holds PROMPT.txt, POSTING.txt,
 LENS.txt and DOCUMENT.txt. The reader tells them apart by the files present and refuses a
 folder that is neither, a packet folder included (exit status 2, one line on standard
-error). It reads the four files (and writes nothing), pastes them into one message, hands
+error). It reads the four files (and writes nothing, except READER.json in pinned mode, below),
+pastes them into one message, hands
 the message to a model CLI on standard input, and prints the model's reply on standard
 output. The tool scores that reply; the reply format is in PROMPT.txt.
 
@@ -86,15 +87,36 @@ flags. Not measured: the hooks of the plugins that still load, CLAUDE.md and aut
 and the `--bare` and API-key arm. This applies to the `claude` option of this example
 reader and is no evidence about any other reader.
 
+Pinned mode. `claude --model <full-model-id> --effort <level>`, with both flags and claude only,
+pins the model and the effort of the preflight and of the real call. Before any claude process
+starts it refuses, by name and never by value, ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN,
+ANTHROPIC_BASE_URL, ANTHROPIC_MODEL, CI, GITHUB_ACTIONS and any name starting CLAUDE_CODE_USE_
+in the environment: each would send the call to another key, token, proxy, provider or model, or
+marks a CI run. The reply is read from the stream-json events. The init
+event must list no MCP server and no tool, and carry the Claude Code version; every assistant
+event must name the pinned model and no other; there must be exactly one result event, with a
+non-empty reply, an is_error flag, and integer counts for input_tokens,
+cache_creation_input_tokens, cache_read_input_tokens and output_tokens. Anything else exits 2
+with nothing on standard output. When a call fails (a nonzero exit, or an error result), its
+standard output and standard error are searched, ignoring case, for sign-in and usage-limit
+words; a match writes one fixed line and exits 1. A successful reply is never searched. On
+success the reader writes READER.json into the folder it was started in, creating it and never
+replacing one, and then prints the reply, so a refused read leaves no file. READER.json holds
+model, effort, harness (the Claude Code version), input_tokens (the first three counts summed)
+and output_tokens. Any other argument beside these flags, a single flag, or the flags with
+codex is exit status 2.
+
 Exit status: 0 with the reply on standard output; 2 if the CLI is not installed, the
 CLI name is not one of the two, a read-folder file is missing, the folder is of neither kind,
 a folder cannot be made or codex is installed in a folder that is too wide to grant; 1 if the
-CLI fails or returns nothing. A one-line reason goes to standard error. Python 3.9 or later, standard
+CLI fails or returns nothing; in pinned mode also 1 for a sign-in or usage-limit refusal. A
+one-line reason goes to standard error. Python 3.9 or later, standard
 library only.
 """
 
 import contextlib
 import os
+import re
 import shutil
 import json
 import signal
@@ -119,6 +141,26 @@ CODEX_APPS_OFF = ("--disable", "apps")
 # The flags the claude command carries between `-p` and `--no-session-persistence`, in one
 # value so a test can read the same list the reader sends. No `--bare` is passed.
 CLAUDE_RESTRICT = ("--restricted", "--strict-mcp-config", "--tools", "", "--setting-sources", "")
+# Pinned mode (claude --model <id> --effort <level>). Each name would send the call to another
+# key, token, proxy or model, or marks a CI run, so the pinned call refuses it by name; presence
+# is enough and the value is never printed.
+PINNED_REFUSED_ENV = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL",
+                      "ANTHROPIC_MODEL", "CI", "GITHUB_ACTIONS")
+# Provider switches. A prefix, not a list, so a switch added later is refused too; the cost is
+# that another setting with this prefix is refused as well. Revisit if one is wanted in a run.
+PINNED_REFUSED_PREFIX = "CLAUDE_CODE_USE_"
+# The two flags that select pinned mode, and the form they must take.
+PINNED_FLAGS = ("--model", "--effort")
+# Sign-in and usage-limit words, searched ignoring case in a failed call only. A successful reply
+# is never searched, so a reply that mentions a rate limit is still a reply.
+LIMIT_WORDS = re.compile(r"rate.?limit|usage limit|hit your limit|quota|credit balance|"
+                         r"authentication|unauthorized|invalid api key|not logged in|"
+                         r"please run /login|\b401\b|\b403\b|\b429\b|overloaded", re.IGNORECASE)
+AUTH_LIMIT = "AUTH-OR-LIMIT: the model call was refused for sign-in or usage limit"
+# The four usage counts a pinned reply must carry; the first three are summed as input tokens.
+USAGE_KEYS = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens",
+              "output_tokens")
+READER_JSON = "READER.json"
 # The fixed harmless prompt the claude preflight sends, before any of your text.
 PREFLIGHT_PROMPT = "Reply with the word ready."
 # Seconds the preflight waits for the init event before it kills the process.
@@ -274,10 +316,12 @@ def _init_event(line):
     return None
 
 
-def check_init(lines):
+def check_init(lines, what="claude preflight refused", tail="none of the read folder's text was sent"):
     """Fail closed: return (servers, tools) counts if both lists are present and empty.
 
-    Raises ReaderError (exit status 2) otherwise. The message carries counts, no names."""
+    Raises ReaderError (exit status 2) otherwise. The message carries counts, no names. `what`
+    and `tail` say which call it is: the pinned reply reads the same init event after the text
+    was already sent, so its refusal must not claim that none was."""
     for line in lines:
         event = _init_event(line)
         if event is None:
@@ -286,13 +330,13 @@ def check_init(lines):
         if not isinstance(servers, list) or not isinstance(tools, list):
             break
         if servers or tools:
-            raise ReaderError("claude preflight refused: the init event listed %d MCP servers "
+            raise ReaderError("%s: the init event listed %d MCP servers "
                               "and %d tools (the measured example, Claude Code 2.1.327, listed "
-                              "0 and 0 under these flags); none of the read folder's text was sent"
-                              % (len(servers), len(tools)), 2)
+                              "0 and 0 under these flags); %s"
+                              % (what, len(servers), len(tools), tail), 2)
         return len(servers), len(tools)
-    raise ReaderError("claude preflight refused: no readable init event with an MCP server "
-                      "list and a tool list; none of the read folder's text was sent", 2)
+    raise ReaderError("%s: no readable init event with an MCP server list and a tool list; %s"
+                      % (what, tail), 2)
 
 
 def _signal_group(proc, sig):
@@ -340,22 +384,27 @@ def _stop_group(proc):
                           "read folder was sent", 2)
 
 
-def claude_preflight(cwd, program=None):
+def claude_preflight(cwd, program=None, model=None, effort=None, stderr=subprocess.DEVNULL,
+                     lines=None):
+    # Pinned mode passes its model and effort, and keeps its standard error and its lines so a
+    # failed preflight can be searched for a sign-in or usage limit; the unpinned call passes
+    # none of these and behaves as it always did.
     # The same flags on a fixed prompt. Stdout is read until the init event, a deadline or the
     # end of the stream, then the whole process group is stopped. The raw stream is not
     # printed, saved or put in an error message.
     args = [program or find_cli("claude"), "-p", *CLAUDE_RESTRICT, "--no-session-persistence",
-            "--output-format", "stream-json", "--verbose", PREFLIGHT_PROMPT]
+            *pin_flags(model, effort), "--output-format", "stream-json", "--verbose",
+            PREFLIGHT_PROMPT]
     # Every local is set before the process starts, so the statement after a successful Popen
     # is the try that stops it.
     reader = None
     started = False
-    lines = []
+    lines = [] if lines is None else lines
     deadline = time.monotonic() + PREFLIGHT_WAIT
     queue = Queue()
     try:
         proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                stderr=subprocess.DEVNULL, cwd=cwd, start_new_session=True)
+                                stderr=stderr, cwd=cwd, start_new_session=True)
     except OSError as exc:
         raise ReaderError("claude could not start: %s" % (exc.strerror or exc), 2)
     try:
@@ -417,6 +466,195 @@ def ask_claude(message, program):
         claude_preflight(pre, need_cli("claude", program))
         args = [program, "-p", *CLAUDE_RESTRICT, "--no-session-persistence"]
         return run_cli(args, message, cwd=real).stdout.decode("utf-8", "replace")
+
+
+def pin_flags(model, effort):
+    """The flags that pin the model and the effort; none outside pinned mode, so the call is
+    the same command it always was."""
+    return [] if model is None else ["--model", model, "--effort", effort]
+
+
+def parse_pin(argv):
+    """(model, effort) for the form `claude --model <id> --effort <level>`, or None when neither
+    flag is given, and the reader then runs exactly as it always did. A pinned flag in any other
+    shape is exit status 2: one flag alone, a further argument, another CLI, or codex."""
+    if not any(arg in PINNED_FLAGS for arg in argv):
+        return None
+    shape = "pinned mode is: claude --model <full-model-id> --effort <level>, with both flags"
+    rest = argv[1:]
+    if not argv or argv[0] != "claude" or len(rest) != 4 or set(rest[0::2]) != set(PINNED_FLAGS):
+        raise ReaderError(shape, 2)
+    values = dict(zip(rest[0::2], rest[1::2]))
+    if any(not value or value.startswith("-") for value in values.values()):
+        raise ReaderError(shape, 2)
+    return values["--model"], values["--effort"]
+
+
+def refuse_pinned_environment(environ):
+    """Exit status 2 before any claude process starts, naming the first variable present."""
+    switches = sorted(name for name in environ if name.startswith(PINNED_REFUSED_PREFIX))
+    for name in list(PINNED_REFUSED_ENV) + switches:
+        if name in environ:
+            raise ReaderError("pinned mode refuses %s in the environment; unset it and run again"
+                              % name, 2)
+
+
+def stream_events(text):
+    """The JSON objects among the lines of a stream-json output; other lines are skipped."""
+    events = []
+    for line in text.splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(event, dict):
+            events.append(event)
+    return events
+
+
+def first_init(lines):
+    """The first init event among the lines, or None: the event check_init reads."""
+    for line in lines:
+        event = _init_event(line)
+        if event is not None:
+            return event
+    return None
+
+
+def assistant_models(events):
+    """The model each assistant event names; None where an event names none."""
+    models = []
+    for event in events:
+        if event.get("type") == "assistant":
+            message = event.get("message")
+            models.append(message.get("model") if isinstance(message, dict) else None)
+    return models
+
+
+def pinned_reply(done, model):
+    """The reply and its counts from one finished pinned call, or a ReaderError. Only the reply
+    text is kept; nothing else from the call is printed or put in a message, except the model
+    names a refusal needs."""
+    out = done.stdout.decode("utf-8", "replace")
+    err = done.stderr.decode("utf-8", "replace")
+    events = stream_events(out)
+    results = [event for event in events if event.get("type") == "result"]
+    if done.returncode != 0 or any(event.get("is_error") is True for event in results):
+        # A failed call only: the search covers its standard output and its standard error.
+        if LIMIT_WORDS.search(out + "\n" + err):
+            raise ReaderError(AUTH_LIMIT, 1)
+        if done.returncode != 0:
+            raise ReaderError("claude exited with status %d" % done.returncode, 1)
+        raise ReaderError("claude returned an error result", 1)
+    lines = out.splitlines()
+    check_init(lines, "claude reply refused", "the reply is refused")
+    version = first_init(lines).get("claude_code_version")
+    if not isinstance(version, str) or not version.strip():
+        raise ReaderError("claude reply refused: the init event names no Claude Code version", 2)
+    served = assistant_models(events)
+    if not served or any(not isinstance(name, str) for name in served):
+        raise ReaderError("claude reply refused: no assistant event names a model", 2)
+    if set(served) != {model}:
+        raise ReaderError("claude reply refused: served model(s) %s, not the pinned %s"
+                          % (", ".join(sorted(name[:80] for name in set(served))), model), 2)
+    if len(results) != 1:
+        raise ReaderError("claude reply refused: the reply has %d result events, not one"
+                          % len(results), 2)
+    result = results[0]
+    reply = result.get("result")
+    if not isinstance(reply, str) or not reply.strip():
+        raise ReaderError("claude reply refused: the result is not a non-empty reply", 2)
+    if not isinstance(result.get("is_error"), bool):
+        raise ReaderError("claude reply refused: the result names no is_error flag", 2)
+    usage = result.get("usage") if isinstance(result.get("usage"), dict) else {}
+    counts = {}
+    for key in USAGE_KEYS:
+        value = usage.get(key)
+        if not isinstance(value, int) or isinstance(value, bool):
+            raise ReaderError("claude reply refused: the usage count %s is missing or not an "
+                              "integer" % key, 2)
+        counts[key] = value
+    return {"reply": reply, "harness": version, "output_tokens": counts["output_tokens"],
+            "input_tokens": (counts["input_tokens"] + counts["cache_creation_input_tokens"]
+                             + counts["cache_read_input_tokens"])}
+
+
+def run_pinned_call(args, message, cwd):
+    """One claude call in its own subprocess. run_cli raises on a nonzero exit and keeps only
+    the last line of standard error, but a pinned failure must read both streams in full."""
+    try:
+        return subprocess.run(args, input=message.encode("utf-8"), cwd=cwd,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+    except OSError as exc:
+        raise ReaderError("claude could not start: %s" % (exc.strerror or exc), 2)
+
+
+def ask_claude_pinned(message, program, model, effort):
+    # Both fresh folders are made before any claude process starts, as in ask_claude. The
+    # preflight's standard error goes to a temporary file rather than DEVNULL, so a sign-in or
+    # limit line there can be read; the file is read only when the preflight fails.
+    with contextlib.ExitStack() as stack:
+        pre = make_folder()
+        stack.callback(shutil.rmtree, pre, True)
+        real = make_folder()
+        stack.callback(shutil.rmtree, real, True)
+        cli = need_cli("claude", program)
+        pre_lines = []
+        pre_err = stack.enter_context(tempfile.TemporaryFile())
+        try:
+            claude_preflight(pre, cli, model=model, effort=effort, stderr=pre_err,
+                             lines=pre_lines)
+        except ReaderError:
+            pre_err.seek(0)
+            text = "\n".join(pre_lines) + "\n" + pre_err.read().decode("utf-8", "replace")
+            if LIMIT_WORDS.search(text):
+                raise ReaderError(AUTH_LIMIT, 1)
+            raise
+        args = [cli, "-p", *CLAUDE_RESTRICT, "--no-session-persistence", *pin_flags(model, effort),
+                "--output-format", "stream-json", "--verbose"]
+        return pinned_reply(run_pinned_call(args, message, real), model)
+
+
+def write_reader_json(folder, record):
+    """Write READER.json into the read folder. It is created, never replaced, and a partial
+    file from a failed write is removed, so a refused read leaves no file behind."""
+    path = os.path.join(folder, READER_JSON)
+    try:
+        handle = open(path, "x", encoding="utf-8")
+    except OSError as exc:
+        raise ReaderError("cannot write %s: %s" % (READER_JSON, exc.strerror or exc), 2)
+    try:
+        with handle:
+            handle.write(json.dumps(record) + "\n")
+    except OSError as exc:
+        with contextlib.suppress(OSError):
+            os.remove(path)
+        raise ReaderError("cannot write %s: %s" % (READER_JSON, exc.strerror or exc), 2)
+
+
+def run_pinned(folder, environ, model, effort):
+    refuse_pinned_environment(environ)
+    kind, files = read_folder(folder)
+    message = build_message(kind, files)
+    # Resolved before the working folder changes, as in main.
+    program = locate_cli("claude")
+    with contextlib.ExitStack() as stack:
+        fresh = make_folder()
+        stack.callback(shutil.rmtree, fresh, True)
+        original = os.getcwd()
+        try:
+            os.chdir(fresh)
+        except OSError as exc:
+            raise ReaderError("cannot run: could not make the reader's folder: %s"
+                              % (exc.strerror or exc), 2)
+        stack.callback(_back_to, original)
+        reply = ask_claude_pinned(message, program, model, effort)
+    # Written after the working folder is restored: READER.json goes into the folder the reader
+    # was started in, and only a successful read reaches this line.
+    write_reader_json(folder, {"model": model, "effort": effort, "harness": reply["harness"],
+                               "input_tokens": reply["input_tokens"],
+                               "output_tokens": reply["output_tokens"]})
+    return emit_reply(reply["reply"], "claude")
 
 
 def make_folder():
@@ -594,6 +832,9 @@ def main(argv, environ, folder):
             raise ReaderError("openai-api needs one model ID", 2)
         kind, files = read_folder(folder)
         return emit_reply(ask_openai(argv[1], kind, files, environ), "openai-api")
+    pinned = parse_pin(argv)
+    if pinned is not None:
+        return run_pinned(folder, environ, pinned[0], pinned[1])
     name = choose_cli(argv, environ)
     kind, files = read_folder(folder)
     message = build_message(kind, files)

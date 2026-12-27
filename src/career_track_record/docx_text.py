@@ -2,8 +2,10 @@
 
 A .docx file is a zip archive; its body is word/document.xml. Each paragraph becomes one line,
 a list paragraph starts with "- ", a heading style becomes a Markdown heading, and a table row
-becomes one line with its cells joined by " | ". Pictures, text boxes, headers, footers,
-footnotes, endnotes and comments are not read; unread_parts names the ones that hold words.
+becomes one line with its cells joined by " | ", and the rows of a table inside one of its cells
+follow it. Content controls and other wrappers around a paragraph, table, row or cell are read
+through. Pictures, text boxes, headers, footers, footnotes, endnotes and comments are not read;
+unread_parts names the ones that hold words.
 
 Known limit: numbered lists lose their numbers, and a heading is found only by a style named
 Heading or Title.
@@ -16,6 +18,17 @@ import zlib
 import xml.etree.ElementTree as ElementTree
 
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+_MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
+# What _blocks gives, and what it never looks inside: property elements hold settings, not words,
+# and text boxes are not read.
+_BLOCK_TAGS = frozenset(_W + name for name in ("p", "tbl", "tr", "tc"))
+_NOT_WALKED = frozenset(_W + name for name in
+                        ("pPr", "tblPr", "trPr", "tcPr", "sectPr", "txbxContent"))
+# Tracked deletions and moved-from text. Around a whole paragraph or table of the body they are
+# not entered; around a row or a cell they are, and the paragraph reader then takes whatever is
+# stored as ordinary text. The two levels differ so that wrapper support changes neither. Revisit
+# if a real file shows deleted words coming through.
+_BODY_NOT_WALKED = _NOT_WALKED | {_W + "del", _W + "moveFrom"}
 _MOST_BYTES = 50 * 1024 * 1024
 _DOCUMENT = "word/document.xml"
 # The parts outside the body that text() does not read, in the order unread_parts names them.
@@ -68,6 +81,65 @@ def _dropped_hyphens(paragraph):
     gone += [moved for moved in paragraph.iter(_W + "moveFrom")
              if moved.find(".//" + _W + "delText") is not None]
     return {hyphen for wrapper in gone for hyphen in wrapper.iter(_W + "noBreakHyphen")}
+
+
+def _blocks(node, skipped=_NOT_WALKED):
+    """The paragraphs, tables, rows and cells nearest under ``node``, in document order, looking
+    through every other element except those in ``skipped``. Word wraps whole blocks, rows and
+    cells in content controls, tracked changes, smart tags and other elements, so a list of the
+    wrappers to enter would drop the words under any it missed. A block is not entered, so that a
+    table inside a table is not read a second time as the outer table's own."""
+    given = 0
+
+    def one_branch(alternate):
+        # The same content written more than once: the first Choice, or, when that holds no
+        # block, the Fallback. Never both, which would double the words. The walk below finishes
+        # the Choice before asking for the next element, so ``given`` is then up to date.
+        before = given
+        for name in ("Choice", "Fallback"):
+            branch = alternate.find(_MC + name)
+            if given == before and branch is not None:
+                yield branch
+
+    # A stack of the levels still being read, not recursion: a file can nest wrappers more
+    # deeply than Python lets a function call itself.
+    levels = [iter(node)]
+    while levels:
+        child = next(levels[-1], None)
+        if child is None:
+            levels.pop()
+        elif child.tag in _BLOCK_TAGS:
+            given += 1
+            yield child
+        elif child.tag == _MC + "AlternateContent":
+            levels.append(one_branch(child))
+        elif child.tag not in skipped:
+            levels.append(iter(child))
+
+
+def _table_lines(table, notice):
+    """One line for each row of ``table`` with words of its own, its cells joined by " | ". The
+    lines of a table inside one of the row's cells follow that row's line."""
+    lines = []
+    for row in _blocks(table):
+        if row.tag != _W + "tr":
+            continue
+        cells, nested = [], []
+        for cell in _blocks(row):
+            if cell.tag != _W + "tc":
+                continue
+            words = []
+            for block in _blocks(cell):
+                if block.tag == _W + "tbl":
+                    nested.extend(_table_lines(block, notice))
+                    continue
+                words.extend(_paragraph_text(p, notice)
+                             for p in _outside_text_boxes(block, _W + "p"))
+            cells.append(" ".join(filter(None, words)))
+        if any(cells):
+            lines.append(" | ".join(cells))
+        lines.extend(nested)
+    return lines
 
 
 def _paragraph_text(paragraph, struck=None):
@@ -201,7 +273,7 @@ def text(path, struck=None):
         return ""
     lines, found = [], {}
     notice = None if struck is None else found
-    for block in body:
+    for block in _blocks(body, _BODY_NOT_WALKED):
         if block.tag == _W + "p":
             words = _paragraph_text(block, notice)
             if not words:
@@ -218,12 +290,7 @@ def text(path, struck=None):
             else:
                 lines.append(words)
         elif block.tag == _W + "tbl":
-            for row in block.iter(_W + "tr"):
-                cells = [" ".join(filter(None, (_paragraph_text(p, notice) for p in
-                                                _outside_text_boxes(cell, _W + "p"))))
-                         for cell in row.iter(_W + "tc")]
-                if any(cells):
-                    lines.append(" | ".join(cells))
+            lines.extend(_table_lines(block, notice))
     if struck is not None:
         struck.extend(span for spans in found.values() for span in spans)
     out = []

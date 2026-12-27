@@ -50,6 +50,18 @@ count identify the file as supplied, including compression. It detects two layou
   as for `lib-core` above. The version follows the last slash. A list of
   repository names, as for `lib-ui`, carries no versions.
 
+An invented Shape A snapshot, where each key under `packages.node` is a package name:
+
+```json
+{"packages": {"node": {
+  "@example-scope/lib-core": {"usage": [
+    {"repo": "app-one", "spec": "^3.1.0"},
+    {"repo": "app-two", "spec": "~2.9.4"}]},
+  "@example-scope/lib-ui": {"usage": [
+    {"repo": "app-two", "spec": "1.0.0"}]}
+}}}
+```
+
 The report ranks up to five packages by distinct repository count. The major
 range uses the first run of digits followed by a dot in each remaining version.
 Values such as `latest` and `workspace:*` contribute no major. If none qualify,

@@ -1,0 +1,20 @@
+Rafael Okonedo
+Software engineer
+
+Experience
+Software engineer, Stonegate Assurance (invented), 2018 to 2022
+- Wrote the intake form's validation to reject a claim whose loss date falls after the policy's end date, and show the clause that applies.
+- Split the Camunda process so the fraud check runs as its own task, and a flagged claim waits for a human before the payment step.
+- Used Java, Camunda, Spring, Kafka, Drools, Elasticsearch, Oracle and Kubernetes across the claims platform.
+- Added a photo check that reads the EXIF time, and sends a photo to the adjuster when the time is more than 48 hours before the loss date.
+- Processed 3 million claims a month with a single Camunda engine and no queue.
+- Moved the payment step behind a two-person approval for any claim over the agreed limit, which the auditors signed off each quarter.
+- Cut the average time to settle a claim from 31 days to 3 days.
+- Wrote the adjuster's assignment rule as a decision table that the claims manager edits, with each rule's version recorded on the claim.
+- Rebuilt the fraud model in 2021 from the data of the 2016 claims, which the company stored only from 2019.
+- Wrote the runbook for stuck workflow instances, with the query that finds each instance waiting on a task that no longer exists.
+- Cut the fraud rate to zero by making the claim form longer.
+- Set a dashboard that shows each adjuster's open claims and the oldest waiting task, refreshed every hour.
+- Deployed a generative AI claims oracle that makes fraud a thing of the past.
+
+Skills: Java, Camunda, Spring, Kafka, PostgreSQL

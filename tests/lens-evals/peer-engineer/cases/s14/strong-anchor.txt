@@ -1,0 +1,10 @@
+Vikram Dessai
+Imagery engineer
+
+Experience
+Imagery engineer, Skyloom Analytics (invented), 2017 to 2022
+- Wrote the cloud-mask step to read the QA band and set masked pixels to nodata before the tile is cut, so a cloudy pixel never reaches the index.
+- Changed the scene reader to open each band as a windowed read, so a large scene is never loaded whole into memory.
+- Added a checksum to each scene's download, so a partial download is retried instead of indexed.
+
+Skills: C++, GDAL, PROJ, Kafka

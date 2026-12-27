@@ -22,6 +22,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src")
 sys.path.insert(0, SRC)
 
+from career_track_record import application, config  # noqa: E402
 from tests.support.cli import run_cli  # noqa: E402
 from tests.support.workspace import Workspace  # noqa: E402
 from tests.test_record_folder import git, git_env, make_repo, write  # noqa: E402
@@ -950,6 +951,42 @@ class RerunCases(SetupCase):
         done = self.run_setup("--folder", os.path.join(repo, "rec"), writes=[])
         self.assertEqual(done.code, 1)
         self.assertFalse(os.path.exists(self.cfg_dir))
+
+    def late_failures(self):
+        """The failures no earlier check can foresee, each raised once the record folder is
+        there: while it is laid out, and while the config is written. (patch, line)"""
+        return (
+            (mock.patch.object(application, "ensure_folder",
+                               side_effect=OSError("No space left on device")),
+             "cannot run: setup: No space left on device"),
+            (mock.patch.object(config, "write_config",
+                               side_effect=config.ConfigWriteError("cannot write the config")),
+             "cannot run: setup: cannot write the config"),
+        )
+
+    def test_s33_a_new_folder_is_not_left_when_a_later_step_fails(self):
+        for number, (fails, line) in enumerate(self.late_failures()):
+            new = self.p("new%d" % number)
+            with self.subTest(line=line), fails:
+                done = self.run_setup("--folder", new, writes=[])
+                self.assertRefused(done, 2, line)
+                self.assertFalse(os.path.lexists(new))
+
+    def test_s33_a_folder_that_was_there_is_kept_when_a_later_step_fails(self):
+        for number, (fails, line) in enumerate(self.late_failures()):
+            empty = self.p("empty%d" % number)
+            mine = self.p("mine%d" % number)
+            os.mkdir(empty)
+            os.mkdir(mine)
+            write(os.path.join(mine, "notes.txt"), "my own notes\n")
+            for folder in (empty, mine):
+                before = snapshot(folder)
+                with self.subTest(line=line, folder=folder), fails:
+                    done = self.run_setup("--folder", folder, writes=[folder])
+                    self.assertRefused(done, 2, line)
+                    self.assertTrue(os.path.isdir(folder))
+                    after = snapshot(folder)
+                    self.assertEqual({path: after.get(path) for path in before}, before)
 
 
 class ShowCases(SetupCase):

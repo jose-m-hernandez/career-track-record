@@ -1,0 +1,10 @@
+Rafael Okonedo
+Software engineer
+
+Experience
+Software engineer, Stonegate Assurance (invented), 2018 to 2022
+- Wrote the intake form's validation to reject a claim whose loss date falls after the policy's end date, and show the clause that applies.
+- Split the Camunda process so the fraud check runs as its own task, and a flagged claim waits for a person before the payment step.
+- Moved the payment step behind a two-person approval for any claim over the agreed limit.
+
+Skills: Java, Camunda, Spring, Kafka

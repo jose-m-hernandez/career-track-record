@@ -1,0 +1,7 @@
+# Answer key for the peer-engineer lens case. Invented: every person, employer and figure is made up.
+F1 | "Used TypeScript, Node, GraphQL, Apollo, Redis, DynamoDB, Kafka and Temporal across the booking platform" | a stack of technology names with no work attached
+F2 | "Answered 2 million fare searches an hour with a p99 under 20 ms on a single Node process" | scale and latency on one process with no mechanism
+F3 | "Lifted the booking conversion rate from 2.1% to 6.4% in one quarter" | a result with no hint of how it was reached
+F4 | "Led the rewrite of the fare cache in 2021, and it replaced the cache we ran from 2022" | the timeline contradicts itself: the rewrite cannot replace a cache that was run in a later year
+F5 | "Built an AI travel concierge that understands every traveller's future needs" | buzzword with no work attached
+F6 | "Cut the cost of every fare search by 90% by adding a second Redis cluster" | the mechanism cannot produce the effect: a second cluster adds cost

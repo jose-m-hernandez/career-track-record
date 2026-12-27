@@ -1,0 +1,10 @@
+Ruth Adebayo-Lind
+Vision engineer
+
+Experience
+Vision engineer, Torrent Quality Labs (invented), 2018 to 2024
+- Wrote the lighting check that rejects a frame when the mean brightness moves more than 12% from the calibration card, so rejects come from parts, not the lamp.
+- Moved the defect detector onto a board beside each camera, so a frame never waits on the network.
+- Wrote the reject log with the frame, the model version and any operator override, so a reject can be audited later.
+
+Skills: Python, OpenCV, PyTorch, Linux

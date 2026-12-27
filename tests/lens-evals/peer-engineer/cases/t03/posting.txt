@@ -1,0 +1,2 @@
+Data engineer, Morrow Analytics (invented)
+Python pipelines on Airflow with warehouse tables in SQL. You will own ingestion for two product teams.

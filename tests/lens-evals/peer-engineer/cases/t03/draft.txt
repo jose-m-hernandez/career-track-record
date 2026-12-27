@@ -1,0 +1,18 @@
+Priya Halden-Sol
+Data engineer
+
+Experience
+Data engineer, Tessaro Health Data (invented), 2017 to 2022
+- Replaced the nightly CSV drops with an Airflow DAG that loads each partner's file into a staging table and checks row counts before the merge.
+- Leveraged Spark, Flink, Hadoop and Beam for real-time analytics.
+- Partitioned the events table by day and clustered it on account_id, so the weekly cohort query reads about one week of data instead of all of it.
+- Reduced the nightly ingestion from 9 hours to 12 minutes by switching the parser to a faster library.
+- Wrote a schema check that rejects a partner file when a required column changes type, and emails the partner's contact.
+- Cut the warehouse bill by 70% by compressing the raw files.
+- Processed 40 terabytes of events a day on a single Airflow worker.
+- Owned the on-call rotation for the ingestion pipelines from 2019 to 2022.
+- Designed the warehouse model that the finance team used in 2016, before I joined in 2017.
+- Wrote the data dictionary for 140 tables, reviewed by each team that owns a table.
+- Built a backfill tool that reruns one partner's history without touching the other partners.
+
+Skills: Python, SQL, Airflow, Parquet

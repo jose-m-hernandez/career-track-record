@@ -1,0 +1,19 @@
+Lucia Brandt-Osei
+Payments engineer
+
+Experience
+Payments engineer, Halsey Commerce (invented), 2017 to 2023
+- Rewrote the settlement batch to read acquirer files as streams, so memory stays flat at about 512 MB for the largest day.
+- Added idempotency keys to the refund endpoint, so a retried request returns the first result and does not refund twice.
+- Built a reconciliation report that matches each settlement line to a ledger entry and lists every mismatch by merchant.
+- Used Java, Kotlin, Spring, Kafka, gRPC, Redis and Cassandra across the card platform.
+- Moved the batch from nightly to every 15 minutes, cutting settlement delay from 24 hours to 15 minutes with no change to the acquirer's cut-off times.
+- Kept reconciliation breaks at zero for three years running.
+- Processed 60,000 refunds a minute at peak on two servers.
+- Wrote the monthly fee calculation as a table of rules that finance reviews line by line, with test cases for each rule.
+- Led the team that shipped the refund API in 2016, before this job began in 2017.
+- Cut batch CPU time by 95% by switching the JSON library.
+- Ran the settlement on-call for the ledger team, with a runbook for each acquirer's file format.
+- Set a canary for each refund release and rolled it back on any error above 0.1%.
+
+Skills: Java, Kotlin, PostgreSQL, Spring, Linux

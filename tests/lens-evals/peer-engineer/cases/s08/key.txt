@@ -1,0 +1,8 @@
+# Answer key for the peer-engineer lens case. Invented: every person, employer and figure is made up.
+F1 | "Used Scala, Akka, Play, Kafka, Cassandra, Spark, Hadoop and Kubernetes across the warehouse platform" | a stack of technology names with no work attached
+F2 | "Planned pick paths for 40,000 orders an hour on one actor system with no queueing" | scale with no mechanism: no queueing at that rate is not explained
+F3 | "Raised picks per hour from 110 to 340 in a single shift" | a result with no hint of how it was reached
+F4 | "Took the planner from design to live in four days, with a six-week pilot at two sites before go-live" | the timeline contradicts itself: four days cannot contain a six-week pilot
+F5 | "Cut mis-picks to zero within a month of the barcode check" | a result with no hint of how it was reached; zero mis-picks cannot be checked
+F6 | "Deployed a neural optimiser that reinvents warehouse flow in real time" | buzzword with no work attached
+F7 | "Kept the robot fleet at 100% uptime for three years, with no maintenance windows at all" | a result with no hint of how; 100% uptime with no maintenance is not a claim the reader can check

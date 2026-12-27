@@ -224,7 +224,11 @@ def _check_name(path, what, suffixes, needs):
 def _read_open(resolved, what, limit, shown_limit):
     """Open once, check the open file, and read at most the limit plus one byte. A named pipe
     does not hang."""
-    fd = os.open(resolved, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+    # Each flag is looked up because a platform may lack it. Without O_BINARY, Windows would
+    # change line ends and so a font's bytes. Trade-off: where O_NOFOLLOW is absent, a file
+    # replaced by a link after its path was resolved is followed.
+    fd = os.open(resolved, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0)
+                 | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0))
     try:
         if not stat.S_ISREG(os.fstat(fd).st_mode):
             raise BuildError("%s is not a regular file" % what)
@@ -496,12 +500,21 @@ def _publish(staged, target, source, force):
             temporary.unlink(missing_ok=True)
 
 
-def next_step_for(on_statement):
+def next_step_for(on_statement, reasons):
     """The Next line of build and finish for a line not approved, without its closing words.
+    ``reasons`` are the findings' reasons: one that starts "refused" is a sentence you said no
+    to, which is never offered for approval, so when every one does the line only says to reword
+    or remove it, and when some do it says that first.
     approve takes a proposals file and a line under three words only as a title line or a
     statement (docs/guides/approve.md); ``on_statement`` says the record folder can hold a
     statement, so the line that names the statement is the true one."""
-    start = ("Next: approve a line with track-record approve --proposals FILE, which lists it, "
+    refused = [reason.startswith("refused") for reason in reasons]
+    reword = "Next: reword or remove each sentence you refused"
+    if all(refused):
+        return reword
+    opening = (reword + ". For any other line, approve it with" if any(refused)
+               else "Next: approve a line with")
+    start = (opening + " track-record approve --proposals FILE, which lists it, "
              "then the same command with --shown and --yes (docs/guides/approve.md); ")
     if on_statement:
         return start + ("a line under three words can be proposed only as your Title: line, when "
@@ -557,7 +570,8 @@ def _check_claims(lines, defaults):
         report.append("  line %d: %s: %s" % (number, reason, text))
     # The one next step for an unapproved line.
     on_statement = statements.can_hold(list_path)
-    report.append(next_step_for(on_statement) + ".")
+    report.append(next_step_for(on_statement, [reason for _number, reason, _text in findings])
+                  + ".")
     return 1, "\n".join(report) + "\n"
 
 

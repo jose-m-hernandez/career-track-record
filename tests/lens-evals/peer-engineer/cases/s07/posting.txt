@@ -1,0 +1,2 @@
+Backend engineer, Voltmere Energy (invented)
+Java services that ingest smart-meter readings over MQTT and bill them. You will own the readings pipeline and its reconciliation.

@@ -1,0 +1,10 @@
+Mina Kapoor
+Systems engineer
+
+Experience
+Systems engineer, Bedrock Index (invented), 2019 to 2024
+- Wrote the write-ahead log with a checksum per record, so recovery stops at the first corrupt record and reports its offset.
+- Added a bloom filter per table file, sized at 10 bits per key, so a point read skips the files that cannot hold the key.
+- Made the manifest write atomic: write a temp file, sync it, then rename it over the old one.
+
+Skills: Rust, RocksDB, gRPC, Linux

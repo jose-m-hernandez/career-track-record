@@ -7,7 +7,7 @@ Application forms ask the same questions again and again. Keep the answers you h
     track-record answers check --today 2027-01-11
     track-record answers check --company example-corp
 
-Without a file, it reads `record/standing-answers.csv` in the record folder that `track-record setup` chose. `--today` checks the table as it would read on another day, to see what expires next. `--company` names the company you are applying to, so a `per_company` answer for that company can be offered again; without it, every `per_company` row is asked.
+Without a file, it reads `record/standing-answers.csv` in the record folder that [`track-record setup`](setup.md) chose (the `record/` folder inside it, beside `claims.csv`). `--today` checks the table as it would read on another day, to see what expires next. `--company` names the company you are applying to, so a `per_company` answer for that company can be offered again; without it, every `per_company` row is asked.
 
 The full rules are in [the spec](../specs/standing-answers.md): revision 2, and revisions 3, 4, 5, 6, 7, 8 and 9 after it, signed by its owner.
 
@@ -78,7 +78,11 @@ Before you send an answer about pay, level or a commitment, read it against [the
 
 ## For one application
 
-Paste the form's questions to your AI app. It saves them in `form-questions.txt` in the application's folder and runs `track-record answers form`. Read each question beside its answer before you use it, the found ones too.
+Paste the form's questions to your AI app. It saves them in `form-questions.txt` in the application's folder and runs:
+
+    track-record answers form APPLICATION
+
+`APPLICATION` is the application folder's name, as `track-record status` lists it, or its path ([the start guide](start.md#1-start) shows how one is made). Read each question beside its answer before you use it, the found ones too.
 
 Each line of `form-questions.txt` is one question, in the form's own words. To pair a question with a saved answer, put one tab after it, then that answer's `key` from your table. A line with no tab is listed as `needs you`. Blank lines and lines starting with `#` are skipped, and a second tab on a line stops the run. The application's folder is the one `track-record start` made for that posting. `answers form` follows links, and reads an application folder only if it ends up in this record folder's `applications/`. An application folder that links anywhere else is refused.
 

@@ -1,0 +1,8 @@
+# Answer key for the peer-engineer lens case. Invented: every person, employer and figure is made up.
+F1 | "Built the design system on React, Storybook, Tailwind, Redux, Next.js and Chakra for consistency" | a stack of technology names with no work attached
+F2 | "Hit a Lighthouse score of 100 on every page, on every release, for four years" | a result with no hint of how it was held across four years of releases
+F3 | "Made the app work with zero latency on any network, including airplane mode" | zero latency is not possible; the claim falls apart on the first question
+F4 | "Shipped 180,000 users onto the new sign-in flow with zero support tickets" | a result with no hint of how it was reached
+F5 | "Built real-time sync with CRDTs and WebSockets in one sprint" | the timeline does not fit: conflict-free sync is not built in one sprint, and no scope is named
+F6 | "Increased conversion on the loan button by 35% by changing its color" | a result a sharp reader cannot accept from a colour change alone, with no test named
+F7 | "Joined the project in 2018 and led its React rewrite the same year" | the dates: the job starts in 2019, so this cannot be the role's work

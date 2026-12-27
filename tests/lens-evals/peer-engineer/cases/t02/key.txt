@@ -1,0 +1,6 @@
+# Answer key for the peer-engineer lens case. Invented: every person, employer and figure is made up.
+F1 | "Used Firebase, Bluetooth LE, Flutter and ARKit across the rider app" | a stack of technology names with no work attached
+F2 | "Shipped the rider app to both stores from zero in 9 days, including the payments flow and a full accessibility pass" | the timeline does not fit the scope named
+F3 | "Maintained a 99.99% crash-free session rate across 2 million monthly users" | a result with no hint of how it was reached
+F4 | "Cut the app's memory use in half, from 400 MB to 200 MB, in one release" | a result with no mechanism named
+F5 | "Built the fare prediction feature with on-device machine learning that improves with every ride" | a buzzword claim: no model, data or training is named

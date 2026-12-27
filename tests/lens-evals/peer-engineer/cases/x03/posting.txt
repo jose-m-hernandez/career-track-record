@@ -1,0 +1,2 @@
+Network software engineer, Strand Fiber (invented)
+Go and eBPF tooling for a regional ISP's routers and flow data. You will build the packet telemetry pipeline.

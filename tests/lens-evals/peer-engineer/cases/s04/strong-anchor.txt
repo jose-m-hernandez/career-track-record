@@ -1,0 +1,10 @@
+Priya Anand-Kell
+Software engineer, vehicle diagnostics
+
+Experience
+Software engineer, Corvid Auto Systems (invented), 2016 to 2020
+- Wrote the UDS request layer that retries a negative response up to the ECU's own timeout, then reports the request as pending.
+- Added a flashing mode that checks each block's CRC before the ECU erases its bank, so a dropped frame cannot brick a unit mid-write.
+- Wrote the test suite for the fault-code parser, with captured frames from three vehicle platforms as fixtures.
+
+Skills: Python, C, UDS, SocketCAN

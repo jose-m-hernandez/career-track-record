@@ -1,0 +1,7 @@
+# Answer key for the peer-engineer lens case. Invented: every person, employer and figure is made up.
+F1 | "Used PHP, Laravel, Vue, Inertia, Redis, MySQL, Elasticsearch and Docker across the learning platform" | a stack of technology names with no work attached
+F2 | "Served lessons to 1.2 million students at once during exam week with one web server" | scale with no mechanism for one server at that load
+F3 | "Lifted course completion from 34% to 91% in one term" | a result with no hint of how it was reached
+F4 | "Cut the grade export's memory use from 2 GB to 40 MB by setting PHP's memory limit to 4 GB" | the mechanism cannot produce the effect: a higher limit allows more memory, it does not use less
+F5 | "Leveraged adaptive AI to personalise every lesson for every learner" | buzzword with no work attached
+F6 | "Took grade complaints from schools down to zero in the first month of the export" | a result with no hint of how; zero complaints cannot be checked

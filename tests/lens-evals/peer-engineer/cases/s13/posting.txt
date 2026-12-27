@@ -1,0 +1,2 @@
+Bioinformatics engineer, Helix Lane Diagnostics (invented)
+Nextflow and Python pipelines for sequencing runs, with QC reports for the lab. You will own the variant calling workflow.

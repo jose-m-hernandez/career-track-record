@@ -1,0 +1,10 @@
+Mireille Tasso-Kern
+Network software engineer
+
+Experience
+Network software engineer, Ardent Reach Telecom (invented), 2018 to 2024
+- Wrote an eBPF probe that counts TCP retransmits per customer port, so support can see a bad line before the customer calls.
+- Added a sequence number to each telemetry record, so the collector can tell a lost packet from a restarted probe.
+- Automated the router config push with Ansible and a dry-run diff for every change.
+
+Skills: Go, eBPF, Ansible, BGP

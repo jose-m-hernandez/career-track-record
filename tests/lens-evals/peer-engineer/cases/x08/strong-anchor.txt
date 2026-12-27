@@ -1,0 +1,10 @@
+Ottilie Brennick
+Video platform engineer
+
+Experience
+Video platform engineer, Fathom Clips (invented), 2020 to 2025
+- Split the transcode jobs by resolution, so a failed 1080p encode retries alone instead of redoing the other renditions.
+- Added a checksum to each uploaded chunk, so a corrupt chunk is re-requested from the phone instead of failing the upload.
+- Wrote the transcode runbook for on-call, covering each failure code we see in the logs.
+
+Skills: Go, FFmpeg, Kubernetes, Linux

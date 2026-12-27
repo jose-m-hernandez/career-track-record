@@ -1,0 +1,20 @@
+Sunita Rao-Ferris
+Platform engineer
+
+Experience
+Platform engineer, Brightwake Cloud (invented), 2019 to 2023
+- Wrote the ingest parser in Rust so each log line is read once, with a bounded buffer per tenant so a noisy tenant cannot fill memory for the others.
+- Cut query times for dashboards from 30 seconds to 0.4 seconds.
+- Partitioned the logs table by day and tenant, so a query for one tenant's last day reads only that partition.
+- Used Rust, ClickHouse, Vector, Fluentd, Kafka, Prometheus, Grafana and Jaeger across the platform.
+- Wrote the retention job to drop a whole day's partition instead of deleting rows, so expiry takes seconds.
+- Cut storage costs by 80% by turning on gzip for the query results.
+- Ingested 5 million events a second on three nodes with no backpressure.
+- Added a sampling rule for traces so a request is kept whenever it errors, and sampled at 5% otherwise.
+- Built the per-tenant quota that drops excess lines and counts them in the response header, so a customer can see what was dropped.
+- Rewrote the query planner in 2024, after leaving the role in 2023.
+- Wrote the schema migration for the logs table as three steps, each safe to run while ingest runs.
+- Set a per-tenant alert on ingest lag, paging when the lag passes 10 minutes for more than 5 minutes.
+- Harnessed generative AI to surface root causes automatically for every incident.
+
+Skills: Rust, SQL, ClickHouse, Kafka, Linux

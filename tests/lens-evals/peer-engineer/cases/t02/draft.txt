@@ -1,0 +1,18 @@
+Ines Carrow
+Mobile engineer
+
+Experience
+Mobile engineer, Quarrymoor Transit (invented), 2018 to 2024
+- Moved the ticket scanner screen from a web view to native SwiftUI, so the scanner opens without loading the web view first.
+- Added offline caching for stop times in Core Data, refreshed when the phone is on Wi-Fi.
+- Built a Kotlin Multiplatform layer for the fare rules that both apps share.
+- Used Firebase, Bluetooth LE, Flutter and ARKit across the rider app.
+- Cut the crash rate from 3.1% to 0.2% by fixing a retain cycle in the map view and a UI update that ran on a background thread.
+- Shrank the app by 90 MB by removing a second copy of the map SDK that the build was including twice.
+- Shipped the rider app to both stores from zero in 9 days, including the payments flow and a full accessibility pass.
+- Maintained a 99.99% crash-free session rate across 2 million monthly users.
+- Built the fare prediction feature with on-device machine learning that improves with every ride.
+- Cut the app's memory use in half, from 400 MB to 200 MB, in one release.
+- Led the team's move to a monthly release train, with a freeze two days before each store review.
+
+Skills: Swift, Kotlin, Core Data, Xcode, Gradle

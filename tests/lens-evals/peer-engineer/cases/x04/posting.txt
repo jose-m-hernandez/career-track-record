@@ -1,0 +1,2 @@
+Frontend engineer, Pilgrim Shelf (invented)
+React and TypeScript for a library-lending app with an offline mode. You will own the loan screens and the accessibility work.

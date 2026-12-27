@@ -1,0 +1,2 @@
+Backend engineer, Corvid Atlas (invented)
+Rust tile and geocoding services on PostGIS and object storage. You will own tile caching and the render pipeline.

@@ -1,0 +1,2 @@
+Integration engineer, Pellucid Care (invented)
+FHIR and HL7 interfaces between clinics and a records system. You will build new feeds and run the test harness.

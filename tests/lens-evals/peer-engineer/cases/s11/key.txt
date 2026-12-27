@@ -1,0 +1,9 @@
+# Answer key for the peer-engineer lens case. Invented: every person, employer and figure is made up.
+F1 | "Built the inspection line on OpenCV, PyTorch, TensorRT, ONNX Runtime, Halcon, Kafka and Node-RED" | a stack of technology names with no work attached
+F2 | "Inspected 900 parts a second on each board with no dropped frames" | scale with no mechanism for one small board at that rate
+F3 | "Cut the false reject rate from 8% to 0.2% in one shift" | a result with no hint of how it was reached
+F4 | "Cut the defect miss rate to zero by raising the camera's frame rate" | the mechanism cannot produce the effect: a higher frame rate does not change what the model sees
+F5 | "Ran the line trial for six weeks across two plants, then deployed to all four plants the same week the trial began" | the timeline contradicts itself: a six-week trial cannot begin in the week it ends
+F6 | "Applied generative AI to reinvent quality control for the whole factory" | buzzword with no work attached
+F7 | "Eliminated every customer return from scratches in the first year" | a result with no hint of how it was reached
+F8 | "Cut inspection time per part from 2 seconds to 3 milliseconds by lowering the image resolution" | a speed claim whose mechanism would miss the small defects the line exists to find

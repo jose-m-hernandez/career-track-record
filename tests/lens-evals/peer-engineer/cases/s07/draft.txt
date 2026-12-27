@@ -1,0 +1,20 @@
+Hanna Kowalczyk
+Backend engineer
+
+Experience
+Backend engineer, Grid Ledger Systems (invented), 2018 to 2021
+- Wrote the MQTT consumer with per-meter sequence checks, so a gap in a meter's readings is flagged and requested again instead of billed as zero.
+- Cut billing disputes by 60% for every household in the first quarter.
+- Moved meter readings into a time-series table keyed by meter and interval, so a billing run reads one meter's month without a full scan.
+- Used Java, Spring Boot, Kafka, MQTT, Cassandra, Flink, Hadoop and Grafana across the metering stack.
+- Ingested 3 million readings a second from 900,000 meters on a single Java process.
+- Built the reconciliation job that matches each day's billed kWh to the feeder meter, and lists each gap above 0.5% by substation.
+- Changed the interval parser to read the meter's own timestamp offset, so readings from the daylight-saving hour are not doubled.
+- Wrote the tariff engine's tests as one case per tariff band, with the regulator's example bills as expected outputs.
+- Cut meter reading errors to near zero by adding a second MQTT broker.
+- Wrote a replay tool that reruns one meter's last 30 days through the billing code, so a fix can be checked against real readings.
+- Applied AI to every reading to predict demand before the grid does.
+- Wrote the outage runbook for the gateway, covering the three things to check before paging the vendor.
+- Set the alert that pages when a substation's reading gap passes 2% for an hour.
+
+Skills: Java, Spring Boot, MQTT, Cassandra, Kafka

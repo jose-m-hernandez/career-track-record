@@ -629,6 +629,25 @@ class FollowUpBase(SeriesCase):
 
 
 class FollowUpCase(FollowUpBase):
+    def test_a_read_only_series_file_is_not_replaced(self):
+        # Data loss class. The file keeps its bytes, inode and mode, and the run stops with the
+        # system's permission error. Named mutant for the checker: delete the os.access refusal
+        # in series._locked_write; this test then goes red (exit 0, inode changed).
+        if os.geteuid() == 0:
+            self.skipTest("the owner of a read-only file can still write it as root")
+        self.first(series_note="shorter summary")
+        before = self.raw()
+        before_stat = os.stat(self.series)
+        os.chmod(self.series, 0o444)
+        x = self.frozen(self.extension(series_note="shorter summary"))
+        result = x.run()
+        self.assertEqual(result.exit_code, 1, result.text)
+        self.assertEqual(result.text.splitlines()[-1], "series: not written: Permission denied")
+        self.assertEqual(self.raw(), before)
+        now = os.stat(self.series)
+        self.assertEqual((now.st_ino, stat.S_IMODE(now.st_mode)),
+                         (before_stat.st_ino, 0o444))
+
     def test_sr21_an_extension_adds_an_item_and_no_row(self):
         self.first(series_note="shorter summary")
         before = self.lines()

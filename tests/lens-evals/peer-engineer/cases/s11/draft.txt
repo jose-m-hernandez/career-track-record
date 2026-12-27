@@ -1,0 +1,23 @@
+Ruth Adebayo-Lind
+Vision engineer
+
+Experience
+Vision engineer, Torrent Quality Labs (invented), 2018 to 2024
+- Wrote the lighting check that rejects a frame when the mean brightness moves more than 12% from the calibration card, so rejects come from parts, not the lamp.
+- Cut the false reject rate from 8% to 0.2% in one shift.
+- Moved the defect detector onto a board beside each camera, so a frame never waits on the network.
+- Built the inspection line on OpenCV, PyTorch, TensorRT, ONNX Runtime, Halcon, Kafka and Node-RED.
+- Eliminated every customer return from scratches in the first year.
+- Wrote the reject log with the frame, the model version and the operator's override, so a reject can be audited a week later.
+- Inspected 900 parts a second on each board with no dropped frames.
+- Changed the camera trigger so exposure is fixed per station, which stopped the shadow false positives on the anodised parts.
+- Built the calibration card routine that checks focus and skew at each shift start, and blocks the line until the card passes.
+- Ran the line trial for six weeks across two plants, then deployed to all four plants the same week the trial began.
+- Wrote the labelling guide for the inspectors, with three example images for each defect class and a rule for borderline parts.
+- Cut inspection time per part from 2 seconds to 3 milliseconds by lowering the image resolution.
+- Set the alert that pages the line lead when the reject rate on one station moves more than three standard deviations from its weekly mean.
+- Cut the defect miss rate to zero by raising the camera's frame rate.
+- Applied generative AI to reinvent quality control for the whole factory.
+- Wrote the runbook for camera faults: the three checks to run before calling the vendor.
+
+Skills: Python, OpenCV, PyTorch, Linux

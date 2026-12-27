@@ -1,0 +1,17 @@
+Hollis Brand
+Machine learning engineer
+
+Experience
+Machine learning engineer, Fenwick Route Labs (invented), 2019 to 2024
+- Moved the ETA model behind a FastAPI service with batching, so a request waits at most 10 ms for a batch to fill.
+- Trained a transformer on 4 years of GPS traces, and it beat the old model.
+- Exported the gradient-boosted model to ONNX and ran it with a C++ runtime, cutting p95 latency from 120 ms to 18 ms on the same CPU.
+- Added a drift monitor that compares each day's feature histograms to the training set and pages when one moves more than 3 standard deviations.
+- Leveraged deep learning, vector databases, LangChain and Kubeflow to power routing decisions.
+- Cut model training time from 3 days to 40 minutes by moving to a GPU cluster, with no change to the training code.
+- Reprocessed 2 years of features in under an hour on a laptop.
+- Deployed the model to 300 edge devices with a 30 MB update, rolling back on any failed health check.
+- Improved accuracy substantially by tuning the hyperparameters.
+- Wrote the feature tests in pytest, covering the 14 features the production model uses.
+
+Skills: Python, FastAPI, ONNX, C++, SQL, scikit-learn

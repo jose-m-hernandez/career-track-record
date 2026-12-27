@@ -1,0 +1,19 @@
+Odalys Pierrepont
+Backend engineer
+
+Experience
+Backend engineer, Marlow Campus Systems (invented), 2021 to 2025
+- Split the timetable solver into a worker per school, so one slow school no longer holds up the nightly run for the others.
+- Replaced the per-row ORM loop in the attendance export with one bulk query, cutting the export for a 4,000-student school from 22 minutes to 90 seconds.
+- Added a Redis lock on the nightly job, so two runs cannot overlap after a deploy.
+- Integrated GraphQL, Elasticsearch, Celery and Node into the platform.
+- Built a timetable solver that handles 10 million constraints per second on one core.
+- Cut the nightly job's hosting bill by 60% in its first month.
+- Took over the attendance module in the spring of 2024 and rewrote its data model the same summer.
+- Ran the schools' support rota for two terms, with a checklist for the five most common data fixes.
+- Wrote tests for the timetable rules, so a change to one constraint cannot silently change another.
+- Moved the reports onto read replicas, so teachers can run them during the school day without slowing the timetable.
+- Shipped the parent portal end to end in three weeks, alone, including the payments link.
+- Doubled teacher satisfaction scores in the 2020 release, before this role began in 2021.
+
+Skills: Python, PostgreSQL, Django, Redis, Linux

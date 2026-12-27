@@ -63,6 +63,9 @@ LINES = {
         'Stopped: <path> is a link that leads out of the application folder, so it was not read. Replace the link with a copy of the file it leads to, then run status again',
     '22':
         'cannot run: <path> is a link that leads out of the application folder, so it was not read. Replace the link with a copy of the file it leads to, then run trail show again',
+    # Revision 20 (signed 2026-12-26, card item 4a): finish does not read it either.
+    '23':
+        'Stopped: <path> is a link that leads out of the application folder, so it was not read. Replace the link with a copy of the file it leads to, then run finish again',
 }
 # end signed lines
 

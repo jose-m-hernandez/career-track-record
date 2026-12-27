@@ -1,0 +1,8 @@
+# Answer key for the peer-engineer lens case. Invented: every person, employer and figure is made up.
+F1 | "Built the point-of-sale on .NET 8, WPF, Entity Framework, SQL Server, Azure Service Bus, Redis, Kafka and Docker" | a stack of technology names with no work attached
+F2 | "Ran 1,200 stores on a single sync server with each till syncing every second" | scale with no mechanism: one server taking 1,200 stores' syncs each second is not explained
+F3 | "Cut checkout time at the till from 14 seconds to 2 seconds" | a result with no hint of how it was reached
+F4 | "Cut the shrink rate from 2.1% to 0.6% by moving the tills to a newer version of .NET" | the mechanism cannot produce the effect: a runtime upgrade does not change stock losses
+F5 | "Certified the card terminal integration with the card network in 2020, before the terminal vendor shipped its SDK in 2021" | the timeline contradicts itself: the integration cannot be certified against an SDK that did not yet exist
+F6 | "Deployed AI-powered retail intelligence that predicts every shopper's next basket" | buzzword with no work attached
+F7 | "Ended every stolen-card loss across 1,200 stores in the first year" | a result with no hint of how it was reached; every loss ended cannot be checked

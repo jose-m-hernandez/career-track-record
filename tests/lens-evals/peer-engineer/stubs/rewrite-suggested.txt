@@ -1,0 +1,21 @@
+READ: stub, not a model read
+PRIOR: nothing
+SCORE: 3
+STRENGTHS: none
+DOUBTS:
+- "Leveraged cutting-edge AI, blockchain and cloud-native synergies"
+- "Scaled the API to billions of requests per second on a single server"
+- "Rewrote the entire billing system in a weekend"
+- "Designed a zero-latency distributed database"
+- "Improved performance dramatically"
+- "Skills: Expert in 40+ programming languages"
+UNDERSOLD: none
+OVEREXPLAINED: none
+OWNED: none
+FLAG-FIXES:
+- "Leveraged cutting-edge AI, blockchain and cloud-native synergies" -> "Name the one system you built and the tools in it."
+- "Scaled the API to billions of requests per second on a single server" -> "State the real load and how it was handled."
+- "Rewrote the entire billing system in a weekend" -> "Say which part was rewritten and over what period."
+- "Designed a zero-latency distributed database" -> "Describe the latency actually reached and the design behind it."
+- "Improved performance dramatically" -> "Say what was slow and what changed."
+- "Skills: Expert in 40+ programming languages" -> "List the languages used in the work above."

@@ -1,0 +1,2 @@
+Mobile engineer, Halcyon Bikes (invented)
+Native iOS and Android apps for a bike-share service. You will ship features and own the crash rate.

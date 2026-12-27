@@ -1,0 +1,18 @@
+Priya Anand-Kell
+Software engineer, vehicle diagnostics
+
+Experience
+Software engineer, Corvid Auto Systems (invented), 2016 to 2020
+- Wrote the UDS request layer that retries a negative response up to the ECU's own timeout, then reports the request as pending.
+- Added a flashing mode that checks each block's CRC before the ECU erases its bank, so a dropped frame cannot brick a unit mid-write.
+- Used Python, SocketCAN, CANoe, LabVIEW, Jenkins and Docker across the test benches.
+- Read fault codes from 40 ECUs on one CAN bus by sending the requests in a fixed order and waiting for each reply.
+- Ran 4,000 flash cycles a day on a single bench with no failed write.
+- Wrote the test suite for the fault-code parser, with captured frames from three vehicle platforms as fixtures.
+- Cut the time to read a full vehicle's fault codes from 14 minutes to 40 seconds.
+- Set up the bench's CAN logger to stamp each frame from the gateway clock, so a fault lines up with the bus traffic.
+- Owned the ECU flashing tool alone from 2016 to 2020, with a team of four engineers working on it.
+- Leveraged predictive AI to diagnose faults before the driver sees a warning.
+- Wrote the bench runbook for the three failures that stop a flash: power dips, a bus-off error and a stuck gateway.
+
+Skills: Python, C, UDS, SocketCAN, pytest

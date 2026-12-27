@@ -1,0 +1,17 @@
+Teodor Quennell
+Robotics software engineer
+
+Experience
+Robotics software engineer, Cairn Autonomy (invented), 2020 to 2025
+- Replaced the planner's full grid search with a lattice graph, so a replan on a 300 m route takes under 50 ms.
+- Added a watchdog node that stops the motor controller when the lidar topic is more than 100 ms late.
+- Wrote the log replay tool that reruns a recorded drive through the stack and diffs each command, so a planner change can be checked against real drives.
+- Achieved full autonomy with a self-learning neural planner trained in 2 days on one GPU.
+- Ran 12,000 kilometres of field tests on 6 tractors with zero safety incidents.
+- Cut the planner's CPU use from 80% to 5% by compiling with the fast-math flag.
+- Used ROS 2, Gazebo, PCL, Eigen, OpenCV and Nav2 in the stack.
+- Calibrated 14 lidar units in the yard in one afternoon, using the same checkerboard target for each.
+- Set the speed limits for each yard zone with the safety engineer, from a written hazard list.
+- Joined the company in 2019 and wrote the first version of the planner that same year.
+
+Skills: C++, Python, ROS 2, Linux, GTest

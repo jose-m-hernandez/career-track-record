@@ -1,0 +1,10 @@
+Felipe Achterberg
+Software engineer
+
+Experience
+Software engineer, Transitlane Systems (invented), 2016 to 2021
+- Wrote the GTFS importer to reject a feed whose stop times run backwards and report the trip ID, so a bad feed never reaches the solver.
+- Moved vehicle assignment from a greedy pass to a min-cost flow over each depot's blocks, which keeps deadhead miles down.
+- Changed the nightly run to write its result to a new table, with the old table kept for a week, so a bad night can be rolled back.
+
+Skills: Rust, Python, PostGIS, Kubernetes

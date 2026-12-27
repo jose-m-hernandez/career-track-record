@@ -1,0 +1,2 @@
+Backend engineer, Wayfarer Trips (invented)
+TypeScript and Node services for flight and hotel booking, with a GraphQL API. You will own the fare cache and the booking saga.

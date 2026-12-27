@@ -345,7 +345,8 @@ def _open_list(path):
 def load_list(path, *, require_regular=False):
     """Read the list file; return its entries. Raises ListError with a safe message."""
     def open_nonblocking(name, flags):
-        return os.open(name, flags | os.O_NONBLOCK)
+        # Looked up, not named: Windows has no O_NONBLOCK, and the open must still be made.
+        return os.open(name, flags | getattr(os, "O_NONBLOCK", 0))
 
     try:
         with (open(path, "rb", opener=open_nonblocking) if require_regular
@@ -417,7 +418,8 @@ def _open_to_read(path, require_regular):
     not a regular file raises _Dead without being waited for: opening a named pipe waits for a
     writer, and a device may never end."""
     def open_nonblocking(name, flags):
-        return os.open(name, flags | os.O_NONBLOCK)
+        # Looked up, not named: Windows has no O_NONBLOCK, and the open must still be made.
+        return os.open(name, flags | getattr(os, "O_NONBLOCK", 0))
 
     handle = open(path, "rb", opener=open_nonblocking if require_regular else None)
     if require_regular and not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):

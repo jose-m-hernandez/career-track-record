@@ -19,7 +19,7 @@ If `trail.csv` is a link, `note` and `trail confirm` write nothing. A run of `no
 
 ## An invented example
 
-Alex Rivera of Springfield has started an application for an Office Manager role at Example Corp. From the record folder, after `start` has made the application (its folder is named for the day it ran, so use the name `track-record status` lists in place of `2026-12-20-example-corp-office-manager` below):
+Alex Rivera of Springfield has started an application for an Office Manager role at Example Corp. The record folder is the one that holds your `applications/` folder: `start` prints it when it makes it, `track-record setup --show` prints your saved one, and [the start guide](start.md#1-start) shows the `start` command. From the record folder, after `start` has made the application (its folder is named for the day it ran, so use the name `track-record status` lists in place of `2026-12-20-example-corp-office-manager` below):
 
     track-record note applications/2026-12-20-example-corp-office-manager --kind decision --what "Apply to the Office Manager role" --why "close to home in Springfield" --actor person
 
