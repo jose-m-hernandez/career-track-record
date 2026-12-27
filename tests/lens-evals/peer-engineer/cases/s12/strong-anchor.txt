@@ -1,0 +1,10 @@
+Lior Castellanos
+Senior backend engineer
+
+Experience
+Senior backend engineer, Pathfare Group (invented), 2019 to 2024
+- Wrote the booking saga so each step has a compensating action, and a failed hotel hold cancels the flight hold in the same request.
+- Keyed the fare cache by origin, destination, date and cabin, so a fare change on one route does not flush the others.
+- Added a check that rejects a booking when the confirmed fare differs from the quoted fare by more than the agreed tolerance.
+
+Skills: TypeScript, Node, GraphQL, Redis

@@ -1,0 +1,2 @@
+Backend engineer, Tidewell Schools (invented)
+Python and Postgres services for a school-scheduling product. You will work on the timetable engine and its nightly jobs.

@@ -1,0 +1,19 @@
+Mina Kapoor
+Systems engineer
+
+Experience
+Systems engineer, Bedrock Index (invented), 2019 to 2024
+- Wrote the write-ahead log with a checksum per record, so recovery stops at the first corrupt record and reports its offset.
+- Changed compaction to pick the level with the most overlapping files first, which cut read amplification on the hot keys.
+- Used Rust, RocksDB, LevelDB, Tokio, gRPC, Prometheus, Kafka and Terraform across the storage layer.
+- Added a bloom filter per table file, sized at 10 bits per key, so a point read skips the files that cannot hold the key.
+- Stored 4 trillion keys across 200 nodes with zero reads needing more than one disk seek.
+- Wrote the crash test that kills the process at every write step and checks the store reopens with no lost acknowledged write.
+- Cut write latency for every client from 12 ms to 0.2 ms.
+- Made the manifest write atomic: write a temp file, sync it, then rename it over the old one.
+- Rewrote the compaction scheduler in 2023, then left the team in 2022.
+- Wrote the snapshot export tool that copies a store while writes continue, using the manifest's last sequence number as the cut.
+- Built a self-tuning AI storage brain that anticipates every workload.
+- Set the alert on the compaction backlog in bytes, paging when it passes the disk's free space divided by four.
+
+Skills: Rust, RocksDB, gRPC, Linux, Prometheus

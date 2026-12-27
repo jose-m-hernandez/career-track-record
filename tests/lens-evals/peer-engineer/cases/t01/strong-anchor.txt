@@ -1,0 +1,10 @@
+Tobin Vance
+Software engineer
+
+Experience
+Software engineer, Brackwater Retail (invented), 2019 to 2023
+- Moved invoice PDF generation into a Go worker on a Redis queue, so checkout no longer waits on it.
+- Wrote the nightly ledger close as SQL with a row count per table, so a mismatch stops the run before it posts.
+- Ran the invoicing on-call rotation for 18 months, with a runbook for the five most common alerts.
+
+Skills: Go, PostgreSQL, Redis, SQL

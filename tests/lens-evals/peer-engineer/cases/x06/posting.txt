@@ -1,0 +1,2 @@
+Build and developer tools engineer, Crane & Mortar (invented)
+Bazel, Python and CI for a monorepo of 900 services. You will cut build times and keep CI green.

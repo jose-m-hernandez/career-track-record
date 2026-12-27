@@ -1,0 +1,2 @@
+Scheduling engineer, Metrowind Transit (invented)
+Rust services for timetables and vehicle assignment, fed by GTFS. You will own the assignment solver and its nightly run.

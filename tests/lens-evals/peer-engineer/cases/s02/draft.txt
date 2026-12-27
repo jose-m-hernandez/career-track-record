@@ -1,0 +1,20 @@
+Dara Okonkwo-Lind
+Backend engineer
+
+Experience
+Backend engineer, Fieldline Maps (invented), 2020 to 2024
+- Wrote the vector tile server in Rust on top of PostGIS, with a cache key per zoom level, so a change to one layer evicts only the tiles that draw it.
+- Split the road-network tables by country and added a bounding-box index on each, so a tile request reads only the rows inside its tile.
+- Moved tile storage from one disk to object storage with a CDN in front, and set stale-while-revalidate so users see the old tile during a rebuild.
+- Used Rust, PostGIS, Kafka, GraphQL, Spark, Elasticsearch and Redis across the map platform.
+- Wrote the tile-request logging that tags each slow tile with its layer, so on-call can see which layer is slow.
+- Served 900,000 tile requests a second from a single node with no cache misses.
+- Built the nightly job that rebuilds the road layer from the government extract, with a diff report listing every removed road.
+- Took over tile on-call for 14 months and wrote a runbook for the four alerts that fire most.
+- Cut the tile cache's storage from 4 TB to 400 GB by encoding raster layers as WebP instead of PNG.
+- Cut city-tile render time from 8 seconds to 300 milliseconds.
+- Rebuilt the label placement engine in six days, with both versions running side by side for the two weeks before launch.
+- Made the geocoder answer in 2 ms at the 99th percentile for any address in the world.
+- Reduced tile errors to zero in every region after the fix.
+
+Skills: Rust, PostGIS, SQL, Linux

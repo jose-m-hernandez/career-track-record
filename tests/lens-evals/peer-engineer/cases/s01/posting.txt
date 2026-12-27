@@ -1,0 +1,2 @@
+Netcode engineer, Harrowgate Interactive (invented)
+C++ dedicated servers over UDP: tick loops, lag compensation and matchmaking. You will own the netcode for the next title.

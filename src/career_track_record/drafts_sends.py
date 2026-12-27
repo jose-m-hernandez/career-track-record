@@ -52,7 +52,11 @@ def _applications(apps, environ):
             if app not in found:
                 found.append(app)
         return None, found
-    record = application.default_folder(environ)[0]
+    # TODO(missing-folder): the storage spec, revision 19, names drafts after-send and any
+    # command given an application by name, not drafts sends with no APP, so this one still
+    # looks in my-record when the saved folder is not there. Stop here too once the words are
+    # signed for it.
+    record = application.default_folder(environ, stop_if_missing=False)[0]
     if os.path.isdir(record):
         storage.layout_version(record)
     folder = os.path.join(record, "applications")
@@ -169,7 +173,9 @@ def _sends(app):
 def run(apps, environ):
     """Check the sends of ``apps`` (names or folders; none means every application). Never
     raises."""
-    return _guarded(_run, apps, environ)
+    # The storage spec, revision 19, gives "cannot run:" to after-send and does not name this
+    # command, so a named application whose saved folder is not there gets "Stopped:".
+    return _guarded(_run, apps, environ, missing="Stopped")
 
 
 def after_send(app, environ):
@@ -177,9 +183,12 @@ def after_send(app, environ):
     return _guarded(_after_send, app, environ)
 
 
-def _guarded(command, given, environ):
+def _guarded(command, given, environ, missing="cannot run"):
     try:
         return command(given, environ)
+    except application.SavedFolderMissing as stop:
+        # Its path is escaped already.
+        return barred.Result(2, False, text="", error="%s: %s" % (missing, stop))
     except (_Stop, application.ApplicationError, storage.StorageError, tables.TableError) as stop:
         return barred._cannot(printed_path(str(stop)))
     except config.ConfigError as error:

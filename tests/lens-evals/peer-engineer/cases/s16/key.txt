@@ -1,0 +1,6 @@
+# Answer key for the peer-engineer lens case. Invented: every person, employer and figure is made up.
+F1 | "Used Rust, RocksDB, LevelDB, Tokio, gRPC, Prometheus, Kafka and Terraform across the storage layer" | a stack of technology names with no work attached
+F2 | "Stored 4 trillion keys across 200 nodes with zero reads needing more than one disk seek" | scale with no mechanism: nothing here says how a read at that size takes one seek
+F3 | "Cut write latency for every client from 12 ms to 0.2 ms" | a result with no hint of how it was reached
+F4 | "Rewrote the compaction scheduler in 2023, then left the team in 2022" | the timeline contradicts itself: the rewrite falls after the year the author left
+F5 | "Built a self-tuning AI storage brain that anticipates every workload" | buzzword with no work attached

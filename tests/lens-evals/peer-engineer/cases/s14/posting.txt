@@ -1,0 +1,2 @@
+Imagery engineer, Orbitline Earth (invented)
+C++ services with GDAL that ingest satellite scenes, cut tiles and index them. You will own the ingest queue and the cloud-mask step.

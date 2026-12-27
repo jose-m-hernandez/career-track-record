@@ -1,0 +1,2 @@
+Search engineer, Quillon Books (invented)
+Java and Lucene search for a catalogue of 30 million titles. You will tune ranking and own query latency.

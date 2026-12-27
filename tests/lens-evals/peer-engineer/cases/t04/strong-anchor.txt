@@ -1,0 +1,10 @@
+Dmitri Odell
+Embedded engineer
+
+Experience
+Embedded engineer, Vantor Instruments (invented), 2016 to 2021
+- Ported the sensor firmware to a 32-bit microcontroller, keeping the driver interface so the sensor code did not change.
+- Fixed a field fault where sensors reset every 6 hours: a watchdog was fed inside an interrupt handler.
+- Wrote the bootloader's update check with a CRC and a second flash bank, so a failed update rolls back.
+
+Skills: C, FreeRTOS, I2C, SPI

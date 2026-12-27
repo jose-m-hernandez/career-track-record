@@ -1,0 +1,2 @@
+Data platform engineer, Ferngully Observability (invented)
+Rust ingest and ClickHouse queries for logs and traces at volume. You will own the ingest path and its retention jobs.

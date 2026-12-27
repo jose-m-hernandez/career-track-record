@@ -1,0 +1,2 @@
+Workflow engineer, Keelhaven Mutual (invented)
+Java services and Camunda workflows that take in insurance claims and route them to adjusters. You will own intake and the fraud-check step.

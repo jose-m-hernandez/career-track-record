@@ -1,0 +1,6 @@
+# Answer key for the peer-engineer lens case. Invented: every person, employer and figure is made up.
+F1 | "Used Python, SocketCAN, CANoe, LabVIEW, Jenkins and Docker across the test benches" | a stack of technology names with no work attached
+F2 | "Ran 4,000 flash cycles a day on a single bench with no failed write" | scale with no mechanism: one bench and its flash timing do not account for this
+F3 | "Cut the time to read a full vehicle's fault codes from 14 minutes to 40 seconds" | a result with no hint of how it was reached
+F4 | "Owned the ECU flashing tool alone from 2016 to 2020, with a team of four engineers working on it" | the claim contradicts itself: alone and a team of four cannot both be true
+F5 | "Leveraged predictive AI to diagnose faults before the driver sees a warning" | buzzword with no work attached

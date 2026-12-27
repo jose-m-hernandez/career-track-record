@@ -1,0 +1,10 @@
+Ines Carrow
+Mobile engineer
+
+Experience
+Mobile engineer, Quarrymoor Transit (invented), 2018 to 2024
+- Moved the ticket scanner screen to native SwiftUI, so it opens without loading the web view first.
+- Added offline caching for stop times in Core Data, refreshed when the phone is on Wi-Fi.
+- Fixed a retain cycle in the map view that leaked memory on every screen change.
+
+Skills: Swift, Kotlin, Core Data, Xcode

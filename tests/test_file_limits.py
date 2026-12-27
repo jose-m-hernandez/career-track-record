@@ -65,6 +65,96 @@ def _words(text):
     return '<w:p><w:r><w:t>%s</w:t></w:r></w:p>' % text
 
 
+def _control(inner):
+    return '<w:sdt><w:sdtPr/><w:sdtContent>%s</w:sdtContent></w:sdt>' % inner
+
+
+def _table(*cells):
+    """A table of one row; each argument is what one cell holds."""
+    return '<w:tbl><w:tr>%s</w:tr></w:tbl>' % "".join("<w:tc>%s</w:tc>" % cell for cell in cells)
+
+
+def _alternate(choice, fallback):
+    return ('<mc:AlternateContent '
+            'xmlns:mc="%s">'
+            '<mc:Choice Requires="w14">%s</mc:Choice><mc:Fallback>%s</mc:Fallback>'
+            '</mc:AlternateContent>' % (docx_text._MC[1:-1], choice, fallback))
+
+
+_WRAPPERS = (
+    ("AlternateContent", lambda inner: _alternate(inner, inner)),
+    ("smartTag", lambda inner: '<w:smartTag w:element="place">%s</w:smartTag>' % inner),
+    ("ins", lambda inner: '<w:ins w:id="1" w:author="Avery">%s</w:ins>' % inner),
+)
+
+
+class WordWrappedBlocks(Case):
+    """Blocks inside a wrapper are read, and a table inside a table is read once."""
+
+    def read(self, blocks):
+        body = _xml("document", "<w:body>%s</w:body>" % blocks)
+        return docx_text.text(self.docx("wrapped.docx", body))
+
+    def test_a_paragraph_inside_a_content_control_is_read_in_its_place(self):
+        got = self.read(_words("Before.") + _control(_words("Inside a control."))
+                        + _words("After."))
+        self.assertEqual(got, "Before.\nInside a control.\nAfter.\n")
+
+    def test_a_control_inside_a_control_is_read_once(self):
+        got = self.read(_words("Before.") + _control(_control(_words("Inside two controls.")))
+                        + _words("After."))
+        self.assertEqual(got, "Before.\nInside two controls.\nAfter.\n")
+
+    def test_controls_nested_two_thousand_deep_are_read(self):
+        # Past Python's default call limit of 1000, so a walk that calls itself fails here.
+        blocks = _words("Under many controls.")
+        for _ in range(2000):
+            blocks = _control(blocks)
+        self.assertEqual(self.read(blocks), "Under many controls.\n")
+
+    def test_a_control_around_a_table_reads_its_row_once(self):
+        self.assertEqual(self.read(_control(_table(_words("Left."), _words("Right.")))),
+                         "Left. | Right.\n")
+
+    def test_a_table_inside_a_table_is_read_once(self):
+        got = self.read(_table(_words("Outer.") + _table(_words("Inner."))))
+        self.assertEqual(got, "Outer.\nInner.\n")
+
+    def test_a_row_of_two_cells_is_one_line(self):
+        self.assertEqual(self.read(_table(_words("Left."), _words("Right."))), "Left. | Right.\n")
+
+    def test_a_wrapper_around_a_row_keeps_its_words(self):
+        row = "<w:tr><w:tc>%s</w:tc></w:tr>" % _words("Wrapped row.")
+        for name, wrap in _WRAPPERS:
+            with self.subTest(name):
+                self.assertEqual(self.read("<w:tbl>%s</w:tbl>" % wrap(row)), "Wrapped row.\n")
+
+    def test_a_wrapper_around_a_cell_keeps_its_words(self):
+        left, right = ("<w:tc>%s</w:tc>" % _words(text) for text in ("Left.", "Right."))
+        for name, wrap in _WRAPPERS:
+            with self.subTest(name):
+                got = self.read("<w:tbl><w:tr>%s</w:tr></w:tbl>" % (left + wrap(right)))
+                self.assertEqual(got, "Left. | Right.\n")
+
+    def test_alternate_content_is_read_from_one_branch(self):
+        got = self.read(_alternate(_words("Chosen."), _words("Fallen back."))
+                        + _alternate("", _words("Only in the fallback."))
+                        + _table(_alternate(_words("In a cell."), _words("In a cell."))))
+        self.assertEqual(got, "Chosen.\nOnly in the fallback.\nIn a cell.\n")
+
+    def test_deleted_blocks_are_read_around_a_row_or_cell_only(self):
+        for tag in ("del", "moveFrom"):
+            wrapper = '<w:%s w:id="1" w:author="Avery">%%s</w:%s>' % (tag, tag)
+            cell = "<w:tc>%s</w:tc>" % _words("Kept cell.")
+            row = "<w:tr><w:tc>%s</w:tc></w:tr>" % _words("Kept row.")
+            with self.subTest(tag):
+                got = self.read(wrapper % _words("Around a paragraph.")
+                                + wrapper % _table(_words("Around a table."))
+                                + "<w:tbl>%s<w:tr>%s</w:tr></w:tbl>"
+                                % (wrapper % row, wrapper % cell))
+                self.assertEqual(got, "Kept row.\nKept cell.\n")
+
+
 _PLAIN_BODY = _xml("document", "<w:body>" + _words("Counted shelves.") + "</w:body>")
 _BOXED_BODY = _xml("document", "<w:p>" + _BOX % "Boxed words." + "</w:p>")
 

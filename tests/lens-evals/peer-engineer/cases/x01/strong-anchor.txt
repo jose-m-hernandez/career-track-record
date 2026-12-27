@@ -1,0 +1,10 @@
+Odalys Pierrepont
+Backend engineer
+
+Experience
+Backend engineer, Marlow Campus Systems (invented), 2021 to 2025
+- Split the timetable solver into a worker per school, so one slow school no longer holds up the nightly run for the others.
+- Added a Redis lock on the nightly job, so two runs cannot overlap after a deploy.
+- Ran the schools' support rota for two terms, with a checklist for the five most common data fixes.
+
+Skills: Python, PostgreSQL, Redis

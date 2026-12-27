@@ -1,0 +1,7 @@
+# Answer key for the peer-engineer lens case. Invented: every person, employer and figure is made up.
+F1 | "Used Bazel, Nix, Buck2, Pants, Earthly and Jenkins across the build estate" | a stack of technology names with no work attached
+F2 | "Cut the full build from 2 hours to 4 minutes by upgrading the laptops" | a 30-fold cut from hardware alone does not hold on the first question; no build change is named
+F3 | "Reduced CI cost by 60% with no change to the test set" | a result with no hint of how the cost fell
+F4 | "Made 900 services build reproducibly on every machine, with zero diffs across three years" | a result with no hint of how zero diffs were checked
+F5 | "Rewrote the monorepo's dependency graph tool in one day, including the compiler plugin" | the timeline does not fit the scope listed
+F6 | "Cut the linter run from 40 minutes to 30 seconds by adding a cache key" | an 80-fold speed claim from one key, with no mechanism that explains it

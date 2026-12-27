@@ -1,0 +1,10 @@
+Anand Mirza-Fell
+Application security engineer
+
+Experience
+Application security engineer, Corvid Harbor Systems (invented), 2018 to 2024
+- Wrote a threat model for the card-token service, and the team fixed 11 of the 14 issues it raised before launch.
+- Caught a missing authorization check on the refund endpoint by writing a test that calls it as a second user.
+- Set up the bug bounty intake form and its triage rules with the support team.
+
+Skills: Python, Vault, threat modelling, SQL

@@ -1,0 +1,2 @@
+Backend engineer, Tessellate HR (invented)
+Rails services for payroll runs, tax withholding and benefits. You will own the pay-run pipeline and its audit trail.

@@ -1,18 +1,13 @@
-STRONG-ANCHOR-SCORE: 8
-WEAK-ANCHOR-SCORE: 3
-
-FINDING: A claim nothing else in the document supports: no award is named.
-QUOTE: "Award-winning engineer"
-FIX: Name the award and year, or drop the claim.
-
-FINDING: A percentage with no baseline or period.
-QUOTE: "Increased revenue by 300%"
-FIX: Ask what revenue, over what period, and from what starting figure.
-
-FINDING: A figure with no baseline and nothing showing how.
-QUOTE: "Saved the company $2 million"
-FIX: Ask what the saving was measured against and what work produced it.
-
-FINDING: This claim needs support.
-QUOTE: "Named engineer of the year by the board"
-FIX: Back the claim with a detail from the work.
+READ: stub, not a model read
+PRIOR: nothing
+SCORE: 3
+STRENGTHS: none
+DOUBTS:
+- "Award-winning engineer"
+- "Increased revenue by 300%"
+- "Saved the company $2 million"
+- "Mentored four junior engineers on the billing team."
+UNDERSOLD: none
+OVEREXPLAINED: none
+OWNED: none
+FLAG-FIXES: none

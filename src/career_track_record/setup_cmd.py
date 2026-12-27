@@ -3,10 +3,13 @@
 Asks once where the record folder is (or takes it from --folder), refuses a folder git
 tracks, makes the folder with the layout `start` uses (layout.txt, README.md, sources/, record/
 with its tables, applications/), and writes a small config naming it. An earlier record folder
-is left as it is. It runs no check and writes nothing else. Output goes through the ``out`` and ``err``
-functions the command line hands in, so output failures end as they do for every command."""
+is left as it is. It runs no check and writes nothing else. A record folder this run made is
+removed again when the run fails before the config names it. Output goes through the ``out`` and
+``err`` functions the command line hands in, so output failures end as they do for every
+command."""
 
 import os
+import shutil
 import sys
 
 from career_track_record import config, record_folder, storage
@@ -68,6 +71,7 @@ class _Session:
         self.out = out
         self.err = err
         self.environ = environ
+        self.made = set()  # the folders this run's own mkdir made
 
     def refuse(self, code, text):
         self.err(text + "\n")
@@ -203,8 +207,8 @@ def _check_config_place(session, path):
     """Stop before anything is made when the config cannot be written: the folder it goes in,
     or the nearest folder above it that exists, must be a folder this account can write into
     and search. Checked by access rights, so a write that fails for another reason after this
-    (a full disk, say) still comes after the record folder is made. Revisit if setup must undo
-    what it made."""
+    (a full disk, say) still comes after the record folder is made; ``_remove_if_made`` then
+    takes a new one away again."""
     place = os.path.dirname(path)
     while not os.path.lexists(place):
         above = os.path.dirname(place)
@@ -224,9 +228,19 @@ def _make_folder(session, path, parents=False):
         if parents:
             os.makedirs(os.path.dirname(path), exist_ok=True)
         os.mkdir(path, 0o700)
+        session.made.add(path)
         os.chmod(path, 0o700)
     except (OSError, ValueError):
         session.refuse(2, "cannot run: setup: cannot create %s" % printed_path(path))
+
+
+def _remove_if_made(session, folder):
+    """After a failure, remove the record folder, and only when this run's own mkdir made it.
+    A folder that was there before the run, empty or not, is never touched: it may hold the
+    person's files. Folders made above the record folder stay, being outside it. A removal that
+    fails says nothing, so the failure that led here keeps its line and exit code."""
+    if folder in session.made:
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 def _check_dead_links(session, folder):
@@ -301,20 +315,26 @@ def _run(session, folder_option):
     _check_dead_links(session, folder)
     _check_files(session, folder, path)
     if not keep:
-        # write_config refuses these too, but only after the record folder is made, and a refusal
-        # then leaves that folder behind. Both checks read access rights, so they stop what they
-        # can see before anything is made.
+        # write_config refuses these too, but only after the record folder is made. Both checks
+        # read access rights, so they stop what they can see before anything is made, the
+        # folders above the record folder included.
         try:
             storage.refuse_read_only(path)
         except PermissionError:
             session.refuse(2, "cannot run: setup: cannot write the config")
         _check_config_place(session, path)
-    laid_out, notes = _create(session, folder)
-    if not keep:
-        try:
-            config.write_config(folder, session.environ)
-        except config.ConfigWriteError:
-            session.refuse(2, "cannot run: setup: cannot write the config")
+    # The undo ends with the config write: from then on the config names the folder, so a later
+    # failure (printing the summary, say) must leave it where it is.
+    try:
+        laid_out, notes = _create(session, folder)
+        if not keep:
+            try:
+                config.write_config(folder, session.environ)
+            except config.ConfigWriteError:
+                session.refuse(2, "cannot run: setup: cannot write the config")
+    except Exception:
+        _remove_if_made(session, folder)
+        raise
     # "Setup done." only when the layout is there; an earlier folder gains nothing.
     first = "Setup done." if laid_out else "Config written; nothing was made in the record folder."
     lines = [first, "config: %s" % printed_path(path),

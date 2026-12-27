@@ -1,0 +1,19 @@
+Ellis Varga
+Bioinformatics engineer
+
+Experience
+Bioinformatics engineer, Northgene Labs (invented), 2018 to 2023
+- Split the alignment step by chromosome, so one failed chromosome reruns on its own instead of restarting the sample.
+- Wrote the QC report to flag any sample whose mean coverage falls below 30x, and the lab signs off each flagged sample before it moves on.
+- Used Nextflow, Snakemake, Docker, Singularity, GATK, BWA, Spark and AWS Batch across the pipelines.
+- Pinned every tool to a container digest, so a rerun a year later uses the same binary that made the original calls.
+- Called variants for 400 whole genomes a day on one 16-core machine.
+- Added a check that compares each sample's sex from coverage with the sex in the sample sheet, and stops the run on a mismatch.
+- Cut the cost per genome from 900 dollars to 40 dollars.
+- Wrote the variant-filter tests against a truth set of 12 samples with known calls, run on every change to the filter.
+- Validated the pipeline against 200 samples in 2020, and the lab's first clinical sample ran in 2019.
+- Wrote the hand-off note format for the lab's report, listing each sample's run ID, container digests and QC status.
+- Leveraged deep learning and quantum-inspired methods to revolutionise variant discovery.
+- Ran the pipeline's on-call rota for the lab, with a runbook for the four failures that stop a run.
+
+Skills: Python, Nextflow, Docker, GATK, Linux

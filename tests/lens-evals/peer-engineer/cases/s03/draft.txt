@@ -1,0 +1,21 @@
+Marek Ilunga
+Senior platform engineer
+
+Experience
+Platform engineer, Mailroom Labs (invented), 2017 to 2021
+- Wrote the per-domain send queue as one process per recipient domain, so a slow provider does not hold up mail to the others.
+- Added a retry schedule with jitter to the delivery queue, capped at 6 hours, so a provider outage does not cause a retry spike when it clears.
+- Built the delivery platform on Elixir, Phoenix, Ecto, Kafka, Cassandra, RabbitMQ, Redis and Consul.
+- Parsed inbound bounce messages with a MIME parser that reads the DSN status code, so a hard bounce suppresses the address.
+- Handled 12 million messages a minute on a single Phoenix node.
+- Wrote the open and click tracking service, with a test that a failed tracking request does not block the send.
+- Brought suppression lookups down from 300 ms to 1 ms across the whole list.
+- Built a dashboard of each provider's bounce rate by hour, so on-call sees a rising rate before the provider blocks us.
+- Rewrote the bounce parser in 2019, and it shipped to every provider in 2018.
+- Wrote the runbook for the three queue alerts that page most, with the command to drain one domain.
+- Raised inbox placement from 62% to 97% in one quarter for every customer.
+- Migrated 40 customer webhook endpoints from polling to signed callbacks, with a two-week window where both ran.
+- Leveraged AI-driven deliverability intelligence to optimise every send.
+- Stopped all spam complaints from the enterprise tier within one week of the spam check.
+
+Skills: Elixir, Phoenix, Kafka, Cassandra, Linux

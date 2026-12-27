@@ -40,7 +40,7 @@ SPEC_REVISIONS = {
     "save-posting.md": "7",
     "series.md": "3",
     "standing-answers.md": "9",
-    "storage.md": "18",
+    "storage.md": "20",
     "tone-and-tells.md": "7",
     "version-metadata-gap-report.md": EXEMPT,
     "work-search-fields.md": "2",

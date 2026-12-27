@@ -1,0 +1,2 @@
+Machine learning engineer, Sable Parcel (invented)
+Python model serving, feature pipelines and monitoring for a logistics routing model. You will take models from notebook to production.

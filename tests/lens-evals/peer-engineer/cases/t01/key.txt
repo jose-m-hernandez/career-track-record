@@ -1,0 +1,6 @@
+# Answer key for the peer-engineer lens case. Invented: every person, employer and figure is made up.
+F1 | "Used Kafka, Kubernetes and Terraform across the payments platform" | a stack of technology names with no work attached
+F2 | "Cut the invoice export from 40 s to 2 ms for every customer by adding an index to the orders table" | a speed claim for every customer from one index; the change described does not explain it
+F3 | "Processed 2 billion invoice lines a day on three servers" | scale with no mechanism: nothing says how three servers do this
+F4 | "Designed the invoice API that launched in 2018, a year before this role began" | the dates: the job starts in 2019, so the design cannot be a result of this role; falls apart on the first question
+F5 | "Cut support tickets about invoices in half" | a result with no hint of how it was reached

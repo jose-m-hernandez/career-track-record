@@ -819,6 +819,12 @@ def _locked_write(f, verdicts, outcome):
             f.today = utc_day(None)
         new_text = _build(old_text, rows, f, item)
         _validate(old_text, new_text, rows, f, item)
+        # os.replace needs only the folder's write permission, so a read-only series file
+        # would be replaced without a word. Refuse it here, before the temporary file, with the
+        # system's EACCES, as storage.refuse_read_only does for the other files. That helper
+        # lives in storage, which imports this module, so the check is repeated here.
+        if not os.access(f.series_abs, os.W_OK):
+            raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), f.series_abs)
         if f.kind is None:
             line = "series: added row %s to %s" % (f.draft, f.shown)
         else:

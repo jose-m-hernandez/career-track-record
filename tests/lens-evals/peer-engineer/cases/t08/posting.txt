@@ -1,0 +1,2 @@
+Payments engineer, Ferrule Pay (invented)
+Java and Kotlin services for card settlement and refunds. You will own the settlement batch and its reconciliation with the acquirer files.

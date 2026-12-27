@@ -2,7 +2,7 @@
 
 Your career record: yours to own, and to present as well as you can.
 
-An AI app can write you a good résumé quickly. It can also add things you never did. career-track-record works alongside your AI app to turn your old résumé and a job posting into a résumé and cover letter for that job, and it stops any line you haven't approved.
+An AI app can write you a good résumé quickly. It can also add things you never did. career-track-record works alongside your AI app to turn your old résumé and a job posting into a résumé and cover letter for that job, and it stops lines you haven't approved, with a few [exceptions](#what-it-cant-do).
 
 ![In an invented example, you wrote 'Trained 4 new hires' and the AI draft adds 'Led a team of 12', which you never approved, so you approve it or cut it.](docs/lead-visual.svg)
 
@@ -14,7 +14,7 @@ It is free and open source, it runs on your own computer, and everything it save
 
 1. **Your AI app reads** your old résumé and the job posting, and drafts lines that fit the job.
 2. **You decide on each line.** Say yes, say no, or say what really happened.
-3. **You get two PDFs,** a résumé and a cover letter, once every line in them has your yes.
+3. **You get two PDFs,** a résumé and a cover letter, once every line it checks has your yes.
 4. **You send them.** Nothing is ever sent, posted or submitted for you.
 
 When the posting asks for something your résumé doesn't show, your app asks you about it. If you haven't done it, it stays open and gets no line.
@@ -74,6 +74,7 @@ The answer starts like this:
 ## What it can't do
 
 - It can't tell whether a line is true. Only you can.
+- It doesn't ask for your yes on lines that hold only your contact details, or on your name and section headings unless they hold "I", "we" or a number that cannot be read as a year ("2000+" can). In a letter it doesn't read the date, the greeting or the sign-off. Read those yourself, above all a job title or credential typed as a heading.
 - It can't predict what an employer will think. A test reader's opinion is only that.
 - It hasn't been tried everywhere. These steps have been run on Linux, and not yet on a Mac, on Windows or inside a desktop AI app. If one fails for you, [please say so](SUPPORT.md).
 

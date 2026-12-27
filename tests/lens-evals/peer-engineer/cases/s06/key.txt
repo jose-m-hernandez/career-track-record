@@ -1,0 +1,7 @@
+# Answer key for the peer-engineer lens case. Invented: every person, employer and figure is made up.
+F1 | "Used Rust, ClickHouse, Vector, Fluentd, Kafka, Prometheus, Grafana and Jaeger across the platform" | a stack of technology names with no work attached
+F2 | "Ingested 5 million events a second on three nodes with no backpressure" | scale with no mechanism: nothing says how three nodes take that load
+F3 | "Cut query times for dashboards from 30 seconds to 0.4 seconds" | a result with no hint of how it was reached
+F4 | "Rewrote the query planner in 2024, after leaving the role in 2023" | the dates: the work is later than the job's end, so it falls apart on the first question
+F5 | "Cut storage costs by 80% by turning on gzip for the query results" | the mechanism cannot produce the effect: query results are not what the storage holds
+F6 | "Harnessed generative AI to surface root causes automatically for every incident" | buzzword with no work attached

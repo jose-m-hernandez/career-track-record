@@ -1,0 +1,18 @@
+Mireille Tasso-Kern
+Network software engineer
+
+Experience
+Network software engineer, Ardent Reach Telecom (invented), 2018 to 2024
+- Wrote an eBPF probe that counts TCP retransmits per customer port, so support can see a bad line before the customer calls.
+- Moved the flow collector from one thread per exporter to a pool with a bounded queue, so a slow exporter no longer stalls the others.
+- Added a sequence number to each telemetry record, so the collector can tell a lost packet from a restarted probe.
+- Deployed machine learning routing across 4 continents with self-healing networks.
+- Captured 10 Tbps of traffic on a single 1U server with no packet loss.
+- Cut BGP convergence from 90 seconds to 0.3 seconds by changing the keepalive timer.
+- Automated the router config push with Ansible and a dry-run diff for every change.
+- Took over the peering reports for 60 exchange points, with a weekly review with the NOC.
+- Wrote the IPFIX decoder for two vendor formats, with tests built from captured packets.
+- Brought a new PoP online in 9 days, including the fiber patch and the router install.
+- Reduced packet loss on the core links to zero by upgrading the firmware.
+
+Skills: Go, C, eBPF, Ansible, BGP, IPFIX

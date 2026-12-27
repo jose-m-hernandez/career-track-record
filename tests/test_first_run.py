@@ -91,6 +91,19 @@ class FirstRun(unittest.TestCase):
         listing.write_bytes(tables.data(header, rows))
 
 
+class PostingNotUtf8(FirstRun):
+    """A posting.md saved in another encoding stops finish with a message, not a traceback."""
+
+    def test_finish_says_to_save_it_as_utf8(self):
+        app = self.started()
+        with open(os.path.join(app, "posting.md"), "ab") as handle:
+            handle.write(b"Caf\xe9\n")
+        code, out, err = self.run_cli("finish", app)
+        self.assertEqual(code, 2, out + err)
+        self.assertIn("posting.md is not UTF-8 text; save it as UTF-8, then run the same "
+                      "command again\n", err)
+
+
 class ContactLabel(FirstRun):
     """A résumé whose contact line starts "Contact:" gets one label, not two, in the Markdown
     and in the PDF that finish makes."""
@@ -954,6 +967,21 @@ class JobLines(FirstRun):
                       "edited file with: track-record version %s resume --from FILE --change "
                       "\"what changed\"\n" % app, out)
 
+    def test_finish_next_step_says_to_reword_what_you_refused(self):
+        app = self.started(self.RESUME)
+        self.refuse("Stock Lead, Example Grocers, 2020 - 2024")
+        code, out, err = self.run_cli("finish", app)
+        self.assertEqual(code, 1, out + err)
+        self.assertIn("Next: reword or remove each sentence you refused. For any other line, "
+                      "approve it with track-record approve --proposals FILE, which lists it", out)
+        self.refuse("Counted 900 shelves each week.",
+                    "Shelf counts, cycle counts, reorder reports", "Excel, SQL")
+        code, out, err = self.run_cli("finish", app)
+        self.assertEqual(code, 1, out + err)
+        self.assertIn("Next: reword or remove each sentence you refused, then add the edited file "
+                      "with: track-record version %s resume --from FILE --change "
+                      "\"what changed\"\n" % app, out)
+
     def test_the_proposals_file_is_written_again_when_the_offer_changes(self):
         app = self.started(self.RESUME)
         record = os.path.join(self.dir, "record")
@@ -1009,6 +1037,33 @@ class JobLines(FirstRun):
             record, app, "letter", "v1", letter.replace("I would count every aisle.", long + ".")))
         self.assertIn("line 10: " + long[:80] + "...", out)
         self.assertNotIn(long[:81], out)
+
+    def refuse(self, *sentences):
+        listing = Path(self.dir, "record", "record", "claims.csv")
+        header, rows = tables.read(listing)
+        rows.extend(["refused", sentence, "", "", ""] + [""] * (len(header) - 5)
+                    for sentence in sentences)
+        listing.write_bytes(tables.data(header, rows))
+
+    def test_a_refused_line_is_not_offered_another_way_in(self):
+        app = self.started()
+        record = os.path.join(self.dir, "record")
+        letter = LETTER.replace("Thank you for reading.", "Sincerely,")
+        self.refuse("I admire Example Foods.")
+        out = "\n".join(application.approval_offer(record, app, "letter", "v1", letter))
+        self.assertIn("  1 line is not offered: you refused it. Reword or remove it, then add "
+                      "the version again.\n    line 6: I admire Example Foods.", out)
+        # The other line keeps the old words, and its count leaves the refused one out.
+        self.assertIn("  1 line is not offered: it is not word for word in a file under "
+                      "sources/", out)
+        self.assertIn("see docs/guides/approve.md.\n    line 10: I would count every aisle.",
+                      out)
+        self.refuse("I would count every aisle.")
+        out = "\n".join(application.approval_offer(record, app, "letter", "v1", letter))
+        self.assertIn("  2 lines are not offered: you refused them. Reword or remove them, then "
+                      "add the version again.\n    line 6: I admire Example Foods.\n"
+                      "    line 10: I would count every aisle.", out)
+        self.assertNotIn("not word for word", out)
 
     def test_the_refusal_points_to_a_note_of_your_own_and_the_guide_says_so(self):
         app = self.started()
@@ -2008,13 +2063,14 @@ class ClaimCheckNotRead(FirstRun):
     approved on these pages: a contact line and a plain heading on a résumé, a date, a greeting
     and a sign-off with the name under it on a letter."""
 
-    RESUME_CHECK = ("claim check: every line it reads is approved (not read: sign-off, your name "
-                    "where it repeats, contact-only lines, and your name or section headings with "
-                    "no figure other than a year, \"I\" or \"we\")")
-    LETTER_CHECK = ("claim check: every line it reads is approved (not read: the greeting and any "
-                    "date above it, sign-off, your name where it repeats, contact-only lines, and "
+    RESUME_CHECK = ("claim check: every line it reads is approved (not read: sign-off and your name "
+                    "where it repeats; read only for sentences you refused: contact-only lines, and "
                     "your name or section headings with no figure other than a year, \"I\" or "
                     "\"we\")")
+    LETTER_CHECK = ("claim check: every line it reads is approved (not read: the greeting and any "
+                    "date above it, sign-off, and your name where it repeats; read only for "
+                    "sentences you refused: contact-only lines, and your name or section headings "
+                    "with no figure other than a year, \"I\" or \"we\")")
 
     def test_a_resume_says_what_it_does_not_read(self):
         app = self.started()

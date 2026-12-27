@@ -1,0 +1,10 @@
+Dara Okonkwo-Lind
+Backend engineer
+
+Experience
+Backend engineer, Fieldline Maps (invented), 2020 to 2024
+- Wrote the vector tile server in Rust on top of PostGIS, with a cache key per zoom level, so a change to one layer evicts only the tiles that draw it.
+- Split the road-network tables by country and added a bounding-box index on each, so a tile request reads only the rows inside its tile.
+- Built the nightly job that rebuilds the road layer from the government extract, with a diff report listing every removed road.
+
+Skills: Rust, PostGIS, SQL

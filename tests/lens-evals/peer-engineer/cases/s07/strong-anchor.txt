@@ -1,0 +1,10 @@
+Hanna Kowalczyk
+Backend engineer
+
+Experience
+Backend engineer, Grid Ledger Systems (invented), 2018 to 2021
+- Wrote the MQTT consumer with per-meter sequence checks, so a gap in a meter's readings is flagged and requested again instead of billed as zero.
+- Moved meter readings into a time-series table keyed by meter and interval, so a billing run reads one meter's month without a full scan.
+- Wrote the tariff engine's tests as one case per tariff band, with the regulator's example bills as expected outputs.
+
+Skills: Java, Spring Boot, MQTT, Cassandra

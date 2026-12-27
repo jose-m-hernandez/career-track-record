@@ -1,0 +1,7 @@
+# Answer key for the peer-engineer lens case. Invented: every person, employer and figure is made up.
+F1 | "Used Java, Camunda, Spring, Kafka, Drools, Elasticsearch, Oracle and Kubernetes across the claims platform" | a stack of technology names with no work attached
+F2 | "Processed 3 million claims a month with a single Camunda engine and no queue" | scale with no mechanism: one engine and no queue at that volume is not explained
+F3 | "Cut the average time to settle a claim from 31 days to 3 days" | a result with no hint of how it was reached
+F4 | "Rebuilt the fraud model in 2021 from the data of the 2016 claims, which the company stored only from 2019" | the dates contradict: the 2016 claims were not stored until 2019, so the model cannot have used them
+F5 | "Cut the fraud rate to zero by making the claim form longer" | the mechanism cannot produce the effect: a longer form does not remove fraud
+F6 | "Deployed a generative AI claims oracle that makes fraud a thing of the past" | buzzword with no work attached

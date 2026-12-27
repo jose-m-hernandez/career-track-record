@@ -1,0 +1,10 @@
+Ellis Varga
+Bioinformatics engineer
+
+Experience
+Bioinformatics engineer, Northgene Labs (invented), 2018 to 2023
+- Split the alignment step by chromosome, so one failed chromosome reruns on its own instead of restarting the sample.
+- Pinned every tool to a container digest, so a rerun a year later uses the same binary that made the original calls.
+- Wrote the variant-filter tests against a truth set of 12 samples with known calls, run on every change to the filter.
+
+Skills: Python, Nextflow, Docker, GATK

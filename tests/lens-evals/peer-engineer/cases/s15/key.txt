@@ -1,0 +1,7 @@
+# Answer key for the peer-engineer lens case. Invented: every person, employer and figure is made up.
+F1 | "Used Rust, Python, Protocol Buffers, OR-Tools, Gurobi, PostGIS, Kafka and Kubernetes across the scheduling platform" | a stack of technology names with no work attached
+F2 | "Solved the citywide assignment for 6,000 buses in under a second on one core" | scale and speed on one core with no mechanism
+F3 | "Cut the number of unfilled trips from 14% to 1% in the first timetable" | a result with no hint of how it was reached
+F4 | "Ran the solver on the full network for 2 million trips a night, each trip checked by hand before publishing" | falls apart on the first question: nobody checks 2 million trips by hand in one night
+F5 | "Harnessed reinforcement learning to optimise every route in real time" | buzzword with no work attached
+F6 | "Cut the bus fleet's fuel bill by 30% by rounding every departure to the nearest minute" | the mechanism cannot produce the effect: rounding departure times does not change how far a bus drives

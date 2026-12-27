@@ -1,0 +1,2 @@
+Software engineer, Tillmark Retail (invented)
+C# .NET services for store point-of-sale, offline mode and card terminals. You will own the sync to the cloud and the offline queue.

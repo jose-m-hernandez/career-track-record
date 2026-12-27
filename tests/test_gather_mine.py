@@ -27,7 +27,7 @@ usage: track-record gather inventory DECLARATION
                                  [--snapshot-date YYYY-MM-DD] [--list]
        track-record gather add PROPOSALS [--yes]
 
-Find out what is in the folders the declaration names, and check your evidence tables.
+Find out what is in the folders the declaration names, check your evidence tables, and add the jobs, sources and facts your app proposes.
 
   inventory   count and list the files and group identical copies; it writes one
               new file, the list, and changes nothing else
@@ -54,8 +54,8 @@ even if some files could not be read, and 2 with none.
 
   -h, --help  show this summary and exit
 
-exit: 0 complete, 1 a file was not read, a table has a finding, or no declaring
-      repo remains, 2 DEAD or cannot run
+exit: 0 complete, 1 a file was not read, a table has a finding, a proposed line is
+      refused, or no declaring repo remains, 2 DEAD or cannot run
 """
 
 NAME = "Avery Quill"

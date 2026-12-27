@@ -1,0 +1,18 @@
+Ines Carrow
+Network engineer
+
+Experience
+Network engineer, Tallowmere Games (invented), 2018 to 2022
+- Moved the server's snapshot sends to delta compression, so each tick sends only the fields that changed since the last state the client acknowledged.
+- Wrote lag compensation that rewinds hit checks to the shooter's acknowledged tick, capped at 250 ms.
+- Used Unreal, Photon, Steam, Vulkan and Lua across the studio's titles.
+- Cut the server's per-tick CPU time from 11 ms to 3 ms by replacing a map of entities with a dense array indexed by entity id.
+- Ran 64-player matches at a 60 Hz tick on a 2-core instance in every region.
+- Wrote the matchmaker's skill-rating update, with a unit test for each rating change that the designers signed off.
+- Found a rubber-banding report that traced to a sequence number wrapping at 16 bits, and widened it to 32.
+- Cut the time to join a match from 40 seconds to 6 seconds.
+- Fixed a desync in the vehicle physics by moving the server's math to fixed-point, so both server CPU types agree.
+- Wrote the matchmaker's rating store in 2023, to replace the table we used from 2019.
+- Added server-side checks that stopped every speed hack within the first month.
+
+Skills: C++, Lua, UDP, Linux, Protocol Buffers

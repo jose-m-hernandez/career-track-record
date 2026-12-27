@@ -12,7 +12,7 @@ Name the folders you will search for this job. A result from them says nothing a
 
 ## The order
 
-1. **Look at the shape before you read.** Run [`gather inventory`](gather.md) on the folders you named. It shows how many files there are, which are exact copies and which it did not open. Where two folders hold the same tree, choose one and write down which. If the archive cannot be reached, say so and stop: write down what could not be opened, and write no line about what was in it.
+1. **Look at the shape before you read.** List the folders you named in a declaration file and run `track-record gather inventory` on that file ([a worked example](gather.md#a-worked-example)). It shows how many files there are, which are exact copies and which it did not open. Where two folders hold the same tree, choose one and write down which. If the archive cannot be reached, say so and stop: write down what could not be opened, and write no line about what was in it.
 2. **Read what you wrote yourself first:** a self-review, notes, a talk, a handover, a case study. [`gather mine`](gather.md#gather-mine) offers files that hold your name or address. Treat a file, folder or program name as a lead only, and open the document before you say what a project was. Your best write-up may sit in a folder named for charts or exports. Keep your own verbs. "Helped design" does not become "designed".
 3. **List the work samples as a step of their own,** not left to the end ([work samples](gather.md#work-samples)).
 4. **Settle the title and dates** from records made at the time ([the record nearest the job](grades.md#the-record-nearest-the-job)).

@@ -1,0 +1,10 @@
+Mireille Sato-Brandt
+Software engineer, identity
+
+Experience
+Software engineer, Ardent Access (invented), 2017 to 2022
+- Wrote the token issuer so every access token is signed with the key named in its header, and old keys stay valid until their last token expires.
+- Added a refresh-token family per device, so a stolen refresh token revokes only the session it came from.
+- Wrote the SAML bridge's attribute mapping as a table the customer's admin can read, with a test for each attribute.
+
+Skills: Go, OIDC, Vault, PostgreSQL

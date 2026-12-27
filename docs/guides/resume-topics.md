@@ -53,7 +53,7 @@ The method this sits inside is in [the method rules](method-rules.md). The page 
 
 **To test.** Place education where the person's work record makes it useful; for someone with a long work record it usually comes after the experience. Write unfinished study as what it was, with its dates: "Studied accounting, 2018 – 2019, did not complete."
 
-**Command:** `parse` finds an education heading only when you name it with `--sections`; its default names are experience and skills ([parse](parse.md)). It does not judge where the section goes or what it says. No command checks whether study was finished.
+**Command:** `parse` lists an education heading when it finds one, and reports a missing one as a finding only when you require it with `--sections experience,skills,education`; by default it requires experience and skills ([parse](parse.md)). It does not judge where the section goes or what it says. No command checks whether study was finished.
 
 ## 9. Personal details
 

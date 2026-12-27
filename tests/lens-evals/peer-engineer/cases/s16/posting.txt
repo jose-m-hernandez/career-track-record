@@ -1,0 +1,2 @@
+Storage engineer, Quarryhouse Data (invented)
+Rust storage engine with an LSM tree and a write-ahead log. You will own compaction and crash recovery.

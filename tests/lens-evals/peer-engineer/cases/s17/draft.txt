@@ -1,0 +1,21 @@
+Gwen Pallister
+Senior developer
+
+Experience
+Senior developer, Counterpoint Systems (invented), 2017 to 2023
+- Wrote the offline queue as an append-only log per till, with each sale stamped by the till's own counter, so sales replay in order after a network drop.
+- Ran 1,200 stores on a single sync server with each till syncing every second.
+- Added a conflict rule for a price change made offline: the till keeps the price it charged, and the cloud shows the difference in the end-of-day report.
+- Built the point-of-sale on .NET 8, WPF, Entity Framework, SQL Server, Azure Service Bus, Redis, Kafka and Docker.
+- Moved card authorisation to the terminal's own SDK, so the till never handles the card number.
+- Cut checkout time at the till from 14 seconds to 2 seconds.
+- Wrote the end-of-day reconciliation that matches card settlements to tills and lists every till with a difference over 1 dollar.
+- Built the till's receipt printer fallback, so a jammed printer prints to the back-office queue and the sale still closes.
+- Cut the shrink rate from 2.1% to 0.6% by moving the tills to a newer version of .NET.
+- Set a check on the till's clock drift, so a till more than 30 seconds off is flagged on the store's dashboard.
+- Certified the card terminal integration with the card network in 2020, before the terminal vendor shipped its SDK in 2021.
+- Wrote the store runbook for the three things that stop a till: a lost link, a full local disk and a stale price file.
+- Deployed AI-powered retail intelligence that predicts every shopper's next basket.
+- Ended every stolen-card loss across 1,200 stores in the first year.
+
+Skills: C#, .NET, SQL Server, WPF, Azure

@@ -1,0 +1,10 @@
+Marek Ilunga
+Senior platform engineer
+
+Experience
+Platform engineer, Mailroom Labs (invented), 2017 to 2021
+- Wrote the per-domain send queue as one process per recipient domain, so a slow provider does not hold up mail to the others.
+- Parsed inbound bounce messages with a MIME parser that reads the DSN status code, so a hard bounce suppresses the address.
+- Migrated 40 customer webhook endpoints from polling to signed callbacks, with a two-week window where both ran.
+
+Skills: Elixir, Phoenix, Kafka

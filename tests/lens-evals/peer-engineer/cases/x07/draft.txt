@@ -1,0 +1,17 @@
+Bertrand Oyelowo
+Integration engineer
+
+Experience
+Integration engineer, Medrift Systems (invented), 2019 to 2024
+- Built an HL7 v2 to FHIR converter for lab results, with a mapping table that the clinical team signs off for each code set.
+- Added a dead-letter queue for messages that fail validation, so a bad lab result is held for a person to fix instead of dropped.
+- Wrote the test harness that replays three months of anonymised messages from each clinic feed before a release.
+- Deployed blockchain-based consent that makes patient data immutable and fully portable.
+- Ingested 2 million messages a day with 99.999% accuracy.
+- Brought 40 clinic feeds onto FHIR in one month, each with a clinical sign-off.
+- Used Mirth Connect, HAPI FHIR, Kafka, PostgreSQL, Python and Docker across the interfaces.
+- Cut the lab result delay from 6 hours to 4 minutes by moving the converter off the nightly batch.
+- Set up the clinic onboarding checklist, which the support team uses for every new site.
+- Reduced duplicate patient records by 80% by adding one database index.
+
+Skills: HL7 v2, FHIR, Python, PostgreSQL, Docker

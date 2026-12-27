@@ -1,0 +1,17 @@
+Dmitri Odell
+Embedded engineer
+
+Experience
+Embedded engineer, Vantor Instruments (invented), 2016 to 2021
+- Ported the sensor firmware from a 16-bit to a 32-bit microcontroller, keeping the same driver interface so the sensor code did not change.
+- Cut the sleep current from 90 uA to 14 uA by gating the ADC clock between samples and turning off the radio's idle listen.
+- Wrote the bootloader's update check with a CRC and a second flash bank, so a failed update rolls back on the next boot.
+- Used Zigbee, LoRaWAN, BLE and Matter across the product line.
+- Brought up 6 new board revisions from bare PCB to a working sensor, including the oscilloscope work on the power rail.
+- Increased radio range from 800 m to 40 km by changing the antenna.
+- Debugged a field fault where sensors reset every 6 hours, traced to a watchdog fed inside an interrupt handler.
+- Reduced boot time from 9 s to 0.4 s with a tuned RTOS tick.
+- Shipped 200,000 units with zero field recalls in the first year.
+- Owned the entire radio stack from the physical layer up to the cloud gateway, by myself.
+
+Skills: C, FreeRTOS, I2C, SPI, JTAG

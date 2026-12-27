@@ -1,0 +1,6 @@
+# Answer key for the peer-engineer lens case. Invented: every person, employer and figure is made up.
+F1 | "Used Unreal, Photon, Steam, Vulkan and Lua across the studio's titles" | a stack of technology names with no work attached
+F2 | "Ran 64-player matches at a 60 Hz tick on a 2-core instance in every region" | scale and tick rate on one small instance with no mechanism
+F3 | "Cut the time to join a match from 40 seconds to 6 seconds" | a result with no hint of how it was reached
+F4 | "Wrote the matchmaker's rating store in 2023, to replace the table we used from 2019" | the dates: the job ends in 2022, so this work cannot have been done in the role; falls apart on the first question
+F5 | "Added server-side checks that stopped every speed hack within the first month" | a result with no hint of how it was reached

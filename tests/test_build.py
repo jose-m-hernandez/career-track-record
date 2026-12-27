@@ -249,6 +249,17 @@ class HeadingClaimsTest(unittest.TestCase):
         self.assertEqual(result.exit_code, 0, result.text + result.error)
         self.assertIn("claims: OK", result.text)
 
+    def test_the_next_step_says_to_reword_what_you_refused(self):
+        result = self.built(HEADED, refused=("Organizes tools & supplies.",))
+        self.assertEqual(result.exit_code, 1, result.text + result.error)
+        self.assertIn("\nNext: reword or remove each sentence you refused.\n", result.text)
+        self.assertNotIn("approve --proposals", result.text)
+        result = self.built(HEADED + "- Keeps the fen records.\n",
+                            refused=("Organizes tools & supplies.",))
+        self.assertIn("\nNext: reword or remove each sentence you refused. For any other line, "
+                      "approve it with track-record approve --proposals FILE, which lists it",
+                      result.text)
+
     def test_a_refused_heading_is_reported_though_it_holds_no_claim(self):
         # A refused sentence is refused wherever it sits, here in a heading that holds no claim.
         page = "# Mira Tern\nContact: mira@example.invalid\n\n## Experience\n" \

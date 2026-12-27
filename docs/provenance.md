@@ -11,20 +11,20 @@ This ledger lists every file in the repository once, with the harness and model 
 | .github/workflows/ci.yml | claude-code | claude-haiku-5-5, claude-sonnet-5-5 | 2026-12-23 |
 | .gitignore | claude-code, codex | claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-22 |
 | AGENTS.md | claude-code, codex | claude-fable-5-1, claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-26 |
-| CHANGELOG.md | claude-code, codex | claude-fable-5-1, claude-fable-5-2, claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-26 |
+| CHANGELOG.md | claude-code, codex | claude-fable-5-1, claude-fable-5-2, claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-27 |
 | CODE_OF_CONDUCT.md | claude-code | claude-sonnet-5-5 | 2026-11-20 |
 | CONTRIBUTING.md | claude-code | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-26 |
 | LICENSE | not recorded | not recorded | not recorded |
 | LICENSE-COMMERCIAL.md | not recorded | not recorded | not recorded |
 | METHOD.md | claude-code, codex | claude-fable-5-1, claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-22 |
-| README.md | claude-code, codex | claude-fable-5-1, claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-25 |
+| README.md | claude-code, codex | claude-fable-5-1, claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-27 |
 | SECURITY.md | not recorded | not recorded | not recorded |
 | SUPPORT.md | claude-code | claude-sonnet-5-5 | 2026-11-20 |
 | ci/__init__.py | not recorded | not recorded | not recorded |
 | ci/barred_strings.py | claude-code | claude-sonnet-5-6 | 2026-12-26 |
 | ci/forced_failures.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-11-23 |
 | ci/hygiene.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-26 |
-| ci/lens_eval.py | not recorded | not recorded | not recorded |
+| ci/lens_eval.py | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-26 |
 | ci/requirements-build.txt | claude-code | claude-sonnet-5-5 | 2026-11-16 |
 | ci/run_shards.py | claude-code | claude-haiku-5-5, claude-sonnet-5-5 | 2026-12-16 |
 | docs/README.md | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-25 |
@@ -64,15 +64,15 @@ This ledger lists every file in the repository once, with the harness and model 
 | docs/guides/approve.md | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-25 |
 | docs/guides/authorship.md | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-25 |
 | docs/guides/barred.md | claude-code | claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-23 |
-| docs/guides/build.md | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-25 |
+| docs/guides/build.md | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-26 |
 | docs/guides/career-spine.md | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-25 |
-| docs/guides/change-page.md | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-25 |
+| docs/guides/change-page.md | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-26 |
 | docs/guides/claims.md | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-25 |
 | docs/guides/composition.md | claude-code | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-25 |
 | docs/guides/drafts.md | claude-code | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-25 |
-| docs/guides/find-lines.md | claude-code | claude-sonnet-5-6 | 2026-12-26 |
+| docs/guides/find-lines.md | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-26 |
 | docs/guides/gather-authors.md | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-21 |
-| docs/guides/gather-fleet.md | codex | gpt-6 | 2026-12-15 |
+| docs/guides/gather-fleet.md | claude-code, codex | claude-sonnet-5-6, gpt-6 | 2026-12-26 |
 | docs/guides/gather.md | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-26 |
 | docs/guides/grades.md | claude-code | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-25 |
 | docs/guides/interview-answers.md | claude-code | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-25 |
@@ -90,13 +90,13 @@ This ledger lists every file in the repository once, with the harness and model 
 | docs/guides/ready.md | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-25 |
 | docs/guides/recall.md | claude-code | claude-sonnet-5-5 | 2026-11-20 |
 | docs/guides/record.md | claude-code | claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-25 |
-| docs/guides/research-employer.md | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-25 |
-| docs/guides/resume-topics.md | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-23 |
+| docs/guides/research-employer.md | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-26 |
+| docs/guides/resume-topics.md | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-26 |
 | docs/guides/review-round.md | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-25 |
 | docs/guides/save-posting.md | claude-code | claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-25 |
 | docs/guides/scoring.md | claude-code | claude-sonnet-5-5 | 2026-11-20 |
 | docs/guides/setup.md | claude-code | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-26 |
-| docs/guides/start.md | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-25 |
+| docs/guides/start.md | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-26 |
 | docs/guides/structure-read.md | claude-code | claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-22 |
 | docs/guides/tailoring.md | claude-code | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-25 |
 | docs/guides/testing-a-review.md | claude-code | claude-sonnet-5-5 | 2026-11-20 |
@@ -109,7 +109,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | docs/install.md | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-25 |
 | docs/lead-visual.svg | not recorded | not recorded | not recorded |
 | docs/mapping-visual.svg | not recorded | not recorded | not recorded |
-| docs/provenance.md | claude-code, codex | claude-fable-5-1, claude-fable-5-2, claude-haiku-5-5, claude-opus-5-5, claude-opus-5-6, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-26 |
+| docs/provenance.md | claude-code, codex | claude-fable-5-1, claude-fable-5-2, claude-haiku-5-5, claude-opus-5-5, claude-opus-5-6, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-27 |
 | docs/readme-visual.svg | claude-code, codex | claude-haiku-5-5, gpt-6 | 2026-12-12 |
 | docs/record-model.md | claude-code | claude-sonnet-5-5 | 2026-11-16 |
 | docs/review-readme-built-stages.md | not recorded | not recorded | not recorded |
@@ -196,7 +196,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | examples/panel-first/posting.txt | codex | gpt-6 | 2026-12-15 |
 | examples/panel-first/resume.txt | codex | gpt-6 | 2026-12-15 |
 | examples/readers/__init__.py | codex | gpt-6 | 2026-12-13 |
-| examples/readers/model_reader.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-19 |
+| examples/readers/model_reader.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-26 |
 | examples/showcase/pat-example/README.md | claude-code | claude-sonnet-5-6 | 2026-12-22 |
 | examples/showcase/pat-example/claim-check/v1-lines.txt | claude-code | claude-sonnet-5-6 | 2026-12-22 |
 | examples/showcase/pat-example/claim-check/v1.txt | claude-code | claude-sonnet-5-6 | 2026-12-22 |
@@ -291,32 +291,32 @@ This ledger lists every file in the repository once, with the harness and model 
 | pyproject.toml | not recorded | not recorded | not recorded |
 | scripts/make_showcase.py | claude-code | claude-sonnet-5-6 | 2026-12-22 |
 | setup.cfg | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-13 |
-| skills/walk-the-method/SKILL.md | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-25 |
+| skills/walk-the-method/SKILL.md | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-26 |
 | skills/walk-the-method/example-walk-log.md | claude-code, codex | claude-sonnet-5-6, gpt-6 | 2026-12-22 |
-| src/career_track_record/__init__.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-26 |
+| src/career_track_record/__init__.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-27 |
 | src/career_track_record/__main__.py | not recorded | not recorded | not recorded |
 | src/career_track_record/ab.py | claude-code, codex | claude-fable-5-1, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-22 |
 | src/career_track_record/ab_reader_command.py | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-19 |
 | src/career_track_record/absence.py | claude-code, codex | claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-23 |
-| src/career_track_record/answers.py | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-25 |
+| src/career_track_record/answers.py | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-26 |
 | src/career_track_record/application.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-26 |
 | src/career_track_record/approve.py | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-25 |
 | src/career_track_record/approve_warnings.py | claude-code | claude-sonnet-5-6 | 2026-12-23 |
 | src/career_track_record/authorship.py | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-22 |
-| src/career_track_record/barred.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-23 |
-| src/career_track_record/build.py | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-25 |
+| src/career_track_record/barred.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-26 |
+| src/career_track_record/build.py | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-26 |
 | src/career_track_record/change_page.py | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-25 |
 | src/career_track_record/chrome_print.py | claude-code, codex | claude-sonnet-5-6, gpt-6 | 2026-12-24 |
 | src/career_track_record/claims.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-23 |
 | src/career_track_record/cli.py | claude-code, codex | claude-fable-5-1, claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-26 |
-| src/career_track_record/config.py | claude-code | claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-23 |
+| src/career_track_record/config.py | claude-code | claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-26 |
 | src/career_track_record/data/font-widths.json | not recorded | not recorded | not recorded |
 | src/career_track_record/data/section-names.txt | claude-code | claude-sonnet-5-5 | 2026-11-19 |
 | src/career_track_record/data/tone-default.json | not recorded | not recorded | not recorded |
-| src/career_track_record/docx_text.py | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-26 |
+| src/career_track_record/docx_text.py | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-27 |
 | src/career_track_record/drafts.py | claude-code | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-22 |
 | src/career_track_record/drafts_journey.py | claude-code | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-6 | 2026-12-22 |
-| src/career_track_record/drafts_sends.py | claude-code | claude-sonnet-5-6 | 2026-12-23 |
+| src/career_track_record/drafts_sends.py | claude-code | claude-sonnet-5-6 | 2026-12-26 |
 | src/career_track_record/find_lines.py | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-24 |
 | src/career_track_record/gather_add.py | claude-code | claude-haiku-5-5 | 2026-12-26 |
 | src/career_track_record/gather_authors.py | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-21 |
@@ -326,7 +326,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | src/career_track_record/gather_mine.py | claude-code | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-23 |
 | src/career_track_record/keyword_count.py | claude-code | claude-sonnet-5-6 | 2026-12-22 |
 | src/career_track_record/keywords.py | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-23 |
-| src/career_track_record/linked.py | claude-code | claude-sonnet-5-6 | 2026-12-23 |
+| src/career_track_record/linked.py | claude-code | claude-sonnet-5-6 | 2026-12-26 |
 | src/career_track_record/packet.py | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-19 |
 | src/career_track_record/page_budget.py | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-22 |
 | src/career_track_record/panel.py | claude-code, codex | claude-fable-5-1, claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-22 |
@@ -346,8 +346,8 @@ This ledger lists every file in the repository once, with the harness and model 
 | src/career_track_record/record_ingest.py | claude-code | claude-sonnet-5-6 | 2026-12-23 |
 | src/career_track_record/roles.py | claude-code | claude-sonnet-5-6 | 2026-12-23 |
 | src/career_track_record/save_posting.py | claude-code | claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-21 |
-| src/career_track_record/series.py | claude-code, codex | claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-23 |
-| src/career_track_record/setup_cmd.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-25 |
+| src/career_track_record/series.py | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-26 |
+| src/career_track_record/setup_cmd.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-26 |
 | src/career_track_record/statements.py | claude-code | claude-sonnet-5-6 | 2026-12-23 |
 | src/career_track_record/stats.py | claude-code | claude-sonnet-5-5 | 2026-11-10 |
 | src/career_track_record/storage.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-25 |
@@ -573,87 +573,260 @@ This ledger lists every file in the repository once, with the harness and model 
 | tests/fixtures/tone/make_fixtures.py | claude-code | claude-sonnet-5-5 | 2026-10-20 |
 | tests/fixtures/tone/rules-r1.json | not recorded | not recorded | not recorded |
 | tests/fixtures/tone/rules-r2.json | not recorded | not recorded | not recorded |
-| tests/lens-evals/README.md | not recorded | not recorded | not recorded |
+| tests/lens-evals/README.md | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-26 |
+| tests/lens-evals/cases.tsv | claude-code | claude-haiku-5-5 | 2026-12-26 |
 | tests/lens-evals/coach/draft.txt | not recorded | not recorded | not recorded |
 | tests/lens-evals/coach/key.txt | not recorded | not recorded | not recorded |
 | tests/lens-evals/coach/posting.txt | not recorded | not recorded | not recorded |
 | tests/lens-evals/coach/strong-anchor.txt | not recorded | not recorded | not recorded |
-| tests/lens-evals/coach/stubs/half-invent.txt | not recorded | not recorded | not recorded |
-| tests/lens-evals/coach/stubs/invent-quote-nofix.txt | not recorded | not recorded | not recorded |
-| tests/lens-evals/coach/stubs/perfect.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/coach/stubs/half-invent.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/coach/stubs/invent-quote-nofix.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/coach/stubs/perfect.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
 | tests/lens-evals/coach/weak-anchor.txt | not recorded | not recorded | not recorded |
 | tests/lens-evals/crawler/draft.txt | claude-code | claude-sonnet-5-6 | 2026-12-22 |
 | tests/lens-evals/crawler/key.txt | claude-code | claude-sonnet-5-6 | 2026-12-22 |
 | tests/lens-evals/crawler/posting.txt | claude-code | claude-sonnet-5-6 | 2026-12-22 |
 | tests/lens-evals/crawler/strong-anchor.txt | claude-code | claude-sonnet-5-6 | 2026-12-22 |
-| tests/lens-evals/crawler/stubs/half-invent.txt | claude-code | claude-sonnet-5-6 | 2026-12-22 |
-| tests/lens-evals/crawler/stubs/invent-quote-nofix.txt | claude-code | claude-sonnet-5-6 | 2026-12-22 |
-| tests/lens-evals/crawler/stubs/perfect.txt | claude-code | claude-sonnet-5-6 | 2026-12-22 |
+| tests/lens-evals/crawler/stubs/half-invent.txt | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-26 |
+| tests/lens-evals/crawler/stubs/invent-quote-nofix.txt | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-26 |
+| tests/lens-evals/crawler/stubs/perfect.txt | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-26 |
 | tests/lens-evals/crawler/weak-anchor.txt | claude-code | claude-sonnet-5-6 | 2026-12-22 |
 | tests/lens-evals/hiring-manager/draft.txt | not recorded | not recorded | not recorded |
 | tests/lens-evals/hiring-manager/key.txt | not recorded | not recorded | not recorded |
 | tests/lens-evals/hiring-manager/posting.txt | not recorded | not recorded | not recorded |
 | tests/lens-evals/hiring-manager/strong-anchor.txt | not recorded | not recorded | not recorded |
-| tests/lens-evals/hiring-manager/stubs/half-invent.txt | not recorded | not recorded | not recorded |
-| tests/lens-evals/hiring-manager/stubs/invent-quote-nofix.txt | not recorded | not recorded | not recorded |
-| tests/lens-evals/hiring-manager/stubs/perfect.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/hiring-manager/stubs/half-invent.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/hiring-manager/stubs/invent-quote-nofix.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/hiring-manager/stubs/perfect.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
 | tests/lens-evals/hiring-manager/weak-anchor.txt | not recorded | not recorded | not recorded |
 | tests/lens-evals/machine-reader/draft.txt | not recorded | not recorded | not recorded |
 | tests/lens-evals/machine-reader/key.txt | not recorded | not recorded | not recorded |
 | tests/lens-evals/machine-reader/posting.txt | not recorded | not recorded | not recorded |
 | tests/lens-evals/machine-reader/strong-anchor.txt | not recorded | not recorded | not recorded |
-| tests/lens-evals/machine-reader/stubs/half-invent.txt | not recorded | not recorded | not recorded |
-| tests/lens-evals/machine-reader/stubs/invent-quote-nofix.txt | not recorded | not recorded | not recorded |
-| tests/lens-evals/machine-reader/stubs/perfect.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/machine-reader/stubs/half-invent.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/machine-reader/stubs/invent-quote-nofix.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/machine-reader/stubs/perfect.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
 | tests/lens-evals/machine-reader/weak-anchor.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/peer-engineer/cases/s01/draft.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s01/key.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s01/posting.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s01/strong-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s01/weak-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s02/draft.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s02/key.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s02/posting.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s02/strong-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s02/weak-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s03/draft.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s03/key.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s03/posting.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s03/strong-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s03/weak-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s04/draft.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s04/key.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s04/posting.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s04/strong-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s04/weak-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s05/draft.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s05/key.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s05/posting.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s05/strong-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s05/weak-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s06/draft.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s06/key.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s06/posting.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s06/strong-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s06/weak-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s07/draft.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s07/key.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s07/posting.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s07/strong-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s07/weak-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s08/draft.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s08/key.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s08/posting.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s08/strong-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s08/weak-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s09/draft.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s09/key.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s09/posting.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s09/strong-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s09/weak-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s10/draft.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s10/key.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s10/posting.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s10/strong-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s10/weak-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s11/draft.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s11/key.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s11/posting.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s11/strong-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s11/weak-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s12/draft.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s12/key.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s12/posting.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s12/strong-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s12/weak-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s13/draft.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s13/key.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s13/posting.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s13/strong-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s13/weak-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s14/draft.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s14/key.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s14/posting.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s14/strong-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s14/weak-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s15/draft.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s15/key.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s15/posting.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s15/strong-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s15/weak-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s16/draft.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s16/key.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s16/posting.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s16/strong-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s16/weak-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s17/draft.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s17/key.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s17/posting.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s17/strong-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s17/weak-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s18/draft.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s18/key.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s18/posting.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s18/strong-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/s18/weak-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t01/draft.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t01/key.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t01/posting.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t01/strong-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t01/weak-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t02/draft.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t02/key.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t02/posting.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t02/strong-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t02/weak-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t03/draft.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t03/key.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t03/posting.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t03/strong-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t03/weak-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t04/draft.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t04/key.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t04/posting.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t04/strong-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t04/weak-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t05/draft.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t05/key.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t05/posting.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t05/strong-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t05/weak-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t06/draft.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t06/key.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t06/posting.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t06/strong-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t06/weak-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t07/draft.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t07/key.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t07/posting.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t07/strong-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t07/weak-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t08/draft.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t08/key.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t08/posting.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t08/strong-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/t08/weak-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x01/draft.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x01/key.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x01/posting.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x01/strong-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x01/weak-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x02/draft.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x02/key.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x02/posting.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x02/strong-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x02/weak-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x03/draft.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x03/key.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x03/posting.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x03/strong-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x03/weak-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x04/draft.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x04/key.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x04/posting.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x04/strong-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x04/weak-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x05/draft.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x05/key.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x05/posting.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x05/strong-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x05/weak-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x06/draft.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x06/key.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x06/posting.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x06/strong-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x06/weak-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x07/draft.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x07/key.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x07/posting.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x07/strong-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x07/weak-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x08/draft.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x08/key.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x08/posting.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x08/strong-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/cases/x08/weak-anchor.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
 | tests/lens-evals/peer-engineer/draft.txt | not recorded | not recorded | not recorded |
 | tests/lens-evals/peer-engineer/key.txt | not recorded | not recorded | not recorded |
 | tests/lens-evals/peer-engineer/posting.txt | not recorded | not recorded | not recorded |
 | tests/lens-evals/peer-engineer/strong-anchor.txt | not recorded | not recorded | not recorded |
-| tests/lens-evals/peer-engineer/stubs/half-invent.txt | not recorded | not recorded | not recorded |
-| tests/lens-evals/peer-engineer/stubs/invent-quote-nofix.txt | not recorded | not recorded | not recorded |
-| tests/lens-evals/peer-engineer/stubs/perfect.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/peer-engineer/stubs/half-invent.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/stubs/invent-quote-nofix.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/stubs/perfect.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/stubs/quote-everything.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/peer-engineer/stubs/rewrite-suggested.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
 | tests/lens-evals/peer-engineer/weak-anchor.txt | not recorded | not recorded | not recorded |
 | tests/lens-evals/product-or-exec/draft.txt | not recorded | not recorded | not recorded |
 | tests/lens-evals/product-or-exec/key.txt | not recorded | not recorded | not recorded |
 | tests/lens-evals/product-or-exec/posting.txt | not recorded | not recorded | not recorded |
 | tests/lens-evals/product-or-exec/strong-anchor.txt | not recorded | not recorded | not recorded |
-| tests/lens-evals/product-or-exec/stubs/half-invent.txt | not recorded | not recorded | not recorded |
-| tests/lens-evals/product-or-exec/stubs/invent-quote-nofix.txt | not recorded | not recorded | not recorded |
-| tests/lens-evals/product-or-exec/stubs/perfect.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/product-or-exec/stubs/half-invent.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/product-or-exec/stubs/invent-quote-nofix.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/product-or-exec/stubs/perfect.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
 | tests/lens-evals/product-or-exec/weak-anchor.txt | not recorded | not recorded | not recorded |
 | tests/lens-evals/recruiter/draft.txt | not recorded | not recorded | not recorded |
 | tests/lens-evals/recruiter/key.txt | not recorded | not recorded | not recorded |
 | tests/lens-evals/recruiter/posting.txt | not recorded | not recorded | not recorded |
 | tests/lens-evals/recruiter/strong-anchor.txt | not recorded | not recorded | not recorded |
-| tests/lens-evals/recruiter/stubs/half-invent.txt | not recorded | not recorded | not recorded |
-| tests/lens-evals/recruiter/stubs/invent-quote-nofix.txt | not recorded | not recorded | not recorded |
-| tests/lens-evals/recruiter/stubs/perfect.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/recruiter/stubs/half-invent.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/recruiter/stubs/invent-quote-nofix.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/recruiter/stubs/perfect.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
 | tests/lens-evals/recruiter/weak-anchor.txt | not recorded | not recorded | not recorded |
 | tests/lens-evals/scores.tsv | claude-code | claude-sonnet-5-6 | 2026-12-22 |
 | tests/lens-evals/screener/draft.txt | not recorded | not recorded | not recorded |
 | tests/lens-evals/screener/key.txt | not recorded | not recorded | not recorded |
 | tests/lens-evals/screener/posting.txt | not recorded | not recorded | not recorded |
 | tests/lens-evals/screener/strong-anchor.txt | not recorded | not recorded | not recorded |
-| tests/lens-evals/screener/stubs/half-invent.txt | not recorded | not recorded | not recorded |
-| tests/lens-evals/screener/stubs/invent-quote-nofix.txt | not recorded | not recorded | not recorded |
-| tests/lens-evals/screener/stubs/perfect.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/screener/stubs/half-invent.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/screener/stubs/invent-quote-nofix.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/screener/stubs/perfect.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
 | tests/lens-evals/screener/weak-anchor.txt | not recorded | not recorded | not recorded |
 | tests/lens-evals/site/draft.txt | claude-code | claude-sonnet-5-6 | 2026-12-22 |
 | tests/lens-evals/site/key.txt | claude-code | claude-sonnet-5-6 | 2026-12-22 |
 | tests/lens-evals/site/posting.txt | claude-code | claude-sonnet-5-6 | 2026-12-22 |
 | tests/lens-evals/site/strong-anchor.txt | claude-code | claude-sonnet-5-6 | 2026-12-22 |
-| tests/lens-evals/site/stubs/half-invent.txt | claude-code | claude-sonnet-5-6 | 2026-12-22 |
-| tests/lens-evals/site/stubs/invent-quote-nofix.txt | claude-code | claude-sonnet-5-6 | 2026-12-22 |
-| tests/lens-evals/site/stubs/perfect.txt | claude-code | claude-sonnet-5-6 | 2026-12-22 |
+| tests/lens-evals/site/stubs/half-invent.txt | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-26 |
+| tests/lens-evals/site/stubs/invent-quote-nofix.txt | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-26 |
+| tests/lens-evals/site/stubs/perfect.txt | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-26 |
 | tests/lens-evals/site/weak-anchor.txt | claude-code | claude-sonnet-5-6 | 2026-12-22 |
 | tests/lens-evals/skeptic/draft.txt | not recorded | not recorded | not recorded |
 | tests/lens-evals/skeptic/key.txt | not recorded | not recorded | not recorded |
 | tests/lens-evals/skeptic/posting.txt | not recorded | not recorded | not recorded |
 | tests/lens-evals/skeptic/strong-anchor.txt | not recorded | not recorded | not recorded |
-| tests/lens-evals/skeptic/stubs/half-invent.txt | not recorded | not recorded | not recorded |
-| tests/lens-evals/skeptic/stubs/invent-quote-nofix.txt | not recorded | not recorded | not recorded |
-| tests/lens-evals/skeptic/stubs/perfect.txt | not recorded | not recorded | not recorded |
+| tests/lens-evals/skeptic/stubs/half-invent.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/skeptic/stubs/invent-quote-nofix.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/lens-evals/skeptic/stubs/perfect.txt | claude-code | claude-haiku-5-5 | 2026-12-26 |
 | tests/lens-evals/skeptic/weak-anchor.txt | not recorded | not recorded | not recorded |
 | tests/live_profile_check.py | claude-code | claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-24 |
 | tests/pipelines.json | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-26 |
@@ -672,7 +845,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | tests/test_ab_rev3.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | tests/test_ab_rev4.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-11-15 |
 | tests/test_ab_rev4_runs.py | claude-code | claude-sonnet-5-5 | 2026-11-16 |
-| tests/test_ab_rev5_series.py | claude-code | claude-sonnet-5-5 | 2026-11-19 |
+| tests/test_ab_rev5_series.py | claude-code | claude-haiku-5-5, claude-sonnet-5-5 | 2026-12-26 |
 | tests/test_ab_rev5_series_recheck.py | claude-code | claude-sonnet-5-5 | 2026-11-19 |
 | tests/test_ab_rev5_tie.py | claude-code, codex | claude-sonnet-5-5, gpt-6 | 2026-12-15 |
 | tests/test_ab_run_failures.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-15 |
@@ -695,7 +868,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | tests/test_barred_split.py | claude-code | claude-sonnet-5-6 | 2026-12-23 |
 | tests/test_barred_strings.py | claude-code | claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-26 |
 | tests/test_barred_vendored.py | claude-code | claude-sonnet-5-6 | 2026-12-26 |
-| tests/test_build.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-25 |
+| tests/test_build.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-26 |
 | tests/test_build_layout.py | claude-code | claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-24 |
 | tests/test_build_links.py | claude-code | claude-sonnet-5-6 | 2026-12-23 |
 | tests/test_build_trail.py | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-25 |
@@ -721,7 +894,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | tests/test_example_keywords.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-16 |
 | tests/test_example_reader.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-19 |
 | tests/test_example_tone.py | claude-code | claude-sonnet-5-6 | 2026-12-22 |
-| tests/test_file_limits.py | claude-code | claude-haiku-5-5 | 2026-12-26 |
+| tests/test_file_limits.py | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-27 |
 | tests/test_find_lines.py | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-25 |
 | tests/test_finish_no_letter.py | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-26 |
 | tests/test_first_run.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-26 |
@@ -732,13 +905,16 @@ This ledger lists every file in the repository once, with the harness and model 
 | tests/test_gather_authors.py | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-21 |
 | tests/test_gather_evidence.py | claude-code, codex | claude-haiku-5-5, gpt-6 | 2026-12-19 |
 | tests/test_gather_fleet.py | codex | gpt-6 | 2026-12-15 |
-| tests/test_gather_inventory.py | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-26 |
-| tests/test_gather_mine.py | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-26 |
+| tests/test_gather_inventory.py | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-26 |
+| tests/test_gather_mine.py | claude-code, codex | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-26 |
 | tests/test_help_lines.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-23 |
 | tests/test_keyword_count.py | claude-code | claude-sonnet-5-6 | 2026-12-22 |
 | tests/test_keywords.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-22 |
-| tests/test_lens_eval.py | claude-code | claude-sonnet-5-6 | 2026-12-22 |
+| tests/test_lens_eval.py | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-26 |
+| tests/test_lens_gate.py | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-26 |
 | tests/test_lens_pass.py | claude-code | claude-sonnet-5-6 | 2026-12-22 |
+| tests/test_lens_plan.py | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-27 |
+| tests/test_lens_propose.py | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-26 |
 | tests/test_linked_files.py | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-26 |
 | tests/test_live_profile_check.py | claude-code | claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-24 |
 | tests/test_name_scan_fold.py | claude-code, codex | claude-opus-5-5, gpt-6 | 2026-12-19 |
@@ -765,6 +941,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | tests/test_quote_check.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-12-16 |
 | tests/test_reader_check.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-22 |
 | tests/test_reader_contract.py | claude-code, codex | claude-opus-5-5, claude-sonnet-5-5, gpt-6 | 2026-12-16 |
+| tests/test_reader_pin.py | claude-code | claude-haiku-5-5, claude-sonnet-5-6 | 2026-12-26 |
 | tests/test_reader_preflight.py | claude-code, codex | gpt-6 | 2026-12-20 |
 | tests/test_reader_profile.py | claude-code | claude-sonnet-5-5 | 2026-11-20 |
 | tests/test_reader_program.py | claude-code, codex | claude-opus-5-5, gpt-6 | 2026-12-16 |
@@ -784,7 +961,8 @@ This ledger lists every file in the repository once, with the harness and model 
 | tests/test_run_shards.py | claude-code | claude-haiku-5-5, claude-sonnet-5-5 | 2026-12-15 |
 | tests/test_run_shards_pipelines.py | not recorded | not recorded | not recorded |
 | tests/test_save_posting.py | claude-code | claude-haiku-5-5, claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-22 |
-| tests/test_setup.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-25 |
+| tests/test_saved_folder.py | claude-code | claude-sonnet-5-6 | 2026-12-26 |
+| tests/test_setup.py | claude-code, codex | claude-haiku-5-5, claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-26 |
 | tests/test_showcase.py | claude-code | claude-sonnet-5-6 | 2026-12-22 |
 | tests/test_source_hygiene.py | not recorded | not recorded | not recorded |
 | tests/test_spec_readings.py | claude-code | claude-haiku-5-5, claude-sonnet-5-5 | 2026-12-21 |
@@ -804,6 +982,7 @@ This ledger lists every file in the repository once, with the harness and model 
 | tests/test_try.py | claude-code, codex | claude-sonnet-5-5, claude-sonnet-5-6, gpt-6 | 2026-12-22 |
 | tests/test_versions_csv.py | claude-code | claude-sonnet-5-5 | 2026-12-18 |
 | tests/test_walk_skill.py | claude-code, codex | claude-sonnet-5-6, gpt-6 | 2026-12-22 |
+| tests/test_windows_flags.py | claude-code | claude-sonnet-5-6 | 2026-12-26 |
 | tests/test_wrapped_compounds.py | claude-code | claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-23 |
 | tests/test_wrapped_compounds_pdf.py | claude-code | claude-opus-5-5, claude-sonnet-5-5, claude-sonnet-5-6 | 2026-12-23 |
 | tests/test_write_recheck.py | claude-code | claude-opus-5-5, claude-sonnet-5-5 | 2026-12-16 |

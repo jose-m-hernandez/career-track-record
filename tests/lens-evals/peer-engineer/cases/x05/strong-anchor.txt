@@ -1,0 +1,10 @@
+Teodor Quennell
+Robotics software engineer
+
+Experience
+Robotics software engineer, Cairn Autonomy (invented), 2020 to 2025
+- Replaced the planner's full grid search with a lattice graph, so a replan on a 300 m route takes under 50 ms.
+- Added a watchdog node that stops the motor controller when the lidar topic is more than 100 ms late.
+- Set the speed limits for each yard zone with the safety engineer, from a written hazard list.
+
+Skills: C++, Python, ROS 2, Linux

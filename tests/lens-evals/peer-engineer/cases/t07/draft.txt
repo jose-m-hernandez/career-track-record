@@ -1,0 +1,21 @@
+Anand Mirza-Fell
+Application security engineer
+
+Experience
+Application security engineer, Corvid Harbor Systems (invented), 2018 to 2024
+- Wrote a threat model for the card-token service, and the team fixed 11 of the 14 issues it raised before launch.
+- Moved the service's secrets from environment files into Vault with 24-hour leases, so a leaked token expires within a day.
+- Added a CI check that fails a build when a dependency has a known critical CVE, with an allow list whose entries expire after 30 days.
+- Caught a missing authorization check on the refund endpoint by writing a test that calls it as a second user.
+- Deployed AI-driven threat detection that stops 100% of attacks.
+- Cut the scanner's false positives from 70% to 2% in one week.
+- Used Burp Suite, Wiz, Snyk, Qualys, CrowdStrike and Splunk across the program.
+- Reduced breach exposure by 90% by rotating keys.
+- Passed the company's PCI audit in 2017 as its lead, the year before this role began.
+- Found 3 zero-day flaws in the vendor's SDK and had all three fixed within a day.
+- Cut mean time to patch critical CVEs to 3 hours across 4,000 hosts.
+- Wrote the secure-coding guide for the payments team, with a checklist reviewers use in each pull request.
+- Set up the bug bounty intake form and its triage rules with the support team.
+- Ran a tabletop exercise for the payments team each quarter, with a written after-action list.
+
+Skills: Python, Go, Vault, threat modelling, SQL

@@ -1,0 +1,2 @@
+Platform engineer, Lodestar Post (invented)
+Elixir services that send and track transactional email at volume. You will own the delivery queue and bounce handling.

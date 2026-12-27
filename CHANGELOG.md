@@ -6,6 +6,39 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.52.0] - 2026-12-27
+
+### Added
+
+- The example reader (`examples/readers/model_reader.py`) has a pinned mode, `claude --model <full-model-id> --effort <level>`: the model and effort go to the preflight and the real call, the call refuses `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, `ANTHROPIC_MODEL`, `CI`, `GITHUB_ACTIONS` and any variable starting `CLAUDE_CODE_USE_`, every served model must be the pinned one, and each read writes `READER.json` (model, effort, Claude Code version, input and output tokens) beside its reply. A failed call is searched for a sign-in or usage-limit message and exits 1 with one fixed line. Without the two flags the reader is unchanged. The pinned mode is covered by `tests/test_reader_pin.py`.
+- `ci/lens_eval.py plan` plans one lens eval batch (a plan folder per case, `batch.json` and a `run.sh` a person runs) for a candidate lens edit, an A/A check or a control, with refusals for a bad case, an over-large edit, a test set read twice, and a ceiling on reader starts; a live `--split test` plan is recorded in a new `tests/lens-evals/test-plans.tsv` when it is made, so a second live plan of the same set is refused, and a batch planned but never run blocks too; `hash` prints a case folder's hash, which `tests/lens-evals/cases.tsv` holds. It starts no reader. The rules are in `tests/lens-evals/README.md`.
+- The peer-engineer lens's 34 invented case folders are in three splits (8 tune, 18 selection, 8 test), each hashed in `tests/lens-evals/cases.tsv`; every `checked_by` is `-` until a person checks a key.
+- `ci/lens_eval.py grade` appends a finished batch's version reads to `tests/lens-evals/trials.tsv`, and `gate` decides a graded candidate batch against its graded A/A and control batches, printing the matches and appending one row to `tests/lens-evals/candidates.tsv`; the commands, exit codes and accept rules are in `tests/lens-evals/README.md`.
+- `ci/lens_eval.py propose` asks one tool-less reader, through the pinned claude call in `examples/readers/model_reader.py`, for one whole edit of a lens from a finished tune batch, and writes it to a new file only when it is exactly one change to the shipped lens; without `--live` it prints the prompt and starts nothing. The rules are in `tests/lens-evals/README.md`.
+- In the same lens eval commands: `gate` rejects a failed trial or a failed anchor read (a read of a case's strong or weak sample document that is missing or does not parse) on either arm of the candidate batch and writes no row when a trial or anchor read of the A/A or control batch failed; a quote that adds words to a real draft line counts as invented as well as naming the line; a verdict from the fake reader says it tells nothing about the lens; `propose` refuses a `--model` or `--effort` of more than one word, quotes the path in the command it prints, and says on stderr when it was a dry run; and the refusal of an unchecked test case says what a person does next.
+
+### Changed
+
+- The lens eval grader (`ci/lens_eval.py`, now `score CASE REPLY`) grades a real panel reply, its DOUBTS and FLAG-FIXES quotes, against each case's key and draft, instead of a made-up FINDING/QUOTE/FIX reply; `--append` and the anchor scores are gone, and `tests/lens-evals/scores.tsv` is history that gets no rows.
+- The setup guide's file table and the walking skill's check before a lens reads a real draft now name `tests/lens-evals/trials.tsv`, where graded batches go, with the same model rather than the same reader; `tests/lens-evals/scores.tsv` is listed as history only.
+- The passed claim-check line that `status`, `version` and `take-back` print now says that contact-only lines, and your name or section headings with no figure other than a year, "I" or "we", are read only for sentences you refused, instead of listing them as not read.
+- A line you refused, as a whole line, is no longer counted with the lines you could propose with a quote: `start`, `version`, `take-back` and `finish` count and list it apart and say to reword or remove it.
+- The `Next:` line of `build` and `finish` says to reword or remove each sentence you refused; it names `approve` only when a line not approved holds something you have not refused.
+- `finish` stops with exit `2` when `posting.md`, `resume.md` or `letter.md` in the application folder is a link to a file outside that folder. It names each such file, reads none of them and writes nothing; this holds with `--no-letter` too ([storage](docs/specs/storage.md)).
+- `gather --help` names what `gather add` does, and its exit lines say that a refused proposed line exits `1`.
+- The README says that a few lines are not asked about, and lists them under "What it can't do".
+- `CONTRIBUTING.md` names the runner CI uses, `ci/run_shards.py`.
+
+### Fixed
+
+- Guides: fixed what a read-through of 0.51.0 found false or hard to follow, in the start, setup, build, trail, answers, gather, change-page, fleet, employer-research and résumé-topics guides.
+- A series file marked read only is no longer replaced when `ab` or `packet` scores a round: the file keeps its bytes and mode, as the other files marked read only do, and the run stops with `series: not written: Permission denied` and exit `1` ([series](docs/specs/series.md)).
+- A saved record folder that is not there, such as on a drive that is not connected, is no longer replaced. `start`, `status`, `upgrade`, `find-lines`, `drafts after-send`, `answers form` and any command given an application by name stop with exit `2` when they would use it, and `start --folder` leaves the saved choice as it is ([storage](docs/specs/storage.md)).
+- A `setup` that fails after making a new record folder, such as on a full disk, removes that folder. A folder that was there before the run is never removed or emptied, and folders made above the record folder stay.
+- A Word file's content controls are read, and the words of a table inside a table are read once.
+- `barred`, and `build` with a stylesheet, font or bold list, no longer need the file flags that only Unix has.
+- `finish` and `status` on a `posting.md` that is not UTF-8 text say to save it as UTF-8 and stop, instead of printing a traceback.
+
 ## [0.51.0] - 2026-12-26
 
 ### Added

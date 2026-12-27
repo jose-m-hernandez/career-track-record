@@ -585,6 +585,9 @@ def form(path, environ, today=None):
         return _form(path, environ, today)
     except FormError as exc:
         return Result(2, False, "", str(exc))
+    except application.SavedFolderMissing as exc:
+        # Ahead of the general clause, which would escape the folder's path a second time.
+        return Result(2, False, "", "cannot run: %s" % exc)
     except tables.TableError as exc:
         # rows_of has already printed the table's path, so it is not escaped a second time.
         return Result(2, False, "", "cannot run: %s" % " ".join(str(exc).split()))

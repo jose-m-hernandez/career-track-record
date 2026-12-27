@@ -70,6 +70,17 @@ class NewerFolder(ConfigError):
         return "cannot run: %s" % self.reason
 
 
+class MissingFolder(ConfigError):
+    """The config is usable, but its record folder is not there; ``folder`` is the saved path.
+    Its line() is the not-usable one, so a command that reported that keeps it. It is its own
+    class for the callers that would otherwise take it for no saved folder and go on in another
+    one (storage spec, revision 19)."""
+
+    def __init__(self, folder):
+        ConfigError.__init__(self, "the record folder is missing")
+        self.folder = folder
+
+
 class ConfigWriteError(Exception):
     """The config could not be written."""
 
@@ -171,13 +182,13 @@ def read_config(environ=None):
 
 
 def require_record_folder(folder):
-    """Raise ConfigError unless the record folder the config names is a folder."""
+    """Raise MissingFolder unless the record folder the config names is a folder."""
     try:
         present = os.path.isdir(folder)
     except (OSError, ValueError):
         present = False
     if not present:
-        raise ConfigError("the record folder is missing")
+        raise MissingFolder(folder)
 
 
 class Defaults:

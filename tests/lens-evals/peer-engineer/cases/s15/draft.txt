@@ -1,0 +1,20 @@
+Felipe Achterberg
+Software engineer
+
+Experience
+Software engineer, Transitlane Systems (invented), 2016 to 2021
+- Wrote the GTFS importer to reject a feed whose stop times run backwards and report the trip ID, so a bad feed never reaches the solver.
+- Moved vehicle assignment from a greedy pass to a min-cost flow over each depot's blocks, which keeps deadhead miles down.
+- Used Rust, Python, Protocol Buffers, OR-Tools, Gurobi, PostGIS, Kafka and Kubernetes across the scheduling platform.
+- Added a rule that a bus cannot start a block without its driver's rest period, and the solver's test suite includes the labour agreement's rest rules as cases.
+- Solved the citywide assignment for 6,000 buses in under a second on one core.
+- Wrote the timetable diff that lists each stop whose time moved by more than a minute, so planners see what a change touches before they publish.
+- Cut the number of unfilled trips from 14% to 1% in the first timetable.
+- Changed the nightly run to write its result to a new table, with the old table kept for a week, so a bad night can be rolled back.
+- Ran the solver on the full network for 2 million trips a night, each trip checked by hand before publishing.
+- Wrote the on-call playbook for a failed nightly run, with the command that re-runs one depot and not the whole city.
+- Harnessed reinforcement learning to optimise every route in real time.
+- Cut the bus fleet's fuel bill by 30% by rounding every departure to the nearest minute.
+- Set a test that the solver's output matches the last published timetable for the three depots that never change, so a regression shows up before publish.
+
+Skills: Rust, Python, PostGIS, Kubernetes, Linux

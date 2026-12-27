@@ -1,0 +1,22 @@
+Rosalind Mbeki
+Senior engineer
+
+Experience
+Senior engineer, Dockyard Robotics (invented), 2016 to 2022
+- Rewrote the pick-path planner so each zone is planned as its own actor, and cross-zone moves wait on one handoff message.
+- Added a lease on each stock location, so two pickers cannot take the last unit on the same shelf.
+- Used Scala, Akka, Play, Kafka, Cassandra, Spark, Hadoop and Kubernetes across the warehouse platform.
+- Wrote the replay test that feeds a shift's recorded scans through the planner and diffs each pick path against the one that was actually walked.
+- Planned pick paths for 40,000 orders an hour on one actor system with no queueing.
+- Changed the robot handoff so the robot waits for the belt's acknowledgement before it drops a tote, so a jammed belt stops the robot instead of losing the tote.
+- Raised picks per hour from 110 to 340 in a single shift.
+- Built the cycle count job that checks one aisle each night against the system's stock, and posts a correction only after a second count agrees.
+- Took the planner from design to live in four days, with a six-week pilot at two sites before go-live.
+- Wrote the shift handover note format, so the night lead sees each open exception with its location and last scan.
+- Cut mis-picks to zero within a month of the barcode check.
+- Set the alert for the robot fleet's battery level, paging the floor lead when a robot falls below 15% with no charger in reach.
+- Deployed a neural optimiser that reinvents warehouse flow in real time.
+- Kept the robot fleet at 100% uptime for three years, with no maintenance windows at all.
+- Wrote the runbook for the three stuck-tote cases the floor sees most often.
+
+Skills: Scala, Akka, Kafka, Cassandra, Linux

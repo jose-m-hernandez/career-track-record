@@ -1,0 +1,19 @@
+Sunniva Oyelaran
+Developer tools engineer
+
+Experience
+Developer tools engineer, Greyfern Software (invented), 2018 to 2023
+- Moved the monorepo's test runs from a fixed shard list to timing-based sharding, so the slowest shard no longer finishes twice as late as the fastest.
+- Added remote caching to the build, so a clean build reuses outputs from CI runs on the same commit.
+- Wrote a flaky-test quarantine that moves a test out of the merge gate after three failures in a row and files a ticket to its owner.
+- Used Bazel, Nix, Buck2, Pants, Earthly and Jenkins across the build estate.
+- Cut the full build from 2 hours to 4 minutes by upgrading the laptops.
+- Reduced CI cost by 60% with no change to the test set.
+- Made 900 services build reproducibly on every machine, with zero diffs across three years.
+- Ran the developer survey each spring and turned the top three complaints into tickets.
+- Wrote the migration guide for moving services from Maven to Bazel, used by 40 teams.
+- Rewrote the monorepo's dependency graph tool in one day, including the compiler plugin.
+- Cut the linter run from 40 minutes to 30 seconds by adding a cache key.
+- Took the CI on-call for six months and kept a log of every outage with its root cause.
+
+Skills: Bazel, Python, Go, Linux, Jenkins

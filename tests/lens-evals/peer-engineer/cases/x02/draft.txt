@@ -1,0 +1,20 @@
+Gideon Aubrey-Lamb
+Search engineer
+
+Experience
+Search engineer, Harrowgate Media (invented), 2016 to 2022
+- Added a synonym table for author names, so a search for a misspelt surname still returns the right author's titles.
+- Split the index into hot and cold shards by sales rank, so the top 2 million titles stay in memory and the tail is read from disk.
+- Changed the query parser to cap wildcard expansion at 200 terms, which stopped the slow queries that scanned the whole dictionary.
+- Built ranking features on Elasticsearch, Solr, Vespa and Algolia for relevance tuning.
+- Cut p99 query latency from 900 ms to 12 ms across 30 million titles with a single config change.
+- Ran the relevance test harness: 5,000 hand-judged queries scored after each ranking change.
+- Handled 80,000 queries per second on a single node.
+- Moved autocomplete from a database table into a trie built at deploy time, so it answers in under 5 ms.
+- Wrote the query log dashboard that shows zero-result queries by genre each morning.
+- Took the search team's on-call for 14 months and wrote the runbook for index rebuilds.
+- Joined the team in 2015 and shipped the first version of the index that same year.
+- Reindexed 30 million titles in four minutes on a laptop.
+- Delivered typo-tolerant search that the product team called the best in the industry.
+
+Skills: Java, Lucene, Python, Linux, SQL

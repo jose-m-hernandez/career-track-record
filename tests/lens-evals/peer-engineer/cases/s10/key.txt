@@ -1,0 +1,6 @@
+# Answer key for the peer-engineer lens case. Invented: every person, employer and figure is made up.
+F1 | "Used Go, OIDC, SAML, Keycloak, Okta, Vault, Terraform, Kubernetes and Istio across the identity platform" | a stack of technology names with no work attached
+F2 | "Issued 50 million tokens an hour from one pod with the signing key kept in memory" | scale with no mechanism: one pod at this rate, with the key in memory, is not explained
+F3 | "Cut sign-in failures for every customer from 6% to 0.1% in a week" | a result with no hint of how it was reached
+F4 | "Took over key rotation in 2022 and wrote the job that year, but the job first ran in 2020" | the timeline contradicts itself: the job cannot have run in 2020 if it was written in 2022
+F5 | "Built a zero-trust AI identity fabric that makes breaches impossible" | buzzword with no work attached

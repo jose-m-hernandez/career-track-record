@@ -1,0 +1,9 @@
+# Answer key for the peer-engineer lens case. Invented: every person, employer and figure is made up.
+F1 | "Built the platform on Ruby on Rails, Sidekiq, PostgreSQL, Redis, Elasticsearch, Kafka and Kubernetes" | a stack of technology names with no work attached
+F2 | "Ran payroll for 2 million employees a month on a single Rails process" | scale with no mechanism: one process for this load is not explained
+F3 | "Reduced the year-end tax run from 18 hours to 25 minutes" | a result with no hint of how it was reached
+F4 | "Shipped the new payslip layout to 300 employers in the week the old one was retired, with a two-year overlap" | the timeline contradicts itself: the old layout cannot be retired in a week and overlap for two years
+F5 | "Cut payroll support calls by 70% in the first quarter" | a result with no hint of how it was reached
+F6 | "Leveraged machine learning and blockchain to future-proof every pay run" | buzzword with no work attached
+F7 | "Cut the pay-run error rate to zero for every customer after the audit row went in" | a result with no hint of how; zero errors is not something a reader can check
+F8 | "Cut the database size from 6 TB to 300 GB by adding an index to the payslips table" | the mechanism cannot produce the effect: an index does not shrink the data it indexes

@@ -1,0 +1,10 @@
+Sunita Rao-Ferris
+Platform engineer
+
+Experience
+Platform engineer, Brightwake Cloud (invented), 2019 to 2023
+- Wrote the ingest parser in Rust so each log line is read once, with a bounded buffer per tenant so a noisy tenant cannot fill memory for the others.
+- Partitioned the logs table by day and tenant, so a query for one tenant's last day reads only that partition.
+- Wrote the retention job to drop a whole day's partition instead of deleting rows, so expiry takes seconds.
+
+Skills: Rust, SQL, ClickHouse, Kafka

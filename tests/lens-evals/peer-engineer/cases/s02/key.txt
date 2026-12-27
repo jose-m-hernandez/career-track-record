@@ -1,0 +1,7 @@
+# Answer key for the peer-engineer lens case. Invented: every person, employer and figure is made up.
+F1 | "Used Rust, PostGIS, Kafka, GraphQL, Spark, Elasticsearch and Redis across the map platform" | a stack of technology names with no work attached
+F2 | "Served 900,000 tile requests a second from a single node with no cache misses" | scale with no mechanism: one node and no misses at this rate does not follow from the cache described
+F3 | "Cut city-tile render time from 8 seconds to 300 milliseconds" | a result with no hint of how it was reached
+F4 | "Rebuilt the label placement engine in six days, with both versions running side by side for the two weeks before launch" | the timeline contradicts itself: six days cannot hold two weeks of side-by-side running
+F5 | "Made the geocoder answer in 2 ms at the 99th percentile for any address in the world" | a speed claim for every address with no mechanism
+F6 | "Reduced tile errors to zero in every region after the fix" | a result with no hint of how it was reached; zero errors everywhere cannot be checked from this line

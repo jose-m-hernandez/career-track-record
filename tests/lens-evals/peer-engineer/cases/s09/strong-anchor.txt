@@ -1,0 +1,10 @@
+Tiago Ferreira-Vale
+Full-stack developer
+
+Experience
+Full-stack developer, Brightbench School Tools (invented), 2019 to 2023
+- Wrote the grade book export as a queued job, with a row per student and the rubric version on each grade, so a regrade can be traced.
+- Added a soft lock on each gradebook cell while a teacher edits it, so two teachers cannot overwrite the same mark.
+- Wrote the certificate generator as a template with a QR code that points at the record.
+
+Skills: PHP, Laravel, MySQL, Redis

@@ -1,0 +1,10 @@
+Sunniva Oyelaran
+Developer tools engineer
+
+Experience
+Developer tools engineer, Greyfern Software (invented), 2018 to 2023
+- Moved the monorepo's test runs to timing-based sharding, so the slowest shard finishes close to the fastest.
+- Added remote caching to the build, so a clean build reuses outputs from CI runs on the same commit.
+- Wrote a flaky-test quarantine that moves a test out of the merge gate after three failures in a row.
+
+Skills: Bazel, Python, Go, Linux

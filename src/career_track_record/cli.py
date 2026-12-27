@@ -556,7 +556,7 @@ usage: track-record gather inventory DECLARATION
                                  [--snapshot-date YYYY-MM-DD] [--list]
        track-record gather add PROPOSALS [--yes]
 
-Find out what is in the folders the declaration names, and check your evidence tables.
+Find out what is in the folders the declaration names, check your evidence tables, and add the jobs, sources and facts your app proposes.
 
   inventory   count and list the files and group identical copies; it writes one
               new file, the list, and changes nothing else
@@ -583,8 +583,8 @@ even if some files could not be read, and 2 with none.
 
   -h, --help  show this summary and exit
 
-exit: 0 complete, 1 a file was not read, a table has a finding, or no declaring
-      repo remains, 2 DEAD or cannot run
+exit: 0 complete, 1 a file was not read, a table has a finding, a proposed line is
+      refused, or no declaring repo remains, 2 DEAD or cannot run
 """
 
 
@@ -2172,6 +2172,10 @@ def _main_find_lines(args, environ):
     try:
         words, not_in, folder = _parse_find_lines(args)
         code, text = find_lines.run(words, not_in, folder, environ)
+    except application.SavedFolderMissing as exc:
+        # Its path is escaped already.
+        _err("cannot run: %s\n" % exc)
+        return 2
     except (_OptionError, find_lines.CannotRun, application.ApplicationError,
             storage.StorageError, tables.TableError, claims.ListError, OSError,
             UnicodeError) as exc:
@@ -3070,10 +3074,15 @@ def _parse_small(args, value_options, flags):
     return plain, found
 
 
-def _trail_application(name, environ):
-    """(record folder, application folder) for APP, or None after the cannot-run line."""
+def _trail_application(name, environ, missing="cannot run"):
+    """(record folder, application folder) for APP, or None after the cannot-run line.
+    ``missing`` opens the line for a saved record folder that is not there: the storage spec,
+    revision 19, gives note and trail "cannot run", and report, not named there, "Stopped"."""
     try:
         return application.application(name, environ)
+    except application.SavedFolderMissing as exc:
+        _err("%s: %s\n" % (missing, exc))
+        return None
     except (application.ApplicationError, storage.StorageError, config.ConfigError) as exc:
         _err("cannot run: %s\n" % (exc.line() if isinstance(exc, config.ConfigError)
                                     else exc))
@@ -3243,7 +3252,7 @@ def _main_report(args, environ):
         return 2
     if _newer_given(found.get("out")):
         return 2
-    places = _trail_application(plain[0], environ)
+    places = _trail_application(plain[0], environ, missing="Stopped")
     if places is None:
         return 2
     record, app = places

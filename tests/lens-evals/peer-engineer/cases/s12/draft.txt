@@ -1,0 +1,20 @@
+Lior Castellanos
+Senior backend engineer
+
+Experience
+Senior backend engineer, Pathfare Group (invented), 2019 to 2024
+- Wrote the booking saga so each step has a compensating action, and a failed hotel hold cancels the flight hold in the same request.
+- Keyed the fare cache by origin, destination, date and cabin, so a fare change on one route does not flush the others.
+- Used TypeScript, Node, GraphQL, Apollo, Redis, DynamoDB, Kafka and Temporal across the booking platform.
+- Added a check that rejects a booking when the confirmed fare differs from the quoted fare by more than the agreed tolerance.
+- Answered 2 million fare searches an hour with a p99 under 20 ms on a single Node process.
+- Moved the GraphQL resolvers that touch the supplier API behind a dataloader, so each request batches its supplier calls.
+- Lifted the booking conversion rate from 2.1% to 6.4% in one quarter.
+- Wrote the refund tests as a set of scripted supplier responses, with a case for each error code the suppliers return.
+- Led the rewrite of the fare cache in 2021, and it replaced the cache we ran from 2022.
+- Wrote the on-call runbook for supplier outages, including the flag that stops new bookings to one supplier without touching the others.
+- Built an AI travel concierge that understands every traveller's future needs.
+- Set a dashboard of failed bookings by supplier and error code, refreshed every five minutes.
+- Cut the cost of every fare search by 90% by adding a second Redis cluster.
+
+Skills: TypeScript, Node, GraphQL, Redis, PostgreSQL

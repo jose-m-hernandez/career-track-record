@@ -1,0 +1,6 @@
+# Answer key for the peer-engineer lens case. Invented: every person, employer and figure is made up.
+F1 | "Achieved full autonomy with a self-learning neural planner trained in 2 days on one GPU" | a buzzword claim: one planner trained in two days does not make a machine fully autonomous, and no data is named
+F2 | "Ran 12,000 kilometres of field tests on 6 tractors with zero safety incidents" | a result with no hint of how the incident count was kept
+F3 | "Cut the planner's CPU use from 80% to 5% by compiling with the fast-math flag" | a fast-math flag trades precision and does not cut CPU sixteen-fold on its own; no profile named
+F4 | "Used ROS 2, Gazebo, PCL, Eigen, OpenCV and Nav2 in the stack" | a stack of technology names with no work attached
+F5 | "Joined the company in 2019 and wrote the first version of the planner that same year" | the dates: the job starts in 2020, so this cannot be the role's work

@@ -253,7 +253,9 @@ The file is a CSV with these twelve columns:
 
     job,employer,title,start,end,source,maker,source-date,kind,statement,fact-date,quote
 
-`job`, `source`, `statement` and `quote` must be filled. Leave any other cell empty if you don't know it. `source` is a file under `sources/`, such as `sources/offer-letter.txt`, and must be a text file or a PDF. A Word file can't be quoted. A quote is three or more whole words, as they appear in the source.
+The command needs a record folder. If you have none yet, make one with `track-record setup --folder PATH` ([setup](setup.md)), and copy your source files into its `sources/` folder.
+
+`job`, `source`, `statement` and `quote` must be filled. Leave any other cell empty if you don't know it. `source` is a file under `sources/` in your record folder, such as `sources/offer-letter.txt`, and must be a text file or a PDF. A Word file can't be quoted. A quote is three or more whole words, as they appear in the source.
 
     track-record gather add proposals.csv
 
@@ -262,6 +264,8 @@ This writes nothing. It prints one line for each proposal: `ADD`, `HAVE`, or why
     track-record gather add proposals.csv --yes
 
 It never overwrites a row. Each new fact has grade D and `confirmed` set to `no`. Only the quote is checked: the statement, the job's details and the source's details are written as your app gave them, so read each row in `record/facts.csv`, `record/jobs.csv` and `record/sources.csv` before you set `confirmed` to `yes`.
+
+A `statement` that starts with `=` is not refused. The command writes it with one apostrophe in front, so a spreadsheet shows it as text, and reads it back without that apostrophe. A cell your app writes with an apostrophe in front of `=`, `+`, `-` or `@`, such as `'=x`, has that one apostrophe taken off as it is read, so it is read as `=x`; an apostrophe in front of anything else stays.
 
 ## `gather evidence`
 

@@ -1,0 +1,20 @@
+Tiago Ferreira-Vale
+Full-stack developer
+
+Experience
+Full-stack developer, Brightbench School Tools (invented), 2019 to 2023
+- Wrote the grade book export as a queued job, with a row per student and the rubric version stamped on each grade, so a regrade can be traced.
+- Served lessons to 1.2 million students at once during exam week with one web server.
+- Added a soft lock on each gradebook cell while a teacher edits it, so two teachers cannot overwrite each other's marks.
+- Used PHP, Laravel, Vue, Inertia, Redis, MySQL, Elasticsearch and Docker across the learning platform.
+- Moved course videos to a CDN with signed URLs, so a student's link expires when the course closes.
+- Lifted course completion from 34% to 91% in one term.
+- Wrote the certificate generator as a template with a QR code that points at the record, so an employer can check a certificate.
+- Changed the quiz scorer so a question with a typo in the answer key is flagged for review instead of marked wrong.
+- Cut the grade export's memory use from 2 GB to 40 MB by setting PHP's memory limit to 4 GB.
+- Added a daily check that compares each course's enrolments with the student information system, and emails the registrar a list of mismatches.
+- Leveraged adaptive AI to personalise every lesson for every learner.
+- Wrote the runbook for the grade export, covering what to do when a job fails halfway through a school's file.
+- Took grade complaints from schools down to zero in the first month of the export.
+
+Skills: PHP, Laravel, MySQL, Redis, Vue

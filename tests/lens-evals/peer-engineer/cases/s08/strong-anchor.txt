@@ -1,0 +1,10 @@
+Rosalind Mbeki
+Senior engineer
+
+Experience
+Senior engineer, Dockyard Robotics (invented), 2016 to 2022
+- Rewrote the pick-path planner so each zone is planned as its own actor, and cross-zone moves wait on one handoff message.
+- Added a lease on each stock location, so two pickers cannot take the last unit on the same shelf.
+- Changed the robot handoff so the robot waits for the belt's acknowledgement before it drops a tote.
+
+Skills: Scala, Akka, Kafka, Cassandra

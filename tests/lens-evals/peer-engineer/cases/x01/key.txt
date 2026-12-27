@@ -1,0 +1,6 @@
+# Answer key for the peer-engineer lens case. Invented: every person, employer and figure is made up.
+F1 | "Integrated GraphQL, Elasticsearch, Celery and Node into the platform" | a stack of technology names with no work attached
+F2 | "Built a timetable solver that handles 10 million constraints per second on one core" | scale with no mechanism: one core and no solver approach named
+F3 | "Cut the nightly job's hosting bill by 60% in its first month" | a result with no hint of how it was reached
+F4 | "Shipped the parent portal end to end in three weeks, alone, including the payments link" | the timeline does not fit the scope listed
+F5 | "Doubled teacher satisfaction scores in the 2020 release, before this role began in 2021" | the dates: the claim is from before the role began

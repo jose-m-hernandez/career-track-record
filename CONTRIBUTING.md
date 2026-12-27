@@ -27,7 +27,7 @@ open an issue to report a bug or suggest a change, except for a security problem
 
 ## Running the tests
 
-CI runs the whole suite in one process (`python3 -m unittest discover -s tests -t . -v`), which takes many minutes. To get the same tests faster on your own machine, run `python3 ci/run_shards.py --shards 4`: it runs each test module in its own process, four at a time, largest first, and prints one merged `Ran <n> tests` count with `OK` or `FAILED (failures=<a>, errors=<b>)`; name modules (`test_cli test_tone`) to run only those. It exits 0 when everything passes, 1 on any failure or error, 2 on bad usage. Run the discover command before you ask for a review if you need the exact CI result.
+CI runs the whole suite with `ci/run_shards.py`. To run the same tests on your own machine, run `python3 ci/run_shards.py --shards 4`: it runs each test module in its own process, four at a time, largest first, and prints one merged `Ran <n> tests` count with `OK` or `FAILED (failures=<a>, errors=<b>)`; name modules (`test_cli test_tone`) to run only those. It exits 0 when everything passes, 1 on any failure or error, 2 on bad usage.
 
 Three flags run fewer modules while you work. None of them is the gate: a quick run can pass while the full run fails, so run the full suite before you ask for a review.
 

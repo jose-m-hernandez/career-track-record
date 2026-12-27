@@ -1,0 +1,2 @@
+Embedded software engineer, Corrin Sensors (invented)
+C firmware for battery-powered environmental sensors. You will bring up new boards and debug field units over radio.

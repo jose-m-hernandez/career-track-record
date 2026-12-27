@@ -2,7 +2,7 @@
 
 Find the lines you have already approved that hold a word, and see which saved versions used each one. It lists. It does not rank, suggest or reword, and it changes no file.
 
-It searches one record folder: the one `--folder` names, else the one `setup` or `start` saved ([setup](setup.md)), else `my-record` ([where your files live](start.md#where-your-files-live)). A saved folder that cannot be found, or a settings file that cannot be read, counts as nothing saved, so `my-record` is searched instead. When the folder searched is not there, or holds no claims list, the search stops with `cannot run:`.
+It searches one record folder: the one `--folder` names, else the one `setup` or `start` saved ([setup](setup.md)), else `my-record` ([where your files live](start.md#where-your-files-live)). A settings file that cannot be read counts as nothing saved, so `my-record` is searched instead. When the folder searched is not there, or holds no claims list, the search stops with `cannot run:`.
 
     track-record find-lines --word "load*"
 

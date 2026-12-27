@@ -1,0 +1,10 @@
+Oluwaseun Bright
+Senior software engineer
+
+Experience
+Senior software engineer, Halbrook Payroll (invented), 2015 to 2022
+- Moved the pay-run calculation into a background job with one transaction per employee, so a failed employee rolls back alone and the run carries on.
+- Wrote the tax withholding tables as versioned YAML, loaded at deploy, so a rate change is a reviewable diff.
+- Added an audit row for every change to a pay line, with the user, the old value and the reason.
+
+Skills: Ruby, Rails, PostgreSQL, Sidekiq

@@ -1,0 +1,10 @@
+Bertrand Oyelowo
+Integration engineer
+
+Experience
+Integration engineer, Medrift Systems (invented), 2019 to 2024
+- Built an HL7 v2 to FHIR converter for lab results, with a mapping table that the clinical team signs off for each code set.
+- Added a dead-letter queue for messages that fail validation, so a bad lab result is held for a person to fix.
+- Wrote the test harness that replays three months of anonymised messages from each clinic feed before a release.
+
+Skills: HL7 v2, FHIR, Python, PostgreSQL

@@ -1,0 +1,22 @@
+Vikram Dessai
+Imagery engineer
+
+Experience
+Imagery engineer, Skyloom Analytics (invented), 2017 to 2022
+- Wrote the cloud-mask step to read the QA band and set masked pixels to nodata before the tile is cut, so a cloudy pixel never reaches the index.
+- Changed the scene reader to open each band as a windowed read, so a 10 GB scene is never loaded whole into memory.
+- Built the ingest on C++, GDAL, PROJ, GEOS, OpenCV, Boost, Kafka and Airflow.
+- Split each scene's tile cut into a job per zoom level, so a failed zoom level retries without redoing the others.
+- Processed 80 terabytes of scenes a day on a single 8-core server.
+- Wrote the reprojection check that compares each scene's corner coordinates after the warp, and quarantines the scene when they move more than one pixel.
+- Cut the time to index a scene from 40 minutes to 90 seconds.
+- Added a checksum to each scene's download, so a partial download is retried instead of indexed.
+- Halved the scene archive from 1 PB to 500 TB by turning on compression for the metadata.
+- Wrote the queue's dead-letter handling, so a scene that fails three times is held for a person, not dropped.
+- Ran the first full reprocess in 2019, two years before the cloud-mask step existed.
+- Set alerts on the queue's oldest message age, paging when a scene waits more than two hours.
+- Deployed a foundation-model pipeline that sees the planet in real time.
+- Achieved 100% cloud-mask accuracy on every scene across the whole archive.
+- Wrote the runbook for the three ingest failures the on-call sees most: a bad header, a stalled download and a full disk.
+
+Skills: C++, GDAL, PROJ, Kafka, Linux

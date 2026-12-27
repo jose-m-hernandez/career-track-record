@@ -1,0 +1,6 @@
+# Answer key for the peer-engineer lens case. Invented: every person, employer and figure is made up.
+F1 | "Used Zigbee, LoRaWAN, BLE and Matter across the product line" | a stack of technology names with no work attached
+F2 | "Increased radio range from 800 m to 40 km by changing the antenna" | a fifty-fold range gain from an antenna change alone; the line gives no link budget or other change
+F3 | "Reduced boot time from 9 s to 0.4 s with a tuned RTOS tick" | a tick rate does not remove 8.6 s of boot work; the mechanism does not produce the effect
+F4 | "Shipped 200,000 units with zero field recalls in the first year" | a result with no hint of how it was reached
+F5 | "Owned the entire radio stack from the physical layer up to the cloud gateway, by myself" | a claim of full-stack ownership alone that falls apart at the first follow-up question

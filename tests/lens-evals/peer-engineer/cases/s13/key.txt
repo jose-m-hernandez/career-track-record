@@ -1,0 +1,6 @@
+# Answer key for the peer-engineer lens case. Invented: every person, employer and figure is made up.
+F1 | "Used Nextflow, Snakemake, Docker, Singularity, GATK, BWA, Spark and AWS Batch across the pipelines" | a stack of technology names with no work attached
+F2 | "Called variants for 400 whole genomes a day on one 16-core machine" | scale with no mechanism: whole-genome calling at that rate on one machine is not explained
+F3 | "Cut the cost per genome from 900 dollars to 40 dollars" | a result with no hint of how it was reached
+F4 | "Validated the pipeline against 200 samples in 2020, and the lab's first clinical sample ran in 2019" | the timeline contradicts itself: the validation came after the first clinical run
+F5 | "Leveraged deep learning and quantum-inspired methods to revolutionise variant discovery" | buzzword with no work attached

@@ -1,0 +1,6 @@
+# Answer key for the peer-engineer lens case. Invented: every person, employer and figure is made up.
+F1 | "Used Java, Spring Boot, Kafka, MQTT, Cassandra, Flink, Hadoop and Grafana across the metering stack" | a stack of technology names with no work attached
+F2 | "Ingested 3 million readings a second from 900,000 meters on a single Java process" | scale with no mechanism: one process at this rate is not explained
+F3 | "Cut billing disputes by 60% for every household in the first quarter" | a result with no hint of how it was reached
+F4 | "Cut meter reading errors to near zero by adding a second MQTT broker" | the mechanism cannot produce the effect: a second broker carries the same readings and does not correct them
+F5 | "Applied AI to every reading to predict demand before the grid does" | buzzword with no work attached

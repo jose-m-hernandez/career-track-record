@@ -1,0 +1,2 @@
+Diagnostics engineer, Ridgeline Motors (invented)
+Python tooling on SocketCAN for ECU flashing and fault-code reads. You will own the bench rig and its test suite.
