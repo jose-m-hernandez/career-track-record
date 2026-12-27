@@ -227,6 +227,30 @@ class PinnedReaderCase(unittest.TestCase):
             self.assertTrue("invented-value" not in err, "the refusal never prints the value")
         self.assertTrue(self.calls() == [], "no refused read starts a claude process")
 
+    def test_a_proxy_a_sign_in_or_a_model_alias_variable_is_refused_by_name(self):
+        for name in ("HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "https_proxy", "http_proxy",
+                     "all_proxy", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CONFIG_DIR",
+                     "ANTHROPIC_CUSTOM_HEADERS", "ANTHROPIC_SMALL_FAST_MODEL",
+                     "ANTHROPIC_DEFAULT_SONNET_MODEL", "ANTHROPIC_DEFAULT_INVENTED",
+                     "CLAUDE_CODE_EFFORT_LEVEL", "CLAUDE_CODE_EXTRA_BODY", "ANTHROPIC_BETAS",
+                     "CLAUDE_CODE_OAUTH_REFRESH_TOKEN",
+                     "CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR",
+                     "CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR", "ANTHROPIC_IDENTITY_TOKEN_FILE",
+                     "ANTHROPIC_CONFIG_DIR", "ANTHROPIC_UNIX_SOCKET",
+                     "CLAUDE_CODE_CUSTOM_OAUTH_URL"):
+            with self.subTest(name=name):
+                code, out, err = self.run_reader(["claude"] + FLAGS, {name: "invented-value"})
+                self.assertTrue(code == 2, "a redirecting variable exits 2")
+                self.assertTrue(name in err and out == "", "the refusal names the variable only")
+                self.assertTrue("invented-value" not in err, "the refusal never prints the value")
+        self.assertTrue(self.calls() == [], "no refused read starts a claude process")
+
+    def test_a_no_proxy_variable_alone_is_not_refused(self):
+        # It only names hosts to reach without a proxy, so it sends the call nowhere new.
+        self.stream(good_stream())
+        code, out, _err = self.run_reader(["claude"] + FLAGS, {"NO_PROXY": "invented.example"})
+        self.assertTrue(code == 0 and out == REPLY, "NO_PROXY alone does not refuse a pinned read")
+
     def test_codex_with_the_pinned_flags_exits_2_with_one_line(self):
         code, out, err = self.run_reader(["codex"] + FLAGS)
         self.assertTrue(code == 2, "codex with --model and --effort exits 2")

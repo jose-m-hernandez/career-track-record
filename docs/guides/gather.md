@@ -265,7 +265,17 @@ This writes nothing. It prints one line for each proposal: `ADD`, `HAVE`, or why
 
 It never overwrites a row. Each new fact has grade D and `confirmed` set to `no`. Only the quote is checked: the statement, the job's details and the source's details are written as your app gave them, so read each row in `record/facts.csv`, `record/jobs.csv` and `record/sources.csv` before you set `confirmed` to `yes`.
 
+A line is `HAVE` only when a fact with the same job, exactly the same statement and the same source is already in your facts table, or an earlier line of the file is adding it. So if a statement is reworded and its quote kept, the next run with `--yes` adds it as a second fact. The older row is not changed or removed, and no command removes it: read `record/facts.csv`, then keep both, or delete the one you do not want by hand. If the proposals file still has the wording of a row you delete, the next `--yes` run adds it again, so change or delete that line too.
+
 A `statement` that starts with `=` is not refused. The command writes it with one apostrophe in front, so a spreadsheet shows it as text, and reads it back without that apostrophe. A cell your app writes with an apostrophe in front of `=`, `+`, `-` or `@`, such as `'=x`, has that one apostrophe taken off as it is read, so it is read as `=x`; an apostrophe in front of anything else stays.
+
+### The result
+
+- Exit 0: every line is `ADD` or `HAVE`.
+- Exit 1: at least one line is refused. With `--yes` the others are still added.
+- Exit 2: the command could not run, or checked nothing: a `DEAD` line, or a `cannot run:` line on standard error. If every line is refused before any source file is opened, the last line is `DEAD  no source was opened` and the exit is 2, not 1. Exit 2 is not a pass.
+
+Exit 2 does not always mean nothing was written. If a `--yes` run stops after it has written one table, for example because a later table cannot be written, the rows already added stay. Fix what stopped it and run the command again to add the rest.
 
 ## `gather evidence`
 

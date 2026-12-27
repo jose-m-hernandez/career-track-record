@@ -90,17 +90,23 @@ reader and is no evidence about any other reader.
 Pinned mode. `claude --model <full-model-id> --effort <level>`, with both flags and claude only,
 pins the model and the effort of the preflight and of the real call. Before any claude process
 starts it refuses, by name and never by value, ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN,
-ANTHROPIC_BASE_URL, ANTHROPIC_MODEL, CI, GITHUB_ACTIONS and any name starting CLAUDE_CODE_USE_
-in the environment: each would send the call to another key, token, proxy, provider or model, or
-marks a CI run. The reply is read from the stream-json events. The init
-event must list no MCP server and no tool, and carry the Claude Code version; every assistant
-event must name the pinned model and no other; there must be exactly one result event, with a
-non-empty reply, an is_error flag, and integer counts for input_tokens,
-cache_creation_input_tokens, cache_read_input_tokens and output_tokens. Anything else exits 2
-with nothing on standard output. When a call fails (a nonzero exit, or an error result), its
-standard output and standard error are searched, ignoring case, for sign-in and usage-limit
-words; a match writes one fixed line and exits 1. A successful reply is never searched. On
-success the reader writes READER.json into the folder it was started in, creating it and never
+ANTHROPIC_BASE_URL, ANTHROPIC_MODEL, ANTHROPIC_SMALL_FAST_MODEL, ANTHROPIC_CUSTOM_HEADERS,
+CLAUDE_CODE_OAUTH_TOKEN, CLAUDE_CONFIG_DIR, HTTPS_PROXY, HTTP_PROXY, ALL_PROXY and their
+lowercase forms, CI, GITHUB_ACTIONS, CLAUDE_CODE_EFFORT_LEVEL, CLAUDE_CODE_EXTRA_BODY,
+ANTHROPIC_BETAS, CLAUDE_CODE_OAUTH_REFRESH_TOKEN, CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR,
+CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR, ANTHROPIC_IDENTITY_TOKEN_FILE, ANTHROPIC_CONFIG_DIR,
+ANTHROPIC_UNIX_SOCKET, CLAUDE_CODE_CUSTOM_OAUTH_URL and any name starting ANTHROPIC_DEFAULT_ or
+CLAUDE_CODE_USE_ in the environment: each may change where the call goes or which account or model
+it uses, add headers to it, or change the effort or the request, or it marks a CI run. NO_PROXY is
+not refused. So a person who needs a proxy cannot use pinned mode. The reply is
+read from the stream-json events. The init event must list no MCP server and no tool, and carry
+the Claude Code version; every assistant event must name the pinned model and no other; there
+must be exactly one result event, with a non-empty reply, an is_error flag, and integer counts for
+input_tokens, cache_creation_input_tokens, cache_read_input_tokens and output_tokens. Anything
+else exits 2 with nothing on standard output. When a call fails (a nonzero exit, or an error
+result), its standard output and standard error are searched, ignoring case, for sign-in and
+usage-limit words; a match writes one fixed line and exits 1. A successful reply is never
+searched. On success the reader writes READER.json into the folder it was started in, creating it and never
 replacing one, and then prints the reply, so a refused read leaves no file. READER.json holds
 model, effort, harness (the Claude Code version), input_tokens (the first three counts summed)
 and output_tokens. Any other argument beside these flags, a single flag, or the flags with
@@ -141,14 +147,27 @@ CODEX_APPS_OFF = ("--disable", "apps")
 # The flags the claude command carries between `-p` and `--no-session-persistence`, in one
 # value so a test can read the same list the reader sends. No `--bare` is passed.
 CLAUDE_RESTRICT = ("--restricted", "--strict-mcp-config", "--tools", "", "--setting-sources", "")
-# Pinned mode (claude --model <id> --effort <level>). Each name would send the call to another
-# key, token, proxy or model, or marks a CI run, so the pinned call refuses it by name; presence
-# is enough and the value is never printed.
+# Pinned mode (claude --model <id> --effort <level>). Each name may send the call to another key,
+# token, sign-in, settings folder, proxy or model, add headers to it or change the effort or the
+# request, or it marks a CI run, so the pinned call refuses it by name; presence is enough and the
+# value is never printed. These are the known names and the list is not proven complete. The names
+# from CLAUDE_CODE_EFFORT_LEVEL on are ones the CLI's own text carries; none of those was measured
+# to change a call. Revisit when the CLI gains a variable of this sort, or one is measured.
+# NO_PROXY only names hosts to reach directly, so it is not here. The cost: a person who needs a
+# proxy cannot use pinned mode. Revisit if someone who reaches the model only that way needs it.
 PINNED_REFUSED_ENV = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL",
-                      "ANTHROPIC_MODEL", "CI", "GITHUB_ACTIONS")
-# Provider switches. A prefix, not a list, so a switch added later is refused too; the cost is
-# that another setting with this prefix is refused as well. Revisit if one is wanted in a run.
-PINNED_REFUSED_PREFIX = "CLAUDE_CODE_USE_"
+                      "ANTHROPIC_MODEL", "ANTHROPIC_SMALL_FAST_MODEL", "ANTHROPIC_CUSTOM_HEADERS",
+                      "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CONFIG_DIR", "HTTPS_PROXY", "HTTP_PROXY",
+                      "ALL_PROXY", "https_proxy", "http_proxy", "all_proxy", "CI",
+                      "GITHUB_ACTIONS", "CLAUDE_CODE_EFFORT_LEVEL", "CLAUDE_CODE_EXTRA_BODY",
+                      "ANTHROPIC_BETAS", "CLAUDE_CODE_OAUTH_REFRESH_TOKEN",
+                      "CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR",
+                      "CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR", "ANTHROPIC_IDENTITY_TOKEN_FILE",
+                      "ANTHROPIC_CONFIG_DIR", "ANTHROPIC_UNIX_SOCKET",
+                      "CLAUDE_CODE_CUSTOM_OAUTH_URL")
+# Provider switches and model aliases. Prefixes, not lists, so one added later is refused too; the
+# cost is that another setting with such a prefix is refused as well. Revisit if one is wanted.
+PINNED_REFUSED_PREFIXES = ("CLAUDE_CODE_USE_", "ANTHROPIC_DEFAULT_")
 # The two flags that select pinned mode, and the form they must take.
 PINNED_FLAGS = ("--model", "--effort")
 # Sign-in and usage-limit words, searched ignoring case in a failed call only. A successful reply
@@ -492,7 +511,7 @@ def parse_pin(argv):
 
 def refuse_pinned_environment(environ):
     """Exit status 2 before any claude process starts, naming the first variable present."""
-    switches = sorted(name for name in environ if name.startswith(PINNED_REFUSED_PREFIX))
+    switches = sorted(name for name in environ if name.startswith(PINNED_REFUSED_PREFIXES))
     for name in list(PINNED_REFUSED_ENV) + switches:
         if name in environ:
             raise ReaderError("pinned mode refuses %s in the environment; unset it and run again"

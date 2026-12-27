@@ -124,7 +124,8 @@ class Tree(unittest.TestCase):
         patch = mock.patch.multiple(
             lens_eval, ROOT=self.root, EVALS=self.evals, LENS_DIR=self.lens_dir,
             CASES_TSV=os.path.join(self.evals, "cases.tsv"), TRIALS_TSV=self.trials,
-            CANDIDATES_TSV=self.candidates)
+            CANDIDATES_TSV=self.candidates,
+            TEST_PLANS_TSV=os.path.join(self.evals, "test-plans.tsv"))
         patch.start()
         self.addCleanup(patch.stop)
         self.batches = os.path.join(self.scratch, "batches")
@@ -143,10 +144,10 @@ class Tree(unittest.TestCase):
             lines.append("\t".join([LENS, ident, split, checked, lens_eval.case_hash(folder)]))
         write(os.path.join(self.evals, "cases.tsv"), "\n".join(lines) + "\n")
 
-    def plan(self, name, split, *ways, model="fake"):
+    def plan(self, name, split, *ways, model="fake", effort="high"):
         batch = os.path.join(self.batches, name)
         args = lens_eval.parser().parse_args(
-            ["plan", "--lens", LENS, "--batch", batch, "--model", model, "--effort", "high",
+            ["plan", "--lens", LENS, "--batch", batch, "--model", model, "--effort", effort,
              "--ceiling", "1000", "--split", split] + list(ways)
             + (["--release"] if split == "test" else []))
         lens_eval.plan_batch(args)
@@ -216,11 +217,13 @@ class Tree(unittest.TestCase):
     def verdict_rows(self):
         return [line.split("\t") for line in read(self.candidates).splitlines()[1:]]
 
-    def selection_set(self, cand_behave, aa_behave=AA, control_behave=CONTROL, split="selection"):
-        """Plan, run and grade the candidate, A/A and control batches of one split."""
-        cand = self.plan("cand", split, "--candidate", self.candidate)
-        aa = self.plan("aa", split, "--aa")
-        control = self.plan("control", split, "--control", self.control)
+    def selection_set(self, cand_behave, aa_behave=AA, control_behave=CONTROL, split="selection",
+                      model="fake"):
+        """Plan all three of one split's candidate, A/A and control batches, then run and grade
+        each."""
+        cand = self.plan("cand", split, "--candidate", self.candidate, model=model)
+        aa = self.plan("aa", split, "--aa", model=model)
+        control = self.plan("control", split, "--control", self.control, model=model)
         for batch, behave in ((cand, cand_behave), (aa, aa_behave), (control, control_behave)):
             self.run_batch(batch, behave)
             self.assertEqual(self.grade(batch)[0], 0)
@@ -376,6 +379,47 @@ class Gate(Tree):
         self.assertEqual(code, 0)
         self.assertIn("verdict: accept", out)
         self.assertEqual(self.verdict_rows()[-1][5], "accept")
+
+    def test_gate_decides_a_live_test_run_whose_three_batches_were_planned_first(self):
+        # A live plan records its test set, so the gate's three batches must all get past that
+        # record. No model starts: run_batch writes the replies and READER.json.
+        lines = ["\t".join(lens_eval.CASE_HEADER)]
+        for ident in ("x1", "x2"):
+            folder = os.path.join(self.lens_folder, lens_eval.CASES, ident)
+            shutil.copytree(os.path.join(self.lens_folder, lens_eval.CASES, "c1"), folder)
+            draft = os.path.join(folder, "draft.txt")
+            write(draft, read(draft) + "- Invented work line for %s.\n" % ident)
+            lines.append("\t".join([LENS, ident, "test", "alex", lens_eval.case_hash(folder)]))
+        write(os.path.join(self.evals, "cases.tsv"), "\n".join(lines) + "\n")
+        cand, aa, control = self.selection_set(ACCEPT, split="test", model="claude-x-1")
+        code, out, _err = self.gate(cand, aa, control)
+        self.assertEqual(code, 0)
+        self.assertIn("verdict: accept", out)
+        self.assertEqual(self.verdict_rows()[-1][5], "accept")
+
+    def test_gate_refuses_a_baseline_planned_on_another_shipped_lens_or_effort(self):
+        shipped = os.path.join(self.lens_dir, LENS + ".lens.txt")
+        original = read(shipped)
+        cand, aa, control = self.selection_set(ACCEPT)
+        others = []
+        for kind, way, behave in (("aa", ("--aa",), AA),
+                                  ("control", ("--control", self.control), CONTROL)):
+            effort = self.plan(kind + "-effort", "selection", *way, effort="low")
+            write(shipped, original + "An invented later line.\n")
+            edited = self.plan(kind + "-lens", "selection", *way)
+            write(shipped, original)
+            for name, batch in (("effort", effort), ("lens_sha256", edited)):
+                self.run_batch(batch, behave)
+                self.assertEqual(self.grade(batch)[0], 0)
+                others.append((kind, name, batch))
+        for kind, name, batch in others:
+            with self.subTest(kind=kind, name=name):
+                code, _out, err = self.gate(cand, batch if kind == "aa" else aa,
+                                            batch if kind == "control" else control)
+                self.assertEqual(code, 2)
+                self.assertIn("the %s batch differs from the candidate in %s" % (kind, name), err)
+        self.assertFalse(os.path.exists(self.candidates), "a row was written")
+        self.assertEqual(self.gate(cand, aa, control)[0], 0)
 
     def test_gate_regression_check_claims_no_gain(self):
         cand = self.plan("reg", "regression", "--candidate", self.candidate)
