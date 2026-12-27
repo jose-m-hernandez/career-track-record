@@ -706,6 +706,15 @@ class FolderWhereATableBelongs(ApplicationCase):
         path = self.folder_at(self.at("record/sources.csv"))
         self.stops(self.start_args(), not_a_file(path))
 
+    def test_start_stops_at_each_table_and_changes_nothing(self):
+        for name in ("jobs.csv", "sources.csv", "facts.csv", "claims.csv", "approvals.csv",
+                     "terms.csv"):
+            with self.subTest(name=name):
+                self.folder("S" + name)
+                path = self.at("record/" + name)
+                os.makedirs(path)
+                self.stops(self.start_args(), not_a_file(path))
+
     def test_upgrade_stops_before_writing_anything(self):
         for name in ("jobs.csv", "sources.csv", "facts.csv", "claims.csv", "approvals.csv",
                      "terms.csv"):
