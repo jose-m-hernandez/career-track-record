@@ -137,7 +137,7 @@ class DecideCase(Repo):
                         verdict = record_folder.decide(folder)
                     self.assertEqual(verdict.kind, kind)
 
-    def test_the_scrubbed_environment_drops_exactly_the_location_variables(self):
+    def test_the_scrubbed_environment_drops_the_location_variables_and_stops_lazy_fetch(self):
         names = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
                  "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE",
                  "GIT_CEILING_DIRECTORIES", "GIT_DISCOVERY_ACROSS_FILESYSTEM"]
@@ -146,8 +146,11 @@ class DecideCase(Repo):
         with unittest.mock.patch.dict(os.environ, planted):
             kept = record_folder.scrubbed_environment()
             expected = {k: v for k, v in os.environ.items() if k not in names}
-        self.assertEqual(kept, expected)
-        self.assertIn("GIT_CONFIG_GLOBAL", kept)
+        expected["GIT_NO_LAZY_FETCH"] = "1"
+        # Names only in the message: a failure must never print the environment's values.
+        self.assertTrue(kept == expected,
+                        "differs; names in only one: %s" % sorted(set(kept) ^ set(expected)))
+        self.assertTrue("GIT_CONFIG_GLOBAL" in kept)
 
     def test_a_tracked_file_under_a_folder_in_a_tracked_tree_is_refused(self):
         repo = make_repo(self.p("repo"))
@@ -270,6 +273,50 @@ class DecideCase(Repo):
             self.assertEqual(command[:2], ["git", "-C"])
             self.assertNotIn("shell", call.kwargs)
         self.assertIn("--literal-pathspecs", spy.call_args_list[0].args[0])
+
+    def test_a_program_the_repository_configures_is_not_run(self):
+        """A repository's own configuration can name a program that git starts while it reads
+        the index. Deciding about a folder in that repository must not start it."""
+        repo = make_repo(self.p("repo"), ignore="my-record/\n")
+        write(os.path.join(repo, "rec", "a.txt"))
+        git(repo, "add", "rec/a.txt")
+        marker = self.p("marker")
+        monitor = write(self.p("monitor.sh"), "#!/bin/sh\necho ran >> '%s'\n" % marker)
+        os.chmod(monitor, 0o700)
+        git(repo, "config", "core.fsmonitor", monitor)
+        # Positive control: without it, a missing marker below would prove nothing.
+        git(repo, "ls-files")
+        self.assertTrue(os.path.exists(marker), "control: git did not start the program")
+        os.remove(marker)
+        # The tracked folder is answered by ls-files alone; the other two reach check-ignore.
+        cases = (("rec", record_folder.TRACKED, 1),
+                 ("my-record", record_folder.ALLOWED, 2),
+                 ("free", record_folder.NOT_IGNORED, 2))
+        for name, kind, calls in cases:
+            with self.subTest(name):
+                with unittest.mock.patch.object(subprocess, "run",
+                                                wraps=subprocess.run) as spy:
+                    verdict = record_folder.decide(os.path.join(repo, name))
+                self.assertEqual(verdict.kind, kind)
+                self.assertFalse(os.path.exists(marker), "git started the program")
+                self.assertEqual(spy.call_count, calls)
+                for call in spy.call_args_list:
+                    command = call.args[0]
+                    self.assertIn("core.fsmonitor=false", command)
+                    self.assertIn("core.hooksPath=/dev/null", command)
+
+    def test_both_git_calls_are_told_not_to_fetch_missing_objects(self):
+        repo = make_repo(self.p("repo"), ignore="my-record/\n")
+        # Absent from this test's own environment, so the calls cannot pass by inheriting it.
+        # setUp's patch of os.environ puts back whatever is removed here.
+        os.environ.pop("GIT_NO_LAZY_FETCH", None)
+        with unittest.mock.patch.object(subprocess, "run", wraps=subprocess.run) as spy:
+            verdict = record_folder.decide(os.path.join(repo, "my-record"))
+        self.assertEqual(verdict.kind, record_folder.ALLOWED)
+        self.assertEqual(spy.call_count, 2)
+        for call in spy.call_args_list:
+            # One value only: a failure message must never print the whole environment.
+            self.assertEqual(call.kwargs["env"].get("GIT_NO_LAZY_FETCH"), "1")
 
 
 class RefusalWording(unittest.TestCase):

@@ -18,7 +18,8 @@ CANNOT_TELL = "cannot tell"
 GIT_TIMEOUT = 30
 
 # Variables that point git at a repository other than the one around the folder asked about.
-# They are dropped from git's environment; everything else is passed on unchanged.
+# They are dropped from git's environment. Outside history reads everything else is passed on
+# unchanged, except GIT_NO_LAZY_FETCH, which scrubbed_environment sets.
 GIT_LOCATION_VARIABLES = frozenset([
     "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY",
     "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_CEILING_DIRECTORIES",
@@ -117,14 +118,20 @@ def history_git(directory, *args):
 
 
 def scrubbed_environment():
-    """Use a minimal environment for history reads. Otherwise drop only location variables."""
+    """Use a minimal environment for history reads. Otherwise drop only location variables and
+    set GIT_NO_LAZY_FETCH."""
     if _history_read.get():
         return dict(PATH=os.environ.get("PATH", os.defpath), LC_ALL="C",
                     GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
                     GIT_TERMINAL_PROMPT="0", GIT_ALLOW_PROTOCOL="", GIT_NO_LAZY_FETCH="1",
                     GIT_OPTIONAL_LOCKS="0", GIT_ATTR_NOSYSTEM="1")
-    return {name: value for name, value in os.environ.items()
+    # In a partial clone check-ignore may otherwise fetch a missing file, and a fetch can start
+    # a program the repository configures. A git too old to know the variable ignores it.
+    # Set here and not by using history_git, so the person's global git configuration applies.
+    kept = {name: value for name, value in os.environ.items()
             if name not in GIT_LOCATION_VARIABLES}
+    kept["GIT_NO_LAZY_FETCH"] = "1"
+    return kept
 
 
 def _git(directory, *args):
@@ -152,13 +159,21 @@ def decide(folder):
     start = _nearest_directory(ancestor)
     if not _work_tree_above(start):
         return Verdict(ALLOWED, folder)
+    # The folder may sit in someone else's repository, whose configuration can name a program
+    # for git to start while it reads the index; these settings keep it from starting. Only
+    # these and GIT_NO_LAZY_FETCH (see scrubbed_environment), not history_git's isolation: that
+    # also drops the person's own git configuration, and check-ignore would stop honouring
+    # their global ignore file. Revisit if another call is added here, or git gains another way
+    # for these two commands to start a program.
+    off = ("-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null")
     try:
-        code, listing = _git(start, "--literal-pathspecs", "ls-files", "-z", "--", resolved)
+        code, listing = _git(start, "--literal-pathspecs", *off, "ls-files", "-z", "--",
+                             resolved)
         if code != 0:
             return Verdict(CANNOT_TELL, folder, "git ls-files exited %d" % code)
         if listing:
             return Verdict(TRACKED, folder)
-        code, _out = _git(start, "check-ignore", "-q", "--", resolved + "/")
+        code, _out = _git(start, *off, "check-ignore", "-q", "--", resolved + "/")
     except _GitUnavailable as exc:
         return Verdict(CANNOT_TELL, folder, exc.reason)
     if code == 0:

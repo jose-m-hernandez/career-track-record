@@ -6,6 +6,19 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.53.0] - 2026-12-27
+
+### Changed
+
+- The `gather add` part of `docs/guides/gather.md` says that a reworded statement is added as a second fact, leaving the older row, and lists the command's exit codes, including that exit 2 can leave some rows written.
+
+### Fixed
+
+- Deciding whether a record folder is safe to use no longer starts a program that the surrounding repository configures through `core.fsmonitor` or a hook, and now asks git not to fetch missing objects.
+- `ci/lens_eval.py plan` now plans all three batches of a live `--split test` run (the candidate, A/A and control batches), so `gate` can decide it. The three must have the same shipped lens, model and effort; plan all three before you run or grade any. `test-plans.tsv` has three new columns, added last: `kind`, `lens_sha256` and `effort`. A file without them is refused until a person adds them.
+- `ci/lens_eval.py gate` now refuses an A/A or control batch planned on another shipped lens text or at another effort than the candidate batch.
+- The example reader's pinned mode now also refuses `HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY` and their lowercase forms, `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CONFIG_DIR`, `ANTHROPIC_CUSTOM_HEADERS`, `ANTHROPIC_SMALL_FAST_MODEL`, `CLAUDE_CODE_EFFORT_LEVEL`, `CLAUDE_CODE_EXTRA_BODY`, `ANTHROPIC_BETAS`, `CLAUDE_CODE_OAUTH_REFRESH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR`, `CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR`, `ANTHROPIC_IDENTITY_TOKEN_FILE`, `ANTHROPIC_CONFIG_DIR`, `ANTHROPIC_UNIX_SOCKET`, `CLAUDE_CODE_CUSTOM_OAUTH_URL` and any variable starting `ANTHROPIC_DEFAULT_`: each may change where the call goes or which account or model it uses, add headers to it, or change the effort or the request. A person who needs a proxy cannot use pinned mode.
+
 ## [0.52.0] - 2026-12-27
 
 ### Added

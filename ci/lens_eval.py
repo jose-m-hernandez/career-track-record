@@ -14,7 +14,8 @@ usage, from the repository root (a maintainer runs it by hand; CI does not):
 `hash` prints a case folder's hash, the one tests/lens-evals/cases.tsv holds. `plan` writes one
 batch folder for a lens: a plan and its inputs per case, batch.json and a run.sh that a person
 runs. A live test plan also appends one row per case to tests/lens-evals/test-plans.tsv, and a
-test set planned there is refused again. It starts no reader, and no scheduled job may start one.
+test set planned there is refused again, except to the other batches of the same run (candidate,
+A/A and control). It starts no reader, and no scheduled job may start one.
 `grade` reads a finished batch and appends one row per version read to tests/lens-evals/trials.tsv. `gate` decides a graded candidate
 batch against its A/A and control batches and appends one row to tests/lens-evals/candidates.tsv;
 it changes no lens file, and a person lands any change. `propose` reads a finished tune batch and
@@ -112,8 +113,12 @@ TEST_PLANS_TSV = os.path.join(EVALS, "test-plans.tsv")
 CANDIDATES = "candidates"
 CASE_HEADER = ("lens", "id", "split", "checked_by", "sha256")
 # One row per case of a live test plan, written when the plan is made. A batch planned and never
-# run keeps its row, so the test set stays used until a person removes the row by hand.
-TEST_PLAN_COLUMNS = ("lens", "case_sha256", "model", "batch", "date")
+# run keeps its row, so the test set stays used until a person removes the row by hand. `kind` is
+# what lets the three batches gate needs share one test set, one of each. `lens_sha256` (the
+# shipped lens the plan read) and `effort` hold those three to one prompt and one effort, so the
+# A/A batch measures the noise of the very lens the candidate is compared with.
+TEST_PLAN_COLUMNS = ("lens", "case_sha256", "model", "batch", "date", "kind", "lens_sha256",
+                     "effort")
 SPLITS = ("regression", "tune", "selection", "test")
 LENS_NAME = re.compile(r"[a-z][a-z0-9-]*")
 # A model ID or effort level goes into a plan line and a shell line, so it is one plain word.
@@ -613,6 +618,7 @@ def plan_batch(args):
 
     lens_path = os.path.join(LENS_DIR, lens + ".lens.txt")
     lens_bytes = read_bytes(lens_path)
+    lens_sha = sha256_of(lens_bytes)
     if args.aa:
         kind, second = "aa", lens_bytes
     elif args.candidate is not None:
@@ -674,10 +680,29 @@ def plan_batch(args):
     # A live test plan uses its test set up when it is planned. A fake plan writes no row and is
     # blocked by none; a tune plan is not a test plan.
     if args.split == "test" and not fake:
-        prior_plans = read_tsv(TEST_PLANS_TSV, TEST_PLAN_COLUMNS) or []
-        if any(p["lens"] == lens and p["case_sha256"] in hashes for p in prior_plans):
-            raise EvalError("plan refused: test-plans.tsv already has a live test plan of this lens "
-                            "on one of these cases; a test set is planned once")
+        # A file that cannot be used, one without all the columns or with them in another order
+        # included, refuses the plan: reading it as empty would reopen every set it records. The
+        # header is checked here, and not only when the row is appended, so the refusal reads like
+        # the others and comes before any write.
+        try:
+            prior_plans = read_tsv(TEST_PLANS_TSV, TEST_PLAN_COLUMNS) or []
+            check_header(TEST_PLANS_TSV, TEST_PLAN_COLUMNS)
+        except EvalError as error:
+            raise EvalError("plan refused: %s; a test set is planned once" % error)
+        mine = [p for p in prior_plans if p["lens"] == lens]
+        # An earlier batch that shares a case must be another batch of this same run: exactly
+        # these cases, this shipped lens, model and effort, and a kind of its own. A missing value
+        # matches none of them, and an unknown kind is not a kind.
+        for earlier in set(p["batch"] for p in mine if p["case_sha256"] in hashes):
+            rows_of = [p for p in mine if p["batch"] == earlier]
+            if (sorted(p["case_sha256"] or "" for p in rows_of) != sorted(hashes)
+                    or any(p["model"] != args.model or p["kind"] not in BATCH_KINDS
+                           or p["kind"] == kind or p["lens_sha256"] != lens_sha
+                           or p["effort"] != args.effort for p in rows_of)):
+                raise EvalError("plan refused: test-plans.tsv already has a live test plan of this "
+                                "lens on one of these cases, and it is not another batch of the "
+                                "same run (the same cases, shipped lens, model and effort, another "
+                                "kind); a test set is planned once")
     case_set = sha256_of("".join("%s\n" % h for h in sorted(hashes)).encode("ascii"))
     candidate_copy = None
     if kind == "candidate":
@@ -724,7 +749,7 @@ def plan_batch(args):
     manifest = {
         "batch": batch, "kind": kind, "lens": lens, "split": args.split, "model": args.model,
         "effort": args.effort, "reads": args.reads, "anchor_reads": args.anchor_reads,
-        "lens_sha256": sha256_of(lens_bytes), "candidate_sha256": sha256_of(second),
+        "lens_sha256": lens_sha, "candidate_sha256": sha256_of(second),
         "case_set_sha256": case_set, "planned_starts": planned,
         "cases": [{"id": case["row"]["id"], "path": rel(case["folder"]),
                    "sha256": case["row"]["sha256"]} for case in cases],
@@ -737,8 +762,8 @@ def plan_batch(args):
     # the safe side. Nothing removes a row; a person does, by hand.
     if args.split == "test" and not fake:
         day = now.strftime("%Y-%m-%d")
-        plan_rows = ["\t".join([lens, case["row"]["sha256"], args.model, batch, day])
-                     for case in cases]
+        plan_rows = ["\t".join([lens, case["row"]["sha256"], args.model, batch, day, kind,
+                                lens_sha, args.effort]) for case in cases]
     else:
         plan_rows = []
     try:
@@ -992,16 +1017,22 @@ def read_file_or_refuse(path, what):
     return read_bytes(path)
 
 
-def append_rows(path, columns, lines):
-    """Append rows to a ledger, writing its header first when the file does not exist yet. An
-    existing file must already carry this header, so a row never lands under another one."""
-    header = "\t".join(columns)
-    prefix = ""
+def check_header(path, columns):
+    """A ledger that exists must carry exactly this header, these columns in this order, so a
+    row never lands under another one. A file that does not exist passes."""
     if os.path.exists(path):
         with open(path, encoding="utf-8") as handle:
-            if handle.readline().rstrip("\n") != header:
+            if handle.readline().rstrip("\n") != "\t".join(columns):
                 raise EvalError("%s: its header is not the one this command writes"
                                 % os.path.basename(path))
+
+
+def append_rows(path, columns, lines):
+    """Append rows to a ledger, writing its header first when the file does not exist yet. An
+    existing file must already carry this header (check_header)."""
+    check_header(path, columns)
+    prefix = ""
+    if os.path.exists(path):
         # A person edits these ledgers by hand, and an editor can leave the last line with no
         # newline. Without one here the first new row would be glued onto that line, and the set
         # it names would read as unplanned. The header check above has read at least one byte.
@@ -1010,7 +1041,7 @@ def append_rows(path, columns, lines):
             if handle.read(1) != b"\n":
                 prefix = "\n"
     else:
-        lines = [header] + lines
+        lines = ["\t".join(columns)] + lines
     with open(path, "a", encoding="utf-8") as handle:
         handle.write(prefix)
         for line in lines:
@@ -1253,12 +1284,12 @@ def gate_batch(batch_dir, aa_dir=None, control_dir=None):
 
 
 def check_baseline(data, kind, cand, rows):
-    """An A/A or control batch must be the candidate's own baseline: same kind of lens, split,
-    case set, model and harness version, and graded."""
+    """An A/A or control batch must be the candidate's own baseline: the kind asked for, the same
+    lens, split, case set, shipped lens text, model, effort and harness version, and graded."""
     man = data["manifest"]
     if man["kind"] != kind:
         raise Refused("the %s batch is a %s batch" % (kind, man["kind"]), 2)
-    for name in ("lens", "split", "case_set_sha256", "model"):
+    for name in ("lens", "split", "case_set_sha256", "model", "lens_sha256", "effort"):
         if man[name] != cand["manifest"][name]:
             raise Refused("the %s batch differs from the candidate in %s" % (kind, name), 2)
     if data["harness"] != cand["harness"]:
@@ -1405,7 +1436,10 @@ def parser():
                     "run.sh, which a person runs by hand. It starts no reader and writes nothing "
                     "when it refuses. --candidate FILE is one edited copy of the shipped lens, "
                     "--aa reads the shipped lens against itself, --control FILE reads another "
-                    "file. --ceiling N is required. Exits 0 when it wrote the batch, 2 with one "
+                    "file. --ceiling N is required. For a live test run, plan all three of those "
+                    "batches before you run or grade any, with the same shipped lens, model and "
+                    "effort. The command cannot see a run that is not graded yet, so not running "
+                    "one early is yours to keep. Exits 0 when it wrote the batch, 2 with one "
                     "line when it refuses. The refusals are in tests/lens-evals/README.md.")
     plan.add_argument("--lens", required=True, help="a lens name, as in examples/lenses/")
     plan.add_argument("--batch", required=True, metavar="DIR",
@@ -1446,7 +1480,8 @@ def parser():
         "gate", help="gate a graded candidate batch against its A/A and control batches",
         description="Decide a graded candidate batch DIR. For selection or test, --aa and "
                     "--control name the graded A/A and control batches of the same lens, split, "
-                    "case set, model and harness version. Prints the recall figures with their "
+                    "case set, shipped lens text, model, effort and harness version. Prints the "
+                    "recall figures with their "
                     "intervals, each key flaw with what the candidate matched or missed, and the "
                     "verdict, and appends one row to tests/lens-evals/candidates.tsv. A regression "
                     "split takes neither option. A failed read of either lens in DIR, an anchor "

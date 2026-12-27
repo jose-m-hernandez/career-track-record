@@ -109,12 +109,18 @@ class Tree(unittest.TestCase):
         code = lens_eval.main(["plan"] + argv, out=out, err=err)
         return code, out.getvalue(), err.getvalue()
 
+    def candidate_copies(self):
+        folder = os.path.join(self.evals, "candidates")
+        return sorted(os.listdir(folder)) if os.path.isdir(folder) else []
+
     def refused(self, *extra, phrase, batch=None, ceiling="14", model="fake", **kwargs):
         """The plan is refused with exit 2, one line that says the phrase, and nothing written:
-        no new batch folder, no candidate copy. A folder the test made first is left as it was."""
+        no new batch folder, no new candidate copy. A folder the test made first is left as it
+        was."""
         batch = batch or os.path.join(self.batches, "batch")
         # A folder that already exists is the refusal's own case, so record it before the plan.
         before = os.path.lexists(batch)
+        kept = self.candidate_copies()
         code, out, err = self.plan(self.argv(batch, *extra, ceiling=ceiling, model=model,
                                              **kwargs))
         self.assertTrue(code == 2, "a refused plan does not exit 2")
@@ -125,8 +131,7 @@ class Tree(unittest.TestCase):
                         "a refused plan changed whether the batch folder exists")
         if before:
             self.assertTrue(os.listdir(batch) == [], "a refused plan wrote into the batch folder")
-        self.assertTrue(not os.path.exists(os.path.join(self.evals, "candidates")),
-                        "a refused plan wrote a candidate copy")
+        self.assertTrue(self.candidate_copies() == kept, "a refused plan wrote a candidate copy")
 
     def allowed(self, *extra, batch=None, ceiling="14", model="fake", **kwargs):
         """The control: the same inputs with the fault removed, which plans."""
@@ -265,11 +270,14 @@ class Refusals(Tree):
         self.assertTrue(rows[0] == "\t".join(lens_eval.TEST_PLAN_COLUMNS),
                         "test-plans.tsv does not have the plan's header")
         self.assertTrue(len(rows) == 2, "a live test plan did not write one row per case")
-        lens, digest, model, batch, day = rows[1].split("\t")
+        lens, digest, model, batch, day, kind, lens_sha, effort = rows[1].split("\t")
         with open(os.path.join(first, "batch.json"), encoding="utf-8") as handle:
             self.assertTrue(batch == json.load(handle)["batch"], "the row names another batch")
         self.assertTrue((lens, digest, model) == (LENS, lens_eval.case_hash(self.lens_folder), LIVE),
                         "the row does not name the lens, the case hash and the model")
+        self.assertTrue(kind == "aa", "the row does not name the batch kind")
+        self.assertTrue((lens_sha, effort) == (self.lens_sha(), "low"),
+                        "the row does not name the shipped lens's hash and the effort")
         datetime.datetime.strptime(day, "%Y-%m-%d")
         self.refused("--aa", "--split", "test", "--release", model=LIVE, ceiling="15",
                      batch=os.path.join(self.batches, "second"), phrase="planned once")
@@ -291,6 +299,152 @@ class Refusals(Tree):
                         "the second plan's row was not written on a line of its own")
         self.refused("--aa", "--split", "test", "--release", model=LIVE, ceiling="15",
                      batch=os.path.join(self.batches, "third"), phrase="planned once")
+
+    def live_test(self, name):
+        """The keywords of a live test plan into the batch folder `name`; one case costs 15."""
+        return {"batch": os.path.join(self.batches, name), "model": LIVE, "ceiling": "15"}
+
+    def ledger(self):
+        return read(os.path.join(self.evals, "test-plans.tsv")).splitlines()[1:]
+
+    def shipped_lens(self):
+        return os.path.join(self.lens_dir, LENS + ".lens.txt")
+
+    def lens_sha(self):
+        with open(self.shipped_lens(), "rb") as handle:
+            return hashlib.sha256(handle.read()).hexdigest()
+
+    def test_the_three_kinds_of_one_live_test_run_plan_in_turn_and_none_twice(self):
+        # gate needs all three batches, and none is graded until all three are planned.
+        self.write_cases([("-", "test", "alex", self.lens_folder)])
+        ways = (("--candidate", self.candidate("edit.lens.txt", self.good_edit())), ("--aa",),
+                ("--control", self.candidate("control.lens.txt", self.lens_text)))
+        for number, way in enumerate(ways):
+            self.allowed(*way, "--split", "test", "--release", **self.live_test("run%d" % number))
+        self.assertTrue([row.split("\t")[5] for row in self.ledger()]
+                        == ["candidate", "aa", "control"],
+                        "the rows do not name the three batch kinds")
+        for number, way in enumerate(ways):
+            self.refused(*way, "--split", "test", "--release", phrase="planned once",
+                         **self.live_test("again%d" % number))
+        self.assertTrue(len(self.ledger()) == 3, "a refused plan wrote a row")
+
+    def test_another_model_does_not_join_a_live_test_run(self):
+        self.write_cases([("-", "test", "alex", self.lens_folder)])
+        self.allowed("--aa", "--split", "test", "--release", **self.live_test("aa"))
+        control = self.candidate("control.lens.txt", self.lens_text)
+        other = dict(self.live_test("other"), model="claude-sonnet-5-6")
+        self.refused("--control", control, "--split", "test", "--release", phrase="planned once",
+                     **other)
+        self.allowed("--control", control, "--split", "test", "--release",
+                     **self.live_test("same"))
+
+    def test_another_case_set_sharing_a_case_does_not_join_a_live_test_run(self):
+        second = self.make_case(os.path.join(self.lens_folder, "cases", "c2"))
+        third = self.make_case(os.path.join(self.lens_folder, "cases", "c3"))
+        write(os.path.join(third, "draft.txt"),
+              read(os.path.join(third, "draft.txt")) + "- One more invented work line.\n")
+        one = ("-", "test", "alex", self.lens_folder)
+        two = ("c2", "test", "alex", second)
+        self.write_cases([one, two])
+        self.allowed("--aa", "--split", "test", "--release",
+                     **dict(self.live_test("aa"), ceiling="30"))
+        control = self.candidate("control.lens.txt", self.lens_text)
+        # Fewer cases than the first batch, then more: each shares a case with it.
+        for name, rows in (("fewer", [one]), ("more", [one, two, ("c3", "test", "alex", third)])):
+            self.write_cases(rows)
+            self.refused("--control", control, "--split", "test", "--release",
+                         phrase="planned once", **dict(self.live_test(name), ceiling="45"))
+        self.write_cases([one, two])
+        self.allowed("--control", control, "--split", "test", "--release",
+                     **dict(self.live_test("same"), ceiling="30"))
+
+    def test_no_more_of_a_live_test_run_is_planned_once_one_batch_is_graded(self):
+        self.write_cases([("-", "test", "alex", self.lens_folder)])
+        self.allowed("--aa", "--split", "test", "--release", **self.live_test("aa"))
+        trials = os.path.join(self.evals, "trials.tsv")
+        write(trials, "lens\tsplit\tcase_sha256\tmodel\n%s\ttest\t%s\t%s\n"
+              % (LENS, lens_eval.case_hash(self.lens_folder), LIVE))
+        control = self.candidate("control.lens.txt", self.lens_text)
+        self.refused("--control", control, "--split", "test", "--release", phrase="read once",
+                     **self.live_test("control"))
+        os.remove(trials)
+        self.allowed("--control", control, "--split", "test", "--release",
+                     **self.live_test("control"))
+
+    def test_a_test_plan_file_or_row_with_no_kind_is_refused_and_not_read_as_free(self):
+        self.write_cases([("-", "test", "alex", self.lens_folder)])
+        path = os.path.join(self.evals, "test-plans.tsv")
+        old = "lens\tcase_sha256\tmodel\tbatch\tdate\n"
+        new = "\t".join(lens_eval.TEST_PLAN_COLUMNS) + "\n"
+        row = "\t".join([LENS, lens_eval.case_hash(self.lens_folder), LIVE, "earlier",
+                         "2026-01-01"])
+        same = "%s\tlow" % self.lens_sha()
+        # A file with no kind column, with and without a row for this set; then, with the
+        # column, a row that stops short of it, one that leaves it empty, one that names no kind.
+        for text in (old, old + row + "\n", new + row + "\n", new + row + "\t\t%s\n" % same,
+                     new + row + "\tother\t%s\n" % same):
+            write(path, text)
+            self.refused("--aa", "--split", "test", "--release", phrase="planned once",
+                         **self.live_test("aa"))
+            self.assertTrue(read(path) == text, "a refused plan changed test-plans.tsv")
+        # The same row with another batch's kind is this run's other batch.
+        write(path, new + row + "\tcontrol\t%s\n" % same)
+        self.allowed("--aa", "--split", "test", "--release", **self.live_test("aa"))
+
+    def test_a_test_plan_row_with_no_lens_hash_or_effort_is_refused(self):
+        self.write_cases([("-", "test", "alex", self.lens_folder)])
+        path = os.path.join(self.evals, "test-plans.tsv")
+        kind_only = "lens\tcase_sha256\tmodel\tbatch\tdate\tkind\n"
+        new = "\t".join(lens_eval.TEST_PLAN_COLUMNS) + "\n"
+        row = "\t".join([LENS, lens_eval.case_hash(self.lens_folder), LIVE, "earlier",
+                         "2026-01-01", "control"])
+        sha = self.lens_sha()
+        # A file that stops at kind; then rows that stop short, or leave one of the two empty.
+        for text in (kind_only + row + "\n", new + row + "\n", new + row + "\t%s\n" % sha,
+                     new + row + "\t%s\t\n" % sha, new + row + "\t\tlow\n"):
+            write(path, text)
+            self.refused("--aa", "--split", "test", "--release", phrase="planned once",
+                         **self.live_test("aa"))
+            self.assertTrue(read(path) == text, "a refused plan changed test-plans.tsv")
+        write(path, new + row + "\t%s\tlow\n" % sha)
+        self.allowed("--aa", "--split", "test", "--release", **self.live_test("aa"))
+
+    def test_an_edited_shipped_lens_does_not_join_a_live_test_run(self):
+        # The A/A batch measures the noise of the lens the candidate is compared with, so an
+        # edit between two plans would measure it on another prompt.
+        self.write_cases([("-", "test", "alex", self.lens_folder)])
+        self.allowed("--aa", "--split", "test", "--release", **self.live_test("aa"))
+        control = self.candidate("control.lens.txt", self.lens_text)
+        write(self.shipped_lens(), self.lens_text + "An invented later line.\n")
+        self.refused("--control", control, "--split", "test", "--release", phrase="planned once",
+                     **self.live_test("edited"))
+        write(self.shipped_lens(), self.lens_text)
+        self.allowed("--control", control, "--split", "test", "--release",
+                     **self.live_test("same"))
+
+    def test_another_effort_does_not_join_a_live_test_run(self):
+        self.write_cases([("-", "test", "alex", self.lens_folder)])
+        self.allowed("--aa", "--split", "test", "--release", **self.live_test("aa"))
+        control = self.candidate("control.lens.txt", self.lens_text)
+        self.refused("--control", control, "--split", "test", "--release", phrase="planned once",
+                     effort="high", **self.live_test("other"))
+        self.allowed("--control", control, "--split", "test", "--release",
+                     **self.live_test("same"))
+
+    def test_a_test_plan_header_in_another_order_is_refused_with_the_planned_once_line(self):
+        self.write_cases([("-", "test", "alex", self.lens_folder)])
+        path = os.path.join(self.evals, "test-plans.tsv")
+        columns = list(lens_eval.TEST_PLAN_COLUMNS)
+        columns[-2], columns[-1] = columns[-1], columns[-2]
+        text = "\t".join(columns) + "\n"
+        write(path, text)
+        self.refused("--aa", "--split", "test", "--release", **self.live_test("aa"),
+                     phrase="lens_eval: plan refused: test-plans.tsv: its header is not the one "
+                            "this command writes; a test set is planned once")
+        self.assertTrue(read(path) == text, "a refused plan changed test-plans.tsv")
+        write(path, "\t".join(lens_eval.TEST_PLAN_COLUMNS) + "\n")
+        self.allowed("--aa", "--split", "test", "--release", **self.live_test("aa"))
 
     def test_a_fake_plan_and_a_tune_plan_pass_and_write_no_row(self):
         self.write_cases([("-", "test", "alex", self.lens_folder),
