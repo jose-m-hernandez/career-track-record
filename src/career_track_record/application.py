@@ -50,9 +50,10 @@ _PRIVACY = (
     "track-record sends nothing anywhere and the project receives nothing. Your AI app sends "
     "what it reads to its model provider.")
 _AI_LIMIT = (
-    "AI drafting: before anything is drafted, answer this: does this employer limit the use of "
-    "AI in writing an application? If yes, or you are not sure, you write the lines and your AI "
-    "app only orders, cuts and checks them. track-record cannot tell who wrote a line.")
+    "AI drafting: nothing to type here. Before anything is drafted, check: does this employer "
+    "limit the use of AI in writing an application? Then tell your AI app the answer. If yes, or "
+    "you are not sure, you write the lines and your AI app only orders, cuts and checks them. "
+    "track-record cannot tell who wrote a line.")
 _MODEL_READERS = ("Model readers are not hiring outcomes: a test result says how a model read "
                   "the page, not whether a person will call you.")
 _STOP = frozenset("""a an and or the of to in for with on at by from as is are be will you your
@@ -1778,16 +1779,26 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
             rows = _link_labels([row.strip() for row in resume_text.split("\n")])[0]
             labelled = [row for row in rows
                         if _CONTACT_LABEL.match(_without_mark(row))]
-            why = "no contact line was found in your résumé"
+            # Empty means the first case: no contact line directly under the name was read.
+            why = ""
             # Runs of spaces and tabs are one space, as is_contact_line reads a line.
             if labelled and not any(re.search(_DETAIL, " ".join(row.split()))
                                     for row in labelled):
                 why = ("the line \"%s\" in your résumé holds no contact detail that start can "
                        "read (such as an email address or a phone number)"
                        % barred.printed_path(labelled[0]))
-            out.append("note: %s, so v1 holds a placeholder to replace with your own contact "
-                       "details: \"%s\" at %s line %d."
-                       % (why, CONTACT_PLACEHOLDER, os.path.relpath(versions, chosen), line))
+            if why:
+                out.append("note: %s, so v1 holds a placeholder to replace with your own contact "
+                           "details: \"%s\" at %s line %d."
+                           % (why, CONTACT_PLACEHOLDER, os.path.relpath(versions, chosen), line))
+            else:
+                out.append("note: start read no contact line directly under your name, so v1 "
+                           "holds a placeholder to replace with your own contact details: \"%s\" "
+                           "at %s line %d. A line like \"ana@example.com | 555-0142 | Portland, "
+                           "OR\" directly under your name is read; a town name on its own, such "
+                           "as Portland, is not. If your details also show up lower down in v1, "
+                           "delete the lower copy."
+                           % (CONTACT_PLACEHOLDER, os.path.relpath(versions, chosen), line))
             # The line above says where it is; this one keeps resume.md from being edited.
             out.append("note: %s in an edited copy, then add it with: track-record version "
                        "%s resume --from FILE --change \"what changed\""
@@ -2374,7 +2385,8 @@ def status_board(record, app, unreadable_ok=False):
             rows.append((TITLE[document].lower(), "left", "%s.md cannot be read" % document))
             continue
         if ident is None:
-            rows.append((TITLE[document].lower(), "left", "no version yet"))
+            rows.append((TITLE[document].lower(), "left",
+                         "no version yet: see docs/guides/start.md, section 2"))
             continue
         try:
             lines = build.parse_source(text)
@@ -2608,7 +2620,11 @@ def _extract_hint(app, document, ident):
 _PIPE = re.compile(r"\s*[|•◦]\s*")
 _PLAIN_LETTER_HINT = (" A plain letter is read too: your name on line 1, your contact details "
                       "on the lines under it, a blank line, then the letter, with a blank line "
-                      "between paragraphs.")
+                      "between paragraphs. For that, each line between your name and that blank "
+                      "line may hold only contact details, such as an email address, a phone "
+                      "number or a town with its state (Portland, OR). A town name on its own, "
+                      "or a word such as Remote, does not count: add the state or take it out. "
+                      "Marks such as | [ ] or * in a paragraph also stop it.")
 
 
 def plain_letter(text):
@@ -2676,7 +2692,7 @@ def _page_format(document, text, source):
         build.parse_source(text)
     except build.BuildError as error:
         raise ApplicationError(
-            "%s does not follow the page format (%s); nothing was added. Fix that line and "
+            "%s does not follow the page format (%s); nothing was added. Fix it and "
             "run the same command again. The page format is in docs/guides/build.md.%s"
             % (os.path.basename(str(source)), error, _PLAIN_LETTER_HINT
                if document == "letter" else "")) from None
@@ -2933,18 +2949,30 @@ def approval_offer(record, app, document, ident, text, pending=None):
         # The sentence on a job title is for a title typed with no "Title:" label, which would
         # otherwise be reworded away: it says how to reach the exception that approve.md
         # section 3 makes. A statement is named only where the record folder can hold one.
-        because = "approve takes three words or more"
+        plural = "" if short == 1 else "s"
         if statements.can_hold(list_path, record):
-            because = ("approve takes a line that short only as a Title: line that a file under "
-                       "sources/ holds, or on a statement when it is a whole line of a file "
-                       "under sources/answers/")
-        out.append("  %d line%s under three words cannot be proposed, because %s: reword such "
-                   "a line or join it to another, then add the version again. If one is your "
-                   "job title, keep it: start that line with \"Title: \" and put it directly "
-                   "under your name in the version, have the same line in a plain text file "
-                   "under sources/ (your résumé there if it is plain text, or a note of your "
-                   "own), then add the version again."
-                   % (short, "" if short == 1 else "s", because))
+            out.append("  %d line%s under three words cannot be proposed, because approve takes "
+                       "a line that short only as a Title: line that a file under sources/ "
+                       "holds, or on a statement when it is a whole line of a file under "
+                       "sources/answers/. For each one, delete it, or save those words as a "
+                       "line of their own in a text file under sources/answers/ in your record "
+                       "folder." % (short, plural))
+            out.append("  If it is your town on a Contact: line, you can instead add its state "
+                       "(Portland, OR), which needs no yes. Then add the version again.")
+            out.append("  If one is your job title, keep it: start that line with \"Title: \" and "
+                       "put it directly under your name in the version, have the same line in a "
+                       "plain text file under sources/ (your résumé there if it is plain text, "
+                       "or a note of your own), then add the version again.")
+        else:
+            out.append("  %d line%s under three words cannot be proposed, because approve takes "
+                       "three words or more. For each one, delete it, or write it as a line of "
+                       "three words or more. If it is your town on a Contact: line, you can "
+                       "instead add its state (Portland, OR). Then add the version again. If one "
+                       "is your job title, keep it: start that line with \"Title: \" and put it "
+                       "directly under your name in the version, have the same line in a plain "
+                       "text file under sources/ (your résumé there if it is plain text, or a "
+                       "note of your own), then add the version again."
+                       % (short, plural))
     if elsewhere:
         out.append("  %d line%s %s not offered: %s not word for word in a file under "
                    "sources/, or %s already in the claims list. Propose %s with a quote as "
@@ -3119,7 +3147,10 @@ def finish(app_path, *, versions, max_pages, environ, no_letter=False):
             continue  # the letter is not read at all
         ident, text = latest(app, document, versions.get(document))
         if ident is None:
-            problems.append("%s: no version yet; add one with track-record version" % document)
+            problems.append("%s: no version yet; write it (docs/guides/start.md, section 2), then "
+                            "add it with: track-record version %s %s --from FILE --change "
+                            "\"first draft\"" % (document, shlex.quote(_command_path(app)),
+                                                 document))
             continue
         try:
             lines = build.parse_source(text)

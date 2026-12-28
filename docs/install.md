@@ -16,6 +16,7 @@ Next: [make a résumé and cover letter for one posting](guides/start.md), or ru
 
 ## If something goes wrong
 
+- **A command stops on a file named `.writing-…` with `Permission denied` or `Operation not permitted`, or `git clone` fails on `config.lock`.** The folder lets commands make files but not rename or delete them. If your AI app asks for permission to do that, allow it for this folder. After a failed clone, first delete the partial folder it left. Then run the step again.
 - **Permission denied.** Run `python3 track-record --help` (on Windows, `py track-record --help`).
 - **`track-record` is not found.** Type `./track-record` from the folder (on Windows, `track-record.cmd`), or give its full path.
 - **`cannot tell the company from the posting`.** Add `--company "Company Name"` or `--role "Job Title"` to `start`, as the message says.

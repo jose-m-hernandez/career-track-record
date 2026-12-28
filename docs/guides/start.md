@@ -48,6 +48,24 @@ New versions of the résumé and the letter are added, never written over:
 
 Here `letter-draft.md` is a letter that you, or you and your app, have written.
 
+A plain letter looks like this (invented details; use your own, and name the employer you are applying to in the first paragraph). It has the four parts in order: why this employer, proof, what you would do there (a paragraph with "I would"), and a close of up to three sentences. Each sentence in its paragraphs then needs your yes; your name, contact line, greeting and sign-off do not.
+
+    Tamsin Vell
+    tamsin.vell@example.com | 555-0142 | Portland, OR
+
+    Dear Hiring Team,
+
+    I am applying to Quillmark Foods because your posting puts accurate stock records first, and that is the work I like best.
+
+    At Ostrel Freight I checked the scan logs every morning and caught mistakes before the trucks left.
+
+    I would spend my first weeks walking the stock counts with your team to learn where the records drift.
+
+    I would welcome a short call to talk it through.
+
+    Sincerely,
+    Tamsin Vell
+
 A résumé is taken only in the [page format](build.md#source-format): `version` does not read a plain résumé the way it reads a plain letter. The file needs `# Your Name` on the first line, then a `Title: ` line if you have one, then each contact detail on its own line starting `Contact: `. Section headings start `## ` (without it, a heading is read as ordinary text), bullets start `- `, and two lines of ordinary text need a blank line between them. `start` may tell you to put `Contact: ` before a contact line in your own file; that label alone does not make a plain résumé pass. `version` stops at the first line it cannot take and names it, so fix that line and run it again. The shorter way is to write a saved version out with `drafts extract`, as the next paragraph shows, edit that page and add it with `version`.
 
 `version` says which lines are not approved yet and, for a letter, whether it has its four parts: why this employer, proof, what you would do there, and a close. A letter can be the page format or plain text. A plain letter is read by fixed rules: your name on the first line, your contact details on the lines under it (each line made only of email addresses, web addresses, phone numbers, street addresses, places with a postal code or a city and state such as `Portland, OR`, with `|`, `•`, `·` or a comma between them; `|` and `•` show as `·`), then a blank line, then the letter with a blank line between paragraphs. A paragraph's lines are joined into one line. A line that is only a sign-off (the fixed list is in the [storage spec](../specs/storage.md), such as `Sincerely,`, `Respectfully,` or `Best regards,`) starts a new paragraph even with no blank line before it, and from it on each line stays its own line, so the name under it is kept. `version` says when it read a letter this way, and the new version holds the page format. A file that does not follow the [page format](build.md#source-format), and is not a plain letter these rules can read, is refused: `version` names the line, adds nothing and exits 2, and so does `take-back`, which reads a plain letter the same way.
