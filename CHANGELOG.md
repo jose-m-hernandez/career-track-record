@@ -6,6 +6,14 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.53.2] - 2026-12-28
+
+### Changed
+
+- Seven first-run messages and guide lines are plainer: what `start` reads as a contact line, that the AI question needs nothing typed, how to write a missing résumé or letter, what to do with a line under three words, and what stops a plain letter from being read. `docs/guides/start.md` shows an example letter.
+- `README.md` and `docs/review.md`: a cold read skipped with a written reason no longer blocks a draft.
+- `README.md` says which folder the two files go in; `README.md` and `docs/install.md` say what to do when a folder does not let commands rename or delete files.
+
 ## [0.53.1] - 2026-12-27
 
 ### Fixed

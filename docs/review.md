@@ -35,7 +35,7 @@ In the commands on this page, `<cli>` stands for the way you run track-record: `
 - **Read the readers' paraphrase both ways.** A reader that restates a claim more strongly than the record supports means tighten the sentence. A reader that restates it more weakly means the line undersells, which is a framing finding.
 - **Check a criticism against the posting before cutting.** A reader sees only the draft and its lens, so it can ask for what the posting does not want. Before a line is cut because a reader criticised it, check the criticism against the saved posting. A criticism the posting does not support is written on the sheet and not acted on.
 - **Count each flag across rounds.** For each thing fixed, count the readers who still raise it. A fix that moved no count did not close its flag.
-- **Fresh or inherited.** Say on the sheet whether this draft's reads are its own or its parent's, and why. A draft whose summary or opening lines changed needs its own cold read.
+- **Fresh or inherited.** Say on the sheet whether this draft's reads are its own or its parent's, and why. A draft whose summary or opening lines changed needs its own cold read, or a skip with the reason written.
 - **Stop rule.** A new draft replaces the current one only when the frozen plan's rule says so. Otherwise keep the current draft. A structural ceiling is not fixed by more rounds.
 
 **Gate 5. Diff against the parent.** `ab` reports the changed lines between two versions and marks each as inside or outside the declared change scope, before any read (`docs/specs/reader-ab.md:101-103`). No command decides whether each change was intended or validates moved references. Confirm by hand that only the intended lines changed. When lines move, check references between them ("that pipeline", "the same tool"), since a moved line can point at nothing. Re-run `barred` on the final file. Record the hashes the `hashes` line of the review sheet below requires: for a PDF draft, the SHA-256 of the PDF and of its extracted text; for a text or Markdown draft, the SHA-256 of the draft file; and, wherever a parent exists (always, since a first draft's parent is the person's default résumé), the SHA-256 of the parent, so a PDF draft has three hashes and a text or Markdown draft has two. Neither `ab freeze` nor `panel freeze` is a general-purpose hash command, and neither supplies a separate hash of the extracted text: they hash the plan, its inputs and the built-in prompt (`docs/specs/reader-panel.md:78`, `docs/specs/reader-ab.md:79`).
@@ -54,7 +54,7 @@ In the commands on this page, `<cli>` stands for the way you run track-record: `
 | 3, keywords | `keywords report`; the person closes or leaves each gap | `keywords` | blocks; a gap left open with the reason written does not |
 | 3, PDF text | `parse`, and the person's hand checks | `parse` | blocks |
 | 4, edit review | `ab` and its readers | `edit review` | blocks; keep the current draft |
-| 4, cold read | `panel` and its readers | `Fresh reader` | blocks |
+| 4, cold read | `panel` and its readers | `Fresh reader` | blocks; a skip with the reason written does not |
 | 5, diff and hashes | `ab`'s scope check; the person checks each change and records the hashes | `diff`, `hashes` | blocks |
 | Ready gate, tailoring | the person | `tailoring` | blocks while `pending` |
 | Ready gate, form questions | the person | `form questions` | blocks while `pending` |
@@ -78,10 +78,10 @@ A draft is **ready to send** only when both hold:
 
 **A. The three gates.**
 1. the tailoring is decided;
-2. a cold read has run against the saved posting, its own or inherited with the reason written;
+2. a cold read has run against the saved posting, its own or inherited with the reason written, or it was skipped with the reason written;
 3. the application's form questions are pulled and answered.
 
-**B. Every check passed.** Each line of gates 1 to 5 reads `pass`. A line passes as follows:
+**B. Every check passed.** Each line of gates 1 to 5 reads `pass`, except that `Fresh reader` may read `skipped:` with the reason written. A line passes as follows:
 
 | Sheet key | Passes when |
 |---|---|
@@ -92,7 +92,7 @@ A draft is **ready to send** only when both hold:
 | `keywords` | `keywords report` exited `0`, and each gap is closed by a true line from the record or left open with the reason written |
 | `parse` | for a PDF draft: `parse` exited `0` (`1` or `2` does not pass), and every check of gate 3's by-hand extraction step holds (by hand). For a text or Markdown draft there is no parse step and the line reads `pass (not a PDF: no parse step)` |
 | `edit review` | `ab score` exited `0` and the frozen plan's rule says this draft replaces its parent |
-| `Fresh reader` | `panel score` exited `0` and the plan's rules give `PASS` |
+| `Fresh reader` | `panel score` exited `0` and the plan's rules give `PASS`; or the line reads `skipped:` with the reason written |
 | `diff` | `ab`'s scope check passed, and by hand every changed line was intended and every moved reference holds |
 
 `tailoring` reads `decided`, `form questions` reads `answered`, and `hashes` reads `recorded`. A line that reads `fail` or `pending` means the draft is not ready, and the sheet's `ready:` line is `no`, naming the first open or failed key. No command does gates A1 or A3, or the hand checks above. The person reads the sheet last and sends the draft themselves (AGENTS.md standing order 1).
@@ -101,7 +101,7 @@ A draft is **ready to send** only when both hold:
 
 `track-record ready` checks that each required check has a recorded result or a stated skip. It also checks the Resume and Attachment files the sheet names and runs `barred` over the sheet and those files when a barred list is configured ([ready](guides/ready.md)). It does not decide the sheet's `ready:` line, which follows the rules above.
 
-One line per key, in this order: `draft`, `parent`, `posting`, `structure`, `claims`, `barred`, `Wording`, `keywords`, `parse`, `edit review`, `Fresh reader`, `diff`, `hashes`, `tailoring`, `form questions`, `ready`. The lines for `structure` to `form questions` are written `- key: value` under a `## Checks` heading; `draft`, `parent` and `posting` stand above it, and `ready` stands under the next heading, outside it. After the colon, the lines for `structure` to `diff` start with `pass`, `fail` or `pending`; `hashes` starts `recorded` or `pending`; `tailoring` starts `decided` or `pending`; `form questions` starts `answered` or `pending`. Invented example (hash values abbreviated here; the real line holds each full value):
+One line per key, in this order: `draft`, `parent`, `posting`, `structure`, `claims`, `barred`, `Wording`, `keywords`, `parse`, `edit review`, `Fresh reader`, `diff`, `hashes`, `tailoring`, `form questions`, `ready`. The lines for `structure` to `form questions` are written `- key: value` under a `## Checks` heading; `draft`, `parent` and `posting` stand above it, and `ready` stands under the next heading, outside it. After the colon, the lines for `structure` to `diff` start with `pass`, `fail` or `pending` (the `Fresh reader` line may instead start with `skipped:` and the reason); `hashes` starts `recorded` or `pending`; `tailoring` starts `decided` or `pending`; `form questions` starts `answered` or `pending`. Invented example (hash values abbreviated here; the real line holds each full value):
 
 ```text
 draft: example-corp-v2.pdf

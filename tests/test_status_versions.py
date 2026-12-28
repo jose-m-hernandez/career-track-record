@@ -248,16 +248,16 @@ class ListVersions(ListCase):
 
 
 BOARD = ("Analyst, Quillmark (2026-11-02-good)\n\n"
-         "| Step                  | State | Detail                                          |\n"
-         "| --------------------- | ----- | ----------------------------------------------- |\n"
-         "| posting saved         | done  | 2026-11-02                                      |\n"
-         "| employer research     | left  | research.md                                     |\n"
-         "| requirement map       | left  | requirement-map.md                              |\n"
-         "| apply-or-drop verdict | left  | not decided                                     |\n"
-         "| resume                | left  | v2: line 3: add a Contact: line before the body |\n"
-         "| letter                | left  | no version yet                                  |\n"
-         "| reader test           | left  | none yet                                        |\n"
-         "| files to send         | left  | run track-record finish when both are approved  |\n")
+         "| Step                  | State | Detail                                              |\n"
+         "| --------------------- | ----- | --------------------------------------------------- |\n"
+         "| posting saved         | done  | 2026-11-02                                          |\n"
+         "| employer research     | left  | research.md                                         |\n"
+         "| requirement map       | left  | requirement-map.md                                  |\n"
+         "| apply-or-drop verdict | left  | not decided                                         |\n"
+         "| resume                | left  | v2: line 3: add a Contact: line before the body     |\n"
+         "| letter                | left  | no version yet: see docs/guides/start.md, section 2 |\n"
+         "| reader test           | left  | none yet                                            |\n"
+         "| files to send         | left  | run track-record finish when both are approved      |\n")
 
 
 if __name__ == "__main__":

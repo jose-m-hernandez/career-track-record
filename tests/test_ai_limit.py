@@ -16,10 +16,10 @@ sys.path.insert(0, os.path.join(ROOT, "src"))
 
 from career_track_record import cli  # noqa: E402
 
-LINE = ("AI drafting: before anything is drafted, answer this: does this employer limit the "
-        "use of AI in writing an application? If yes, or you are not sure, you write the lines "
-        "and your AI app only orders, cuts and checks them. track-record cannot tell who wrote "
-        "a line.")
+LINE = ("AI drafting: nothing to type here. Before anything is drafted, check: does this "
+        "employer limit the use of AI in writing an application? Then tell your AI app the "
+        "answer. If yes, or you are not sure, you write the lines and your AI app only orders, "
+        "cuts and checks them. track-record cannot tell who wrote a line.")
 RESUME = """Avery Quintal
 Contact: avery.quintal@example.com
 

@@ -26,14 +26,14 @@ When the posting asks for something your résumé doesn't show, your app asks yo
 You need Python 3.9 or later, and an AI app that can open a folder on your computer and run commands in it.
 
 1. **Download it.** Open the [latest release](https://github.com/jose-m-hernandez/career-track-record/releases/latest), click **Source code (zip)**, and unzip it.
-2. **Add your two files.** Put your old résumé in that folder (a Word or text file works best). Copy the job posting into a text file there, named `posting.txt`.
+2. **Add your two files.** Put your old résumé in the unzipped folder, the one with `README.md` in it (a Word or text file works best). Copy the job posting into a text file there, named `posting.txt`.
 3. **Open the folder in your AI app and paste this,** with your own file names:
 
         Follow skills/walk-the-method/SKILL.md in this folder.
         Start with my old résumé my-old-resume.docx and the job posting posting.txt.
         Ask me to approve each line, and make the résumé and cover letter.
 
-Your app copies your old résumé into a first version you can edit, shows you which of the posting's words it already uses, and starts asking you questions. You can stop at any point and pick it up later.
+If your app asks for permission to rename or delete files in this folder, allow it: the tool cannot save without that. Your app copies your old résumé into a first version you can edit, shows you which of the posting's words it already uses, and starts asking you questions. You can stop at any point and pick it up later.
 
 Everything is saved in a folder named `my-record`, inside the folder you unzipped, unless you choose another place. The files to send go in `my-record/applications`, in that job's own folder, under `final`. If you download a newer version later, it goes on using the same `my-record`, so keep the folder it is in.
 
@@ -67,7 +67,7 @@ The answer starts like this:
 
 - **career-track-record sends nothing,** and the project receives nothing.
 - **Your AI app sends what it reads** to the company that runs its model, as it always does. Leave out files that hold other people's details or a former employer's documents.
-- **Test readers are optional.** You can have an AI read your draft as a recruiter would. That sends the draft out, and it only happens when you ask for it.
+- **Test readers are optional.** You can have an AI read your draft as a recruiter would. That sends the draft out, and it only happens when you ask for it. You can send without one; `track-record ready` asks you to write down why you skipped it.
 
 [More on privacy, and on why you can trust a result](docs/trust.md)
 

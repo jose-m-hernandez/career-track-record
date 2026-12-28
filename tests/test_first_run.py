@@ -591,9 +591,12 @@ class ContactPlaceholder(FirstRun):
 
     def test_start_names_the_placeholder_and_its_line(self):
         out, versions = self.start_output(self.NO_CONTACT)
-        self.assertIn("note: no contact line was found in your résumé, so v1 holds a "
-                      "placeholder to replace with your own contact details: \"Contact: your "
-                      "email and phone\" at %s line 8.\n" % versions, out)
+        self.assertIn("note: start read no contact line directly under your name, so v1 holds "
+                      "a placeholder to replace with your own contact details: \"Contact: your "
+                      "email and phone\" at %s line 8. A line like \"ana@example.com | "
+                      "555-0142 | Portland, OR\" directly under your name is read; a town name "
+                      "on its own, such as Portland, is not. If your details also show up lower "
+                      "down in v1, delete the lower copy.\n" % versions, out)
         lines = Path(self.dir, "record", versions).read_text(encoding="utf-8").split("\n")
         self.assertEqual(lines[6:8], ["# Avery Quintal", "Contact: your email and phone"])
 
@@ -660,7 +663,7 @@ class ContactPlaceholder(FirstRun):
 
     def test_a_resume_with_a_contact_line_gets_no_note(self):
         out, versions = self.start_output(RESUME)
-        self.assertNotIn("no contact line was found", out)
+        self.assertNotIn("start read no contact line", out)
         self.assertNotIn("your email and phone",
                          Path(self.dir, "record", versions).read_text(encoding="utf-8"))
 
@@ -675,7 +678,7 @@ class ContactPlaceholder(FirstRun):
                     "can read (such as an email address or a phone number), so v1 holds a "
                     "placeholder to replace with your own contact details: \"Contact: your "
                     "email and phone\" at %s line 8.\n" % (line, versions), out)
-                self.assertNotIn("no contact line was found", out)
+                self.assertNotIn("start read no contact line", out)
                 lines = Path(self.dir, "record", versions).read_text("utf-8").split("\n")
                 self.assertEqual(lines[6:8], ["# Avery Quintal", "Contact: your email and phone"])
 
@@ -688,16 +691,19 @@ class ContactPlaceholder(FirstRun):
                 shutil.rmtree(os.path.join(self.dir, "record"), True)
                 out, _ = self.start_output(self.NO_CONTACT.replace("Springfield", line))
                 self.assertIn("the line \"%s\" in your résumé holds no contact detail" % line, out)
-                self.assertNotIn("no contact line was found", out)
+                self.assertNotIn("start read no contact line", out)
 
     def test_a_readable_contact_line_lower_down_keeps_the_present_note(self):
         # v1 holds the placeholder because the line is not directly under the name. It does
         # hold an email address, so saying that it holds no detail would be false.
         out, versions = self.start_output("Alex Example\nSpringfield\nContact: alex@example.com"
                                           "\n\nEXPERIENCE\n- Counted stock.\n")
-        self.assertIn("note: no contact line was found in your résumé, so v1 holds a "
-                      "placeholder to replace with your own contact details: \"Contact: your "
-                      "email and phone\" at %s line 8.\n" % versions, out)
+        self.assertIn("note: start read no contact line directly under your name, so v1 holds "
+                      "a placeholder to replace with your own contact details: \"Contact: your "
+                      "email and phone\" at %s line 8. A line like \"ana@example.com | "
+                      "555-0142 | Portland, OR\" directly under your name is read; a town name "
+                      "on its own, such as Portland, is not. If your details also show up lower "
+                      "down in v1, delete the lower copy.\n" % versions, out)
         self.assertNotIn("holds no contact detail", out)
 
     def test_a_labelled_line_that_holds_a_contact_detail_is_the_contact_line(self):
@@ -714,7 +720,7 @@ class ContactPlaceholder(FirstRun):
                 shutil.rmtree(os.path.join(self.dir, "record"), True)
                 out, versions = self.start_output(self.NO_CONTACT.replace("Springfield", line))
                 self.assertNotIn("contact placeholder", out)
-                self.assertNotIn("no contact line was found", out)
+                self.assertNotIn("start read no contact line", out)
                 self.assertNotIn("holds no contact detail", out)
                 text = Path(self.dir, "record", versions).read_text("utf-8")
                 self.assertNotIn("your email and phone", text)
@@ -2136,9 +2142,12 @@ class TitleLine(FirstRun):
             "Ada Example\nTitle: Warehouse Lead\n- Counted stock each week.\n")
         self.assertEqual(self.page(versions), "# Ada Example\nTitle: Warehouse Lead\n"
                          "Contact: your email and phone" + self.PAGE_BODY)
-        self.assertIn("note: no contact line was found in your résumé, so v1 holds a "
-                      "placeholder to replace with your own contact details: \"Contact: your "
-                      "email and phone\" at %s line 9.\n" % versions, out)
+        self.assertIn("note: start read no contact line directly under your name, so v1 holds "
+                      "a placeholder to replace with your own contact details: \"Contact: your "
+                      "email and phone\" at %s line 9. A line like \"ana@example.com | "
+                      "555-0142 | Portland, OR\" directly under your name is read; a town name "
+                      "on its own, such as Portland, is not. If your details also show up lower "
+                      "down in v1, delete the lower copy.\n" % versions, out)
         lines = Path(self.dir, "record", versions).read_text(encoding="utf-8").split("\n")
         self.assertEqual(lines[8], "Contact: your email and phone")
 
