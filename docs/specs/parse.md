@@ -2,7 +2,7 @@
 
 Status: accepted.
 Date: 2026-11-19.
-Revision: 7. Adds `--source` for a split word that stands in the source (the last section). Revision 6. Adds the pdftotext fallback sentence (the section 'Revision 6'). Revision 5. The signed public edition (sha256 90800e13a23122829da577aec6f3559f8d5a96f2b7e97688896e1b36138dd7ae) is reproduced below verbatim. Its owner signed it. It is the first signed text of this command in this repository.
+Revision: 8. Mixed date forms are a warning (the last section). Revision 7. Adds `--source` for a split word that stands in the source. Revision 6. Adds the pdftotext fallback sentence (the section 'Revision 6'). Revision 5. The signed public edition (sha256 90800e13a23122829da577aec6f3559f8d5a96f2b7e97688896e1b36138dd7ae) is reproduced below verbatim. Its owner signed it. It is the first signed text of this command in this repository.
 
 ## Signed spec
 
@@ -277,3 +277,11 @@ Usage errors (§ 2, line 55; present: "Errors 4 to 9 are then checked in the ord
 "A word the PDF splits at a line end after a hyphen matches the page's word with or without that hyphen." Here "the page's word" is a whole word of the source named by `--source`, read as `wrapped-compounds.md` revision 8 says.
 § 4.6 (line 150; present: "A `(note: …)` or `(no join found, not a finding)` hit does not."): "A `(note: …)`, `(source has …)` or `(no join found, not a finding)` hit does not."
 `build` passes no source: its `parse` block is as before.
+
+## Revision 8 (signed 2026-12-28): mixed date forms are a warning
+
+The signed text above is left as signed. These sentences change it.
+
+§ 4.5, "Printed" (present: "More than one class is a finding."): "More than one class is a warning, not a finding: the `dates:` line then ends ` (warning: more than one date form; not a finding)`, and it adds nothing to the count of findings."
+
+T10 (present: "give `dates: 3 formats (MM/YYYY 2, YYYY 2, Mon YYYY 1)`, a finding."): "give `dates: 3 formats (MM/YYYY 2, YYYY 2, Mon YYYY 1) (warning: more than one date form; not a finding)`, not a finding."

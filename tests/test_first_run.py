@@ -1358,6 +1358,68 @@ class FirstLookPlainLines(FirstRun):
                          [("Count stock each week", ["count", "each", "stock", "week"], "4 of 4")])
 
 
+class FirstLookPerkLines(FirstRun):
+    """Lines under a benefits or perks heading say what the employer gives, so they are no
+    "Posting asks" row. A requirement outside the section stays."""
+
+    # Known limit: plain perk lines followed by a heading with no colon that _NEXT_HEADING does
+    # not name take the lines under that heading with them. They get no table row; start lists
+    # them as left out, so the person can put one back.
+
+    look = FirstLookPlainLines.look
+
+    def test_lines_taken_with_an_unknown_heading_are_listed(self):
+        # Red if start stops printing the lines the perk rule takes out.
+        out = self.look("Inventory Clerk at Acme Widgets\n\nRequirements:\n"
+                        "Two years of inventory control experience\nComfort with spreadsheets\n\n"
+                        "Benefits\nHealth coverage from the first month\nPaid time off\n\n"
+                        "Your toolkit\nHands-on experience with a barcode scanner\n")
+        head, found, rest = out.partition(LEFT_OUT_PERKS)
+        self.assertTrue(found, out)
+        block = rest.split("\n\n")[0] + "\n"
+        self.assertIn("\n  Hands-on experience with a barcode scanner\n", block)
+        self.assertNotIn("barcode scanner", head)
+
+    def test_a_benefits_section_adds_no_row(self):
+        # Red if a perk gets a table row, keeps its bullet mark in the list, or is listed twice.
+        out = self.look("Inventory Clerk at Acme Widgets\nRequirements:\n- Count stock each week\n"
+                        "\nBenefits\n\n- Free parking on site\n- Paid time off\n\n"
+                        "Requirements\n- Label incoming pallets\n")
+        for kept in ("Count stock each week", "Label incoming pallets"):
+            self.assertIn("| " + kept, out)
+        for perk in ("Free parking on site", "Paid time off"):
+            self.assertEqual(out.count(perk), 1, out)
+            self.assertIn("\n  %s\n" % perk, out)
+            self.assertNotIn("| " + perk, out)
+
+    def test_no_perk_heading_prints_no_perk_list(self):
+        # Red if the heading of the list is printed when no line was taken out.
+        out = self.look("Inventory Clerk at Acme Widgets\n- Count stock each week\n"
+                        "- Benefits administration\n")
+        self.assertNotIn("Left out as benefits or perks", out)
+
+    def test_each_shape_of_section(self):
+        for text, expected in (
+                # A bold heading, which also opens with a bullet's mark.
+                ("**Perks**\n- Snacks\n## What you'll do\n- Count stock\n", ["Count stock"]),
+                # A sentence leading in to the list.
+                ("- Count stock\nWhat we offer:\nHere is what you get.\n- Snacks\n",
+                 ["Count stock"]),
+                # Plain perks, then a heading with no colon.
+                ("Clerk\nResponsibilities:\nCount stock\nBenefits\nFree parking\nHow to apply\n"
+                 "Send a letter\n", ["Count stock", "How to apply", "Send a letter"]),
+                # The only bullets are perks, so the plain duty lines are read.
+                ("Clerk\nCount stock\nBenefits:\n- Snacks\n", ["Count stock"]),
+                # A bulleted list after plain perks and an unknown heading stays.
+                ("- Count stock\nBenefits\nFree parking\nTools you know\n- Spreadsheets\n",
+                 ["Count stock", "Spreadsheets"]),
+                # A duty that only mentions benefits opens no section.
+                ("- Benefits administration\n- Count stock\n",
+                 ["Benefits administration", "Count stock"])):
+            with self.subTest(text=text):
+                self.assertEqual(application.requirement_lines(text), expected)
+
+
 class FirstLookWholeWords(FirstRun):
     """The First look prints whole words; five letters are only how two words are matched."""
 
@@ -1391,6 +1453,16 @@ class FirstLookWholeWords(FirstRun):
             "--folder", os.path.join(self.dir, "record"))
         self.assertEqual(code, 0, out + err)
         self.assertIn("| " + ", ".join(words.split()) + " |", out)
+
+    def test_a_long_posting_line_is_not_cut_in_the_table(self):
+        line = ("Two years of inventory counting across several warehouse sites, with a weekly "
+                "written report of every shortage to the buyer")
+        code, out, err = self.run_cli(
+            "start", "--resume", self.write("cv.txt", RESUME),
+            "--posting", self.write("posting.txt", "Clerk at Example Foods\n- %s\n" % line),
+            "--folder", os.path.join(self.dir, "record"))
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("| %s |" % line, out)
 
     def test_short_words_around_an_ampersand_are_one_word(self):
         rows = application.first_look(
@@ -1636,9 +1708,10 @@ class SaysWhatItChanged(FirstRun):
             MORE_ONE])
 
     def test_a_dropped_pair_leaves_no_stray_space(self):
-        # A line that opens with a mark is read as a bullet, and stays one.
+        # A line that opens with a mark is read as a bullet, and stays one, a job line in bold
+        # apart (the first row).
         for body, held in (
-                ("**Acme**, 2020\n", "- Acme, 2020"),
+                ("**Acme**, 2020\n", "Acme, 2020"),
                 ("- Led **Acme**, then left.\n", "- Led Acme, then left."),
                 ("(**Acme**) 2020\n", "(Acme) 2020"),
                 ("Joined `Acme`; shipped _fast_.\n", "Joined Acme; shipped fast."),
@@ -1681,7 +1754,7 @@ class SaysWhatItChanged(FirstRun):
 
     def test_a_real_space_and_a_mark_that_is_not_a_pair_are_as_before(self):
         out, v1 = self.said("**Acme** , 2020\n- foo**bar**baz\n- foo`bar`baz\n- 5* hotel\n")
-        for held in ("- Acme , 2020", "- foo bar baz", "- 5 hotel"):
+        for held in ("Acme , 2020", "- foo bar baz", "- 5 hotel"):
             self.assertIn(held, v1)
         self.assertEqual(self.block(out), [
             HEADER, '  v1 reads "foo bar baz"', '  v1 reads "foo bar baz"',
@@ -1777,6 +1850,7 @@ class SaysWhatItChanged(FirstRun):
 NOTICE = ("We encourage people from every background and every kind of work history to "
           "apply | remote")
 LEFT_OUT = "Left out as eligibility notices. If one is a duty, add it to "
+LEFT_OUT_PERKS = "Left out as benefits or perks. If one asks something of you, add it to "
 
 
 class WordStrikeThrough(FirstRun):
@@ -1834,6 +1908,79 @@ class WordStrikeThrough(FirstRun):
                                   [("Kept ", off), ("the ", '<w:strike w:val="none"/>'),
                                    ("books", ""), (" ", "<w:strike/>")])
         self.assertEqual(notes, [])
+
+
+class WordHeadingStyles(FirstRun):
+    """A .docx heading style is stored as a "##" heading, except a Heading 2 or deeper that is a
+    role line the page takes."""
+
+    def started_headings(self, *paragraphs):
+        """(start's output, v1's lines that start "#") for a .docx of an invented name and
+        contact line and then ``paragraphs``, each (heading level or None, text)."""
+        head = ((None, "Avery Quintal"), (None, "Contact: avery.quintal@example.com"))
+        body = "".join(
+            '<w:p>%s<w:r><w:t xml:space="preserve">%s</w:t></w:r></w:p>'
+            % ('<w:pPr><w:pStyle w:val="Heading%d"/></w:pPr>' % level if level else "", words)
+            for level, words in head + paragraphs)
+        path = os.path.join(self.dir, "cv.docx")
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("word/document.xml",
+                             '<w:document xmlns:w="http://schemas.openxmlformats.org/'
+                             'wordprocessingml/2006/main"><w:body>%s</w:body></w:document>' % body)
+        code, out, err = self.run_cli("start", "--resume", path,
+                                      "--posting", self.write("posting.txt", POSTING),
+                                      "--folder", os.path.join(self.dir, "record"))
+        self.assertEqual(code, 0, out + err)
+        _ident, text = application.latest(self.app(), "resume")
+        return out, [line for line in text.split("\n") if line.startswith("#")]
+
+    def app(self):
+        apps = os.path.join(self.dir, "record", "applications")
+        return os.path.join(apps, os.listdir(apps)[0])
+
+    def test_two_heading_2_sections_are_sections(self):
+        out, headings = self.started_headings(
+            (2, "Work History"), (None, "Led the team."),
+            (2, "Volunteer Work"), (None, "Sorted donations."))
+        self.assertEqual(headings, ["# Avery Quintal", "## Work History", "## Volunteer Work"])
+        self.assertIn("v1 follows the page format", out)
+
+    def test_headings_1_to_3_are_all_sections(self):
+        _out, headings = self.started_headings(
+            (1, "Career"), (2, "Warehouse Roles"), (3, "Night Shift"), (None, "Led the team."))
+        self.assertEqual(headings, ["# Avery Quintal", "## Career", "## Warehouse Roles",
+                                    "## Night Shift"])
+
+    def test_capitals_bar_and_colon_are_tidied_and_the_notes_quote_the_page(self):
+        out, headings = self.started_headings(
+            (2, "side projects:"), (None, "Built a shed."),
+            (2, "tools | systems"), (None, "Kept the scanner."))
+        self.assertEqual(headings, ["# Avery Quintal", "## Side Projects", "## Tools Systems"])
+        self.assertIn('  v1 reads "## Tools Systems"', out.split("\n"))
+
+    def test_a_heading_2_role_line_stays_a_role_line(self):
+        _out, headings = self.started_headings(
+            (1, "Experience"), (2, "Stock Lead | 2019 - 2021"), (None, "Led the team."),
+            (3, "Example Grocers | 2016 - 2019 | Stock Clerk"), (None, "Counted stock."))
+        self.assertEqual(headings, ["# Avery Quintal", "## Experience",
+                                    "### Stock Lead | 2019 - 2021",
+                                    "### Example Grocers | 2016 - 2019 | Stock Clerk"])
+
+    def test_a_heading_1_role_line_is_a_section(self):
+        _out, headings = self.started_headings(
+            (1, "Stock Lead | 2019 - 2021"), (None, "Led the team."))
+        self.assertEqual(headings, ["# Avery Quintal", "## Stock Lead 2019 - 2021"])
+
+    def test_a_heading_2_line_the_page_refuses_as_a_role_is_a_section(self):
+        _out, headings = self.started_headings(
+            (2, "Stock Lead | Example Grocers | 2019 - 2021"), (None, "Led the team."))
+        self.assertEqual(headings, ["# Avery Quintal",
+                                    "## Stock Lead Example Grocers 2019 - 2021"])
+
+    def test_marks_typed_in_an_ordinary_paragraph_keep_their_level(self):
+        _out, headings = self.started_headings(
+            (2, "Experience"), (None, "### Night Shift"), (None, "Led the team."))
+        self.assertEqual(headings, ["# Avery Quintal", "## Experience", "### Night Shift"])
 
 
 class WordHyphens(FirstRun):
@@ -2384,16 +2531,17 @@ class HeadingCapitals(unittest.TestCase):
 
     def test_acronyms_and_camel_case_names_are_kept(self):
         for line, held in (
-                ("### Senior Engineer, NASA", "Senior Engineer, NASA"),
-                ("## DevOps Lead at McExample", "DevOps Lead At McExample"),
-                ("# XYZ - GraphQL Architect", "XYZ - GraphQL Architect"),
-                ("### **ExampleX** engineer", "ExampleX Engineer"),
-                ("### Lead, iExample (2008-2009)", "Lead, iExample (2008-2009)"),
-                ("## projects for the FDA and UX:", "Projects For The FDA And UX")):
+                ("### Senior Engineer, NASA", "### Senior Engineer, NASA"),
+                ("## DevOps Lead at McExample", "## DevOps Lead at McExample"),
+                ("# XYZ - GraphQL Architect", "## XYZ - GraphQL Architect"),
+                ("# devOps lead at McExample", "## devOps Lead At McExample"),
+                ("### **ExampleX** engineer", "### ExampleX engineer"),
+                ("### Lead, iExample (2008-2009)", "### Lead, iExample (2008-2009)"),
+                ("## projects for the FDA and UX:", "## projects for the FDA and UX:")):
             with self.subTest(line=line):
                 page = application.to_build_markdown(
                     "Pip Vale\nContact: pip.vale@example.com\n\n%s\n- Shipped a tool\n" % line)
-                self.assertIn("\n## %s\n" % held, page)
+                self.assertIn("\n%s\n" % held, page)
 
     def test_a_known_section_name_is_still_written_as_before(self):
         for line, held in (("EXPERIENCE", "Experience"), ("## KEY SKILLS:", "Key Skills"),
@@ -2402,6 +2550,306 @@ class HeadingCapitals(unittest.TestCase):
                 page = application.to_build_markdown(
                     "Pip Vale\nContact: pip.vale@example.com\n\n%s\n- Shipped a tool\n" % line)
                 self.assertIn("\n## %s\n" % held, page)
+
+
+class OwnHeadingsAndBoldJobLines(FirstRun):
+    """start keeps a "##" to "####" heading of the person's as written, and reads a job line set
+    in bold as a line of its own, not a bullet. Each test reads the saved first version."""
+
+    HEAD = "Avery Quintal\nContact: avery.quintal@example.com\n\n## Experience\n\n"
+    TAIL = "\n- Counted 900 shelves each week.\n"
+
+    def saved(self, line):
+        """The lines of v1 as start saved it, for a résumé holding ``line`` under a section."""
+        shutil.rmtree(os.path.join(self.dir, "record"), True)
+        app = self.started(self.HEAD + line + self.TAIL)
+        return application.latest(app, "resume")[1].split("\n")
+
+    def test_a_heading_keeps_its_words_and_capitals(self):
+        # Mutant: pass a kept heading through _title_words; "to" comes back as "To".
+        line = "## stock lead, Example Grocers, 2019 to 2021"
+        self.assertIn(line, self.saved(line))
+
+    def test_a_heading_keeps_its_level(self):
+        # Mutant: mark every heading "## ".
+        for line in ("### Stock Lead, Example Grocers, 2019 - 2021",
+                     "#### Stock Lead, Example Grocers, 2019 - 2021"):
+            with self.subTest(line=line):
+                self.assertIn(line, self.saved(line))
+
+    def test_a_heading_keeps_its_bars(self):
+        # Mutant: hold a kept heading with _held, not _held_with_bars.
+        for line in ("## Example Grocers | 2019 - 2021",
+                     "### Example Grocers | 2019 - 2021 | Stock Lead"):
+            with self.subTest(line=line):
+                self.assertIn(line, self.saved(line))
+
+    def test_a_bold_job_line_is_not_a_bullet(self):
+        # The bold marks come off, as on every line, since a page line cannot hold them.
+        # Mutants: drop "and not bold_job" (the first, third and fifth rows turn into bullets);
+        # drop the year test in _is_bold_job_line (the fifth row, "**Stock Lead** 2019 - 2021");
+        # drop its whole-line test (the second row); hold a bold job line with _held (the third
+        # row); drop the punctuation-or-year test after the pair (the "**Led** ... 2021" rows
+        # turn into job lines); accept any digit after the pair, as before the year test (the
+        # "**Led** 3 engineers in 2021" row turns into a job line); call every "**" line a job
+        # line (the last row).
+        for line, held in (
+                ("**Stock Lead**, Example Grocers, 2019 - 2021",
+                 "Stock Lead, Example Grocers, 2019 - 2021"),
+                ("**Stock Lead, Example Grocers**", "Stock Lead, Example Grocers"),
+                ("**Example Grocers** | 2019 - 2021", "Example Grocers | 2019 - 2021"),
+                ("**Stock Lead** 2019 - 2021", "Stock Lead 2019 - 2021"),
+                ("**Led** 3 engineers in 2021", "- Led 3 engineers in 2021"),
+                ("**Led** the migration in 2021", "- Led the migration in 2021"),
+                ("**Led** the migration in 2021\nand trained the team",
+                 "- Led the migration in 2021 and trained the team"),
+                ("**Led** the team", "- Led the team")):
+            with self.subTest(line=line):
+                self.assertIn(held, self.saved(line))
+
+    # Mutant: keep the old rule (insert "## Experience" only when the page has no "## " line); the
+    # role line then has no section above it, and build.parse_source refuses the page.
+    def test_a_role_line_before_any_section_gets_an_experience_section(self):
+        page = ("Avery Quintal\nContact: avery.quintal@example.com\n\n"
+                "### Analyst | 2020 - 2023\n\n- Counted 900 shelves each week.\n\n"
+                "## Education\n\nCertificate in stock control.\n")
+        app = self.started(page)
+        saved = application.latest(app, "resume")[1]
+        self.assertLess(saved.index("## Experience\n"), saved.index("### Analyst"))
+        build.parse_source(saved)
+
+    # Mutant: drop the notes.extend in _check_final; finish then prints no dates line.
+    def test_finish_prints_the_dates_warning_for_two_date_forms_only(self):
+        page = ("Avery Quintal\nContact: avery.quintal@example.com\n\n## Experience\n\n"
+                "### Stock Lead, Example Grocers | %s\n\n- Counted 900 shelves each week.\n\n"
+                "### Stock Clerk, Example Depot | %s\n\n- Counted 900 shelves each week.\n")
+        for first, second, warned in (("Jan 2020 - Present", "2017 - 2019", True),
+                                      ("2019 - 2020", "2017 - 2019", False)):
+            with self.subTest(first=first, second=second):
+                shutil.rmtree(os.path.join(self.dir, "record"), True)
+                app = self.started(page % (first, second))
+                self.approve("Stock Lead, Example Grocers | %s" % first,
+                             "Stock Clerk, Example Depot | %s" % second,
+                             "Counted 900 shelves each week.")
+                code, out, err = self.run_cli("finish", app, "--no-letter")
+                self.assertEqual(code, 0, out + err)
+                dates = [line for line in out.split("\n") if "dates:" in line]
+                if warned:
+                    self.assertEqual(len(dates), 1, out)
+                    self.assertIn("(warning: more than one date form; not a finding)", dates[0])
+                else:
+                    self.assertEqual(dates, [], out)
+
+    def test_claims_no_longer_lists_an_approved_job_line_with_bars(self):
+        # Mutant: hold a kept heading with _held; v1 loses the bars and claims lists the line.
+        sentence = "Example Grocers | 2019 - 2021 | Stock Lead"
+        self.saved("### " + sentence)
+        app = str(next(Path(self.dir, "record", "applications").iterdir()))
+        # The yes is given on the line as the person's own file holds it, not on what v1 holds.
+        proposals = Path(app, "own-proposals.txt")
+        proposals.write_text("proposed\t%s\tsources/cv.txt\nquote\t%s\n" % (sentence, sentence),
+                             encoding="utf-8")
+        self.approve_offered(str(proposals))
+        draft = self.write("draft.md", application.latest(app, "resume")[1] + "\n")
+        _code, out, err = self.run_cli(
+            "claims", "--list", os.path.join(self.dir, "record", "record", "claims.csv"),
+            "--control", "900 shelves", "--require-approval-record", draft)
+        # The bullet has no yes, so its finding shows the file was read.
+        self.assertIn("unlisted: Counted 900 shelves each week.", out, err)
+        self.assertNotIn("Grocers", out)
+
+    # Mutant: without heading_refusal_text, the colon hides the refused heading: without the fix,
+    # finish exits 0, and build of the saved page reports no refusal.
+    def test_a_refused_heading_typed_with_a_colon_is_still_refused(self):
+        sentence = "Licensed Civil Engineer"
+        app = self.started(self.HEAD + "## %s\n" % sentence + self.TAIL)
+        proposals = Path(app, "own-proposals.txt")
+        proposals.write_text("proposed\t%s\tsources/cv.txt\nquote\t%s\n" % (sentence, sentence),
+                             encoding="utf-8")
+        code, listing, err = self.run_cli("approve", "--proposals", str(proposals))
+        self.assertEqual(code, 0, listing + err)
+        shown = listing.split("shown: ")[1].strip()
+        code, out, err = self.run_cli("approve", "--proposals", str(proposals), "--shown", shown,
+                                      "--no", "1")
+        self.assertEqual(code, 0, out + err)
+        apps = Path(self.dir, "record", "applications")
+        for heading in ("## Licensed Civil Engineer:", "## Licensed Civil Engineer ::",
+                        "## licensed civil engineer:"):
+            with self.subTest(heading=heading):
+                before = set(apps.iterdir())
+                code, out, err = self.run_cli(
+                    "start", "--resume", self.write("cv2.txt", self.HEAD + heading + "\n"
+                                                    + self.TAIL),
+                    "--posting", self.write("posting2.txt", "Inventory Clerk at Example Foods\n"),
+                    "--folder", os.path.join(self.dir, "record"))
+                self.assertEqual(code, 0, out + err)
+                second = (set(apps.iterdir()) - before).pop()
+                offered = "".join(path.read_text(encoding="utf-8")
+                                  for path in Path(second).glob("resume-v*-proposals*.txt"))
+                self.assertNotIn(sentence, offered)
+                code, out, err = self.run_cli("finish", str(second), "--no-letter")
+                self.assertEqual(code, 1, out + err)
+                self.assertRegex(out + err, r"refused, entry #\d+")
+                page = self.write("page.md", application.latest(str(second), "resume")[1] + "\n")
+                config_dir = Path(self.dir, "build-config")
+                config_dir.mkdir(exist_ok=True)
+                config_dir.joinpath("config.json").write_text(
+                    '{"config-version": 1, "record-folder": "%s"}' % config_dir, encoding="utf-8")
+                config_dir.joinpath("claims-list.txt").write_text(
+                    "refused\t%s\n" % sentence, encoding="utf-8")
+                # Each subtest builds its own PDF: build writes it before the claims check, so a
+                # path shared by the subtests stops the next one at "already exists" (exit 2).
+                result = build.run(source=Path(page),
+                                   out=Path(self.dir, "%s.pdf" % Path(second).name),
+                                   max_pages=None, force=False,
+                                   environ={"CTR_CONFIG_DIR": str(config_dir)})
+                self.assertEqual(result.exit_code, 1, result.text + result.error)
+                self.assertIn("refused, entry #", result.text)
+
+    # Mutant: check only the colon-less text of a heading (heading_refusal_text alone, not
+    # heading_refusal_texts): the list refuses "Licensed Civil Engineer:" with its colon, so
+    # finish exits 0 for "## Licensed Civil Engineer:" and this test goes red.
+    def test_a_refused_heading_typed_with_its_colon_is_refused_as_written(self):
+        sentence = "Licensed Civil Engineer:"
+        app = self.started(self.HEAD + "## %s\n" % sentence + self.TAIL)
+        proposals = Path(app, "own-proposals.txt")
+        proposals.write_text("proposed\t%s\tsources/cv.txt\nquote\t%s\n" % (sentence, sentence),
+                             encoding="utf-8")
+        code, listing, err = self.run_cli("approve", "--proposals", str(proposals))
+        self.assertEqual(code, 0, listing + err)
+        shown = listing.split("shown: ")[1].strip()
+        code, out, err = self.run_cli("approve", "--proposals", str(proposals), "--shown", shown,
+                                      "--no", "1")
+        self.assertEqual(code, 0, out + err)
+        apps = Path(self.dir, "record", "applications")
+        before = set(apps.iterdir())
+        code, out, err = self.run_cli(
+            "start", "--resume",
+            self.write("cv2.txt", self.HEAD + "## %s\n" % sentence + self.TAIL),
+            "--posting", self.write("posting2.txt", "Inventory Clerk at Example Foods\n"),
+            "--folder", os.path.join(self.dir, "record"))
+        self.assertEqual(code, 0, out + err)
+        second = (set(apps.iterdir()) - before).pop()
+        offered = "".join(path.read_text(encoding="utf-8")
+                          for path in Path(second).glob("resume-v*-proposals*.txt"))
+        self.assertNotIn(sentence, offered)
+        code, out, err = self.run_cli("finish", str(second), "--no-letter")
+        self.assertEqual(code, 1, out + err)
+        self.assertRegex(out + err, r"refused, entry #\d+")
+
+    approve_offered = ShortTitle.approve_offered
+
+
+class RefusedColonHeading(FirstRun):
+    """A "## " heading that ends in ":" and whose words without it you refused: claims and approve
+    give the verdict build and finish give."""
+
+    HEAD = OwnHeadingsAndBoldJobLines.HEAD
+    TAIL = OwnHeadingsAndBoldJobLines.TAIL
+    TITLE = "Licensed Civil Engineer"
+
+    def refused(self, note=""):
+        """(the application of a résumé holding "## Licensed Civil Engineer:", its saved page),
+        with the words without the colon refused on the claims list, as entry #1."""
+        app = self.started(self.HEAD + "## %s:\n" % self.TITLE + self.TAIL)
+        self.refuse(note)
+        saved = application.latest(app, "resume")[1]
+        self.assertIn("## %s:\n" % self.TITLE, saved)
+        return app, saved
+
+    def refuse(self, note=""):
+        listing = Path(self.claims_list())
+        header, rows = tables.read(listing)
+        rows.append(["refused", self.TITLE, "", "", note] + [""] * (len(header) - 5))
+        listing.write_bytes(tables.data(header, rows))
+
+    def claims_list(self):
+        return os.path.join(self.dir, "record", "record", "claims.csv")
+
+    def claims_of(self, page, *options):
+        code, out, err = self.run_cli("claims", "--list", self.claims_list(), "--control",
+                                      "900 shelves", *options, self.write("page.md", page))
+        self.assertEqual(code, 1, out + err)
+        return out
+
+    def listing_of(self, app, proposals):
+        path = Path(app, "own-proposals.txt")
+        path.write_text(proposals, encoding="utf-8")
+        code, out, err = self.run_cli("approve", "--proposals", str(path))
+        self.assertEqual(code, 0, out + err)
+        return str(path), out
+
+    # Mutant: drop the heading_refusal call in claims._check_text; each heading reads "unlisted".
+    def test_claims_reports_a_refused_heading_with_its_colon_as_refused(self):
+        _app, saved = self.refused()
+        for words in ("Licensed Civil Engineer", "licensed civil engineer"):
+            without = self.claims_of(saved.replace(self.TITLE + ":", words))
+            self.assertIn(": refused, entry #1: %s\n" % words, without)
+            for end in (":", " ::"):
+                with self.subTest(words=words, end=end):
+                    # The whole output is what the heading without a colon gets.
+                    self.assertEqual(
+                        self.claims_of(saved.replace(self.TITLE + ":", words + end)), without)
+
+    # Mutant: continue to the next block after a refused heading; the line under it goes unread.
+    def test_claims_still_reads_the_line_directly_under_a_refused_heading(self):
+        _app, saved = self.refused()
+        out = self.claims_of(saved.replace(self.TITLE + ":\n",
+                                           self.TITLE + ":\nCounted 40 aisles.\n"))
+        self.assertIn(": refused, entry #1: %s\n" % self.TITLE, out)
+        self.assertIn(": unlisted: Counted 40 aisles.\n", out)
+
+    # Mutant: skip a heading that an entry covers as written; the earlier yes hides the refusal.
+    def test_an_earlier_yes_for_the_colon_heading_does_not_lift_the_refusal(self):
+        app, saved = self.refused()
+        self.approve(self.TITLE + ":")  # entry #2: a yes approve could record before this rule
+        out = self.claims_of(saved, "--stale-check")
+        self.assertIn(": refused, entry #1: %s\n" % self.TITLE, out)
+        # The yes still counts as used, so it is not reported as stale.
+        self.assertNotIn("stale entry", out)
+        code, out, err = self.run_cli("finish", app, "--no-letter")
+        self.assertEqual(code, 1, out + err)
+        self.assertIn("refused, entry #1", out + err)
+
+    # Mutant: match the text of every "#" line, or of every line, without its colon.
+    def test_claims_leaves_a_colon_line_that_is_no_section_heading(self):
+        _app, saved = self.refused()
+        for line in ("%s:", "### %s:", "- %s:", "# %s:"):
+            with self.subTest(line=line):
+                out = self.claims_of(saved.replace("## %s:" % self.TITLE, line % self.TITLE))
+                self.assertIn(": unlisted: %s:\n" % self.TITLE, out)
+                self.assertNotIn("refused", out)
+
+    # Mutant: drop the refused-heading check in approve._offer; both entries are offered.
+    def test_approve_records_no_yes_for_a_refused_heading_with_its_colon(self):
+        app, _saved = self.refused(note="not licensed yet")
+        self.write("record/sources/answers/title.txt", self.TITLE + ":\n")
+        before = Path(self.claims_list()).read_bytes()
+        for kind, proposal in (
+                ("quoted", "proposed\t%s:\tsources/cv.txt\nquote\t%s:\n" % ((self.TITLE,) * 2)),
+                ("stated", "proposed\t%s:\nstatement\tyour own words: %s:\t"
+                           "sources/answers/title.txt\n" % ((self.TITLE,) * 2))):
+            with self.subTest(kind=kind):
+                path, listing = self.listing_of(app, proposal)
+                self.assertIn("not offered, proposal entry #1: already in the claims list\n"
+                              "    your reason: not licensed yet\n", listing)
+                self.assertNotIn("offered #1\n", listing)
+                code, out, err = self.run_cli(
+                    "approve", "--proposals", path, "--shown",
+                    listing.split("shown: ")[1].strip(), "--yes", "1")
+                self.assertEqual((code, out), (2, ""), err)
+                self.assertIn("1 is not an offered entry", err)
+        self.assertEqual(Path(self.claims_list()).read_bytes(), before)
+
+    # Mutant: refuse every proposal ending in ":" whose words without it were refused.
+    def test_approve_still_offers_a_colon_line_that_no_source_holds_as_a_heading(self):
+        app = self.started()  # a résumé with no such heading
+        self.refuse()
+        self.write("record/sources/notes.txt", "- %s:\n### %s:\n%s:\n" % ((self.TITLE,) * 3))
+        _path, listing = self.listing_of(
+            app, "proposed\t%s:\tsources/notes.txt\nquote\t%s:\n" % ((self.TITLE,) * 2))
+        self.assertIn("offered #1\n", listing)
+        self.assertNotIn("not offered", listing)
 
 
 class FinishRecordFolder(FirstRun):
@@ -2463,6 +2911,62 @@ class CompanyOnTheFirstLine(FirstRun):
         (code, out, err), _record = self.start_with("--company", "Quillmark Foods",
                                                     "--role", "Inventory Clerk")
         self.assertEqual(code, 0, out + err)
+
+
+class HiringSentence(FirstRun):
+    """A posting that opens in prose names its company and role in that first sentence."""
+
+    OPENING = "Quillmark Foods is hiring an Inventory Analyst"
+
+    def start_on(self, first_line):
+        record = os.path.join(self.dir, "record")
+        got = self.run_cli("start", "--resume", self.write("cv.txt", RESUME), "--posting",
+                           self.write("posting.txt", first_line + "\n- Count stock each week\n"),
+                           "--folder", record)
+        return got, record
+
+    def test_the_sentence_gives_company_and_role(self):
+        (code, out, err), record = self.start_on(self.OPENING)
+        self.assertEqual(code, 0, out + err)
+        apps = os.path.join(record, "applications")
+        meta = application.meta(os.path.join(apps, os.listdir(apps)[0]))
+        self.assertEqual((meta["company"], meta["role"]),
+                         ("Quillmark Foods", "Inventory Analyst"))
+
+    def test_a_sentence_with_neither_still_stops(self):
+        (code, out, err), record = self.start_on(
+            "We are looking for a careful person who likes to count things and keep the "
+            "stockroom in good order.")
+        self.assertEqual((code, out), (2, ""), err)
+        self.assertIn("cannot tell the company and role from the posting", err)
+        self.assertFalse(os.path.exists(record))
+
+    def test_what_is_read_and_what_is_left(self):
+        for line, expected in (
+                (self.OPENING + " to join its Portland team, where the work is counting stock "
+                 "and matching every count to the ledger.",
+                 ("Inventory Analyst", "Quillmark Foods")),
+                ("Quillmark Foods Inc. is hiring a Sr. Buyer.",
+                 ("Sr. Buyer", "Quillmark Foods Inc.")),
+                ("Quillmark Foods is hiring a Buyer in our Portland office",
+                 ("Buyer", "Quillmark Foods"))):
+            with self.subTest(line=line):
+                self.assertEqual(application.guess_role_and_company(line), expected)
+        # Each of these is left to the older guess, which finds no company in them. The title
+        # "Software Engineer in Test" runs on past "in", so the sentence is not read at all.
+        for line in ("Quillmark Foods is hiring a Senior analyst",
+                     "Quillmark Foods is hiring a Sr. analyst",
+                     "Quillmark Foods is hiring a Node.js Developer",
+                     "Quillmark Foods is hiring a Software Engineer in Test",
+                     "Our Company is hiring a Buyer"):
+            with self.subTest(line=line):
+                self.assertEqual(application.guess_role_and_company(line)[1], "")
+
+    def test_a_labelled_line_wins(self):
+        self.assertEqual(
+            application.guess_role_and_company(
+                self.OPENING + "\nCompany: Example Foods\nRole: Stock Lead\n"),
+            ("Stock Lead", "Example Foods"))
 
 
 class NameOnThePage(FirstRun):

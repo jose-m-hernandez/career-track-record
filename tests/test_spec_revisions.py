@@ -28,7 +28,7 @@ SPEC_REVISIONS = {
     "keyword-polish-checks.md": "14",
     "keyword-scan.md": EXEMPT,
     "packet.md": "3",
-    "parse.md": "7",
+    "parse.md": "8",
     "reader-ab-aa-band.md": "1",
     "reader-ab.md": "4",
     "reader-panel.md": "4",

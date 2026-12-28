@@ -185,19 +185,21 @@ class TextCases(unittest.TestCase):
                       "found (page 1 line 3: Skills), projects found (page 1 line 4: "
                       "Projects)", lines)
 
-    def test_T10_three_formats_in_three_ranges_are_a_finding(self):
+    def test_T10_three_formats_in_three_ranges_are_a_warning(self):
         text = with_name("Jan 2020 " + EN_DASH + " Present\n2017 - 2019\n03/2014 to 02/2017\n")
         status, lines = check(text)
-        self.assertEqual(status, "FAIL")
-        self.assertEqual(lines[0], fail_line(1))
-        self.assertIn("  dates: 3 formats (MM/YYYY 2, YYYY 2, Mon YYYY 1)", lines)
+        self.assertEqual(status, "OK")
+        self.assertEqual(lines[0], "OK    x.pdf")
+        self.assertIn("  dates: 3 formats (MM/YYYY 2, YYYY 2, Mon YYYY 1) "
+                      "(warning: more than one date form; not a finding)", lines)
 
-    def test_two_formats_in_two_ranges_are_a_finding(self):
+    def test_two_formats_in_two_ranges_are_a_warning(self):
         text = with_name("Jan 2020 " + EN_DASH + " Present\n2017 - 2019\n")
         status, lines = check(text)
-        self.assertEqual(status, "FAIL")
-        self.assertEqual(lines[0], fail_line(1))
-        self.assertIn("  dates: 2 formats (YYYY 2, Mon YYYY 1)", lines)
+        self.assertEqual(status, "OK")
+        self.assertEqual(lines[0], "OK    x.pdf")
+        self.assertIn("  dates: 2 formats (YYYY 2, Mon YYYY 1) "
+                      "(warning: more than one date form; not a finding)", lines)
 
     def test_T11_running_text_is_not_a_range_and_a_year_range_is_two_years(self):
         status, lines = check(with_name("since 2015\n"))
@@ -340,7 +342,8 @@ class ReturnShapeCases(unittest.TestCase):
     def test_classes_are_listed_by_count_then_in_class_order(self):
         text = with_name("2017 - 2019\n03/2014 - 02/2017\n2019-03 - 2021-11\n")
         status, lines = check(text)
-        self.assertIn("  dates: 3 formats (MM/YYYY 2, YYYY-MM 2, YYYY 2)", lines)
+        self.assertIn("  dates: 3 formats (MM/YYYY 2, YYYY-MM 2, YYYY 2) "
+                      "(warning: more than one date form; not a finding)", lines)
 
     def test_a_heading_is_the_first_of_its_family_in_page_and_line_order(self):
         status, lines = check("Ada Example\nSkills\nTechnical Skills\fExperience\n",
@@ -755,7 +758,7 @@ class SpecFileCase(unittest.TestCase):
     def test_the_spec_file_names_its_revision_and_carries_the_signed_block(self):
         with open(os.path.join(ROOT, "docs", "specs", "parse.md"), encoding="utf-8") as handle:
             text = handle.read()
-        self.assertRegex(text, re.compile(r"^Revision: 7\. ", re.M))
+        self.assertRegex(text, re.compile(r"^Revision: 8\. ", re.M))
         self.assertEqual(text.count("<!-- signed spec begins: sha256 "), 1)
         self.assertEqual(text.count("<!-- signed spec ends -->"), 1)
 

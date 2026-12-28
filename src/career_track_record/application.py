@@ -120,6 +120,25 @@ def _word_text(path, source, struck=None):
         raise ApplicationError("%s: %s" % (os.path.basename(path), error)) from None
 
 
+def _word_heading_lines(data):
+    """The places, counting from 0 the lines of docx_text.text() that are not blank, of the
+    paragraphs in a heading style. ``data`` is the bytes of a .docx file that text() has read.
+    The text alone cannot tell a heading style from "## words" typed into a Word paragraph.
+    This walks the file as text() does: change both together."""
+    document = docx_text._parts(io.BytesIO(data), lambda name: name == docx_text._DOCUMENT)
+    body = docx_text._root(document[0][1]).find(docx_text._W + "body")
+    blocks = [] if body is None else docx_text._blocks(body, docx_text._BODY_NOT_WALKED)
+    headings, place = set(), 0
+    for block in blocks:
+        if block.tag == docx_text._W + "tbl":
+            place += len(docx_text._table_lines(block, None))
+        elif block.tag == docx_text._W + "p" and docx_text._paragraph_text(block):
+            if docx_text._style(block)[0].lower().startswith("heading"):
+                headings.add(place)
+            place += 1
+    return headings
+
+
 def read_text(path):
     """The text of a résumé or posting file: Markdown or plain text, Word .docx, or PDF."""
     path = str(path)
@@ -425,12 +444,13 @@ def _bullet_text(parts):
     return _or_today("- ", read(parts), read(unmarked))
 
 
-def leading_sign_notes(text, name=None):
+def leading_sign_notes(text, name=None, word_headings=()):
     """A note for each résumé line that loses a < or > from its start (after any bullet mark
     or marks such as "**"): v1 drops that sign, so start tells the person what v1 reads and
-    which words to add for "less than" or "more than" in a version. ``name`` as in _page."""
+    which words to add for "less than" or "more than" in a version. ``name`` and
+    ``word_headings`` as in _page."""
     notes = []
-    for line in _page(text, name)[1]:
+    for line in _page(text, name, word_headings)[1]:
         sign, read = _lost_sign(line.first)
         if sign is None:
             continue
@@ -444,11 +464,12 @@ def leading_sign_notes(text, name=None):
     return notes
 
 
-def contact_label_notes(text, name=None):
+def contact_label_notes(text, name=None, word_headings=()):
     """At most one note: v1 put "Contact: " before a contact line of the résumé that did not start
     with it (it had no label, or another one such as "Email:"). version --from stops on that line
-    until "Contact: " is in the person's own file. ``name`` as in _page."""
-    labelled = [line for line in _page(text, name)[1] if line.mark == "Contact: " and line.held
+    until "Contact: " is in the person's own file. ``name`` and ``word_headings`` as in _page."""
+    labelled = [line for line in _page(text, name, word_headings)[1]
+                if line.mark == "Contact: " and line.held
                 and not _CONTACT_LABEL.match(_without_mark(_without_pairs(line.first)))]
     if not labelled:
         return []
@@ -497,17 +518,17 @@ def _takes_from_address(line):
     return False
 
 
-def change_notes(text, name=None):
+def change_notes(text, name=None, word_headings=()):
     """start's note for the résumé lines that v1 holds differently from the person's text: each
     is named once, except those that hold the line as typed without its paired marks, which
     are counted unless a "_" or "__" pair came out of a web address or path. Bullet and "#"
     marks, a heading's capitals and final ":", a "Contact:" or "Title:" label, "|" between
     contact details and runs of spaces or tabs are not changes. A no-break space counts as a
     space: Word and PDF text is full of them, and a listed line would look the same as the
-    person's. ``name`` as in _page; a line 1 that is the name, capitals aside, is listed as
-    the name v1 holds, since the name is not the person's line as typed."""
+    person's. ``name`` and ``word_headings`` as in _page; a line 1 that is the name, capitals
+    aside, is listed as the name v1 holds, since the name is not the person's line as typed."""
     listed, counted = [], 0
-    for line in _page(text, name)[1]:
+    for line in _page(text, name, word_headings)[1]:
         held = line.held[len(line.mark):]
 
         def reads_as(said):
@@ -548,12 +569,13 @@ def _struck_note(words):
             % barred.printed_path(words))
 
 
-def struck_notes(text, name=None):
+def struck_notes(text, name=None, word_headings=()):
     """A note for each struck-through span of a résumé line that v1 holds without its "~~": the
-    words stay, so the person has to hear that they now read as live text. ``name`` as in
-    _page."""
+    words stay, so the person has to hear that they now read as live text. ``name`` and
+    ``word_headings`` as in _page."""
     return [_struck_note(struck)
-            for line in _page(text, name)[1] if line.held and "~~" not in line.held
+            for line in _page(text, name, word_headings)[1]
+            if line.held and "~~" not in line.held
             for struck in _STRUCK.findall(line.raw)]
 
 
@@ -643,7 +665,7 @@ def _after_title(lines, at):
     return at
 
 
-def _untitled_title(text, name=None):
+def _untitled_title(text, name=None, word_headings=()):
     """For a résumé with one line, not labelled "Title:", between the name and the contact
     lines: (the title line that line would make, the contact lines under it, the v1 lines that
     hold them all now). None otherwise, and when v1 already reads the line as a contact line, a
@@ -661,7 +683,7 @@ def _untitled_title(text, name=None):
             or is_contact_line(under.lstrip("-")) or _own_contact(under)):
         return None
     page = to_build_markdown("\n".join(
-        [own[0], "Title: " + _without_pairs(under)] + own[2:]), name).split("\n")
+        [own[0], "Title: " + _without_pairs(under)] + own[2:]), name, word_headings).split("\n")
     if not page[1].startswith("Title: "):
         return None
     contacts = []
@@ -671,7 +693,7 @@ def _untitled_title(text, name=None):
         contacts.append(line)
     if not contacts:
         return None
-    said = _page(text, name)[1]
+    said = _page(text, name, word_headings)[1]
     # A line v1 joined to the one above has no line of its own, so it is not named twice.
     theirs = own[1:2 + len(contacts)]
     return page[1], contacts, [line.held for line in said[1:1 + len(theirs)] if line.first in theirs]
@@ -741,9 +763,50 @@ def _unhashed(line):
 
 def _title_words(heading):
     """``heading`` with a capital on each word typed without any. A word that has a capital is
-    kept as typed: changing it would damage "NASA", "DevOps" or "iRobot"."""
+    kept as typed: changing it would damage "NASA", "DevOps" or "iRobot". For a "#" heading
+    that is not one of _OWN_HEADING's; those are kept as written."""
     return re.sub(r"\S+", lambda word: word.group().title() if word.group().islower()
                   else word.group(), heading)
+
+
+# A "##", "###" or "####" line whose words are no section name is a heading the person wrote,
+# job lines among them: v1 keeps its level, words, capitals, "|" and final ":", so a line
+# approved earlier is still that line. A single "#" is left to the section rules, since a page
+# has one "# " line, the name. Marks a page line cannot hold still come out, as on every line.
+# The cost: build takes no "####" line, takes "###" only as a role line with dates, and takes a
+# "|" only there and in a "Title:" line, so start says such a v1 needs work and offers no
+# approval in one step. TODO(page-format): revisit if build takes more of these lines.
+_OWN_HEADING = re.compile(r"\A(#{2,4})\s+")
+
+
+def _is_bold_job_line(line):
+    """Whether ``line`` is a job line the person set in bold, which is no bullet although "*" is
+    a bullet mark. It opens with a "**" pair, and is either that pair alone on the line, round
+    words that start with a letter or digit (a title or an employer on a line of its own), or it
+    holds a year and the text after the pair, spaces aside, starts with one of , | ( : - – — or a
+    year ("**Stock Lead**, Example Grocers, 2019 - 2021"; "**Stock Lead** 2019 - 2021"). A count
+    is no year, so "**Led** 3 engineers in 2021" is a bullet. Any
+    other line that opens with a bold word is read as a bullet, so a sentence that continues
+    past the bold word ("**Led** the migration in 2021" and then "and trained the team") joins
+    its bullet. The cost: "**Stock Lead** at Example Grocers, 2019" is still a bullet.
+    TODO(page-format): revisit if a real résumé shows that line as a job line."""
+    pair = _PAIRED.match(line)
+    if not pair or pair.group(1) != "**":
+        return False
+    if pair.end() == len(line):
+        return bool(_YEAR.search(line)) or pair.group(2)[:1].isalnum()
+    after = line[pair.end():].lstrip(" ")
+    # A digit alone is not enough: "**Led** 3 engineers in 2021" has a count after the pair, and
+    # a count is no year. TODO(page-format): revisit if a real résumé shows a count as a job line.
+    return bool(_YEAR.search(line)) and bool(after) and (
+        after[0] in ",|(:-\u2013\u2014" or bool(_YEAR.match(after)))
+
+
+def _held_with_bars(marker, said, unmarked):
+    """_held for a heading or a bold job line: each "|" stays where the person wrote it, stood
+    in for while the line is cleaned (_BAR)."""
+    return _held(marker, said.replace("|", _BAR),
+                 unmarked.replace("|", _BAR)).replace(_BAR, "|")
 
 
 def _contact_text(line):
@@ -792,15 +855,18 @@ def _with_link(number, held, written):
         "\"Contact:\" line under your name, or take the link out, then run start again" % number)
 
 
-def to_build_markdown(text, name=None):
+def to_build_markdown(text, name=None, word_headings=()):
     """Best-effort Markdown in build's form from a résumé's plain text: the first line is the
     name, a "Title:" line directly after it stays there, contact lines follow, known section
-    names become headings and marked lines bullets.
+    names become headings and marked lines bullets. A "##" to "####" heading of the person's own
+    is kept as written (_OWN_HEADING), and a job line set in bold is no bullet
+    (_is_bold_job_line).
     Another line in capitals is kept as written, so it needs a yes like any line. Paired
     bold, italic and code marks are taken out; what kind a line is, and whether it joins the
     bullet above, is still read with them in. The result is a first draft for the person and
-    their AI app to correct, not a finished page. ``name`` is start's --name (see _page)."""
-    return _page(text, name)[0]
+    their AI app to correct, not a finished page. ``name`` is start's --name and
+    ``word_headings`` the lines a Word file holds as headings (see _page)."""
+    return _page(text, name, word_headings)[0]
 
 
 def _is_name(line, name):
@@ -816,9 +882,14 @@ def _holds_detail(line):
     return bool(re.search(_DETAIL, " ".join(_without_mark(_without_pairs(line)).split())))
 
 
-def _page(text, name=None):
+def _page(text, name=None, word_headings=()):
     """(``to_build_markdown``'s page, a _Line for each résumé line in order). One walk makes
     both, so the notes cannot quote a line the page does not hold.
+
+    ``word_headings`` is _word_heading_lines of a Word résumé. Such a line is written as a "##"
+    heading, like any heading that is not the person's own (_OWN_HEADING). Only a Heading 2 or
+    deeper, which the text marks "###", keeps its level, and only where the page takes the line
+    as a role line.
 
     ``name`` is what start --name gives: the page's "# " line is that name, and the résumé's
     first line is then read as a line under it. It is dropped only when it is that name; it
@@ -907,10 +978,19 @@ def _page(text, name=None):
             unmarked = _without_pairs(raw).lstrip("#").strip()
             if known:
                 heading, unmarked = _SIGNS.sub(" ", heading), _SIGNS.sub(" ", unmarked)
-            title = _held("## ", heading, unmarked).rstrip(":")
-            title = title.title() if known else _title_words(title)
-            out.append("## " + title)
-            said.append(_Line(own[number], own[number], "## " + title if title else "", "## ",
+            level = None if known else _OWN_HEADING.match(raw)
+            if level and number in word_headings and (
+                    level.group(1) != "###" or _page_kind(
+                        "### " + _held_with_bars("### ", heading, unmarked)) != "role"):
+                level = None
+            mark = level.group(1) + " " if level else "## "
+            if level:
+                title = _held_with_bars(mark, heading, unmarked)
+            else:
+                title = _held(mark, heading, unmarked).rstrip(":")
+                title = title.title() if known else _title_words(title)
+            out.append(mark + title)
+            said.append(_Line(own[number], own[number], mark + title if title else "", mark,
                               _unhashed))
             continue
         if wrapping and number not in after_blank and raw[:1].islower():
@@ -921,7 +1001,8 @@ def _page(text, name=None):
             bullets[-1][2].append(raw)
             continue
         wrapping = False
-        if _BULLET.match(raw):
+        bold_job = _is_bold_job_line(raw)
+        if _BULLET.match(raw) and not bold_job:
             item = _bullet_text([raw])
             said.append(_Line(own[number], own[number], "- " + item if item else "", "- ",
                               functools.partial(_item, raw)))
@@ -931,14 +1012,20 @@ def _page(text, name=None):
                 wrapping = True
             continue
         out.append("")
-        out.append(_held("", raw, _without_pairs(raw)))
+        hold = _held_with_bars if bold_job else _held
+        out.append(hold("", raw, _without_pairs(raw)))
         said.append(_Line(own[number], own[number], out[-1], "", str))
         out[-1] = _with_link(links[number][0], out[-1], links[number][1])
     # A wrapped bullet's text is made once, from all its lines together.
     for index, line, parts in bullets:
         if len(parts) > 1:
             out[index] = line.held = "- " + _bullet_text(parts)
-    if not any(line.startswith("## ") for line in out):
+    # A "## Experience" is added when the page has no "## " line, or a "### " role line comes before
+    # its first one: build refuses a role line with no section above it. A page whose role lines
+    # all have a "## " line above them gets nothing new.
+    sections = [number for number, line in enumerate(out) if line.startswith("## ")]
+    roles = [number for number, line in enumerate(out) if line.startswith("### ")]
+    if not sections or (roles and roles[0] < sections[0]):
         # Under the name, the title line if any, and the contact lines or the placeholder.
         at = (2 if title else 1) + (len(kept) or 1)
         out.insert(at, "")
@@ -1407,6 +1494,28 @@ def _posting_meta(text):
     return meta
 
 
+# One capitalised word of a company's name, and one of a job title, for _HIRING_SENTENCE. A
+# wrong guess is saved in the folder's name and the posting's header, so these take less rather
+# than more: a name written any other way is not read, and start asks for --company.
+_NAME_WORD = r"(?:(?:Inc|Co|Corp|Ltd)\.|[A-Z0-9À-ÖØ-Þ](?:[\w&+'’\-]|\.(?=\w))*)"
+_TITLE_WORD = r"(?:(?:Sr|Jr)\.|[A-Z0-9À-ÖØ-Þ][\w&/+'’\-]*)"
+# A posting that opens in prose: "Quillmark Foods is hiring an Inventory Analyst". The title
+# must stop at the line's end, at punctuation or at a word that plainly starts the rest of the
+# sentence, so that "a Senior analyst" is not read as "Senior". The two look-behinds keep "Sr."
+# from being read as a title of "Sr". An opening such as "We" or "Our" names no company.
+# A stop word followed by a capitalised word ("Software Engineer in Test") is part of the title,
+# so the sentence is not read at all and start asks for the role. A stop word followed by a
+# lower-case word ("in our Portland office") is read as the end of the title, as before. The
+# cost: "a Buyer at Example Grocers" is not read either, since "at" is followed by a capital.
+_HIRING_SENTENCE = re.compile(
+    r"(?!(?:Our|We|This|It|Now|Who|Your|My|Their|Everyone|Someone)\b)"
+    r"(?P<company>%(name)s(?: (?:(?:and|of|&) )?%(name)s){0,5}) is hiring an? "
+    r"(?P<role>%(title)s(?: (?:(?:and|of|&) )?%(title)s){0,7})(?<!\bSr)(?<!\bJr)"
+    r"(?!\s+(?:to|for|in|at|who|with|on|based)\s+[A-ZÀ-ÖØ-Þ])"
+    r"(?=\s*(?:\Z|\.(?=\s|\Z)|[,;:!?(|–—]|-\s)|\s+(?:to|for|in|at|who|with|on|based)\b)"
+    % {"name": _NAME_WORD, "title": _TITLE_WORD})
+
+
 def guess_role_and_company(text):
     """(role, company) guessed from a posting's first lines; either may be empty."""
     lines = [line.strip().lstrip("#").strip() for line in text.split("\n") if line.strip()]
@@ -1418,6 +1527,12 @@ def guess_role_and_company(text):
         match = re.match(r"(?:job title|title|role|position)\s*:\s*(.+)", line, re.I)
         if match and not role:
             role = match.group(1).strip()
+    # Before the whole-first-line guess below, which would take the sentence as the title. It
+    # is read at any length, and a labelled line above still wins.
+    hiring = _HIRING_SENTENCE.match(lines[0]) if lines else None
+    if hiring:
+        role = role or hiring.group("role")
+        company = company or hiring.group("company")
     if lines and not role and len(lines[0]) <= 80:
         role = re.split(r"\s+(?:at|@|-|–|\|)\s+", lines[0])[0].strip()
         match = re.search(r"\s(?:at|@)\s+(.+)\Z", lines[0])
@@ -1491,9 +1606,70 @@ _ELIGIBILITY_NOTICE = re.compile(
     r"(?=\s*(?:[.,;!]|\Z)|\s+(?:for|to)\b))", re.I)
 
 
+# A heading over what the employer gives. Only the whole line counts, so a duty such as
+# "Benefits administration" opens nothing.
+_PERK_HEADING = re.compile(
+    r"(?:(?:our|the|your|employee) )?(?:(?:compensation|salary|pay) (?:and|&) )?"
+    r"(?:benefits|perks)(?: (?:and|&) (?:benefits|perks))?|(?:what )?we offer(?: you)?", re.I)
+# Headings that postings often write with no colon; each ends a list of perks.
+_NEXT_HEADING = re.compile(
+    r"(?:(?:minimum|preferred|basic|required|desired) )?(?:requirements|qualifications|skills|"
+    r"experience)|what you(?:['’]ll)? (?:bring|need)|what we(?:['’]re| are) looking for|"
+    r"who you are|about (?:you|us)|nice to have|how to apply", re.I)
+
+
+def _without_perk_lines(text):
+    """(``text`` without the lines under a benefits or perks heading, the lines taken out: in
+    file order, without bullet marks, the perk heading not among them). A bulleted list there
+    ends at the first line with no bullet. Plain lines there end at the next heading, or at a
+    bullet unless they were sentences leading in to a list. Where this cannot tell, it keeps
+    the line: a perk in the table is easy to skip, and a requirement taken out has to be picked
+    from the list ``start`` prints. That list is there because a heading this does not know
+    can take requirements out. Perk words under no such heading are kept."""
+    kept, removed = [], []
+    under = None  # below a perk heading: "heading" (no line yet), "bullets" or "plain"
+    intro = True  # whether every plain line below it so far ends as a sentence does
+    for raw in text.split("\n"):
+        line = raw.strip()
+        if line:
+            # "**" opens a bold heading or bold words, not a bullet, for this purpose.
+            bullet = bool(_BULLET.match(line)) and not line.startswith("**")
+            words = line.strip("#*_ ").rstrip(":").strip("*_ ")
+            if not bullet and _PERK_HEADING.fullmatch(words):
+                under, intro = "heading", True
+                # A heading with a colon stays: the plain reading stops at it.
+                if line.endswith(":"):
+                    kept.append(raw)
+                continue
+            if under and bullet:
+                if under == "plain" and not intro:
+                    under = None
+                else:
+                    under = "bullets"
+                    said = _unbulleted(line)
+                    if said:  # a mark alone on its line says nothing to list
+                        removed.append(said)
+                    continue
+            elif under:
+                heading = (line.endswith(":") or line.startswith("#")
+                           or (line.startswith("**") and line.endswith("**"))
+                           or _DUTY_HEADING.match(words) or _NEXT_HEADING.fullmatch(words))
+                if under == "bullets" or heading:
+                    under = None
+                else:
+                    under, intro = "plain", intro and line.endswith((".", "!"))
+                    # Not unbulleted: a bullet took the branch above, so a mark here is
+                    # the "**" of bold words.
+                    removed.append(line)
+                    continue
+        kept.append(raw)
+    return "\n".join(kept), removed
+
+
 def requirement_lines(text):
     """The posting's bullet lines, which most often hold what it asks for. A posting with no
-    bullet line gives its plain duty lines instead (``_plain_duty_lines``)."""
+    bullet line gives its plain duty lines instead (``_plain_duty_lines``). Lines under a
+    benefits or perks heading count as neither (``_without_perk_lines``)."""
     return _requirement_lines_and_notices(text)[0]
 
 
@@ -1505,6 +1681,7 @@ def _requirement_lines_and_notices(text, cap=_PLAIN_CAP):
     """(``requirement_lines``, the lines it left out as eligibility notices). ``cap`` is where the
     reading of a plain-line posting stops; None reads to the end, to count its lines."""
     found, notices = [], []
+    text = _without_perk_lines(text)[0]
     for line in text.split("\n"):
         stripped = line.strip()
         if _BULLET.match(stripped) and len(stripped) > 3:
@@ -1630,10 +1807,12 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
     out = [_WORK_FILE_WARNING, ""]
     word_resume = os.path.splitext(resume)[1].lower() == ".docx"
     word_struck = []  # words struck through by Word itself, which the text does not mark
+    word_headings = set()  # the lines in a heading style (_page)
     if word_resume:
         _check_input(resume)
         resume_data = Path(resume).read_bytes()
         resume_text = _word_text(resume, io.BytesIO(resume_data), word_struck)
+        word_headings = _word_heading_lines(resume_data)
     else:
         resume_text = read_text(resume)
         resume_data = Path(resume).read_bytes()
@@ -1667,7 +1846,7 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
     # --name is the page's name line (_page). Blank means not given, as without the flag.
     page_name = " ".join((name or "").split()) or None
     # Made before anything is written: it refuses a link it cannot keep.
-    draft = to_build_markdown(resume_text, page_name)
+    draft = to_build_markdown(resume_text, page_name, word_headings)
     line = dead_link_line(chosen, "start")
     if line is not None:
         raise ApplicationError(line[len("Stopped: "):])
@@ -1751,7 +1930,7 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
         shape = "v1 follows the page format"
     except build.BuildError as error:
         shape = "it needs work before it can become a PDF (%s)" % error
-    untitled = _untitled_title(resume_text, page_name)
+    untitled = _untitled_title(resume_text, page_name, word_headings)
     hint = 'a job title directly under the name starts "Title: "'
     if untitled and hint not in shape:
         shape += "; " + hint
@@ -1803,13 +1982,13 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
             out.append("note: %s in an edited copy, then add it with: track-record version "
                        "%s resume --from FILE --change \"what changed\""
                        % (_REPLACE_PLACEHOLDER, shlex.quote(_command_path(app))))
-    out.extend(contact_label_notes(resume_text, page_name))
-    out.extend(leading_sign_notes(resume_text, page_name))
-    out.extend(struck_notes(resume_text, page_name))
+    out.extend(contact_label_notes(resume_text, page_name, word_headings))
+    out.extend(leading_sign_notes(resume_text, page_name, word_headings))
+    out.extend(struck_notes(resume_text, page_name, word_headings))
     out.extend(map(_struck_note, word_struck))
     if word_resume:
         out.extend(unread_word_notes(docx_text.unread_parts(io.BytesIO(resume_data))))
-    out.extend(change_notes(resume_text, page_name))
+    out.extend(change_notes(resume_text, page_name, word_headings))
     offer = approval_offer(chosen, app, "resume", first, draft)
     if offer:
         out.append("Every line of the résumé needs your yes before finish, job lines (title, "
@@ -1823,10 +2002,11 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
                    "shares with each. This counts words only; it does not say whether you "
                    "meet a requirement.")
         out.append("")
-        # The words column is not cut: a cut would end it in part of a word.
+        # Neither text column is cut: the person judges the whole requirement, and a cut would
+        # end the words in part of a word. One long line widens every row of the table.
         out.append(table_text(["Posting asks", "Words your résumé shares", "Shared"],
                               [(_posting_text_shown(line), ", ".join(shared) or "none", share)
-                               for line, shared, share in rows], whole=(1,)).rstrip("\n"))
+                               for line, shared, share in rows], whole=(0, 1)).rstrip("\n"))
         total = len(_requirement_lines_and_notices(posting_text, cap=None)[0])
         if total > 20:
             out.append("First look shows the first 20 of %d lines in the posting." % total)
@@ -1839,6 +2019,15 @@ def start(*, resume, posting, folder, company, role, url, name, environ):
         out.append("Left out as eligibility notices. If one is a duty, add it to %s:"
                    % os.path.relpath(os.path.join(app, "requirement-map.md"), chosen))
         out.extend("  " + _posting_text_shown(line) for line in notices)
+    # A line printed above is not repeated. Rows past the first 20 are not printed, so a
+    # line that matches one of those is still listed here.
+    listed = {line for line, _shared, _share in rows} | set(notices)
+    perks = [line for line in _without_perk_lines(posting_text)[1] if line not in listed]
+    if perks:
+        out.append("")
+        out.append("Left out as benefits or perks. If one asks something of you, add it to %s:"
+                   % os.path.relpath(os.path.join(app, "requirement-map.md"), chosen))
+        out.extend("  " + _posting_text_shown(line) for line in perks)
     out.append("")
     out.append(_AI_LIMIT)
     out.append("Next: ask your AI app to walk the method with this application (skill: "
@@ -2015,20 +2204,110 @@ def claim_check(record, lines, document):
     entries = claims.current_entries(list_path)
     found = [finding for _number, findings, _used in line_checks(entries, lines, document)
              for finding in findings]
-    found.extend(_refused_without_approval(entries, lines))
+    found = merge_refusals(found, _refused_without_approval(entries, lines))
     return sorted(found, key=lambda finding: finding[0])
+
+
+def heading_refusal_text(line):
+    """The text of a section heading without its final ":" (or " ::"), or the line's text when it
+    has none or is colons alone. A refusal is matched against it as well as the line as written
+    (heading_refusal_texts), so the colon does not hide a refused heading (DEV-20261213-35).
+    Approval reads the line as written, so an approved sentence covers no more than before."""
+    stripped = line.text.rstrip(" :") if line.kind == "section" else line.text
+    return stripped or line.text
+
+
+def heading_refusal_texts(line):
+    """The texts a refusal is matched against for ``line``: its text as written, and the text
+    without the final colons when that differs. A heading refused in either form is refused, so
+    "Licensed Civil Engineer:" is refused whether the list holds it with its colon or without.
+    Both forms can match one line; merge_refusals keeps one finding for it."""
+    text = heading_refusal_text(line)
+    return [line.text] if text == line.text else [line.text, text]
+
+
+def merge_refusals(findings, refused):
+    """``findings`` with the refusals in ``refused`` added. A line a refusal names keeps only its
+    refusals: its other findings say the same line is unapproved, and the refusal is the reason
+    to report it. Still a finding, so nothing here turns a finding into a pass. A line gets one
+    refusal from ``refused``, the first: a heading refused as written and again without its colon
+    is one line with two matches (heading_refusal_texts), so it is one finding. ``refused`` holds
+    names, headings and contact lines only, so no body line loses a second refusal here."""
+    numbers = set(number for number, _reason, _text in refused)
+    kept = [finding for finding in findings
+            if finding[0] not in numbers or finding[1].startswith("refused")]
+    held = set(finding[0] for finding in kept if finding[1].startswith("refused"))
+    added = []
+    for finding in refused:
+        if finding in kept or finding[0] in held:
+            continue
+        held.add(finding[0])
+        added.append(finding)
+    return kept + added
 
 
 def _refused_without_approval(entries, lines):
     """[(line number, reason, text)] of each name, section heading and contact line that needs
     no yes but is, or holds, a refused sentence (storage spec, section 2, revision 17).
     Only refusals are kept. A line refused as a whole is not offered for a yes; one that only
-    holds a refused sentence can be (approval_offer), as a body line can. build._check_claims
-    applies the same rule to the same lines: change both together."""
-    unread = [(line.number, line.text) for line in lines
-              if line.kind in ("name", "contact", "section") and not holds_claim(line)]
+    holds a refused sentence can be (approval_offer), as a body line can. A section heading is
+    read for refusal as written and without its final colon (heading_refusal_texts).
+    build._check_claims applies the same rule to the same lines: change both together."""
+    unread = [(line.number, text) for line in lines
+              if line.kind in ("name", "contact", "section") and not holds_claim(line)
+              for text in heading_refusal_texts(line)]
+    unread += [(line.number, text) for line in lines
+               if is_colon_heading(line) and holds_claim(line)
+               for text in heading_refusal_texts(line)]
     return [finding for _number, findings, _used in claims.check_lines(entries, unread)
             for finding in findings if finding[1].startswith("refused")]
+
+
+def is_colon_heading(line):
+    """Whether ``line`` is a section heading whose refusal text differs from its text: it ends in
+    a colon that heading_refusal_text takes off."""
+    return line.kind == "section" and heading_refusal_text(line) != line.text
+
+
+def refused_whole(listed, line):
+    """Whether the whole of ``line`` is a sentence you refused: as written or, for a section
+    heading, without its final colon. ``listed`` maps each prepared sentence of the claims list
+    to its status. approval_offer and approve both ask here, so neither offers what the other
+    would not."""
+    return any(listed.get(claims.prepare(text)) == "refused"
+               for text in heading_refusal_texts(line))
+
+
+def colon_hidden_refusal(entries, number, text):
+    """(finding, entry numbers used) for the "## " heading whose words are ``text`` when only its
+    final colon hides a refusal, else None. ``claims`` reads lines with their marks and asks
+    here, so that it gives the verdict build and finish give. A heading that a refusal matches as
+    written is left to the claim check itself."""
+    line = build.SourceLine(number, "section", text)
+    if not is_colon_heading(line):
+        return None
+    _number, written, used = next(claims.check_lines(entries, [(number, text)]))
+    if any(finding[1].startswith("refused") for finding in written):
+        return None
+    hidden = _refused_without_approval(entries, [line])
+    return (hidden[0], used) if hidden else None
+
+
+def source_holds_heading(prepared, path, data):
+    """Whether a line of the source at ``path`` is a "##" heading whose words, prepared, are
+    exactly ``prepared``: read with its paired marks off, as start reads a résumé line. A source
+    that cannot be read holds none."""
+    text = quote_check._source_text(path, data)[0]
+    if text is None:
+        return False
+    for line in claims._LINE_BREAK.split(text):
+        if "##" not in line:
+            continue
+        bare = _without_pairs(line).strip()
+        mark = _OWN_HEADING.match(bare)
+        if mark and mark.group(1) == "##" and claims.prepare(bare[mark.end():]) == prepared:
+            return True
+    return False
 
 
 def on_word_note(record, lines, document):
@@ -2863,7 +3142,9 @@ def approval_offer(record, app, document, ident, text, pending=None):
         if prepared in offered:
             offered_lines += 1
             continue
-        if listed.get(prepared) == "refused":
+        # A heading is refused as written or without its colon (heading_refusal_texts), so a
+        # refused one is never offered, typed with its colon or not.
+        if refused_whole(listed, line):
             refused.append((line.number, line.text))
             continue
         if prepared in listed or "\t" in line.text:
@@ -3041,21 +3322,22 @@ def _size_rows(paths):
     return rows
 
 
-def _render_checked(staged_pdf, lines, identity, title, max_pages):
+def _render_checked(staged_pdf, lines, identity, title, max_pages, notes=None):
     """Make the PDF at ``staged_pdf`` and return the checks of it as read back from there."""
     data = build.render_pdf(lines, version_id=identity, title=title)
     storage.write_new_or_replace(staged_pdf, data)
-    return _check_final(staged_pdf, lines, identity, max_pages)  # made in this run: dots
+    return _check_final(staged_pdf, lines, identity, max_pages,  # made in this run: dots
+                        notes=notes)
 
 
-def _make_final(markdown, pdf, text, lines, identity, title, max_pages):
+def _make_final(markdown, pdf, text, lines, identity, title, max_pages, notes=None):
     """Check a staged pair before publishing it under unused names."""
     final = os.path.dirname(markdown)
     os.makedirs(final, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".finish-", dir=final) as stage:
         staged_pdf = os.path.join(stage, os.path.basename(pdf))
         staged_md = os.path.join(stage, os.path.basename(markdown))
-        checks = _render_checked(staged_pdf, lines, identity, title, max_pages)
+        checks = _render_checked(staged_pdf, lines, identity, title, max_pages, notes=notes)
         if all(ok for _name, ok, _detail in checks):
             storage.write_new_or_replace(staged_md, text.encode("utf-8"))
             # Publish the PDF first and reserve its name without overwriting another run.
@@ -3207,6 +3489,7 @@ def finish(app_path, *, versions, max_pages, environ, no_letter=False):
     rows = []
     upload = []
     links = []  # so a person sees where each label of a listed PDF points
+    dates = []  # the dates: line of a PDF with more than one date form, printed after the table
     code = 0
     saved = False
     for document, ident, text, lines in ready:
@@ -3215,10 +3498,12 @@ def finish(app_path, *, versions, max_pages, environ, no_letter=False):
         markdown, pdf, made = _final_name(app, document, person, company, ident, text, identity)
         page_limit = max_pages.get(document) if max_pages else None
         if made:
-            checks = _check_final(pdf, lines, identity, page_limit, already_made=True)
+            checks = _check_final(pdf, lines, identity, page_limit, already_made=True,
+                                  notes=dates)
         else:
             title = _final_title(person, document, company)
-            checks = _make_final(markdown, pdf, text, lines, identity, title, page_limit)
+            checks = _make_final(markdown, pdf, text, lines, identity, title, page_limit,
+                                 notes=dates)
             if all(ok for _name, ok, _detail in checks):
                 _add_pdf_row(record, app, document, ident, text, pdf)
                 saved = True
@@ -3233,6 +3518,8 @@ def finish(app_path, *, versions, max_pages, environ, no_letter=False):
             rows.append((os.path.basename(pdf), name, "OK" if ok else "FAIL", detail))
     out.append(table_text(["File", "Check", "Result", "Detail"], rows).rstrip("\n"))
     out.append("")
+    if dates:
+        out.extend(dates + [""])
     if upload:
         out.append(table_text(["File", "Bytes", "KiB", "sha256"], _size_rows(upload),
                               whole=(0, 3)).rstrip("\n"))
@@ -3270,9 +3557,15 @@ def _finish_state(app):
     return "finished files made" if made else "in progress"
 
 
-def _check_final(pdf, lines, identity, max_pages, already_made=False):
+_DATE_WARNING = "(warning: more than one date form; not a finding)"  # parse._dates_line's text
+
+
+def _check_final(pdf, lines, identity, max_pages, already_made=False, notes=None):
     """[(check, passed, detail)] of a finished PDF read back from disk. A PDF made in this run
-    must hold the dots between contact lines; one already made may also be without them."""
+    must hold the dots between contact lines; one already made may also be without them.
+    When ``notes`` is a list and the PDF passes the parse check with more than one date form,
+    the ``dates:`` line with the PDF's name is appended to it, for finish to print. Print only:
+    the checks, the exit status and the files do not change (DEV-20261213-35, fix 5)."""
     checks = []
     with open(pdf, "rb") as handle:
         data = handle.read()
@@ -3298,6 +3591,10 @@ def _check_final(pdf, lines, identity, max_pages, already_made=False):
         want_tokens, got_tokens)
     checks.append(("PDF text matches the Markdown", same, detail))
     code, report = build._check_pdf(pdf, lines, str(max_pages) if max_pages else None)
+    if notes is not None and code == 0:
+        notes.extend("%s %s" % (os.path.basename(pdf), line.strip())
+                     for line in report.split("\n")
+                     if line.strip().startswith("dates:") and _DATE_WARNING in line)
     checks.append(("parse%s" % (" and page budget" if max_pages else ""), code == 0,
                    "clean" if code == 0 else " ".join(
                        line.strip() for line in report.split("\n")
