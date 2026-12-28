@@ -32,6 +32,7 @@ closest line, whether or not that entry covered anything.
 import bisect
 import collections
 import errno
+import functools
 import hashlib
 import itertools
 import os
@@ -633,7 +634,9 @@ def _cover_lines(text, joined, joined_spans, start, end, by_sentence, longest):
     return runs
 
 
-def _check_text(text, by_sentence, longest, most_stops):
+def _check_text(text, by_sentence, longest, most_stops, refused_heading=None):
+    """``refused_heading``, given for a file read with its marks, is
+    application.colon_hidden_refusal with the list's entries."""
     work, spans = _working(text)
     joined, joined_spans = _keep_hyphen(work, spans)
     starts = _line_starts(text)
@@ -655,6 +658,21 @@ def _check_text(text, by_sentence, longest, most_stops):
         return True
 
     for block_start, block_end in _blocks(joined):
+        if refused_heading is not None and block_start < block_end:
+            number = line_of(block_start)
+            if text.startswith("## ", starts[number - 1]):
+                newline = joined.find("\n", block_start, block_end)
+                stop = block_end if newline < 0 else newline
+                words = text[joined_spans[block_start][0]:joined_spans[stop - 1][1]].strip()
+                hidden = refused_heading(number, words)
+                if hidden is not None:
+                    finding, used = hidden
+                    result.findings.append(finding)
+                    result.used |= used
+                    result.checked += 1
+                    result.failed += 1
+                    # The lines directly under the heading are still read.
+                    block_start = block_end if newline < 0 else newline + 1
         sentences = _sentences(joined, block_start, block_end)
         result.checked += len(sentences)
         # Covering: (first sentence, last sentence, (number, status) or None if unlisted).
@@ -859,12 +877,12 @@ def _shown(text, start, end):
 
 # ---------------------------------------------------------------- the run
 
-def _check_file(path, by_sentence, longest, controls, most_stops, approved):
+def _check_file(path, by_sentence, longest, controls, most_stops, approved, refused_heading):
     """(kind, output lines, entries used, whether a closest line was printed) for one file."""
     label = printed_path(path)
     try:
         text = _read_text(path, False)
-        found = _check_text(text, by_sentence, longest, most_stops)
+        found = _check_text(text, by_sentence, longest, most_stops, refused_heading)
     except _Dead as dead:
         return "DEAD", ["DEAD  %s: %s" % (label, dead.args[0])], set(), False
     except Exception:
@@ -1146,6 +1164,9 @@ def _run(list_path, files, controls, stale_check, check_sources, require_local_s
                 for number, status, prepared in entries
                 if status == "approved" and number not in withdrawn]
     by_sentence, longest, most_stops = _match_index(entries)
+    # application imports this module, so it is imported here, when a run needs it.
+    from career_track_record.application import colon_hidden_refusal
+    refused_heading = functools.partial(colon_hidden_refusal, entries)
     lines = []
     kinds = set()
     used = set()
@@ -1156,7 +1177,7 @@ def _run(list_path, files, controls, stale_check, check_sources, require_local_s
             lines.append("DEAD  file #%d: is the list" % position)
             continue
         kind, out, used_here, paired_here = _check_file(
-            path, by_sentence, longest, prepared_controls, most_stops, approved)
+            path, by_sentence, longest, prepared_controls, most_stops, approved, refused_heading)
         kinds.add(kind)
         lines.extend(out)
         used |= used_here

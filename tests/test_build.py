@@ -362,6 +362,75 @@ class MonthNameDateTest(unittest.TestCase):
                 self.assertNotIn("Fen Library", str(caught.exception))
 
 
+class ToRangeHintTest(unittest.TestCase):
+    PLAIN = "line 5: use ### Role | YYYY, YYYY-MM, Mon YYYY or a date range"
+    HINTED = PLAIN + "; write a date range with \" - \", not \"to\""
+
+    def refusal(self, role):
+        source = SOURCE.replace("Monitor, Fen Library | 2022-01 – Present", role)
+        with self.assertRaises(build.BuildError) as caught:
+            build.parse_source(source)
+        return str(caught.exception)
+
+    def test_a_range_written_with_to_is_named_in_the_refusal(self):
+        # Red if the hint is dropped, "to" must be lower case, "Present" no longer ends a
+        # range, one space only is allowed, or only the two-part role form is looked at.
+        for role in ("Monitor | 2019 to 2023", "Monitor | 2019 to 2023 | Aide",
+                     "Monitor | Mar 2011 TO Present", "Monitor | 2019-03 To Dec 2023 | Aide",
+                     "Monitor | 2019  to  2023"):
+            with self.subTest(role=role):
+                self.assertEqual(self.refusal(role), self.HINTED)
+
+    def test_a_refusal_with_no_to_range_is_worded_as_before(self):
+        # Red if the hint is added to every refusal of a role line, or if a date is read out of
+        # part of a longer number or word.
+        for role in ("Monitor | sometime", "Monitor | sometime | Aide",
+                     "Monitor | 12019 to 2023", "Monitor | 2019 to Presently"):
+            with self.subTest(role=role):
+                self.assertEqual(self.refusal(role), self.PLAIN)
+
+    def test_the_word_to_in_a_title_draws_no_hint(self):
+        # Red if "to" alone draws the hint, or if it needs a date on one side only.
+        for role in ("Liaison to Council | sometime", "Monitor | sometime | Guide to 2020 Records",
+                     "Monitor | sometime | Class of 2019 to Council"):
+            with self.subTest(role=role):
+                self.assertEqual(self.refusal(role), self.PLAIN)
+
+
+class DeepHeadingRefusalTest(unittest.TestCase):
+    DEEP = ('line 8: unsupported Markdown syntax: a page has no "####" heading; write a role '
+            'line as "### Role | dates", or remove the leading "#" marks')
+
+    def refusal(self, line):
+        source = SOURCE.replace("Writes the weekly schedule.", line)
+        with self.assertRaises(build.BuildError) as caught:
+            build.parse_source(source)
+        return str(caught.exception)
+
+    def test_a_line_of_four_or_more_marks_says_what_to_change(self):
+        # Red if the message is dropped or reworded, quotes the line, is given only for exactly
+        # four marks, or is checked after the "|" rule.
+        for line in ("#### Clerk work", "#### Clerk, Fen Library, 2019 - 2021",
+                     "#### Clerk | 2019 - 2021", "##### Highlights", "####  Clerk work"):
+            with self.subTest(line=line):
+                self.assertEqual(self.refusal(line), self.DEEP)
+
+    def test_other_refused_lines_are_worded_as_before(self):
+        # Red if the message is given to a line with no space after its marks, to marks that do
+        # not open the line, or ahead of the indentation or one-space rules.
+        cases = (
+            ("  #### Clerk work", "line 8: indentation, trailing space or control character"),
+            ("##  Clerk work", "line 8: use one space after the marker"),
+            ("####Clerk work", "line 8: unsupported Markdown syntax"),
+            ("- #### Clerk work", "line 8: unsupported Markdown syntax"),
+            ("Clerk | #### work", 'line 8: unsupported Markdown syntax: "|" is only allowed in '
+             'a ### role line or a Title: line'),
+        )
+        for line, message in cases:
+            with self.subTest(line=line):
+                self.assertEqual(self.refusal(line), message)
+
+
 class LabelStaysWithItsBulletsTest(unittest.TestCase):
     """The built-in renderer's page breaks around a group label: a one-line paragraph above
     bullets. The filler count moves the label down the page one line at a time, so some count

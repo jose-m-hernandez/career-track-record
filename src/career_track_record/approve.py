@@ -37,7 +37,7 @@ import re
 import stat
 import unicodedata
 
-from career_track_record import (answers, application, approve_warnings, barred, claims,
+from career_track_record import (answers, application, approve_warnings, barred, build, claims,
                                  quote_check, record_check, statements, storage, tables, trail,
                                  write_guard)
 from career_track_record.barred import printed_path
@@ -144,8 +144,8 @@ _NO_FILE = (errno.ENOENT, errno.ENOTDIR, errno.ELOOP, errno.ENAMETOOLONG, errno.
 # statement: None, or (labelled statement, statement file).
 _Offered = collections.namedtuple("_Offered", "prepared sentence source quote statement")
 # text: the listing as printed; shown: H; offered: _Offered in offered-number order;
-# listed: the prepared sentences of the claims list; list_data: the bytes they came from,
-# None when there was no list.
+# listed: each prepared sentence of the claims list with its status; list_data: the bytes they
+# came from, None when there was no list.
 _Listed = collections.namedtuple("_Listed", "text shown offered listed list_data")
 
 
@@ -551,6 +551,21 @@ def _no_statement_yet(folder):
     return None
 
 
+def _refused_heading(folder, listed, sentence, snapshots):
+    """Whether ``sentence`` is a "##" heading that you refused without its final colon. The
+    sentence alone does not say it is a heading, so the files under sources/ are asked, and only
+    when reading it as one would refuse it."""
+    line = build.SourceLine(0, "section", sentence)
+    if not (application.is_colon_heading(line) and application.refused_whole(listed, line)):
+        return False
+    prepared = claims.prepare(sentence)
+    for name, _full in application._source_files(folder):
+        data = _read_source(folder, name, snapshots)[0]
+        if data is not None and application.source_holds_heading(prepared, name, data):
+            return True
+    return False
+
+
 def _offer(folder, listed, prepared, sentence, source, quote, statement, snapshots):
     """((the lines of the block after ``sentence:``/``quote:``, the warnings, how many of the lines
     stand before the warnings), "") for an offered entry, else (None, why it is not). The
@@ -571,7 +586,8 @@ def _offer(folder, listed, prepared, sentence, source, quote, statement, snapsho
     if statement and source and len(quoted.split()) < 3 \
             and not _is_title(prepared, quoted, source, data):
         return None, "quote fewer than three words"
-    if prepared in listed:
+    # A refused heading is in the list without its final colon, and is refused all the same.
+    if prepared in listed or _refused_heading(folder, listed, sentence, snapshots):
         return None, _LISTED
     if statement:
         return _offer_statement(folder, prepared, sentence, source, quote, statement, data,
@@ -701,7 +717,7 @@ def _listing(proposals, folder):
         raise _Refused("the proposals file is not inside the record folder")
     entries, data = _read_proposals(folder, resolved)
     claim_entries, _quotes, _sentences, _sources, _stated, list_data = _claims_list(folder)
-    listed = set(prepared for _number, _status, prepared in claim_entries)
+    listed = dict((prepared, status) for _number, status, prepared in claim_entries)
     reasons = _refusal_notes(_list_path(folder), list_data, claim_entries)
     out = []
     refused = []
@@ -716,8 +732,12 @@ def _listing(proposals, folder):
             refused.append("not offered, proposal entry #%d: %s" % (number, reason))
             # The your-reason line itself is not hashed. The note is a cell of the claims list,
             # which is hashed, so editing a note changes shown like any other list edit.
-            if reason == _LISTED and prepared in reasons:
-                refused.append("    your reason: %s" % printed_path(reasons[prepared]))
+            if reason == _LISTED:
+                # A refused heading's note is on the words without the final colon.
+                key = prepared if prepared in listed else claims.prepare(
+                    application.heading_refusal_text(build.SourceLine(0, "section", sentence)))
+                if key in reasons:
+                    refused.append("    your reason: %s" % printed_path(reasons[key]))
             continue
         offered.append(_Offered(prepared, sentence, source, quote, statement))
         stated = stated or statement is not None

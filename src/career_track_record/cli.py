@@ -2997,6 +2997,7 @@ row it corrects. Nothing is sent anywhere.
   --what TEXT      what was done or decided, in one line
   --why TEXT       why, in your own words (optional)
   --evidence PATH  a file that backs the row; its sha256 is kept when it exists.
+                   A leading ~ is your home folder, also inside quotes.
                    An address, such as https://... or file:..., is refused
   --refs TEXT      ids of your own to keep with the row, such as fact ids
   --corrects ID    the row this correction corrects (with --kind correction)
@@ -3120,7 +3121,10 @@ def _main_note(args, environ):
     except _OptionError as exc:
         _err("cannot run: %s\n" % exc)
         return 2
-    if _newer_given(found.get("evidence")):
+    # A shell leaves "~" as written inside quotes and after "--evidence=". Expanded here, so
+    # that the layout check, the kept path and the hash all name the same file.
+    evidence = os.path.expanduser(found.get("evidence", ""))
+    if _newer_given(evidence):
         return 2
     places = _trail_application(plain[0], environ)
     if places is None:
@@ -3129,7 +3133,7 @@ def _main_note(args, environ):
     quote = found.get("quote", False)
     try:
         new = trail.append(app, found["kind"], found["what"], why=found.get("why", ""),
-                           evidence=_evidence_path(app, found.get("evidence", "")),
+                           evidence=_evidence_path(app, evidence),
                            refs=found.get("refs", ""), corrects=found.get("corrects", ""),
                            confirmed="pending-confirm" if quote else "yes",
                            actor=found.get("actor") or trail.tool_actor())

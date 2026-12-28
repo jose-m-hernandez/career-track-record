@@ -45,7 +45,7 @@ For a role, write `YYYY`, `YYYY-MM` or `Mon YYYY`, where `Mon` is exactly one of
 `Feb`, `Mar`, `Apr`, `May`, `Jun`, `Jul`, `Aug`, `Sep`, `Oct`, `Nov` or `Dec`. To make a
 range, add a spaced en dash or hyphen and another date or `Present`. The PDF preserves
 the role's pipe and dates. Use one date form on a page: the `parse` check reports date
-ranges in two forms, such as `Mar 2011` in one and `2022-04` in another, as a finding.
+ranges in two forms, such as `Mar 2011` in one and `2022-04` in another, as a warning.
 
 Use one space after markers. Keep lines free of indentation, trailing whitespace and
 control characters. The subset excludes other Markdown constructs such as links

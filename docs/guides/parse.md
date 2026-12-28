@@ -10,7 +10,7 @@ What it checks, in this order:
 - Your name: it must be on page 1.
 - Each contact: it should be on page 1.
 - Section headings: it looks for common English names such as Experience or Skills. By default `experience` and `skills` must be there; `--sections` changes that to any of `experience`, `education`, `skills`, `summary`, `projects` and `certifications`, separated by commas.
-- Date formats: it counts the formats your date ranges use, and more than one format is a finding.
+- Date formats: it counts the formats your date ranges use, and more than one format is a warning that does not fail.
 - Wrapped compounds: a hyphenated word split across two lines, as the [wrapped-compounds](wrapped-compounds.md) check finds it.
 
 With `--source FILE` you give the UTF-8 text the PDF was made from, such as the Markdown that `build` reads. A split word then passes when a program reads it as the joined word or the hyphenated word and either stands in that text, and its line ends `(source has "well-known", not a finding)`. [wrapped-compounds](wrapped-compounds.md) says how, and which files are refused. `build` passes no source to this check.

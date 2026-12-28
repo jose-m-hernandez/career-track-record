@@ -23,6 +23,16 @@ _DATES = _DATE + r"(?:(?: – | - )(?:" + _DATE + r"|Present))?"
 _ROLE = re.compile(r"([^|]+) \| (" + _DATES + r")")
 # The new page form: employer, dates, title.
 _THREE_PART = re.compile(r"([^|]+) \| (" + _DATES + r") \| ([^|]+)")
+# A range written with "to" reads as a normal range to a person, so the bare refusal does not
+# show them the fault. This only words the refusal of a role line: it accepts nothing. It looks
+# at the whole line, not only the date part, so revisit if a title that quotes such a range
+# draws a misleading hint.
+_TO_RANGE = re.compile(r"(?<!\w)" + _DATE + r" +(?i:to) +(?:" + _DATE + r"|Present)(?!\w)")
+_TO_HINT = "; write a date range with \" - \", not \"to\""
+# start keeps a "####" job heading as the person wrote it, and a page has no such level, so the
+# bare refusal left them nothing to change. This only words the refusal: every line it matches is
+# refused further down too. Revisit if the page gains the level.
+_DEEP_HEADING = re.compile(r"#{4,} ")
 _INLINE = re.compile(r"[\[\]`*\\]|~~|(?<!\w)_{1,2}\S.*?_{1,2}(?!\w)|"
                      r"<(?:[A-Za-z/!?]|[^<>\s]+@[^<>]*>)|&(?:\w+|#\w+);")
 _BLOCK = re.compile(r"^(?:[#>+|]|[-=~]{2}|-(?:$| )|\d+[.)](?:$| )|:{2,})")
@@ -142,6 +152,12 @@ def _source_line(number, raw):
     if parts:
         value, address = parts
         _check_address(number, address)
+    # Ahead of the "|" rule, which would otherwise answer for a "####" line that holds a bar and
+    # leave its level unnamed.
+    if _DEEP_HEADING.match(raw):
+        raise BuildError("line %d: unsupported Markdown syntax: a page has no \"####\" heading; "
+                         "write a role line as \"### Role | dates\", or remove the leading \"#\" "
+                         "marks" % number)
     # A "|" is named as the cause, because the bare "unsupported" message gave no reason a person
     # could act on. Only the bar is named (the line itself is never quoted): a line can hold a bar
     # and another refused character, and this message wins there. Revisit if that reads wrong.
@@ -158,8 +174,9 @@ def _source_line(number, raw):
     if kind in ("name", "section", "role") and _CLOSING_HEADING.search(value):
         raise BuildError("line %d: omit closing # markers" % number)
     if kind == "role" and not (_ROLE.fullmatch(value) or _THREE_PART.fullmatch(value)):
-        raise BuildError("line %d: use ### Role | YYYY, YYYY-MM, Mon YYYY or a date range"
-                         % number)
+        hint = _TO_HINT if _TO_RANGE.search(value) else ""
+        raise BuildError("line %d: use ### Role | YYYY, YYYY-MM, Mon YYYY or a date range%s"
+                         % (number, hint))
     if kind in ("name", "title", "contact") and not barred.prepare(value):
         raise BuildError("line %d: %s needs searchable text" % (number, kind))
     return SourceLine(number, kind, value, address)
@@ -544,23 +561,34 @@ def _check_claims(lines, defaults):
     # adding a second test here. Contact lines made wholly of contact items are not read; a
     # greeting and a sign-off stay checked, since build is not told whether the page is a letter
     # or a résumé.
-    from career_track_record.application import holds_claim, is_contact_line
+    from career_track_record.application import (holds_claim, is_colon_heading, is_contact_line,
+                                                 heading_refusal_texts, merge_refusals)
     # A name or heading that holds no claim is not read for approval, but a refused phrase in it
     # is: a refused sentence is refused wherever it sits. A contact line of contact items is the
     # same: not read for approval, but a refused phrase that is the whole line is reported
     # (storage spec, section 2, revision 17). Only refused findings are kept from ``headings``, so
-    # no contact line adds a yes to ask.
+    # no contact line adds a yes to ask. A heading is refused as written and without its colon
+    # (heading_refusal_texts); merge_refusals keeps one finding per line. Its approval still reads
+    # the line as written.
     plain = [line for line in lines
              if not (line.kind == "contact" and is_contact_line(line.text))]
     checked = [(line.number, line.text) for line in plain
                if not (line.kind in ("name", "section") and not holds_claim(line))]
-    headings = [(line.number, line.text) for line in plain
-                if line.kind in ("name", "section") and not holds_claim(line)]
+    headings = [(line.number, text) for line in plain
+                if line.kind in ("name", "section") and not holds_claim(line)
+                for text in heading_refusal_texts(line)]
     headings += [(line.number, line.text) for line in lines
                  if line.kind == "contact" and is_contact_line(line.text)]
+    colon = [(line.number, text) for line in plain
+             if is_colon_heading(line) and holds_claim(line)
+             for text in heading_refusal_texts(line)]
     findings = claims.check_source_lines(list_path, checked)
-    findings += [finding for finding in claims.check_source_lines(list_path, headings)
-                 if finding[1].startswith("refused")]
+    findings = merge_refusals(findings, [finding for finding in
+                                         claims.check_source_lines(list_path, headings)
+                                         if finding[1].startswith("refused")])
+    findings = merge_refusals(findings, [finding for finding in
+                                         claims.check_source_lines(list_path, colon)
+                                         if finding[1].startswith("refused")])
     if not findings:
         noted = statements.on_your_word(list_path, checked)
         return 0, "claims: OK, all source lines approved\n" + (

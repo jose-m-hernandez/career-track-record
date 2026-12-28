@@ -6,6 +6,24 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.53.3] - 2026-12-28
+
+### Changed
+
+- More than one date form in a PDF is now a warning, not a finding, in `parse` and `build`; it no longer stops `finish`, and `finish` prints the warning after its check table.
+
+### Fixed
+
+- `start` now keeps a `##`, `###` or `####` heading of your résumé as you wrote it, its level, words, capitals, `|` and final `:`; it used to write each as a `##` heading, capitalize lowercase words and drop the `|`. A known section name is written as before. A line in a Word heading style outside a table is also written as before, as a `##` heading with lowercase words capitalized and `|` and a final `:` dropped, unless it is Heading 2 or deeper and a role line the page format takes, which is kept as a `###` line. A job line in bold that is one bold title or employer on its own line, or that holds a year and has a comma, `|`, `(`, `:`, a hyphen, a dash or a year right after the bold part, is no longer made a bullet; its bold marks still come off. The page format takes no `####` line, takes `###` only as a role line with dates, and takes `|` only in a role or `Title:` line, so for a résumé whose v1 holds another of these `start` says v1 needs work before it can become a PDF, and offers no approval in one step for it.
+- When `build` refuses a role line that holds a range written with `to`, such as `2019 to 2023`, the message now ends by saying to write the range with `" - "`. What `build` accepts is unchanged.
+- When `build` refuses a line that starts with four or more `#` and a space, the message now says that a page has no `####` heading, and to write a role line as `### Role | dates` or remove the `#` marks. What `build` accepts is unchanged.
+- `start` reads the company and role from a posting that opens with a sentence such as "Quillmark Foods is hiring an Inventory Analyst".
+- `note --evidence` reads a quoted `~` as your home folder, not as a folder under the one you are in, so the file is found and its sha256 kept.
+- The first look that `start` prints shows each posting line whole instead of cutting it at 60 characters.
+- The first look no longer lists the lines under a posting's benefits or perks heading as things it asks for. `start` prints them after it, as left out, so you can add back one that does ask something of you.
+- `start` adds a `## Experience` heading when a `###` role line would otherwise come before the first section.
+- A `##` heading that ends in `:`, whose words you refused, is refused by `claims` and `approve` as by `build`; `approve` knows it is a heading when a file under `sources/` holds it as one.
+
 ## [0.53.2] - 2026-12-28
 
 ### Changed

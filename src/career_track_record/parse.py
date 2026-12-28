@@ -187,16 +187,21 @@ def _range_dates(line):
 
 
 def _dates_line(pages):
+    """The ``dates:`` line. More than one date form is a warning, not a finding: ``build``
+    and ``finish`` run this check, and a finding stops ``finish`` from saving the files."""
     counts = collections.Counter()
     for page in pages:
         for line in wrapped_compounds._lines(page):
             counts.update(_range_dates(line.casefold()))
     if not counts:
-        return "  dates: no date ranges found", 0
+        return "  dates: no date ranges found"
     order = sorted(counts, key=lambda label: (-counts[label], _CLASSES.index(label)))
     word = "format" if len(order) == 1 else "formats"
-    return ("  dates: %d %s (%s)" % (len(order), word, ", ".join(
-        "%s %d" % (label, counts[label]) for label in order)), 1 if len(order) > 1 else 0)
+    text = "  dates: %d %s (%s)" % (len(order), word, ", ".join(
+        "%s %d" % (label, counts[label]) for label in order))
+    if len(order) > 1:
+        text += " (warning: more than one date form; not a finding)"
+    return text
 
 
 # ---------------------------------------------------------------- one text
@@ -289,9 +294,7 @@ def _check(path, default_raw, get_layout, name, contacts, sections, min_page_cha
     line, missing = _section_lines(pages, headings, sections)
     body.append(line)
     findings += missing
-    line, extra = _dates_line(pages)
-    body.append(line)
-    findings += extra
+    body.append(_dates_line(pages))
     body.extend(wrapped_compounds.hit_line(hit) for hit in hits)
     if not hits:
         body.append("  wrapped compounds: none")
