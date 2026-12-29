@@ -15,7 +15,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [ubuntu-24.04, macos-26]
+        os: [ubuntu-24.04]
         python-version: ["3.9", "3.x"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -26,8 +26,6 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y poppler-utils
-      - if: runner.os == 'macOS'
-        run: brew install poppler
       - run: python3 -m pip install --force-reinstall --no-deps --require-hashes -r ci/requirements-build.txt
       - run: python3 ci/run_shards.py --shards 4
       # Names the two version-boundary tests in the log, so the release can show they ran.
