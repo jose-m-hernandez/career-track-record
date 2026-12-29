@@ -18,6 +18,8 @@ MINE = "dana@example.com"
 OTHER = "other@example.com"
 SECOND = "dana@example.org"
 TYPO = "dnaa@example.org"
+FOUR_LINES = "alpha\nbravo\ncharlie\ndelta\n"
+PURE_MOVE = "Lines (non-merge): I added 0 of 4 (0%), deleted 0, net +0\n"
 
 
 class AuthorshipCase(unittest.TestCase):
@@ -98,8 +100,48 @@ class AuthorshipCase(unittest.TestCase):
         self.commit(OTHER, a="line\n")
         self.git("mv", "a", "b")
         self.commit(MINE)
-        self.assertTrue("Surviving at HEAD: mine 1 of 1" in self.report(),
+        self.assertTrue("Surviving at HEAD: mine 0 of 1" in self.report(),
                         "missing expected authorship output")
+
+    def move_their_file(self, body=FOUR_LINES):
+        self.commit(OTHER, **{"a.py": FOUR_LINES})
+        self.git("mv", "a.py", "b.py")
+        self.commit(MINE, **{"b.py": body})
+
+    # Known limit: a file moved and more than half rewritten counts as deleted and added.
+    def test_pure_move_adds_nothing(self):
+        self.move_their_file()
+        text = self.report()
+        self.assertTrue(PURE_MOVE in text, "a pure move was counted as changed lines")
+        self.assertTrue("Surviving at HEAD: mine 0 of 4 (0%)" in text,
+                        "a pure move took credit for the lines")
+
+    def test_move_with_an_edit_counts_the_edit(self):
+        self.move_their_file(FOUR_LINES.replace("bravo", "echo"))
+        text = self.report()
+        self.assertTrue("Lines (non-merge): I added 1 of 5 (20%), deleted 1, net +0\n" in text,
+                        "a moved file was not counted by its changed lines")
+        self.assertTrue("Surviving at HEAD: mine 1 of 4 (25%)" in text,
+                        "blame did not follow the moved file")
+
+    def test_renames_and_an_edit_in_one_commit(self):
+        # The binary file sorts first, so a row read wrongly would spoil every row after it.
+        self.commit(OTHER, **{"a": "one\0two\n", "c.py": FOUR_LINES, "z.py": "one\ntwo\n"})
+        self.git("mv", "a", "b")
+        self.git("mv", "c.py", "d.py")
+        self.commit(MINE, **{"d.py": FOUR_LINES.replace("bravo", "echo"),
+                             "z.py": "one\nthree\n"})
+        text = self.report()
+        self.assertTrue("Lines (non-merge): I added 2 of 8 (25%), deleted 2, net +0\n" in text,
+                        "renames and an edit were counted wrongly")
+        self.assertTrue("Surviving at HEAD: mine 2 of 6 (33%), code 2, docs 0, data 0." in text,
+                        "renames and an edit were credited wrongly")
+
+    def test_rename_settings_do_not_change_counts(self):
+        self.move_their_file()
+        self.git("config", "diff.renames", "false")
+        self.git("config", "diff.renameLimit", "1")
+        self.assertTrue(PURE_MOVE in self.report(), "a Git setting changed the counts")
 
     def test_empty_commit_and_one_unmatched_alias(self):
         self.git("commit", "--allow-empty", "-qm", "empty")

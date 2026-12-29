@@ -119,7 +119,9 @@ def _commits(history, emails):
     ]
 
 
-_DIFF = ("--numstat", "-z", "--no-renames", "--no-ext-diff", "--no-textconv")
+# A moved file that keeps at least half its content counts only its changed lines. Both the
+# threshold and no limit (-l0) are spelled out, so a Git default or setting cannot change a count.
+_DIFF = ("--numstat", "-z", "--find-renames=50%", "-l0", "--no-ext-diff", "--no-textconv")
 
 
 def _lines(root, mine):
@@ -132,6 +134,11 @@ def _lines(root, mine):
             owned = next(fields) in mine
             continue
         plus, minus, path = row.split(b"\t", 2)
+        if not path:
+            # A rename has no path in its row: the old and new paths are the next two fields.
+            # Take both before any row is skipped (a binary file is), or later rows are misread.
+            next(fields)
+            path = next(fields)
         if plus.strip() != b"-" and _kind(path):
             total += int(plus)
             if owned:
@@ -143,6 +150,7 @@ def _lines(root, mine):
 
 def _surviving(root, mine):
     # Diff against the empty tree so Git applies its binary test even to unchanged files.
+    # The empty tree has no file to rename from, so every row here carries its own path.
     empty = _git(root, "hash-object", "-t", "tree", "--stdin").strip()
     stats = _git(root, "diff", *_DIFF, empty, "HEAD", "--")
     files = {}
@@ -160,7 +168,9 @@ def _surviving(root, mine):
             continue
         kind, expected = files[path]
         before = total
-        blame = _git(root, "blame", "--incremental", "-w", "--no-follow",
+        # Blame follows a renamed file unless told not to. No -M or -C, so a moved line is the
+        # mover's.
+        blame = _git(root, "blame", "--incremental", "-w",
                      "--no-textconv", "--no-ext-diff",
                      "HEAD", "--", os.fsdecode(path))
         for line in blame.split(b"\n"):
@@ -173,7 +183,7 @@ def _surviving(root, mine):
         if total - before != expected:
             raise _CannotRun("git blame returned an incomplete line count")
     return ("Surviving at HEAD: mine %s, code %d, docs %d, data %d. "
-            "Blame ignores whitespace and credits moved lines to the mover."
+            "Blame ignores whitespace, follows a renamed file and credits moved lines to the mover."
             % (_share(sum(counts.values()), total), counts["code"], counts["docs"], counts["data"]))
 
 

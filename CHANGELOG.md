@@ -10,6 +10,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - CI no longer runs on macOS. The suite runs on Linux only, on the same two Python versions, so the tests that run only on macOS no longer run in CI.
 
+### Fixed
+
+- `track-record authorship` counts only the changed lines of a file moved or renamed with at least half its content kept, and its surviving lines stay with whoever wrote them; it used to count the whole file as deleted and added, and to credit every line to whoever moved it.
+
 ## [0.53.3] - 2026-12-28
 
 ### Changed
