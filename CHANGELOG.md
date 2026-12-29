@@ -6,6 +6,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- CI no longer runs on macOS. The suite runs on Linux only, on the same two Python versions, so the tests that run only on macOS no longer run in CI.
+
 ## [0.53.3] - 2026-12-28
 
 ### Changed
