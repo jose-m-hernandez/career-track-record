@@ -42,11 +42,16 @@ No commit here for any --email address, so no share is counted.
   one identity. Another person's two addresses count as two. Ties share a rank.
 - **Lines** counts additions and deletions in non-merge commits, reports the
   difference and gives your share of all additions. A replacement counts as
-  a deletion and an addition. Moving a file counts as deleting and adding it.
+  a deletion and an addition. A file moved or renamed with at least half its
+  content kept counts only the lines that changed, so a pure move adds and
+  deletes nothing. A file moved and more than half rewritten counts as deleted
+  and added.
 - **Surviving** counts the lines Git still attributes to you at HEAD, with a
   repository total and your counts for code, docs and data. Git blame ignores
-  whitespace. It credits moves it detects as new lines to the mover. It does
-  not follow file renames or search for copied blocks.
+  whitespace and follows a renamed file, so its untouched lines stay with
+  whoever wrote them. It credits lines moved within or between files to the
+  mover. A file moved and then more than half rewritten credits its kept lines
+  to the person who moved it. It does not search for copied blocks.
 
 Both line views leave out lockfiles, vendored and built folders, snapshots,
 minified files, images, archives, other binaries and bulk data files. The
