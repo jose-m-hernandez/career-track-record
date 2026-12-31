@@ -291,7 +291,16 @@ def bbox(data):
 
 
 def info(data):
-    """The document information strings of a PDF ``pdf_write`` made, as a dict."""
+    """The document information strings of a PDF ``pdf_write`` made, as a dict. Raises
+    ReadError for one that is damaged."""
+    try:
+        return _info(data)
+    except (ValueError, AttributeError, LookupError) as error:
+        # An odd hex string, a broken UTF-16 one or an escape that is no escape.
+        raise ReadError("its information cannot be read") from error
+
+
+def _info(data):
     found = re.search(rb"/Info\s+" + _REF, data)
     if not found:
         return {}

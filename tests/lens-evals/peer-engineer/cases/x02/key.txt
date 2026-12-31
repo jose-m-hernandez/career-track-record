@@ -3,5 +3,5 @@ F1 | "Built ranking features on Elasticsearch, Solr, Vespa and Algolia for relev
 F2 | "Cut p99 query latency from 900 ms to 12 ms across 30 million titles with a single config change" | a speed claim from one config change, with no mechanism and no load test named
 F3 | "Handled 80,000 queries per second on a single node" | scale with no mechanism: no hardware, cache or query mix named
 F4 | "Joined the team in 2015 and shipped the first version of the index that same year" | the dates: the job starts in 2016, so this cannot be a result of the role
-F5 | "Reindexed 30 million titles in four minutes on a laptop" | a rebuild speed with no mechanism: the hardware and the indexing method are not named
+F5 | "Reindexed 30 million titles in four minutes on a laptop" | the laptop's specification, the record size and the method are not given
 F6 | "Delivered typo-tolerant search that the product team called the best in the industry" | a result with no hint of how it was measured

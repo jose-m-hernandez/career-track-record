@@ -1128,6 +1128,58 @@ class JobLines(FirstRun):
         self.assertIn("v1: every line it reads is approved", self.run_cli("status", app)[1])
 
 
+class BarredJobLine(FirstRun):
+    """A page line cannot hold "|" outside a title or role line, so start takes it out of a job
+    line. The person's own line, "|" and all, is then the quote that approves it."""
+
+    # Known limit: a line start changed in another way too (bold marks, "&") gets no printed
+    # quote, only the general form to fill in.
+    JOB = "Analyst | Northwind Supply | 2019 - 2021"
+    HELD = "Analyst Northwind Supply 2019 - 2021"
+    RESUME = RESUME + "\nSKILLS\nShelf counts, cycle counts, reorder reports\n\n" + JOB + "\n"
+
+    def printed_proposals(self, out):
+        """The proposal and quote lines as printed, ready to save as the person would."""
+        return "".join(line + "\n" for line in out.split("\n")
+                       if line.startswith(("    proposed\t", "    quote\t")))
+
+    def test_proposals_past_ten_are_accounted_for(self):
+        lines = [(n, self.HELD + " %d" % n) for n in range(11)]
+        source = self.write("cv.txt", "\n".join(self.JOB + " %d" % n for n, _ in lines))
+        out = application._type_it_yourself(self.dir, lines, [("sources/cv.txt", source)])
+        self.assertTrue(any("1 more" in line for line in out), "missing remaining count")
+        self.assertTrue(any("THE WORDS IN THAT FILE" in line for line in out), "no general form")
+
+    def test_the_printed_lines_approve_your_own_job_line(self):
+        app = self.started(self.RESUME)
+        code, out, err = self.run_cli("finish", app)
+        self.assertEqual(code, 1, out + err)
+        typed = self.printed_proposals(out)
+        self.assertEqual(typed, "    proposed\t%s\tsources/cv.txt\n    quote\t%s\n"
+                         % (self.HELD, self.JOB))
+        proposals = self.write("record/applications/%s/own-lines.txt" % os.path.basename(app),
+                               typed)
+        code, listing, err = self.run_cli("approve", "--proposals", proposals)
+        self.assertEqual(code, 0, listing + err)
+        self.assertIn("    sentence: %s\n" % self.HELD, listing)
+        self.assertIn("    quote: %s\n" % self.JOB, listing)
+        shown = listing.split("shown: ")[1].strip()
+        code, out, err = self.run_cli("approve", "--proposals", proposals, "--shown", shown,
+                                      "--yes", "1")
+        self.assertEqual(code, 0, out + err)
+        self.assertNotIn("is not approved (unlisted): %s" % self.HELD,
+                         self.run_cli("finish", app)[1])
+
+    def test_a_line_with_other_words_is_never_bridged(self):
+        app = self.started(self.RESUME)
+        page = application.latest(app, "resume")[1].replace(self.HELD, "Analyst Northwind Supply")
+        self.assertIn("Analyst Northwind Supply\n", page)
+        out = self.run_cli("version", app, "resume", "--from", self.write("r2.md", page),
+                           "--change", "shorter")[1]
+        self.assertIn("  For any other line, the two lines are:\n", out)
+        self.assertNotIn("    quote\tAnalyst", out)
+
+
 class SetupLineNamesTheFolder(FirstRun):
     """With no config, the refusal that says to run setup names the exact folder start made
     when the current folder is inside it, and stays as it was anywhere else."""
@@ -1981,6 +2033,44 @@ class WordHeadingStyles(FirstRun):
         _out, headings = self.started_headings(
             (2, "Experience"), (None, "### Night Shift"), (None, "Led the team."))
         self.assertEqual(headings, ["# Avery Quintal", "## Experience", "### Night Shift"])
+
+    def test_a_role_line_above_your_experience_heading_gets_it_once(self):
+        _out, headings = self.started_headings(
+            (2, "Stock Lead | 2019 - 2021"), (None, "Led the team."), (1, "Experience"),
+            (2, "Stock Clerk | 2016 - 2019"), (None, "Counted stock."))
+        self.assertEqual(headings, ["# Avery Quintal", "## Experience",
+                                    "### Stock Lead | 2019 - 2021",
+                                    "### Stock Clerk | 2016 - 2019"])
+
+    def test_a_role_line_above_your_capitals_experience_line_gets_it_once(self):
+        _out, headings = self.started_headings(
+            (2, "Stock Lead | 2019 - 2021"), (None, "Led the team."), (None, "EXPERIENCE"),
+            (2, "Stock Clerk | 2016 - 2019"), (None, "Counted stock."))
+        self.assertEqual(headings, ["# Avery Quintal", "## Experience",
+                                    "### Stock Lead | 2019 - 2021",
+                                    "### Stock Clerk | 2016 - 2019"])
+
+    def test_another_section_between_a_role_line_and_experience_keeps_both_headings(self):
+        _out, headings = self.started_headings(
+            (2, "Stock Lead | 2019 - 2021"), (None, "Led the team."), (1, "Summary"),
+            (None, "Kept shelves."), (1, "Experience"),
+            (2, "Stock Clerk | 2016 - 2019"), (None, "Counted stock."))
+        self.assertEqual(headings, ["# Avery Quintal", "## Experience",
+                                    "### Stock Lead | 2019 - 2021", "## Summary",
+                                    "## Experience", "### Stock Clerk | 2016 - 2019"])
+
+    def test_a_markdown_role_line_above_your_experience_heading_gets_it_once(self):
+        resume = self.write("cv.md", "Avery Quintal\nContact: avery.quintal@example.com\n\n"
+                            "### Stock Lead | 2019 - 2021\n\n- Led the team.\n\n"
+                            "## Experience\n\n### Stock Clerk | 2016 - 2019\n\n- Counted stock.\n")
+        code, out, err = self.run_cli("start", "--resume", resume,
+                                      "--posting", self.write("posting.txt", POSTING),
+                                      "--folder", os.path.join(self.dir, "record"))
+        self.assertEqual(code, 0, out + err)
+        _ident, text = application.latest(self.app(), "resume")
+        self.assertEqual([line for line in text.split("\n") if line.startswith("#")],
+                         ["# Avery Quintal", "## Experience", "### Stock Lead | 2019 - 2021",
+                          "### Stock Clerk | 2016 - 2019"])
 
 
 class WordHyphens(FirstRun):
@@ -3052,13 +3142,79 @@ class LongNamesInStatus(FirstRun):
         app = self.long_application()
         names = ["Avery-Quintal-%s-Brindlecombe-Seed-Cooperative-v1.pdf" % kind
                  for kind in ("Letter", "Resume")]
-        for name in names:
-            self.write(os.path.join(app, "final", name), "invented\n")
+        made = dict(zip(("letter", "resume"), names))
         cell = ", ".join(names)
         self.assertGreater(len(cell), 60)
-        code, out, err = self.run_cli("status", app)
+        # The names alone are under test: status is told these are the current versions' PDFs.
+        with mock.patch.object(application, "_current_pdf",
+                               side_effect=lambda _app, document: made[document]):
+            code, out, err = self.run_cli("status", app)
         self.assertEqual(code, 0, out + err)
         self.assertIn("| %s |" % cell, out)
+
+
+class LeadingMinus(FirstRun):
+    """A minus before a number is part of the figure, not a bullet mark."""
+
+    def test_start_keeps_the_minus(self):
+        for line in ("-12% operating margin", "-$2M net result", "–12% churn"):
+            with self.subTest(line=line):
+                shutil.rmtree(os.path.join(self.dir, "record"), True)
+                app = self.started(RESUME + "\n" + line + "\n")
+                page = storage.versions(os.path.join(app, "resume.md"))[-1][1]
+                self.assertTrue(line in page.split("\n"), "v1 changed the figure")
+
+
+class DashThatMayBeAMinus(unittest.TestCase):
+    """A glued dash is taken off only where no figure can change."""
+
+    HEAD = "Avery Quintal\nquintal@example.org\n## Experience\n"
+
+    # Known limit: formatting inside a figure such as -**$**500 can lose the minus.
+    # Known limit: a multi-word currency name such as -Swiss francs 500 can lose the minus.
+    def test_formatted_amounts_and_currency_words_keep_the_minus(self):
+        for raw, expected in (("-**12%**", "-12%"), ("-**$12M**", "-$12M"),
+                              ("-Yen 500", "-Yen 500"), ("-Euro 300", "-Euro 300")):
+            with self.subTest(raw=raw):
+                page = application.to_build_markdown(self.HEAD + raw + " net change\n")
+                self.assertTrue(expected + " net change" in page.splitlines(),
+                                "the negative amount became a bullet")
+
+    def test_a_currency_or_a_short_number_form_keeps_its_dash(self):
+        for line in ("-₹2M net result", "-US$12M loss", "-€ 12M balance", "-,5% margin",
+                     "-½ point decline", "-USD 12M loss", "-Rs 500 loss"):
+            with self.subTest(line=line):
+                page = application.to_build_markdown(self.HEAD + line + "\n")
+                self.assertTrue(line in page.split("\n"), "v1 changed the figure")
+
+    def test_a_compact_bullet_is_still_a_bullet(self):
+        for line in ("-Led the team", "-Cut 12% of cost", "-AWS migration lead", "-Won 15 awards"):
+            with self.subTest(line=line):
+                page = application.to_build_markdown(self.HEAD + line + "\n")
+                self.assertTrue("- " + line[1:] in page.split("\n"), "not held as a bullet")
+
+    def test_a_contact_line_keeps_the_minus(self):
+        for text, name in (
+                ("Avery Quintal\n-1234567\n", None),
+                ("-1234567 net loss\n", "Avery Quintal"),
+                ("-12% margin quintal@example.org\n", "Avery Quintal")):
+            with self.subTest(text=text):
+                contact = application.to_build_markdown(text, name).split("\n")[1]
+                self.assertTrue(contact.startswith("Contact: -1"), "v1 changed the figure")
+
+    def test_a_wrapped_line_still_joins(self):
+        text = self.HEAD + "-5% ~~bad\nmargin~~\n"
+        self.assertTrue("-5% bad margin" in application.to_build_markdown(text).split("\n"),
+                        "the two lines were not joined")
+        self.assertEqual(len(application.struck_notes(text)), 1, "no struck-through note")
+
+    def test_a_posting_keeps_the_requirement(self):
+        for posting, wanted in (
+                ("-5 years Python\n- Write code", ["-5 years Python", "Write code"]),
+                ("Benefits\nDental\n-5 years Python\n- Code", ["-5 years Python", "Code"]),
+                ("Benefits\n- Dental\n-20 days off\n- Life cover", [])):
+            with self.subTest(posting=posting):
+                self.assertEqual(application.requirement_lines(posting), wanted)
 
 
 if __name__ == "__main__":

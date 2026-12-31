@@ -2,5 +2,5 @@
 F1 | "Trained a transformer on 4 years of GPS traces, and it beat the old model" | a result with no metric and no hint of how much better
 F2 | "Leveraged deep learning, vector databases, LangChain and Kubeflow to power routing decisions" | a buzzword line: four tools and no model or work named
 F3 | "Cut model training time from 3 days to 40 minutes by moving to a GPU cluster, with no change to the training code" | a speed-up of this size from hardware alone, with unchanged code, does not hold on the first question
-F4 | "Reprocessed 2 years of features in under an hour on a laptop" | scale with no mechanism: that data volume does not fit a laptop in that time
+F4 | "Reprocessed 2 years of features in under an hour on a laptop" | no data size is given, so the speed cannot be judged
 F5 | "Improved accuracy substantially by tuning the hyperparameters" | a result with no figure and no hint of how it was reached

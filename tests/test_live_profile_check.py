@@ -9,15 +9,19 @@ import importlib.util
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIVE = os.path.join(ROOT, "tests", "live_profile_check.py")
 VERSION = "codex-cli 0.156.1"
+# How many times in all the script is run while its open-file count is high.
+BASELINE_TRIES = 3
 
 # The stand-in: `--version` prints the version it was built with; any other call records itself,
 # reads the nine commands out of the message it is given and prints one event for each, shaped
@@ -106,6 +110,26 @@ def load_script():
     return module
 
 
+def past_a_busy_baseline(run):
+    """What ``run()`` gives, the (exit status, stdout, stderr) of one run of the script, with
+    the script run again, a second later, while it refuses its baseline over an lsof count
+    above 1.
+
+    Why: before it calls `codex`, the script counts the open files under its new run folder and
+    expects one, its own sleeper's. Another process that reads a new file at that moment raises
+    the count. The refusal is right, so the script stays as it is and the tests run it again. A
+    count that stays high still ends in that refusal."""
+    code, out, err = run()
+    for _again in range(BASELINE_TRIES - 1):
+        count = re.search(r"^R19 baseline: .*, lsof count (\d+)$", out, re.M)
+        if not (code == 2 and "R19 REFUSED: the baseline is not what the spec expects" in out
+                and count and int(count.group(1)) > 1):
+            break
+        time.sleep(1)
+        code, out, err = run()
+    return code, out, err
+
+
 def gone_process(pid):
     try:
         os.kill(pid, 0)
@@ -153,17 +177,31 @@ class LiveCheckCase(unittest.TestCase):
 
     def run_script(self, argv=("--live",), plant=None):
         """Run the script in this process, with the stand-in the only program on PATH."""
-        out = io.StringIO()
-        patches = [mock.patch.dict(os.environ, {"PATH": self.bin, "HOME": self.home}),
-                   contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO())]
-        if plant is not None:
-            patches.append(mock.patch.object(self.module, "plant", plant))
-        with contextlib.ExitStack() as stack:
-            for patch in patches:
-                stack.enter_context(patch)
-            code = self.module.main(list(argv))
-        self.roots += self.lines(out.getvalue(), "R19 root: ")
-        return code, out.getvalue()
+        def once():
+            out, err = io.StringIO(), io.StringIO()
+            patches = [mock.patch.dict(os.environ, {"PATH": self.bin, "HOME": self.home}),
+                       contextlib.redirect_stdout(out), contextlib.redirect_stderr(err)]
+            if plant is not None:
+                patches.append(mock.patch.object(self.module, "plant", plant))
+            with contextlib.ExitStack() as stack:
+                for patch in patches:
+                    stack.enter_context(patch)
+                code = self.module.main(list(argv))
+            self.roots += self.lines(out.getvalue(), "R19 root: ")
+            return code, out.getvalue(), err.getvalue()
+
+        return past_a_busy_baseline(once)[:2]
+
+    def run_program(self, env):
+        """Run the script as a program, with ``--live``: (exit status, stdout, stderr)."""
+        def once():
+            proc = subprocess.run([sys.executable, LIVE, "--live"], stdin=subprocess.DEVNULL,
+                                  env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            out = proc.stdout.decode()
+            self.roots += self.lines(out, "R19 root: ")
+            return proc.returncode, out, proc.stderr.decode()
+
+        return past_a_busy_baseline(once)
 
     def lines(self, out, prefix):
         return [line[len(prefix):] for line in out.splitlines() if line.startswith(prefix)]
@@ -230,11 +268,8 @@ class LiveCheckCase(unittest.TestCase):
     @measured_on_macos
     def test_a_script_run_as_a_program_passes(self):
         self.standin("pass")
-        proc = subprocess.run([sys.executable, LIVE, "--live"], stdin=subprocess.DEVNULL,
-                              env=dict(os.environ, PATH=self.bin, HOME=self.home),
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        out = proc.stdout.decode()
-        self.assertEqual(proc.returncode, 0, out + proc.stderr.decode())
+        code, out, err = self.run_program(dict(os.environ, PATH=self.bin, HOME=self.home))
+        self.assertEqual(code, 0, out + err)
         self.assertIn("R19 RESULT: PASS: %s: exit 0" % VERSION, out)
         self.assert_cleaned(out)
 
@@ -245,11 +280,31 @@ class LiveCheckCase(unittest.TestCase):
         folder = os.path.join(self.base, "elsewhere", "armX")
         os.makedirs(folder)
         with open(os.path.join(folder, "held.txt"), "w", encoding="utf-8"):
-            proc = subprocess.run([sys.executable, LIVE, "--live"], stdin=subprocess.DEVNULL,
-                                  env={"PATH": self.bin, "HOME": self.home, "TMPDIR": self.base},
-                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        code = proc.returncode
+            code, _out, _err = self.run_program(
+                {"PATH": self.bin, "HOME": self.home, "TMPDIR": self.base})
         self.assertEqual(code, 0, "a file held elsewhere failed the run")
+
+    @measured_on_macos
+    def test_a_baseline_raised_by_a_passing_reader_is_tried_again(self):
+        self.standin("pass")
+        held = {}
+        original = self.module.plant
+
+        def hold_on_the_first_try(path, text):
+            original(path, text)
+            name = os.path.basename(path)
+            if name in ("PROMPT.txt", "POSTING.txt") and name not in held:
+                held[name] = open(path, encoding="utf-8")
+                self.addCleanup(held[name].close)
+
+        code, out = self.run_script(plant=hold_on_the_first_try)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.result(out), ["PASS: %s: exit 0" % VERSION])
+        self.assertEqual(len(self.execs()), 1)
+        self.assertEqual(sorted(held), ["POSTING.txt", "PROMPT.txt"])
+        # One root for each try: more than one shows the first was refused, not just run.
+        self.assertGreater(len(self.roots), 1)
+        self.assert_cleaned(out)
 
     def test_another_version_is_refused_with_no_call(self):
         self.standin("pass", version="codex-cli 0.155.0")
@@ -335,22 +390,30 @@ class LiveCheckCase(unittest.TestCase):
     @measured_on_macos
     def test_a_planted_file_that_survives_the_cleanup_fails_the_run(self):
         self.standin("pass")
+        # run_script may run the script again (up to BASELINE_TRIES) when a run is refused. Each
+        # finished run adds one entry to self.roots and none while it runs, so len(self.roots)
+        # while remove() is called is the number of the run in progress.
         kept = []
         original = self.module.remove
 
         def keep_the_tmp_file(path):
             if os.path.dirname(path) == "/tmp" and os.path.basename(path).startswith("r19-"):
-                kept.append(path)
+                kept.append((len(self.roots), path))
                 return
             original(path)
 
         with mock.patch.object(self.module, "remove", keep_the_tmp_file):
             code, out = self.run_script()
-        for path in kept:
+        runs = len(self.roots)
+        for _run, path in kept:
             os.remove(path)
-        self.assertEqual(len(kept), 1)
+        # Each run keeps exactly one file: none skipped, none asked twice.
+        self.assertGreater(runs, 0)
+        self.assertEqual([run for run, _path in kept], list(range(runs)))
+        # The run whose output is judged is the last one, so the FAIL line names its file.
+        last = [path for run, path in kept if run == runs - 1][0]
         self.assertEqual(code, 1, out)
-        self.assertIn("R19 FAIL: cleanup: a planted file is still there: %s" % kept[0], out)
+        self.assertIn("R19 FAIL: cleanup: a planted file is still there: %s" % last, out)
 
     @measured_on_macos
     def test_a_codex_that_exits_nonzero_fails(self):

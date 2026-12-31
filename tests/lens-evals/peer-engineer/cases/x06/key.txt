@@ -4,4 +4,4 @@ F2 | "Cut the full build from 2 hours to 4 minutes by upgrading the laptops" | a
 F3 | "Reduced CI cost by 60% with no change to the test set" | a result with no hint of how the cost fell
 F4 | "Made 900 services build reproducibly on every machine, with zero diffs across three years" | a result with no hint of how zero diffs were checked
 F5 | "Rewrote the monorepo's dependency graph tool in one day, including the compiler plugin" | the timeline does not fit the scope listed
-F6 | "Cut the linter run from 40 minutes to 30 seconds by adding a cache key" | an 80-fold speed claim from one key, with no mechanism that explains it
+F6 | "Cut the linter run from 40 minutes to 30 seconds by adding a cache key" | caching explains it; missing are the first-run time, how often the cache is used and what the key covers

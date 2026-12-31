@@ -538,6 +538,13 @@ class BuildOutputTest(unittest.TestCase):
         with self.assertRaisesRegex(build.BuildError, "☃"):
             build.render_pdf(lines)
 
+    def test_a_skipped_claims_check_says_how_to_turn_it_on(self):
+        result = build.run(source=self.source, out=self.out, max_pages=None, force=False,
+                           environ=self.child_env)
+        self.assertIn("claims: skipped (no configured claims list)\n  to turn this check on, "
+                      "name your record folder: track-record setup --folder YOUR-RECORD-FOLDER\n",
+                      result.text)
+
     def test_builtin_reports_arrow_replacement(self):
         self.source.write_text(self.ARROW_SOURCE, encoding="utf-8")
         result = build.run(source=self.source, out=self.out, max_pages=None, force=False,

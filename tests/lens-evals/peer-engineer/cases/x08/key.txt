@@ -1,9 +1,9 @@
 # Answer key for the peer-engineer lens case. Invented: every person, employer and figure is made up.
-F1 | "Ran video through FFmpeg, GStreamer, Kubernetes, Kafka and an AV1 encoder on GPUs for every upload" | a stack of technology names with no work attached
+F1 | "Ran video through FFmpeg, GStreamer, Kubernetes, Kafka and an AV1 encoder on GPUs for every upload" | mostly a list of tools; it names some work, so the sharper question is why every upload needed the costly AV1 step
 F2 | "Cut the CDN bill by 45% by halving every bitrate, with no complaints about quality" | halving every bitrate does not leave quality unchanged, and no measure of quality is named
-F3 | "Transcoded 300 million uploads a day on 12 GPU nodes" | scale with no mechanism, and ten times the 3 million daily uploads in the posting
-F4 | "Rebuilt the upload pipeline in 10 days with no downtime, while it was taking uploads" | the timeline does not fit a full rebuild of a live pipeline
+F3 | "Transcoded 300 million uploads a day on 12 GPU nodes" | about 290 uploads a second per node, with no video length or method; the posting's 3 million is another company's, and 300 million is 100 times it
+F4 | "Rebuilt the upload pipeline in 10 days with no downtime, while it was taking uploads" | a live pipeline replaced in 10 days with no switch-over method given; a small one built beside the old could fit
 F5 | "Hit 99.99% upload success on every network, including subway tunnels" | a result with no hint of how success was measured
 F6 | "Cut transcode failures from 4% to 0.01% by changing one timeout" | a result with no mechanism: one timeout does not remove most failures without a cause named
-F7 | "Cut storage costs for old videos by 70% by deleting anything with fewer than 10 views" | a result with no hint of what was deleted, how much was saved, or how the cost was measured
+F7 | "Cut storage costs for old videos by 70% by deleting anything with fewer than 10 views" | the bullet states what and how much; users' videos are deleted on view count alone, with no age check, warning or recovery
 F8 | "Wrote a custom encoder that beats H.264 by 60% on every clip, and it shipped the same month" | falls apart at the first question: no benchmark named, and a new encoder shipped the month it was written

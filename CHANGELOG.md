@@ -6,13 +6,44 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.54.0] - 2026-12-31
+
 ### Changed
 
 - CI no longer runs on macOS. The suite runs on Linux only, on the same two Python versions, so the tests that run only on macOS no longer run in CI.
+- The walk guide shows the requirement map before a draft and asks before a requirement counts as a gap. It reads the employer's application form with the posting, and at the form it runs `track-record answers check` and keeps a copy of what was submitted.
+- The `peer-engineer` lens eval answer keys: 16 reasons are reworded in the `tune` and `test` cases, and case `t05` has one new draft bullet, which its key now marks in place of an older bullet that stays in the draft. Those cases' hashes in `tests/lens-evals/cases.tsv` change with them. Two bullets of case x08 are reworded so they hold no flaw.
 
 ### Fixed
 
+- The A/B guide says that the model reader cannot start from inside Codex, because its sandbox stops the app-server client, and that these commands run in your own terminal instead.
+- When every line is approved, `version` and `take-back` suggest the next command. They include `--no-letter` when history shows only a résumé finish and there is no letter version. A letter file with only whitespace or a byte-order mark counts as blank. `build` explains how to turn on a skipped claims check.
+- `version` warns while `requirement-map.md` holds no filled row; it stops nothing.
+- When a reader program fails during preflight, `panel run`, `ab run` and `packet run` show an excerpt of its error output only when standard error goes to an interactive terminal. Redirected errors still give the exit status.
+- A successful `finish` suggests `track-record report` before any notice of unfinished steps. The walk lists the standing answers check separately from judging each answer and ends with the report.
+- For a job line such as `Analyst | Example | 2019 - 2021`, `start` removes the bars. `start`, `version`, `take-back` and `finish` show how to propose the edited line using the original as its quote. They look for such quotes among the first ten lines you need to propose yourself, then give the remaining count and the general form.
 - `track-record authorship` counts only the changed lines of a file moved or renamed with at least half its content kept, and its surviving lines stay with whoever wrote them; it used to count the whole file as deleted and added, and to credit every line to whoever moved it.
+- `start` no longer writes `## Experience` twice when a role line of your résumé comes before your own `Experience` heading and no other `##` heading is between them.
+- `start` keeps the minus on amounts such as `-12%`, `-**12%**`, `-**$12M**`, `-US$12M`, `-€ 12M`, `-,5%`, `-½`, `-USD 12M` and `-Yen 500`. `-Won 15 awards` is a bullet again. Other compact bullets can retain their dash when they look like negative figures.
+- `start` can still drop the minus when formatting splits a currency figure, as in `-**$**500`.
+- `start` can still drop the minus before a multi-word currency name such as `-Swiss francs 500`.
+- A posting line such as `-5 years Python` is listed as written among the things the posting asks for.
+- The quote check rejects a missing minus in a space-grouped amount (`500` in `-1 500`) or before a formatted amount (`$**12M**` in `-$**12M**`). It still treats the dash in `2019 -2023` as a join and the one in `10% –20%` as a minus. It no longer groups digits across a line break or joins a year range to the next figure. It can miss a minus before a currency written only in letters.
+- The quote check can still accept `500` from an apostrophe-grouped amount such as `-1’500`.
+- The application list and `status` check the latest PDF’s version and words, including word boundaries. Renamed PDFs, including `.PDF`, can count without their Markdown. Recognized sync conflicts in `final/` are excluded even when the PDF extensions differ in case. The checklist warns about them. With only a résumé finish recorded and no letter version, the résumé PDF suffices.
+- `status` handles damaged PDF metadata. The application list skips version files linked outside the application. The checklist refuses them. `status APP --versions` refuses outside links for either document or `versions.csv` before reading any of the three. The next command no longer requires reading the entire checklist. `finish --no-letter` leaves the letter unread, including when it records the run.
+- `finish` publishes a PDF without writing a second copy. On drives without hard links the fallback requires file replacement. Another writer’s file can be overwritten if it takes the reserved name between the last identity check and replacement. If replacement fails, the same race during cleanup can delete a file that took the reserved name.
+- `finish` refuses a `final/` link outside the application. Before writing the trail it rechecks the approved Markdown and the PDF bytes.
+- `finish` can miss a change another program makes after the last file check.
+- If writing Markdown fails, `finish` leaves the published PDF in place. Retry to complete a matching half-pair or restore a missing finish row in a writable `versions.csv` with the standard columns. An empty file must be removed first.
+- For an existing pair, `finish` recognizes the recorded document, version and PDF path even with reordered or extra columns. If the PDF passes its checks but its digest differs, the run warns and keeps the original row.
+- A failure to remove a temporary file after a write now prints its name and lets the run continue.
+- `finish` no longer stops with "maximum recursion depth exceeded", or with another error, when a temporary folder it made cannot be deleted. It goes on, keeps the files it made, and prints one line naming the folder.
+- Spaces at the end of a line of a page no longer stop `build` or `version`, and a line of only spaces is a blank line. A tab or another control character there is still refused, as is indentation.
+- When `build` or `finish` stops on a line that is not in the page format, such as a job line with no dates, the message now says what to run next.
+- When `build` writes a PDF and a check does not pass, the line before `Not passed:` now says whether it was the checks of the PDF file or the claims check, and which lines are not approved.
+- `version` and `finish` print a warning for each job line with no bullet under it. It stops nothing.
+- `finish` now says on which lines the PDF shows an arrow or a check mark as plain characters, such as `->`, as `build` does.
 
 ## [0.53.3] - 2026-12-28
 

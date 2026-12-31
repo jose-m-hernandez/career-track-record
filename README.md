@@ -51,6 +51,8 @@ Guides and messages write `track-record`; from this folder, type `./track-record
 
 The [start guide](docs/guides/start.md) goes through each command, down to `finish`, which makes the files to send. With no letter to send, `./track-record finish APPLICATION --no-letter` makes the résumé files only. Either way, `finish` names any line it checks that is not yet approved, and stops ([approve guide](docs/guides/approve.md)). The commands keep and check your words. They don't write any: the letter and any new lines come from you, or from you and an AI app.
 
+Check negative amounts against the source. Import can lose a minus with formatting inside a figure or a multi-word currency name. The quote check can miss one on an apostrophe-grouped amount. Avoid editing files during `finish`, which can miss changes made after its last check.
+
 ## See it catch a line
 
 The download comes with an invented person, Pat. Pat approved "Helped move the society's survey maps", and a draft says "Led". This checks the draft and changes nothing:

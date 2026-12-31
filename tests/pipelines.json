@@ -70,6 +70,7 @@
     "test_example_keywords": {"pipeline": "scans", "schema": "posting"},
     "test_example_reader": {"pipeline": "readers", "schema": "plan"},
     "test_finish_no_letter": {"pipeline": "start-record", "schema": "record"},
+    "test_finish_says_why": {"pipeline": "start-record", "schema": "record"},
     "test_file_limits": {"pipeline": "build-pdf", "schema": "PDF"},
     "test_find_lines": {"pipeline": "approve-claims", "schema": "claims-list"},
     "test_first_run": {"pipeline": "start-record", "schema": "drafts"},

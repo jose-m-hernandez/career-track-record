@@ -164,6 +164,12 @@ class StepsNotice(unittest.TestCase):
             "already in the claims list. Propose it with a quote as docs/guides/approve.md says, "
             "or write a note of your own under sources/; see docs/guides/approve.md.\n"
             "    line 8: Trained two new clerks.\n"
+            "  To propose a line yourself, save a new file {app}/own-lines.txt with two lines for it, "
+            "the parts separated by a tab, then run: track-record approve --proposals "
+            "{app}/own-lines.txt\n"
+            "  For any other line, the two lines are:\n"
+            "    proposed\tTHE LINE\tsources/FILE\n"
+            "    quote\tTHE WORDS IN THAT FILE THAT BACK IT\n"
             "To check resume v2 with claims or try, write it out first: track-record drafts "
             "extract {app}/resume.md v2 --out {app}/resume-v2.md\n"
         ).format(app=application._command_path(self.app))
@@ -258,6 +264,43 @@ class StepsNotice(unittest.TestCase):
         code, out, err = self.run_cli("finish", self.app)
         self.assertEqual(code, 0, out + err)
         self.assert_silent(out)
+
+    def test_version_warns_while_the_requirement_map_holds_no_row(self):
+        warning = ("warning: %s holds no filled row: fill it, and before drafting show the "
+                   "person what you would add, remove and why\n"
+                   % os.path.join(application._command_path(self.app), "requirement-map.md"))
+        code, out, err = self.version()
+        self.assertEqual(code, 0, out + err)
+        self.assertIn(warning, out)
+        self.row("requirement-map.md")
+        code, out, err = self.version(self.first + "- Trained three new clerks.\n")
+        self.assertEqual(code, 0, out + err)
+        self.assertNotIn("holds no filled row", out)
+
+    def test_a_version_with_every_line_approved_says_what_to_type_next(self):
+        self.approve()
+        app = shlex.quote(application._command_path(self.app))
+        code, out, err = self.version(self.first)
+        self.assertEqual(code, 0, out + err)
+        self.assertIn('\nnext: track-record version %s letter --from FILE --change "first draft" '
+                      "(with no letter to send: track-record finish %s --no-letter)\n"
+                      % (app, app), out)
+        self.add_letter()
+        code, out, err = self.version(self.first)
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("\nnext: track-record finish %s\n" % app, out)
+
+    def test_finish_names_the_report_as_the_last_step_before_the_notice(self):
+        self.approve()
+        self.add_letter()
+        code, out, err = self.run_cli("finish", self.app)
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(out.split("\n")[-4],
+                         "To see what was done and decided, write one page: track-record report %s "
+                         "--html"
+                         % shlex.quote(application._command_path(self.app)), out)
+        code, out, err = self.run_cli("report", self.app, "--html")
+        self.assertEqual(code, 0, out + err)
 
     def test_7_10_finish_stopped_by_an_unapproved_line_gets_no_notice(self):
         self.add_letter()

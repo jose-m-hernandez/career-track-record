@@ -74,6 +74,13 @@ class QuoteCase(unittest.TestCase):
     def test_found_across_a_line_break(self):
         self.assertEqual(self.check("led a team", "She led\na team of six.\n"), FOUND_T)
 
+    def test_a_line_break_separates_figures_in_single_and_repeated_searches(self):
+        quote = "500 net change"
+        path = self.write("source.txt", "-1\n500 net change\n")
+        self.assertTrue(check_quote(quote, path) == FOUND_T, "separate figure refused")
+        self.assertTrue(quote_check.found_in(quote, quote_check.searchable(path)),
+                        "cached search joined separate figures")
+
     def test_found_curly_quotes_against_straight(self):
         source = "He said \u201cthe importer\u2019s speed\u201d was fine.\n"
         self.assertEqual(self.check("\"the importer's speed\"", source), FOUND_T)
@@ -332,6 +339,44 @@ class QuoteCase(unittest.TestCase):
         self.assertEqual(self.check("2 engineers", "1.2 engineers"), FOUND_T)
 
 
+class LeadingMinus(unittest.TestCase):
+    """A figure without its minus is not a verbatim quote of the figure with it."""
+
+    def found(self, quote, source):
+        return quote_check.found_in(quote, quote_check.claims._squash(source))
+
+    def test_the_positive_figure_is_not_found(self):
+        for quote, source in (("12% operating margin", "-12% operating margin"),
+                              ("12% operating margin", "Results\n-12% operating margin\n"),
+                              ("12% churn", "Held (–12% churn) flat"),
+                              ("$2M net result", "-$2M net result"),
+                              ("2M net result", "-$2M net result"),
+                              ("12%", "•-12%"), ("12%", "≤-12%"), ("12%", "→-12%"),
+                              ("12M", "$-12M"), ("12M", "-₹12M"), ("12M", "-US$12M"),
+                              ("12M", "-€ 12M"), ("US$12M", "-US$12M"), ("€ 12M", "-€ 12M"),
+                              ("12%", "− 12%"), ("12%", "-**12%**"), ("12%", "—12%"),
+                              ("5%", "-.5%"), ("5%", "-0.5%"), ("5%", "-1,5%"),
+                              ("2023 loss", "2024 -2023 loss"),
+                              ("20% growth", "10% –20% growth")):
+            with self.subTest(quote=quote, source=source):
+                self.assertFalse(self.found(quote, source), "the positive figure was found")
+
+    # Known limit: a range with a space on one side only, "10% –20%", reads as a minus unless
+    # both ends are years, and so does the compact bullet "-5 years".
+    # Known limit: a currency written only in letters is not seen ("12M" is in "-USD 12M").
+    def test_other_dashes_still_match(self):
+        for quote, source in (("-12% operating margin", "-12% operating margin"),
+                              ("-5 years Python", "-5 years Python"),
+                              ("12 reports", "- 12 reports"),
+                              ("2023", "2019-2023"),
+                              ("2023 led projects", "2019 -2023 led projects"),
+                              ("12M", "$10M-$12M"),
+                              ("20% growth", "10%-20% growth"),
+                              ("2 engineers", "1.2 engineers")):
+            with self.subTest(quote=quote, source=source):
+                self.assertTrue(self.found(quote, source), "the quote was not found")
+
+
 def reference_search(q, s):
     """Brute-force oracle for the search: every position, boundary rules written plainly."""
     for p in range(len(s) - len(q) + 1):
@@ -404,6 +449,15 @@ def reference_search_with_numbers(q, s):
             if end < len(s) and is_digit(s[end]):
                 number_ok = False
             if end + 1 < len(s) and s[end] == "." and is_digit(s[end + 1]):
+                number_ok = False
+        starts_number = is_digit(q[0]) or (q[0] == "." and len(q) > 1 and is_digit(q[1]))
+        if starts_number:
+            # Read back over the number's own earlier digits and single points to its dash.
+            back = p
+            while back > 0 and (is_digit(s[back - 1]) or (
+                    s[back - 1] == "." and not (back > 1 and s[back - 2] == "."))):
+                back -= 1
+            if back > 0 and s[back - 1] == "-" and (back == 1 or not s[back - 2].isalnum()):
                 number_ok = False
         if start_ok and end_ok and number_ok:
             return True

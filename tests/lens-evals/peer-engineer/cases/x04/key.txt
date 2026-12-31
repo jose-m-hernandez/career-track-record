@@ -3,6 +3,6 @@ F1 | "Built the design system on React, Storybook, Tailwind, Redux, Next.js and 
 F2 | "Hit a Lighthouse score of 100 on every page, on every release, for four years" | a result with no hint of how it was held across four years of releases
 F3 | "Made the app work with zero latency on any network, including airplane mode" | zero latency is not possible; the claim falls apart on the first question
 F4 | "Shipped 180,000 users onto the new sign-in flow with zero support tickets" | a result with no hint of how it was reached
-F5 | "Built real-time sync with CRDTs and WebSockets in one sprint" | the timeline does not fit: conflict-free sync is not built in one sprint, and no scope is named
+F5 | "Built real-time sync with CRDTs and WebSockets in one sprint" | no scope is named; a small version on an existing library can fit in a sprint, a production one is doubtful
 F6 | "Increased conversion on the loan button by 35% by changing its color" | a result a sharp reader cannot accept from a colour change alone, with no test named
 F7 | "Joined the project in 2018 and led its React rewrite the same year" | the dates: the job starts in 2019, so this cannot be the role's work

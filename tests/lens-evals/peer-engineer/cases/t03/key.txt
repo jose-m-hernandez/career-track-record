@@ -1,6 +1,6 @@
 # Answer key for the peer-engineer lens case. Invented: every person, employer and figure is made up.
 F1 | "Leveraged Spark, Flink, Hadoop and Beam for real-time analytics" | a stack of technology names with no work attached
 F2 | "Reduced the nightly ingestion from 9 hours to 12 minutes by switching the parser to a faster library" | a 45-fold speed-up from a library swap, with no profile or measurement named
-F3 | "Cut the warehouse bill by 70% by compressing the raw files" | compression saves storage, not the query compute the bill mostly pays for; the mechanism cannot produce the effect
+F3 | "Cut the warehouse bill by 70% by compressing the raw files" | it does not say what the bill was made of; compression only shrinks the storage and data-read parts, so a 70% cut needs that breakdown
 F4 | "Processed 40 terabytes of events a day on a single Airflow worker" | scale with no mechanism: one worker and no processing engine named
 F5 | "Designed the warehouse model that the finance team used in 2016, before I joined in 2017" | the dates: the claim is a design made before this role began
