@@ -9,8 +9,8 @@ Video platform engineer, Fathom Clips (invented), 2020 to 2025
 - Ran video through FFmpeg, GStreamer, Kubernetes, Kafka and an AV1 encoder on GPUs for every upload.
 - Cut the CDN bill by 45% by halving every bitrate, with no complaints about quality.
 - Transcoded 300 million uploads a day on 12 GPU nodes.
-- Built the moderation queue's priority rules, so reported videos are checked before the feed sees them.
-- Reduced first-frame time on the phone from 1.8 s to 0.6 s by preloading the first chunk on tap.
+- Built the moderation queue's priority rules, so a video with many recent reports is reviewed before one with a single report.
+- Reduced first-frame time on the phone from 1.8 s to 0.6 s by preloading the next video's first chunk while the current one plays.
 - Rebuilt the upload pipeline in 10 days with no downtime, while it was taking uploads.
 - Hit 99.99% upload success on every network, including subway tunnels.
 - Cut transcode failures from 4% to 0.01% by changing one timeout.

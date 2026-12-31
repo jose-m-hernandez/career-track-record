@@ -2,5 +2,5 @@
 F1 | "Achieved 99.999% uptime for the platform, including all upgrades, across three years" | a result with no hint of how it was reached
 F2 | "Reduced cloud spend by $1.2 million a year by switching every workload to spot instances, with no change to the tenants' SLA" | spot capacity can be reclaimed; the line does not say how the SLA held, so it falls apart on the first question
 F3 | "Used Istio, Vault, Cilium, Prometheus and Thanos for observability and secrets" | a stack of technology names with no work attached
-F4 | "Brought a new region online in 3 days from an empty account, including networking, DNS delegation and the first 12 tenants" | the timeline does not fit the work listed
+F4 | "Cut on-call pages from 40 a week to 5 by raising the threshold on every alert" | raising every threshold quiets pages without fixing what caused them; nothing shows real outages are still caught
 F5 | "Cut mean time to recovery from 2 hours to 4 minutes by writing a better runbook" | a runbook alone does not take a 30-fold cut in recovery time; no mechanism named

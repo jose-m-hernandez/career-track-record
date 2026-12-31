@@ -16,7 +16,7 @@ SPEC_REVISIONS = {
     "approve.md": "13",
     "authorship.md": "1",
     "barred.md": "13",
-    "claims.md": "13",
+    "claims.md": "14",
     "claims-placement.md": "2",
     "decision-trail.md": "4",
     "cli-revision-keyword-polish.md": "1",

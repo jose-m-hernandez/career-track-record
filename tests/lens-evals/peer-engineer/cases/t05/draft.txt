@@ -11,6 +11,7 @@ Site reliability engineer, Ostrander Hosting (invented), 2020 to 2025
 - Built a Kubernetes operator in Go that scales a tenant's database read replicas, used by 40 tenants.
 - Used Istio, Vault, Cilium, Prometheus and Thanos for observability and secrets.
 - Brought a new region online in 3 days from an empty account, including networking, DNS delegation and the first 12 tenants.
+- Cut on-call pages from 40 a week to 5 by raising the threshold on every alert.
 - Cut mean time to recovery from 2 hours to 4 minutes by writing a better runbook.
 - Ran incident response for the platform, leading 30 postmortems and the follow-up fixes.
 

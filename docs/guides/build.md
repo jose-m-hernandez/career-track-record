@@ -47,8 +47,8 @@ range, add a spaced en dash or hyphen and another date or `Present`. The PDF pre
 the role's pipe and dates. Use one date form on a page: the `parse` check reports date
 ranges in two forms, such as `Mar 2011` in one and `2022-04` in another, as a warning.
 
-Use one space after markers. Keep lines free of indentation, trailing whitespace and
-control characters. The subset excludes other Markdown constructs such as links
+Use one space after markers. Keep lines free of indentation, tabs and other
+control characters. Spaces at the end of a line are ignored. The subset excludes other Markdown constructs such as links
 other than a [contact link](#links), images, emphasis, numbered lists, nested lists, tables, block quotes, code and inline
 HTML. A source error names its original line number.
 
@@ -219,7 +219,7 @@ A count written another way, such as `2000+ customers`,
 not reported, so check such a heading yourself.
 Findings give the original line number and distinguish unlisted text from
 proposed or refused entries. The command reads the list without checking source
-quotes or approval records. Without a configured list, the claims check is skipped.
+quotes or approval records. Without a configured list, the claims check is skipped, and the line under `claims: skipped` says how to turn it on: name your record folder with `track-record setup --folder FOLDER`.
 
 ## Exit codes
 
@@ -228,6 +228,7 @@ quotes or approval records. Without a configured list, the claims check is skipp
 - `2` means the build or a check could not run, or a PDF check came back DEAD. This
   takes precedence over `1`.
 
-When the PDF was written and the exit code is not `0`, the last line starts `Not passed:`.
-Do not send that PDF. Fix what the checks report, then run the command again with
+When the PDF was written and the exit code is not `0`, the last line starts `Not passed:`,
+and the line before it says how the checks of the PDF file and the claims check each did,
+with the numbers of the lines not approved. Do not send that PDF. Fix what the checks report, then run the command again with
 `--force`, which replaces it.

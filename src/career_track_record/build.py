@@ -192,6 +192,10 @@ def parse_source(text):
     has_section = False
     has_contact = False
     for number, raw in enumerate(text.split("\n"), 1):
+        # Spaces at the end of a line cannot be seen and add nothing to the page, so they stop
+        # nothing, and a line of only spaces is a blank one. Spaces alone: a tab or another
+        # control character there is still refused below, as is any indentation.
+        raw = raw.rstrip(" ")
         if not raw:
             previous = None
             continue
@@ -543,14 +547,21 @@ def next_step_for(on_statement, reasons):
                     "longer line or drop it")
 
 
+# Two lines: the second says how to turn the check on. Keep the first as it reads, since
+# _which_checks and the trail row look for its opening words.
+_CLAIMS_SKIPPED = ("claims: skipped (no configured claims list)\n"
+                   "  to turn this check on, name your record folder: track-record setup "
+                   "--folder YOUR-RECORD-FOLDER\n")
+
+
 def _check_claims(lines, defaults):
     if defaults is None:
-        return 0, "claims: skipped (no configured claims list)\n"
+        return 0, _CLAIMS_SKIPPED
     list_path = Path(defaults.path(_CLAIMS_LIST))
     try:
         list_path.lstat()
     except FileNotFoundError:
-        return 0, "claims: skipped (no configured claims list)\n"
+        return 0, _CLAIMS_SKIPPED
     if not list_path.is_file():
         raise claims.ListError("the list file cannot be read")
     # Imported here because application imports this module. Which contact lines, names and
@@ -752,6 +763,22 @@ def _profile_note(folder):
             % barred.printed_path(folder))
 
 
+_CHECK_STATES = {0: "passed", 1: "found a problem", 2: "could not run"}
+
+
+def _which_checks(code, claims_code, claims_report):
+    """One line: how the checks of the PDF file did, and how the claims check of its words did,
+    with the numbers of the lines that are not approved. The numbers are read back from
+    _check_claims' own report; revisit if that report's wording changes."""
+    words = _CHECK_STATES[claims_code]
+    if claims_report.startswith("claims: skipped"):
+        words = "skipped"
+    elif claims_code == 1:
+        numbers = re.findall(r"^  line (\d+): ", claims_report, re.MULTILINE)
+        words = "line%s %s not approved" % ("" if len(numbers) == 1 else "s", ", ".join(numbers))
+    return "Checks of the PDF file: %s. Claims check: %s.\n" % (_CHECK_STATES[code], words)
+
+
 def _record_built(app, source, stored, out, code, claims_report):
     """One trail row for a PDF this run wrote, holding file names only. The row's sha256 is of
     ``stored``, the page as this run read and rendered it, not of the file as it is now: it can
@@ -809,7 +836,14 @@ def run(*, source, out, max_pages, force, environ, renderer="builtin", version_i
             raise BuildError("--max-pages needs a whole number from 1 to 999999999")
         for target in ((out,) if renderer == "builtin" else (out, sidecar)):
             _check_target(target, source, force)
-        lines, stored = _read_source(source)
+        try:
+            lines, stored = _read_source(source)
+        except BuildError as exc:
+            # An error that names a line is one the person can mend, so it says what to do next.
+            if not str(exc).startswith("line "):
+                raise
+            raise BuildError("%s; fix that line in %s, then run the same command again"
+                             % (exc, barred.printed_path(str(source)))) from None
         title = None
         if title_hash:
             title = "%s (%s)" % (lines[0].text, hashlib.sha256(stored).hexdigest()[:8])
@@ -890,6 +924,8 @@ def run(*, source, out, max_pages, force, environ, renderer="builtin", version_i
             report.append(ADDED)
     # "PDF written" above must not read as success when a check did not pass.
     if worst and not error:
+        # Both kinds of check end the run with the same exit code, so say which one did not pass.
+        report.append(_which_checks(code, claims_code, claims_report))
         report.append("Not passed: the PDF was written, but a check above %s, so do not send "
                       "it yet. Fix what it reports, then run the same command %s\n"
                       % ("found a problem" if worst == 1 else "could not run",

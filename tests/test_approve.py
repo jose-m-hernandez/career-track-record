@@ -132,6 +132,23 @@ class Case(unittest.TestCase):
 
 
 class Listings(Case):
+    def test_a_new_figure_after_a_year_range_or_line_break_is_offered(self):
+        quote = "500 net change"
+        for before in ("2018 -2020\n", "2018 -2020 ", "-1\n"):
+            with self.subTest(before=before):
+                self.record_files(resume=before + quote, proposals=entry(quote, quote=quote))
+                self.assertTrue(self.listing().startswith("offered #1\n"),
+                                "the separate figure was not offered")
+
+    # Known limit: the quote check can miss a minus on an apostrophe-grouped amount.
+    def test_no_offer_for_a_grouped_or_formatted_amount_missing_its_minus(self):
+        for amount, fragment in (("1 500", "500"), ("1\u202f500", "500"), ("1,500", "500"),
+                                 ("$**12M**", "$**12M**"), ("US$`12M`", "US$`12M`")):
+            with self.subTest(amount=amount):
+                quote = fragment + " net change"
+                self.check_nothing_offered("quote not found", resume="-" + amount + " net change",
+                                           proposals=entry(quote, quote=quote))
+
     def check(self, expected, **files):
         self.record_files(**files)
         self.assertTrue(self.listing() == expected, "not the listing expected")

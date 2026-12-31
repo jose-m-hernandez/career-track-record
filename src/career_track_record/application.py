@@ -13,6 +13,7 @@ of a finished Markdown file as a new version and runs the claim check on it agai
 Nothing here sends anything anywhere. Every file is written through a new file and a rename.
 """
 
+import contextlib
 import functools
 import hashlib
 import io
@@ -20,6 +21,8 @@ import json
 import os
 import re
 import shlex
+import shutil
+import sys
 import tempfile
 import unicodedata
 from dataclasses import dataclass
@@ -239,9 +242,14 @@ _CONTACT_LABEL = re.compile(r"\Acontact\s*:\s*", re.I)
 # "Contact: # name email" would otherwise keep them, and build would refuse the page line
 # "Contact: # ...". Only the start is taken off, so the rest of the line is unchanged.
 _HEADING_MARKS = re.compile(r"\A#+\s*")
+# A line that opens with one of these is laid out as a list item. That alone does not allow the
+# mark to be taken off: see _dash_stays.
 _BULLET = re.compile(r"[•\-*–·▪►◦]\s*")
 # One of _BULLET's marks standing alone, not glued to the text after it like the "-" of "-5%".
 _LONE_BULLET = re.compile(r"[•\-*–·▪►◦](?:\s|\Z)")
+# The start of an email or web address: a word that may hold digits and still is not a figure.
+_ADDRESS_WORD = re.compile(
+    r"[^\W\d_][\w.+-]*@[\w-]+\.|(?:[a-z]+://|www\.)|[^\W\d_][\w-]*(?:\.[^\W\d_][\w-]*)+/", re.I)
 # A bullet mark in front of the person's own "Contact:" line. A "*" counts only with a space
 # after it, so the "**" of a bold label is left alone.
 _CONTACT_MARK = re.compile(r"\A(?:\*(?=\s)|[•\-–·▪►◦])\s*")
@@ -311,9 +319,55 @@ def _own_contact(line):
     return bool(_CONTACT_LABEL.match(said) and re.search(_DETAIL, " ".join(said.split())))
 
 
+def _is_figure(char):
+    """A digit or other number character ("½"), or a currency sign."""
+    return unicodedata.numeric(char, None) is not None or unicodedata.category(char) == "Sc"
+
+
+# Common currency names can look like the verb opening a compact bullet.
+_CURRENCY_WORDS = frozenset(
+    "baht birr cedi dinar dirham dollar dong euro forint franc hryvnia koruna krona "
+    "krone lira naira peso pound rand real rial ringgit riyal rouble ruble rupee rupiah "
+    "shekel shilling sterling taka yen yuan zloty".split())
+
+
+def _dash_stays(line):
+    """Whether the "-" or "–" that opens ``line`` is kept: glued to what follows, it may be a
+    minus sign, and taking it off would turn a figure into its opposite. Rather than list what a
+    figure can look like, this names what a dash may safely be taken off: a word with no number
+    and no currency sign in it, or an email or web address. When something other than a word
+    follows that word, it must also be capitalised and of three letters or more ("-Cut 12%"), so
+    that a currency written as letters ("-USD 12M", "-Rs 500") keeps its dash. Revisit if a
+    compact bullet a person means keeps its dash too often."""
+    if line[:1] not in ("-", "–") or not line[1:] or line[1].isspace():
+        return False
+    rest = _without_pairs(line[1:])
+    if not any(char.isalnum() for char in rest):
+        return False
+    words = rest.split()
+    word = words[0]
+    if not word[0].isalpha():
+        return True
+    if _ADDRESS_WORD.match(word):
+        return False
+    if any(_is_figure(char) for char in word):
+        return True
+    if len(words) == 1 or (words[1][0].isalpha()
+                           and not any(unicodedata.category(c) == "Sc" for c in words[1])):
+        return False
+    if word.casefold().removesuffix("s") in _CURRENCY_WORDS:
+        return True
+    return not (word[0].isupper() and any(c.islower() for c in word)
+                and sum(c.isalpha() for c in word) >= 3)
+
+
 def _without_mark(line):
-    """A line under the name without its bullet mark, if it has one."""
-    return _CONTACT_MARK.sub("", line.lstrip("-").strip(), count=1)
+    """A line under the name without its bullet mark, if it has one. A dash that may be a minus
+    sign is not one (``_dash_stays``)."""
+    line = line.strip()
+    while line.startswith("-") and not _dash_stays(line):
+        line = line[1:].lstrip()
+    return line if _dash_stays(line) else _CONTACT_MARK.sub("", line, count=1)
 
 
 def _collapse(line):
@@ -400,6 +454,9 @@ def _or_today(marker, spaced, unmarked):
     build reads the page line as, or makes build refuse it, where ``spaced`` (the text with a
     space for each mark) is taken. "`Contact`: led the team" must not become a contact line,
     nor "`1`. Led" a numbered list."""
+    # A space left by an opening mark can turn a minus into a bullet.
+    if not marker and spaced.startswith("- ") and _dash_stays(unmarked):
+        return unmarked
     kind = _page_kind(marker + spaced)
     return unmarked if kind is None or _page_kind(marker + unmarked) == kind else spaced
 
@@ -946,6 +1003,8 @@ def _page(text, name=None, word_headings=()):
     # it. It holds nothing, and it does not end the contact lines.
     # With ``name``, line 1 (no said entry yet) that holds a contact detail is a contact line:
     # written "Contact: <line>", so the detail is kept under its label, not lost as a body line.
+    # A dash is ignored to see whether a line is a contact line; _contact_text keeps it in the
+    # text when it may be a minus sign.
     while rest and (is_contact_line(rest[0].lstrip("-"))
                     or (contacts and rest[0] == chr(0xb7))
                     or (not contacts and _own_contact(rest[0]))
@@ -1002,7 +1061,7 @@ def _page(text, name=None, word_headings=()):
             continue
         wrapping = False
         bold_job = _is_bold_job_line(raw)
-        if _BULLET.match(raw) and not bold_job:
+        if _BULLET.match(raw) and not bold_job and not _dash_stays(raw):
             item = _bullet_text([raw])
             said.append(_Line(own[number], own[number], "- " + item if item else "", "- ",
                               functools.partial(_item, raw)))
@@ -1016,16 +1075,29 @@ def _page(text, name=None, word_headings=()):
         out.append(hold("", raw, _without_pairs(raw)))
         said.append(_Line(own[number], own[number], out[-1], "", str))
         out[-1] = _with_link(links[number][0], out[-1], links[number][1])
+        # A dash kept because it may be a minus sign: the line is text, not a bullet, and a
+        # wrapped line still joins it. Not a line with a link, which the join would rewrite.
+        if _dash_stays(raw) and not bold_job and out[-1] and links[number][1] is None:
+            bullets.append((len(out) - 1, said[-1], [raw]))
+            wrapping = True
     # A wrapped bullet's text is made once, from all its lines together.
     for index, line, parts in bullets:
         if len(parts) > 1:
-            out[index] = line.held = "- " + _bullet_text(parts)
+            out[index] = line.held = line.mark + _bullet_text(parts)
     # A "## Experience" is added when the page has no "## " line, or a "### " role line comes before
     # its first one: build refuses a role line with no section above it. A page whose role lines
     # all have a "## " line above them gets nothing new.
     sections = [number for number, line in enumerate(out) if line.startswith("## ")]
     roles = [number for number, line in enumerate(out) if line.startswith("### ")]
     if not sections or (roles and roles[0] < sections[0]):
+        # Where that first "## " line is the person's own "## Experience", it goes, with the blank
+        # line above it, and the added one stands for it, so the heading is written once. Its _Line
+        # stays in ``said``: a note that quotes it still names a line the page holds. Any other
+        # first "## " line stays, since taking it out would put role lines under the wrong section.
+        # TODO(page-format): revisit if a real résumé shows another wording, such as "## Work
+        # Experience", that should take the added heading's place.
+        if sections and out[sections[0]] == "## Experience":
+            del out[sections[0] - 1:sections[0] + 1]
         # Under the name, the title line if any, and the contact lines or the placeholder.
         at = (2 if title else 1) + (len(kept) or 1)
         out.insert(at, "")
@@ -1674,7 +1746,10 @@ def requirement_lines(text):
 
 
 def _unbulleted(line):
-    return _BULLET.sub("", line, count=1).strip() if _BULLET.match(line) else line
+    found = _BULLET.match(line)
+    if not found or _dash_stays(line):
+        return line
+    return line[found.end():].strip()
 
 
 def _requirement_lines_and_notices(text, cap=_PLAIN_CAP):
@@ -1685,7 +1760,7 @@ def _requirement_lines_and_notices(text, cap=_PLAIN_CAP):
     for line in text.split("\n"):
         stripped = line.strip()
         if _BULLET.match(stripped) and len(stripped) > 3:
-            said = _BULLET.sub("", stripped, count=1).strip()
+            said = _unbulleted(stripped)
             (notices if _ELIGIBILITY_NOTICE.search(said) else found).append(said)
     if not found:
         skipped = []
@@ -2431,10 +2506,8 @@ def status(app_path, environ):
         rows = []
         for name in names:
             app = os.path.join(apps, name)
-            if os.path.isfile(os.path.join(app, "posting.md")):
-                done = os.path.isdir(os.path.join(app, "final")) and os.listdir(
-                    os.path.join(app, "final"))
-                rows.append((name, "finished files made" if done else "in progress"))
+            if not linked.leads_out_of(app, apps) and os.path.isfile(os.path.join(app, "posting.md")):
+                rows.append((name, _finish_state(app)))
         return "Applications in %s\n\n%s" % (chosen, table_text(["Application", "Where"],
                                                                 rows, whole=(0,)))
     record, app = application(app_path, environ)
@@ -2540,6 +2613,7 @@ def version_list(app_path, environ):
     one tab-separated line for each saved version. It reads only. The whole list is built
     before it is returned, so a failure prints no part of it."""
     record, app = application(app_path, environ)
+    _refuse_leaving_links(app, (storage.VERSIONS_CSV, "resume.md", "letter.md"), "21")
     storage.refuse_dangling_layout(record)
     name = os.path.basename(app)
     if not name.isprintable():
@@ -2623,23 +2697,39 @@ def _steps_notice(app):
             "track-record status %s" % shlex.quote(_command_path(app))]
 
 
-def _no_letter(app):
-    """True when `finish --no-letter` made this application's files: versions.csv has a finish
-    row for the résumé and none for the letter, and the application has no letter version.
-    A letter version added later counts again. Any file that cannot be read is not read as
-    this case, so the letter's own rows say what is wrong with it."""
+def _status_latest(app, document):
+    path = os.path.join(app, document + ".md")
+    if linked.leads_out_of(path, app):
+        raise storage.StorageError("%s leaves the application folder" % path)
+    return latest(app, document)
+
+
+def _letter_missing(app):
+    """Only a readable, contained letter with no versions or a missing file counts."""
+    try:
+        return _status_latest(app, "letter")[0] is None
+    except storage.StorageError:
+        return False
+
+
+def _finished_resume_only(app):
+    """True when versions.csv has a finish row for the résumé and none for the letter."""
     path = os.path.join(app, storage.VERSIONS_CSV)
-    if not os.path.isfile(path):
+    if linked.leads_out_of(path, app) or not os.path.isfile(path):
         return False
     try:
         header, rows = tables.read(path)
-        ident, _text = latest(app, "letter")
         made = {row[header.index("document")] for row in rows
                 if row[header.index("event")] == "finish"}
     except (StorageError, tables.TableError, ApplicationError, OSError, ValueError,
             IndexError):
         return False
-    return ident is None and "resume" in made and "letter" not in made
+    return "resume" in made and "letter" not in made
+
+
+def _no_letter(app):
+    """A letter version added after finish --no-letter counts again."""
+    return _letter_missing(app) and _finished_resume_only(app)
 
 
 def status_board(record, app, unreadable_ok=False):
@@ -2657,7 +2747,7 @@ def status_board(record, app, unreadable_ok=False):
             rows.append(("letter", "done", "none, by --no-letter"))
             continue
         try:
-            ident, text = latest(app, document)
+            ident, text = _status_latest(app, document)
         except storage.StorageError:
             if not unreadable_ok:
                 raise
@@ -2685,16 +2775,74 @@ def status_board(record, app, unreadable_ok=False):
             rows.append(("letter structure", "done" if not missing else "left",
                          "all four parts" if not missing else "missing: " + ", ".join(missing)))
     rows.append(_reader_test_row(os.path.join(app, "tests")))
-    final = os.path.join(app, "final")
-    made = sorted(name for name in os.listdir(final) if name.endswith(".pdf")) if \
-        os.path.isdir(final) else []
-    rows.append(("files to send", "done" if len(made) >= (1 if skipped else 2) else "left",
-                 ", ".join(made) if made else "run track-record finish when both are approved"))
+    found = _files_to_send(app)
+    made = sorted(name for _document, name in found if name)
+    missing = [document for document, name in found if not name]
+    detail = "run track-record finish when both are approved"
+    if made:
+        detail = ", ".join(made)
+        if missing:
+            detail += "; none yet of the current %s: run track-record finish" % missing[0]
+    if linked.leads_out_of(os.path.join(app, "final"), app):
+        detail = "final/ is a link that leaves the application folder, so it is not read"
+    rows.append(("files to send", "left" if missing else "done", detail))
     warnings = []
     for part in ("", "record", "sources"):
         warnings.extend(storage.check_folder(os.path.join(record, part)))
     warnings.extend(storage.check_folder(app))
+    final = os.path.join(app, "final")
+    if not linked.leads_out_of(final, app):
+        warnings.extend(storage.check_folder(final))
     return info, rows, warnings
+
+
+def _files_to_send(app):
+    """[(document, the name of its current PDF or None)] for each document finish makes for
+    this application: the letter is left out after finish --no-letter."""
+    skipped = _no_letter(app)
+    return [(document, _current_pdf(app, document)) for document in DOCUMENTS
+            if not (skipped and document == "letter")]
+
+
+def _current_pdf(app, document):
+    """The name of a PDF in final/ that holds the document's latest version, or None. It is
+    known by what it holds, not by its name or by a Markdown file beside it, so a renamed or
+    lone PDF still counts and a PDF of an earlier version does not. A link that leaves the
+    application folder is not read."""
+    final = os.path.join(app, "final")
+    try:
+        ident, text = _status_latest(app, document)
+        if ident is None or linked.leads_out_of(final, app) or not os.path.isdir(final):
+            return None
+        lines = build.parse_source(text)
+        # The application folder's name is left out, so that renaming it loses nothing.
+        wanted = storage.version_id(app, document, ident, text).split("/", 1)[1]
+        conflicts = {copy for copy, _original in storage.conflict_copies(final)}
+        names = sorted(os.listdir(final))
+    except (storage.StorageError, build.BuildError, OSError):
+        return None
+    for name in names:
+        path = os.path.join(final, name)
+        if (name not in conflicts and name.lower().endswith(".pdf")
+                and not linked.leads_out_of(path, app)
+                and os.path.isfile(path) and _holds_version(path, lines, wanted)):
+            return name
+    return None
+
+
+def _holds_version(path, lines, wanted):
+    """Whether the file at ``path`` is a PDF of this project that names the version ``wanted``
+    and shows its words. The version id alone is not enough: a damaged file, or one that is
+    only the id, can carry it. Use the same reader and word boundaries as finish.
+    An unreadable file does not count and never stops status."""
+    try:
+        data = Path(path).read_bytes()
+        if pdf_read.info(data).get("CTRVersionId", "").split("/", 1)[-1] != wanted:
+            return False
+        want, got = _final_words(path, lines, already_made=True)
+        return bool(got) and got == want
+    except (OSError, pdf_read.ReadError):
+        return False
 
 
 def _fake_run(run):
@@ -2777,6 +2925,8 @@ def _version_rows(app):
     """(rows, None) of versions.csv, each row as (event, document, vN), or (None, why the
     table cannot be used)."""
     path = os.path.join(app, storage.VERSIONS_CSV)
+    if linked.leads_out_of(path, app):
+        return None, "versions.csv leaves the application folder"
     if not os.path.exists(path):
         return None, "versions.csv is missing"
     try:
@@ -2856,6 +3006,32 @@ def _undone_edits(app, document, before, ident, table):
                "add a version that keeps their edit."])
 
 
+def _unfilled_map_warning(app):
+    """A warning while requirement-map.md holds no filled row, by status's own rule: a draft
+    written before the posting's asks are matched to evidence gives the person nothing to check
+    it against. It stops nothing. A map that cannot be read is left to the steps notice."""
+    try:
+        left = [step for step, state, _detail in _steps_before_a_draft(app) if state == "left"]
+    except (ApplicationError, OSError):
+        return []
+    if "requirement map" not in left:
+        return []
+    return ["warning: %s holds no filled row: fill it, and before drafting show the person what "
+            "you would add, remove and why"
+            % barred.printed_path(os.path.join(_command_path(app), "requirement-map.md"))]
+
+
+def _next_line(app):
+    """An approved draft needs only the letter's presence and the previous finish choice."""
+    named = shlex.quote(_command_path(app))
+    if _letter_missing(app):
+        if _finished_resume_only(app):
+            return "next: track-record finish %s --no-letter" % named
+        return ('next: track-record version %s letter --from FILE --change "first draft" (with no '
+                'letter to send: track-record finish %s --no-letter)' % (named, named))
+    return "next: track-record finish %s" % named
+
+
 def add_version(app_path, document, source, change, environ):
     record, app = application(app_path, environ)
     if document not in DOCUMENTS:
@@ -2878,8 +3054,15 @@ def add_version(app_path, document, source, change, environ):
         out.append("added %s version %s" % (document, ident))
     out.extend(_undone_edits(app, document, before, ident, table))
     out.extend(_check_report(record, app, document, text))
-    out.extend(approval_offer(record, app, document, ident, text))
+    # The text passed _page_format above, so it parses.
+    out.extend(_bare_heading_warnings(document, ident, build.parse_source(text)))
+    offer = approval_offer(record, app, document, ident, text)
+    out.extend(offer)
     out.append(_extract_hint(app, document, ident))
+    # With lines to approve, the offer already gives the command to type next.
+    if not offer:
+        out.append(_next_line(app))
+    out.extend(_unfilled_map_warning(app))
     if ident != before:
         trail.record_after(app, kind="change", from_=before or "none", to=ident,
                            evidence=document + ".md", why=" ".join(change.split()),
@@ -2989,6 +3172,24 @@ _PASSED_LETTER = ("claim check: every line it reads is approved (not read: the g
                   "date above it, sign-off, and your name where it repeats; read only for "
                   "sentences you refused: contact-only lines, and your name or section headings "
                   "with no figure other than a year, \"I\" or \"we\")")
+
+
+def _bare_heading_warnings(document, ident, lines):
+    """One warning for each job heading with no bullet between it and the next job or section
+    heading. Only a warning: an earlier job may be listed by its heading alone, and two titles
+    over one list of bullets is a common way to show a promotion, where the first one is named
+    too. Revisit if that warning is noise there."""
+    bare, role, bulleted = [], None, False
+    for line in list(lines) + [None]:  # None closes the last job
+        if line is None or line.kind in ("role", "section"):
+            if role is not None and not bulleted:
+                bare.append(role)
+            role = line if line is not None and line.kind == "role" else None
+            bulleted = False
+        elif line.kind == "bullet":
+            bulleted = True
+    return ["warning: %s %s line %d is a job heading with no bullet under it: %s"
+            % (document, ident, line.number, line.text) for line in bare]
 
 
 def _check_report(record, app, document, text):
@@ -3129,6 +3330,7 @@ def approval_offer(record, app, document, ident, text, pending=None):
     entries, short, elsewhere = [], 0, 0
     stated = 0  # lines offered as a statement with no label, from a file under sources/answers/
     named = []  # (page line number, text) of each line counted in elsewhere, in page order
+    yours = []  # those of them not in the claims list, which you can propose yourself
     refused = []  # (page line number, text) of each line that is, whole, a sentence you refused
     offered, offered_lines = set(), 0
     placeholders = _placeholder_numbers(lines)
@@ -3187,6 +3389,7 @@ def approval_offer(record, app, document, ident, text, pending=None):
                     continue
                 elsewhere += 1
                 named.append((line.number, line.text))
+                yours.append((line.number, line.text))
     out = []
     if entries:
         # Written again whenever what is offered changes (a line approved since, a file added
@@ -3264,6 +3467,7 @@ def approval_offer(record, app, document, ident, text, pending=None):
                        "they are", "it is" if elsewhere == 1 else "they are",
                        "it" if elsewhere == 1 else "them"))
         out.extend(_named_lines(named))
+        out.extend(_type_it_yourself(app, yours, sources))
     if refused:
         count = len(refused)
         out.append("  %d line%s %s not offered: you refused %s. Reword or remove %s, then add "
@@ -3271,6 +3475,55 @@ def approval_offer(record, app, document, ident, text, pending=None):
                        count, "" if count == 1 else "s", "is" if count == 1 else "are",
                        "it" if count == 1 else "them", "it" if count == 1 else "them"))
         out.extend(_named_lines(refused))
+    return out
+
+
+def _own_line(text, sources):
+    """(source name, the person's own line) when the only change from that line to the page line
+    ``text`` is that each "|" is gone, as start leaves it (a page line cannot hold one outside a
+    title or role line). approve takes such a line as the quote of ``text``, so the yes stays on
+    words the person wrote. None otherwise. Known limit: a line changed in another way too (bold
+    marks, "&") is not matched; widen it only with a signed spec that says which changes may be
+    bridged, since a wider match could offer words the person did not write."""
+    for name, full in sources:
+        held = quote_check._source_text(full)[0]
+        for raw in claims._LINE_BREAK.split(held or ""):
+            own = _unbulleted(raw.strip())
+            if "|" in own and "\t" not in own and " ".join(own.replace("|", " ").split()) == text:
+                return name, own
+    return None
+
+
+def _type_it_yourself(app, yours, sources):
+    """What to type for the lines ``yours``, (page line number, text) pairs that are not offered
+    and not in the claims list: a proposals file of the person's own, which approve takes as it
+    takes any. Nothing is written here, since the storage spec says what start's proposals file
+    holds."""
+    if not yours:
+        return []
+    path = os.path.join(_command_path(app), "own-lines.txt")
+    typed, other = [], False
+    for _number, text in yours[:10]:
+        found = _own_line(text, sources)
+        if found is None:
+            other = True
+            continue
+        name, own = found
+        typed.append("    proposed\t%s\t%s" % (barred.printed_path(text),
+                                                barred.printed_path(name)))
+        typed.append("    quote\t%s" % barred.printed_path(own))
+    out = ["  To propose a line yourself, save a new file %s with two lines for it, the parts "
+           "separated by a tab, then run: track-record approve --proposals %s"
+           % (barred.printed_path(path), shlex.quote(path))]
+    if typed:
+        out.append("  Your own line, with its \"|\", is the quote for these:")
+        out.extend(typed)
+    if len(yours) > 10:
+        out.append("  %d more beyond the first ten. Use the form below." % (len(yours) - 10))
+    if other or len(yours) > 10:
+        out.append("  For any other line, the two lines are:")
+        out.append("    proposed\tTHE LINE\tsources/FILE")
+        out.append("    quote\tTHE WORDS IN THAT FILE THAT BACK IT")
     return out
 
 
@@ -3297,7 +3550,8 @@ def _final_name(app, document, person, company, ident, text, identity):
     named = os.path.join(final, "%s-%s.md" % (base, ident))
     for markdown in (named, plain):
         pdf = markdown[:-3] + ".pdf"
-        if (os.path.isfile(markdown) and os.path.isfile(pdf)
+        if (not os.path.islink(markdown) and not os.path.islink(pdf)
+                and os.path.isfile(markdown) and os.path.isfile(pdf)
                 and Path(markdown).read_bytes() == text.encode("utf-8")):
             try:
                 version = pdf_read.info(Path(pdf).read_bytes()).get("CTRVersionId")
@@ -3306,10 +3560,32 @@ def _final_name(app, document, person, company, ident, text, identity):
             if version == identity:
                 return markdown, pdf, True
     pdf = named[:-3] + ".pdf"
-    if not os.path.lexists(named) and not os.path.lexists(pdf):
+    there = [path for path in (named, pdf) if os.path.lexists(path)]
+    if not there or len(there) == 1 and _left_half(there[0], text, identity):
         return named, pdf, False
+    if any(os.path.isfile(path) and not os.path.getsize(path) for path in there):
+        raise ApplicationError("%s or its PDF is empty, as an interrupted run can leave it. "
+                               "Delete the empty file in final/ and run finish again."
+                               % os.path.basename(named))
+    if named in there:
+        _require_approved_markdown(named, text)
     raise ApplicationError("%s or its PDF is already there; finished files are kept. "
                            "Check the files in final/." % os.path.basename(named))
+
+
+def _left_half(path, text, identity):
+    """Whether the file at ``path`` is one half of this version's pair, as an interrupted run
+    leaves it: the Markdown with this version's text, or a PDF that names this version. finish
+    then writes the other half and leaves this one as it is."""
+    if os.path.islink(path) or not os.path.isfile(path):
+        return False
+    try:
+        data = Path(path).read_bytes()
+        if path.endswith(".md"):
+            return data == text.encode("utf-8")
+        return pdf_read.info(data).get("CTRVersionId") == identity
+    except (OSError, pdf_read.ReadError):
+        return False
 
 
 def _size_rows(paths):
@@ -3323,46 +3599,118 @@ def _size_rows(paths):
 
 
 def _render_checked(staged_pdf, lines, identity, title, max_pages, notes=None):
-    """Make the PDF at ``staged_pdf`` and return the checks of it as read back from there."""
+    """Return the checks read back from disk and the digest of the rendered PDF."""
     data = build.render_pdf(lines, version_id=identity, title=title)
     storage.write_new_or_replace(staged_pdf, data)
-    return _check_final(staged_pdf, lines, identity, max_pages,  # made in this run: dots
-                        notes=notes)
+    checks = _check_final(staged_pdf, lines, identity, max_pages, notes=notes)
+    return checks, hashlib.sha256(data).hexdigest()
+
+
+@contextlib.contextmanager
+def _temporary_folder(**where):
+    """A temporary folder, as tempfile.TemporaryDirectory, except that one which cannot be
+    deleted never stops the run: a line on standard error names it. A sandbox or a drive can
+    refuse the delete after the files are made, and TemporaryDirectory's own retry then calls
+    itself until Python gives up. Its ignore_cleanup_errors needs Python 3.10 and names no
+    folder. The line is written here, so a run that goes on to stop says it too."""
+    folder = tempfile.mkdtemp(**where)
+    try:
+        yield folder
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+        if os.path.lexists(folder) and sys.stderr is not None:
+            # The line must not end the run either.
+            with contextlib.suppress(OSError, ValueError):
+                sys.stderr.write("note: could not delete the temporary folder %s; you can delete "
+                                 "it yourself\n" % barred.printed_path(folder))
+
+
+def _require_approved_markdown(markdown, text):
+    if (os.path.islink(markdown) or not os.path.isfile(markdown)
+            or Path(markdown).read_bytes() != text.encode("utf-8")):
+        raise ApplicationError("%s in final/ does not match the approved text. "
+                               "All finished files are kept. Check the file before retrying."
+                               % os.path.basename(markdown))
+
+
+def _pdf_digest(pdf):
+    if os.path.islink(pdf) or not os.path.isfile(pdf):
+        raise ApplicationError("The PDF changed in final/. Check %s." % os.path.basename(pdf))
+    return hashlib.sha256(Path(pdf).read_bytes()).hexdigest()
+
+
+def _require_checked_pair(markdown, text, pdf, digest):
+    if _pdf_digest(pdf) != digest:
+        raise ApplicationError("The PDF changed in final/. Check %s." % os.path.basename(pdf))
+    _require_approved_markdown(markdown, text)
 
 
 def _make_final(markdown, pdf, text, lines, identity, title, max_pages, notes=None):
-    """Check a staged pair before publishing it under unused names."""
+    """Return the checks and digest of the checked PDF. Write only missing files."""
     final = os.path.dirname(markdown)
     os.makedirs(final, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=".finish-", dir=final) as stage:
-        staged_pdf = os.path.join(stage, os.path.basename(pdf))
-        staged_md = os.path.join(stage, os.path.basename(markdown))
-        checks = _render_checked(staged_pdf, lines, identity, title, max_pages, notes=notes)
+    if os.path.lexists(pdf):
+        digest = _pdf_digest(pdf)
+        checks = _check_final(pdf, lines, identity, max_pages, already_made=True, notes=notes)
         if all(ok for _name, ok, _detail in checks):
-            storage.write_new_or_replace(staged_md, text.encode("utf-8"))
-            # Publish the PDF first and reserve its name without overwriting another run.
-            os.link(staged_pdf, pdf)
-            try:
-                os.link(staged_md, markdown)
-            except OSError:
-                os.unlink(pdf)
-                raise
-        return checks
+            if os.path.lexists(markdown):
+                _require_approved_markdown(markdown, text)
+            else:
+                storage.write_new_or_replace(markdown, text.encode("utf-8"), new_only=True)
+        return checks, digest
+    with _temporary_folder(prefix=".finish-", dir=final) as stage:
+        staged_pdf = os.path.join(stage, os.path.basename(pdf))
+        checks, digest = _render_checked(staged_pdf, lines, identity, title, max_pages, notes=notes)
+        if all(ok for _name, ok, _detail in checks):
+            existing = os.path.lexists(markdown)
+            if existing:
+                _require_approved_markdown(markdown, text)
+            # Leave a published PDF for the next run if writing the Markdown fails.
+            storage.publish_new(staged_pdf, pdf)
+            if not existing:
+                storage.write_new_or_replace(markdown, text.encode("utf-8"), new_only=True)
+        return checks, digest
 
 
-def _add_pdf_row(record, app, document, ident, text, pdf):
-    """One versions.csv row for a PDF finish has just saved (storage spec section 3)."""
-    with open(pdf, "rb") as handle:
-        pdf_digest = hashlib.sha256(handle.read()).hexdigest()
+def _add_pdf_row(record, app, document, ident, pair, made):
+    """Record a new pair or repair a missing row. Return a notice if the PDF changed."""
+    _markdown, text, pdf, digest = pair
     with storage.locked(app):
-        storage.add_version_row(app, {
+        path = os.path.join(app, storage.VERSIONS_CSV)
+        if os.path.islink(path) or os.path.isdir(path):
+            if made:
+                return  # Existing pairs never write through a linked history.
+            raise ApplicationError("Cannot record the PDF. Check versions.csv.")
+        match = {
             "event": "finish", "document": document,
             "version": storage.version_id(app, document, ident, text),
+            "pdf": os.path.relpath(pdf, app).replace(os.sep, "/")}
+        if made and os.path.isfile(path):
+            try:
+                header, rows = tables.read(path)
+            except tables.TableError as error:
+                raise ApplicationError(str(error))
+            if any(header.count(key) != 1 for key in (*match, "pdf-sha256")):
+                raise ApplicationError("Cannot record the PDF. Check the columns in versions.csv.")
+            expected = [(header.index(key), value) for key, value in match.items()]
+            for row in rows:
+                if all(row[i] == value for i, value in expected):
+                    if row[header.index("pdf-sha256")] != digest:
+                        return ("PDF changed since it was recorded: %s. The finish row was "
+                                "kept. Check the file before sending." % os.path.basename(pdf))
+                    return
+            if tuple(header) != storage.VERSIONS_COLUMNS:
+                raise ApplicationError("Cannot record the PDF. Check the columns in versions.csv.")
+        storage.refuse_read_only(path)
+        row = {
+            **match,
+            "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
+            "pdf-sha256": digest,
             "parent": storage.version_parent(os.path.join(app, document + ".md"), ident),
             "day": storage.utc_day(),
-            "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
-            "posting": storage.posting_path(app, record), "tool": storage.tool_name(),
-            "pdf": os.path.relpath(pdf, app).replace(os.sep, "/"), "pdf-sha256": pdf_digest})
+            "posting": storage.posting_path(app, record), "tool": storage.tool_name()}
+        _require_checked_pair(*pair)
+        storage.add_version_row(app, row)
 
 
 def _refuse_linked_list_before_finishing(app, company, ready):
@@ -3388,10 +3736,8 @@ def _final_title(person, document, company):
 
 def _refuse_read_only_list_before_finishing(app, company, ready, max_pages):
     """Stop before anything is saved in final/ when versions.csv is read only and this run
-    would add a row to it. A row is added only for a new pair that passes its checks, so when,
-    and only when, the file is read only, each new pair is first made in a temporary folder
-    outside the record and checked there. A run whose new pairs all fail, or that has none,
-    goes on. Revisit if a row is ever added for a pair that is not saved."""
+    would save a new pair. Check new pairs in a temporary folder in that case. A repair
+    of history alone checks writability under the lock before appending."""
     def saves_a_pair():
         for document, ident, text, lines in ready:
             identity = storage.version_id(app, document, ident, text)
@@ -3399,8 +3745,8 @@ def _refuse_read_only_list_before_finishing(app, company, ready, max_pages):
                                                identity)
             if made:
                 continue
-            with tempfile.TemporaryDirectory() as trial:
-                checks = _render_checked(
+            with _temporary_folder() as trial:
+                checks, _digest = _render_checked(
                     os.path.join(trial, os.path.basename(pdf)), lines, identity,
                     _final_title(lines[0].text, document, company),
                     max_pages.get(document) if max_pages else None)
@@ -3414,7 +3760,12 @@ def _refuse_read_only_list_before_finishing(app, company, ready, max_pages):
 def finish(app_path, *, versions, max_pages, environ, no_letter=False):
     record, app = application(app_path, environ)
     _refuse_leaving_links(app, _FINISH_LINKED_FILES, "23")
-    before = _finish_state(app)
+    final = os.path.join(app, "final")
+    _check_inside(final, record)
+    if linked.leads_out_of(final, app):
+        raise ApplicationError("final/ is a link that leaves the application folder. "
+                               "Make it a folder inside this application and run finish again.")
+    before = _finish_state(app, no_letter)
     info = meta(app)
     company = info.get("company", "")
     out = []
@@ -3424,6 +3775,7 @@ def finish(app_path, *, versions, max_pages, environ, no_letter=False):
     pending = []  # the proposals files to write, once both documents have been looked at
     held = []  # the documents with a line not approved, for the next step below
     reasons = []  # why each of those lines is not approved, for the same next step
+    warnings = []  # printed whether or not the run finishes; none of them stops it
     for document in DOCUMENTS:
         if no_letter and document == "letter":
             continue  # the letter is not read at all
@@ -3437,8 +3789,12 @@ def finish(app_path, *, versions, max_pages, environ, no_letter=False):
         try:
             lines = build.parse_source(text)
         except build.BuildError as error:
-            problems.append("%s %s: page format: %s" % (document, ident, error))
+            problems.append("%s %s: page format: %s; fix that line in an edited copy, then add "
+                            "it with: track-record version %s %s --from FILE --change "
+                            "\"what changed\"" % (document, ident, error,
+                                                  shlex.quote(_command_path(app)), document))
             continue
+        warnings.extend(_bare_heading_warnings(document, ident, lines))
         # The placeholder fails whether or not someone approved its words.
         placeholders = _placeholder_numbers(lines)
         for number in sorted(placeholders):
@@ -3480,8 +3836,7 @@ def finish(app_path, *, versions, max_pages, environ, no_letter=False):
                     "" if len(held) == 1 else " (letter in place of resume for the letter)"))
         return 1, ("Not finished: fix these first, then run finish again.\n"
                    + "".join("- %s\n" % line for line in problems)
-                   + "".join("%s\n" % line for line in next_step + offers))
-    _check_inside(os.path.join(app, "final"), record)
+                   + "".join("%s\n" % line for line in warnings + next_step + offers))
     _refuse_linked_list_before_finishing(app, company, ready)
     _refuse_read_only_list_before_finishing(app, company, ready, max_pages)
     if no_letter:
@@ -3490,27 +3845,38 @@ def finish(app_path, *, versions, max_pages, environ, no_letter=False):
     upload = []
     links = []  # so a person sees where each label of a listed PDF points
     dates = []  # the dates: line of a PDF with more than one date form, printed after the table
+    replaced = []  # the lines whose characters the PDF's fonts cannot show and print otherwise
     code = 0
     saved = False
+    pairs = []
     for document, ident, text, lines in ready:
         person = lines[0].text
         identity = storage.version_id(app, document, ident, text)
         markdown, pdf, made = _final_name(app, document, person, company, ident, text, identity)
         page_limit = max_pages.get(document) if max_pages else None
         if made:
+            digest = _pdf_digest(pdf)
             checks = _check_final(pdf, lines, identity, page_limit, already_made=True,
                                   notes=dates)
         else:
             title = _final_title(person, document, company)
-            checks = _make_final(markdown, pdf, text, lines, identity, title, page_limit,
-                                 notes=dates)
-            if all(ok for _name, ok, _detail in checks):
-                _add_pdf_row(record, app, document, ident, text, pdf)
-                saved = True
+            checks, digest = _make_final(markdown, pdf, text, lines, identity, title, page_limit,
+                                         notes=dates)
+        if all(ok for _name, ok, _detail in checks):
+            pair = (markdown, text, pdf, digest)
+            notice = _add_pdf_row(record, app, document, ident, pair, made)
+            if notice:
+                warnings.append(notice)
+            pairs.append(pair)
+            saved = saved or not made
         code = max(code, 0 if all(ok for _name, ok, _detail in checks) else 1)
         # A new pair that failed a check was not saved, so it has no file to list.
         upload.extend(path for path in (markdown, pdf) if os.path.isfile(path))
         if os.path.isfile(pdf):
+            # The Markdown keeps the character and the PDF does not, so say on which lines.
+            changed = pdf_write.replacement_report((line.number, line.text) for line in lines)
+            if changed:
+                replaced.append("%s %s in the PDF: %s" % (document, ident, changed.rstrip("\n")))
             links.extend("%s link: %s -> %s" % (document, barred.printed_path(line.text),
                                                 barred.printed_path(line.link))
                          for line in lines if line.link)
@@ -3520,6 +3886,10 @@ def finish(app_path, *, versions, max_pages, environ, no_letter=False):
     out.append("")
     if dates:
         out.extend(dates + [""])
+    if warnings:
+        out.extend(warnings + [""])
+    if replaced:
+        out.extend(replaced + [""])
     if upload:
         out.append(table_text(["File", "Bytes", "KiB", "sha256"], _size_rows(upload),
                               whole=(0, 3)).rstrip("\n"))
@@ -3541,23 +3911,46 @@ def finish(app_path, *, versions, max_pages, environ, no_letter=False):
                "claim too.")
     out.append(_MODEL_READERS)
     if code == 0:
-        trail.record_after(app, kind="change", from_=before, to=_finish_state(app),
+        after = _finish_state(app, no_letter)
+        for pair in pairs:
+            _require_checked_pair(*pair)
+        trail.record_after(app, kind="change", from_=before, to=after,
                            what="made the files to send from %s"
                            % ", ".join("%s %s" % (document, ident)
                                        for document, ident, _text, _lines in ready))
+        # After the trail row, so the page it writes holds this run. Above the steps notice,
+        # which the storage spec puts last.
+        out.append("To see what was done and decided, write one page: track-record report %s --html"
+                   % shlex.quote(_command_path(app)))
     if saved:
         out.extend(_steps_notice(app))
     return code, "\n".join(out) + "\n"
 
 
-def _finish_state(app):
-    """The application's state as the status list names it."""
-    final = os.path.join(app, "final")
-    made = os.path.isdir(final) and os.listdir(final)
+def _finish_state(app, no_letter=False):
+    """The list uses the board's rule. A résumé-only run checks only what it makes."""
+    if no_letter:
+        made = _current_pdf(app, "resume")
+    else:
+        made = all(name for _document, name in _files_to_send(app))
     return "finished files made" if made else "in progress"
 
 
 _DATE_WARNING = "(warning: more than one date form; not a finding)"  # parse._dates_line's text
+
+
+def _final_words(pdf, lines, already_made):
+    """Expected and extracted words, allowing older PDFs without contact separators."""
+    try:
+        got = _tokens(pdf_text.pdf_text(pdf))
+    except (pdf_text.PdfTextError, OSError):
+        got = []
+    want = _tokens(pdf_write.printed(_visible(lines)))
+    if already_made and want != got:
+        without = _tokens(pdf_write.printed(" ".join(line.text for line in lines)))
+        if without == got or chr(0xb7) not in got:
+            want = without
+    return want, got
 
 
 def _check_final(pdf, lines, identity, max_pages, already_made=False, notes=None):
@@ -3575,17 +3968,7 @@ def _check_final(pdf, lines, identity, max_pages, already_made=False, notes=None
                        identity))
     except pdf_read.ReadError as error:
         checks.append(("version id in metadata", False, str(error)))
-    try:
-        got = pdf_text.pdf_text(pdf)
-    except (pdf_text.PdfTextError, OSError):
-        got = ""
-    want_tokens, got_tokens = _tokens(pdf_write.printed(_visible(lines))), _tokens(got)
-    # A PDF with no dot at all is from before the dots, so a difference is named against the
-    # words without them.
-    if already_made and (want_tokens != got_tokens):
-        without = _tokens(pdf_write.printed(" ".join(line.text for line in lines)))
-        if without == got_tokens or chr(0xb7) not in got_tokens:
-            want_tokens = without
+    want_tokens, got_tokens = _final_words(pdf, lines, already_made)
     same = want_tokens == got_tokens
     detail = "%d words match" % len(want_tokens) if same else _first_difference(
         want_tokens, got_tokens)
@@ -3642,8 +4025,11 @@ def take_back(app_path, edited, document, change, environ):
                    % (document, ident))
     out.extend(_undone_edits(app, document, before, ident, table))
     out.extend(_check_report(record, app, document, text))
-    out.extend(approval_offer(record, app, document, ident, text))
+    offer = approval_offer(record, app, document, ident, text)
+    out.extend(offer)
     out.append("Approve any changed line, then run finish again to make new files to send.")
+    if not offer:
+        out.append(_next_line(app))
     out.extend(_steps_notice(app))
     return "\n".join(out) + "\n"
 

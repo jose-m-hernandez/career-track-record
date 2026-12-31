@@ -293,6 +293,32 @@ class WriteOnce(StorageCase):
                 storage.write_new_or_replace(path, b"ours\n", new_only=True)
         self.assertEqual(Path(path).read_bytes(), b"theirs\n")
 
+    def test_a_name_taken_after_it_was_reserved_is_kept(self):
+        path = os.path.join(self.dir, "posting.md")
+        real_fstat = os.fstat
+
+        def fstat_after_a_takeover(handle):
+            held = real_fstat(handle)
+            os.remove(path)
+            Path(path).write_bytes(b"theirs\n")
+            return held
+
+        with mock.patch("os.link", side_effect=OSError("no hard links")), \
+                mock.patch("os.fstat", side_effect=fstat_after_a_takeover):
+            with self.assertRaises(storage.StorageError):
+                storage.write_new_or_replace(path, b"ours\n", new_only=True)
+        self.assertEqual(Path(path).read_bytes(), b"theirs\n")
+        self.assertEqual(os.listdir(self.dir), ["posting.md"])
+
+    def test_a_refused_delete_does_not_stop_a_write(self):
+        path = os.path.join(self.dir, "posting.md")
+        err = io.StringIO()
+        with mock.patch("os.remove", side_effect=PermissionError("denied")), \
+                mock.patch("sys.stderr", err):
+            storage.write_new_or_replace(path, b"new\n", new_only=True)
+        self.assertEqual(Path(path).read_bytes(), b"new\n")
+        self.assertIn("could not delete", err.getvalue())
+
     def test_a_failed_rename_leaves_no_empty_file(self):
         path = os.path.join(self.dir, "posting.md")
         with mock.patch("os.link", side_effect=OSError("no hard links")), \
@@ -818,7 +844,8 @@ class FinalFiles(StorageCase):
         (final / (self.RESUME_STEM + ".pdf")).write_bytes(b"an earlier file\n")
         _info, rows, _warnings = application.status_board(os.path.join(self.dir, "record"), app)
         detail = [row[2] for row in rows if row[0] == "files to send"][0]
-        self.assertEqual(set(detail.split(", ")), {self.RESUME_STEM + ".pdf"} | {
+        # The other file under the plain name is no version's PDF, so it is not one to send.
+        self.assertEqual(set(detail.split(", ")), {
             name for name in self.versioned(app) if name.endswith(".pdf")})
         ident = storage.versions(os.path.join(app, "resume.md"))[-1][0]
         for name in ("%s-%s.md" % (self.RESUME_STEM, ident), self.RESUME_STEM + ".md"):

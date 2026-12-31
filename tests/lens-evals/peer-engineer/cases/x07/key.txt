@@ -1,6 +1,6 @@
 # Answer key for the peer-engineer lens case. Invented: every person, employer and figure is made up.
-F1 | "Deployed blockchain-based consent that makes patient data immutable and fully portable" | a buzzword claim: immutability and full portability pull against each other, and no consent design is named
+F1 | "Deployed blockchain-based consent that makes patient data immutable and fully portable" | unchangeable patient data clashes with the need to correct or delete records, and blockchain alone does not make data portable
 F2 | "Ingested 2 million messages a day with 99.999% accuracy" | a result with no hint of how accuracy was measured
-F3 | "Brought 40 clinic feeds onto FHIR in one month, each with a clinical sign-off" | the timeline does not fit: forty sign-offs and validation passes in one month
+F3 | "Brought 40 clinic feeds onto FHIR in one month, each with a clinical sign-off" | forty sign-offs in a month is a lot; a shared converter could make a batch launch fit, so ask how the sign-offs were run
 F4 | "Used Mirth Connect, HAPI FHIR, Kafka, PostgreSQL, Python and Docker across the interfaces" | a stack of technology names with no work attached
-F5 | "Reduced duplicate patient records by 80% by adding one database index" | a database index does not find or merge duplicate patient records; the mechanism does not produce the effect
+F5 | "Reduced duplicate patient records by 80% by adding one database index" | an index can block new exact copies but does not merge existing or near-duplicate patients, so an 80% drop needs a method

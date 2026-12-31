@@ -84,6 +84,8 @@ An `ab` read is a paired read: the reader sees two versions and judges the edit 
 
 This walks through one small test with an AI model as the reader. You need the `codex` command (Codex) installed and logged in. The test uses it unless you name the `claude` command (Claude Code), as the first argument on the reader line or in the `MODEL_READER_CLI` environment variable, and then you need that one installed and logged in instead. A run with `--live` asks that model, and your provider may bill you; the steps below show the cost first.
 
+If you start these commands from inside Codex, its sandbox stops the reader from starting (`failed to initialize in-process app-server client`). Run them in your own terminal instead.
+
 **The files.** `examples/ab-first-plan.txt` is the plan, and `examples/ab-first/` holds an invented posting and two versions of an invented résumé. They differ only in where the skills sit: the second version moves them to the top, under "At a glance". The plan carries notes on every line, and the tool ignores lines that start with `#`. `examples/readers/model_reader.py` is the reader: an example script, not part of the installed package, that pastes the posting and both versions into one message, asks the model, and prints the reply. Read it before you run it; it is short. It asks `codex`. The tool gives a reader no standard input and leaves the prompt in `PROMPT.txt` in the read folder, so the script reads that file (and `POSTING.txt`, `A.txt` and `B.txt`) and passes the text to the model.
 
 If you have connected a mail app or any other connector to the account you sign in to Codex with, use a reader of your own instead of this example (see "Write a reader of your own" below).

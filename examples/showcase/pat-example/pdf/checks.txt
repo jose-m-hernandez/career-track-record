@@ -13,4 +13,5 @@ OK    pdf/resume.pdf: 4 bullet(s) looked at, 0 finding(s) (control found)
   page budget: 1 page(s), within the maximum of 1
   page budget: page 1: 7 line(s) (last page)
 claims: skipped (no configured claims list)
+  to turn this check on, name your record folder: track-record setup --folder YOUR-RECORD-FOLDER
 exit status: 0

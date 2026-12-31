@@ -6,11 +6,12 @@ import os
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
 
-from career_track_record import storage  # noqa: E402
+from career_track_record import record_check, storage, tables  # noqa: E402
 from tests.test_storage import StorageCase  # noqa: E402
 
 HEADER = "document\torder\tid\tdate\n"
@@ -175,6 +176,21 @@ class ListVersions(ListCase):
         os.rename(app, renamed)
         out = self.listed(renamed)
         self.assertTrue(out.count("2026-11-02-good-renamed/resume/") == 2, "a row was lost")
+
+    def test_links_outside_stop_the_list_before_any_version_is_read(self):
+        for name in ("versions.csv", "resume.md", "letter.md"):
+            with self.subTest(name=name):
+                app = self.app(name, resume=V1, letter=V1, rows=[("resume", 1)])
+                path = Path(app, name)
+                outside = Path(self.dir, name)
+                path.rename(outside)
+                path.symlink_to(outside)
+                with mock.patch.object(tables, "read") as history, \
+                        mock.patch.object(record_check, "read_source") as source, \
+                        mock.patch.object(storage, "versions") as versions:
+                    self.refused(app, name, "leads out of the application folder")
+                self.assertFalse(history.called or source.called or versions.called,
+                                 "read before checking links")
 
     def test_damaged_versions_csv_refused(self):
         cases = {"ragged": COLUMNS + "version,resume\n", "column": "event,document\n",

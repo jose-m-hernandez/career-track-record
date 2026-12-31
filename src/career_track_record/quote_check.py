@@ -22,11 +22,18 @@ check has found it, word for word, in the source it cites. ``track-record claims
   digit. ``Version 2.`` (prepared to ``Version 2``) is not found in ``Version 2.5``. Only the end
   after the quote is tested, and only a full stop: ``Version 2`` is found in ``Version 2,5`` and
   ``2 engineers`` in ``1.2 engineers``.
+* The minus boundary: when the quote starts with a number (a currency sign, a mark such as "**"
+  or a full stop may come first), a match may not leave off a leading minus: ``12%`` is not found
+  in ``-12%``, ``-$12``, ``-US$12`` or ``-0.12%``. A dash is read as joining, not as a minus,
+  only right after a word, a number, "%" or a closing bracket, as in ``2019-2023``, and between
+  two years in order, as in ``2019 -2023``. Anything else is not clear, so it is not found. Known
+  limit: a currency written only in letters is not seen, so ``12M`` is found in ``-USD 12M``.
 * Anything that cannot be checked is DEAD with a reason: "no quote", "cannot read", "not UTF-8",
   "pdftotext not found", "pdftotext failed", or "cannot check" for an unexpected error.
 * It never raises and never prints.
 """
 
+import re
 import unicodedata
 
 from career_track_record import barred, claims, pdf_text
@@ -34,6 +41,12 @@ from career_track_record import barred, claims, pdf_text
 FOUND = "found"
 NOT_FOUND = "not found"
 DEAD = "dead"
+
+# Marks that may stand between a minus and its number, as in "-**12%**".
+_WRAPPERS = "*_`~([{"
+# The most characters read back from a match to find its minus, which keeps the search linear.
+_LOOK_BACK = 64
+_YEAR = re.compile(r"(?:19|20)\d\d")
 
 
 def _is_word(ch):
@@ -51,12 +64,102 @@ def _number_goes_on(s, i, total):
     return False
 
 
-def _search(q, s):
+def _is_digit(ch):
+    return unicodedata.category(ch) == "Nd"
+
+
+def _is_currency(ch):
+    return unicodedata.category(ch) == "Sc"
+
+
+def _starts_number(q):
+    """True when the quote opens with a figure: digits, after any marks in ``_WRAPPERS``, a
+    currency sign (with up to three letters before it, as in "US$") and a point or comma."""
+    rest = q.lstrip(_WRAPPERS)
+    for index, ch in enumerate(rest[:4]):
+        if _is_currency(ch) and all(c.isalpha() for c in rest[:index]):
+            rest = rest[index + 1:].lstrip(" " + _WRAPPERS)
+            break
+    if rest[:1] in (".", ","):
+        rest = rest[1:]
+    return bool(rest) and _is_digit(rest[0])
+
+
+def _years_in_order(s, dash, start):
+    """True for "2019 -2023": a year, a space, the dash, then a year that is not earlier."""
+    before = s[max(0, dash - 6):dash - 1]
+    left, right = before[-4:], s[start:start + 4]
+    if not (_YEAR.fullmatch(left) and _YEAR.fullmatch(right)):
+        return False
+    ahead = before[:-4][-1:]
+    if ahead and (_is_word(ahead) or _is_currency(ahead) or ahead in ".,-"):
+        return False
+    after = s[start + 4:start + 6]
+    if after and (_is_digit(after[0]) or after[0] in ".," and after[1:] and _is_digit(after[1])):
+        return False
+    return left <= right
+
+
+def _joins(s, dash, start):
+    """True when the dash at ``s[dash]`` joins what is before it to the number after it, as in a
+    range or a word. It names what may join; after anything else the dash is a minus."""
+    if dash == 0:
+        return False
+    before = s[dash - 1]
+    if before != "_" and _is_word(before) or before in "%‰)]}":
+        return True
+    if _is_currency(before) and dash > 1 and _is_digit(s[dash - 2]):
+        return True
+    return (before == " " and s[dash] != "−" and dash + 1 == start
+            and _years_in_order(s, dash, start))
+
+
+def _drops_minus(s, start, where):
+    """True when a match of a number starting at ``start`` leaves off a minus sign before it,
+    with or without a currency sign, marks or the number's own first digits in between."""
+    k = start
+    for _step in range(_LOOK_BACK):
+        if k <= 0:
+            return False
+        before = s[k - 1]
+        if _is_currency(s[k]) and before.isalpha():  # the letters of "US$"
+            first = k
+            while first and s[first - 1].isalpha() and k - first < 3:
+                first -= 1
+            k = first
+        elif _is_currency(before) or before in _WRAPPERS or before == "⁄" or _is_digit(before):
+            k -= 1
+        elif before in ".," and not (k > 1 and s[k - 2] in ".,"):
+            k -= 1
+        # Preparation folds narrow and nonbreaking spaces to ordinary spaces.
+        elif (before == " " and k > 1 and _is_digit(s[k - 2])
+              and re.match(r"\d{3}(?!\d)", s[k:k + 4])):
+            if where is not None and where[k - 2] != where[k]:
+                break
+            # In "2018 -2020 500", the year ends a range, not a group of digits.
+            year = k - 5
+            if (year > 0 and _YEAR.fullmatch(s[year:k - 1])
+                    and unicodedata.category(s[year - 1]) == "Pd"
+                    and _joins(s, year - 1, year)):
+                break
+            k -= 1
+        elif before == " " and k > 1 and (_is_currency(s[k - 2]) or s[k - 2] == "−"):
+            k -= 1
+        else:
+            break
+    else:
+        return True  # too long a run to judge, so it is not counted as a quote
+    if k <= 0 or not (s[k - 1] == "−" or unicodedata.category(s[k - 1]) == "Pd"):
+        return False
+    return not _joins(s, k - 1, start)
+
+
+def _search(q, s, where=None):
     """True when ``q`` occurs in ``s`` with the boundaries of rule 4 holding."""
-    return next(_match_ends(q, s), None) is not None
+    return next(_match_ends(q, s, where), None) is not None
 
 
-def _match_ends(q, s):
+def _match_ends(q, s, where=None):
     """The index in ``s`` of the last character of each place ``q`` occurs with the boundaries
     of rule 4 holding, in order, overlapping places included.
 
@@ -67,6 +170,7 @@ def _match_ends(q, s):
     need_start = is_word(q[0])
     need_end = is_word(q[-1])
     need_number_end = unicodedata.category(q[-1]) == "Nd"
+    number_start = _starts_number(q)
     size = len(q)
     total = len(s)
     fail = [0] * size
@@ -88,7 +192,8 @@ def _match_ends(q, s):
             start = i - size + 1
             if (not need_start) or start == 0 or not is_word(s[start - 1]):
                 if (not need_end) or i + 1 == total or not is_word(s[i + 1]):
-                    if not (need_number_end and _number_goes_on(s, i, total)):
+                    if not (need_number_end and _number_goes_on(s, i, total)
+                            or number_start and _drops_minus(s, start, where)):
                         yield i
             k = fail[k - 1]
 
@@ -172,16 +277,15 @@ def matches(quote, path, data=None):
         return (None, reason)
     q = claims.prepare(quote)
     s, where = _squash_with_lines(text)
-    spans = [(end - len(q) + 1, end + 1) for end in _match_ends(q, s)]
+    spans = [(end - len(q) + 1, end + 1) for end in _match_ends(q, s, where)]
     return ((claims._LINE_BREAK.split(text), s, where, spans), "")
 
 
 def searchable(path):
-    """The folded text of the source at ``path`` that ``found_in`` searches, or None when it
-    cannot be read: what ``check_quote`` reads and folds for one quote, kept to check many."""
+    """Folded text and its source lines for repeated searches, or None on a read failure."""
     try:
         text, _reason = _source_text(path)
-        return None if text is None else claims._squash(text)
+        return None if text is None else _squash_with_lines(text)
     except Exception:
         return None
 
@@ -190,8 +294,11 @@ def found_in(quote, squashed):
     """Whether ``check_quote(quote, path)`` would say FOUND, given ``searchable(path)``."""
     try:
         q = claims.prepare(quote)
-        return (squashed is not None and claims._has_letter_or_digit(q)
-                and bool(_search(q, squashed)))
+        if squashed is None or not claims._has_letter_or_digit(q):
+            return False
+        if isinstance(squashed, str):
+            return _search(q, squashed)
+        return _search(q, *squashed)
     except Exception:
         return False
 
@@ -210,8 +317,11 @@ def check_quote(quote, path, data=None):
         text, reason = _source_text(path, data)
         if text is None:
             return (DEAD, reason)
-        s = claims._squash(text)
-        if _search(q, s):
+        if _starts_number(q):
+            s, where = _squash_with_lines(text)
+        else:
+            s, where = claims._squash(text), None
+        if _search(q, s, where):
             return (FOUND, "")
         return (NOT_FOUND, "")
     except Exception:

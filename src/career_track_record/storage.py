@@ -20,6 +20,7 @@ import hashlib
 import os
 import re
 import shlex
+import sys
 import tempfile
 import unicodedata
 
@@ -186,21 +187,77 @@ def write_new_or_replace(path, data, *, new_only=False):
         else:
             os.replace(scratch, path)
     finally:
+        # A delete that is refused must not end a write that succeeded, or hide why one failed.
         if os.path.lexists(scratch):
-            os.remove(scratch)
+            _delete(scratch)
+
+
+def publish_new(made, path):
+    """Give the finished file ``made``, which this run wrote on the same drive, the name
+    ``path``, only when nothing is there. No second copy of its bytes is written, so a nearly
+    full drive is enough. ``made`` may be gone afterwards; the caller deletes its folder."""
+    try:
+        os.link(made, path)
+    except FileExistsError:
+        raise StorageError("%s is already there and is not written again" % path)
+    except OSError:
+        _replace_reserved(made, path)
+
+
+def remove_if_unchanged(path, made):
+    """Delete the file at ``path`` only while it is still the one whose ``os.lstat`` result is
+    ``made``; a file another program has since put or changed there is kept."""
+    if _unchanged(path, made):
+        _delete(path)
+
+
+def _unchanged(path, made):
+    try:
+        now = os.lstat(path)
+    except OSError:
+        return False
+    return ((now.st_dev, now.st_ino, now.st_size, now.st_mtime_ns)
+            == (made.st_dev, made.st_ino, made.st_size, made.st_mtime_ns))
+
+
+def _delete(path):
+    """Delete a file this run made. A sandbox or a drive can refuse; the run goes on and one
+    line names the file."""
+    try:
+        os.remove(path)
+    except FileNotFoundError:
+        pass
+    except OSError:
+        if sys.stderr is not None:
+            with contextlib.suppress(OSError, ValueError):
+                sys.stderr.write("note: could not delete %s; you can delete it yourself\n"
+                                 % printed_path(path))
 
 
 def _replace_reserved(scratch, path):
     """Where hard links cannot be made: take the name with an exclusive create, which only one
-    writer can do, then rename the scratch file over the empty file that holds it."""
+    writer can do, then rename the scratch file over the empty file that holds it, once that
+    file is seen to be the one just made.
+
+    Known limit: a program that puts its own file at the name between that look and the rename
+    loses it. A rename cannot be told to replace one file only."""
     try:
-        os.close(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL))
+        handle = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL)
     except FileExistsError:
         raise StorageError("%s is already there and is not written again" % path)
+    reserved = None
     try:
+        try:
+            reserved = os.fstat(handle)
+            ours = _unchanged(path, reserved)
+        finally:
+            os.close(handle)  # Windows cannot rename over a file that is open
+        if not ours:
+            raise StorageError("%s was taken by another program and is not written" % path)
         os.replace(scratch, path)
     except BaseException:
-        os.remove(path)
+        if reserved is not None:
+            remove_if_unchanged(path, reserved)
         raise
 
 
@@ -294,6 +351,8 @@ def conflict_copies(folder):
     except OSError:
         return []
     present = set(names)
+    # Status accepts any case of .pdf. Keep the original spelling for the warning.
+    pdfs = {name[:-4]: name for name in names if name.lower().endswith(".pdf")}
     found = []
     for name in names:
         stem, dot, extension = name.rpartition(".")
@@ -303,6 +362,8 @@ def conflict_copies(folder):
             match = pattern.fullmatch(stem)
             if match:
                 original = match.group(1) + ("." + extension if extension else "")
+                if original not in present and extension.lower() == "pdf":
+                    original = pdfs.get(match.group(1), original)
                 if original in present and original != name:
                     found.append((name, original))
                     break

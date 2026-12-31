@@ -1,5 +1,6 @@
 """Run preflight, with invented inputs and local stub readers only."""
 
+import io
 import sys
 import tempfile
 import unittest
@@ -186,6 +187,45 @@ class PreflightTests(unittest.TestCase):
                         "missing minimum read explanation")
         self.assertTrue("no verdict possible" in result.error, "missing verdict refusal")
         self.assertFalse(setup.exists(panel.KEY_FILE), "quota refusal wrote a key")
+
+    def test_a_reader_that_fails_shows_its_last_error_lines_on_the_terminal_only(self):
+        source = ("import sys\n"
+                  "for n in range(1, 8):\n"
+                  "    sys.stderr.write('invented progress %d\\n' % n)\n"
+                  "sys.stderr.write('OK: \\x1b[31mred\\u202e\\n')\n"
+                  "sys.stderr.write('x' * 500 + '\\r\\n')\n"
+                  "sys.stderr.write('error: operation not permitted\\n\\n')\n"
+                  "sys.exit(3)\n")
+        command = test_ab_live.stub_command(self, source)
+        setup = test_ab.Setup(self, readers=["r1 | fake | family m1",
+                                             "r2 | %s | family m2" % command],
+                              reads_per_reader="2")
+        code = setup.freeze().exit_code
+        self.assertEqual(code, 0, "failing plan did not freeze")
+        code, out, err = track("ab", "run", setup.plan_path, "--live", "--author", AUTHOR)
+        self.assertTrue((code, out) == (2, ""), "redirected run did not refuse")
+        self.assertFalse("operation not permitted" in err or "reader 2 wrote:" in err,
+                         "reader output leaked to redirected stderr")
+        class Terminal(io.StringIO):
+            def isatty(self):
+                return True
+
+        with mock.patch("tests.support.cli.StringIO", Terminal):
+            code, out, err = track("ab", "run", setup.plan_path, "--live", "--author", AUTHOR)
+        self.assertTrue((code, out) == (2, ""), "a failed reader must refuse the run")
+        said = "preflight: reader 2 wrote: "
+        lines = [line[len(said):] for line in err.splitlines() if line.startswith(said)]
+        self.assertTrue(lines == ["invented progress 6", "invented progress 7",
+                                  "OK: \\x1b[31mred\\u202e", "x" * 200 + "...(cut)",
+                                  "error: operation not permitted"],
+                        "wrong error lines from the reader")
+        self.assertTrue("in the reader program's words, not this tool's:\n" + said in err,
+                        "the lines are not marked as the reader's words")
+        self.assertTrue("unavailable (exit status 3)" in err.splitlines()[-1],
+                        "missing refusal")
+        self.assertFalse(any(b"operation not permitted" in path.read_bytes()
+                             for path in Path(setup.folder).rglob("*") if path.is_file()),
+                         "the reader's words reached a file")
 
     def test_t6_live_reader_needs_author(self):
         setup = self.live_ab("KNOWS: nothing")

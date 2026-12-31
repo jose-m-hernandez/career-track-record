@@ -1,6 +1,6 @@
 # Answer key for the peer-engineer lens case. Invented: every person, employer and figure is made up.
 F1 | "Used Java, Kotlin, Spring, Kafka, gRPC, Redis and Cassandra across the card platform" | a stack of technology names with no work attached
-F2 | "Moved the batch from nightly to every 15 minutes, cutting settlement delay from 24 hours to 15 minutes with no change to the acquirer's cut-off times" | acquirer files arrive on their own schedule; a faster batch does not shrink the delay claimed, so it falls apart on the first question
+F2 | "Moved the batch from nightly to every 15 minutes, cutting settlement delay from 24 hours to 15 minutes with no change to the acquirer's cut-off times" | it reads as a workaround for a bad design
 F3 | "Kept reconciliation breaks at zero for three years running" | a result with no hint of how it was reached
 F4 | "Processed 60,000 refunds a minute at peak on two servers" | scale with no mechanism named
 F5 | "Led the team that shipped the refund API in 2016, before this job began in 2017" | the dates: the claim is a result from before the role began

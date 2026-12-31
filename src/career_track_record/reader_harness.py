@@ -1030,7 +1030,9 @@ def check_input_text(folder, label, read=read_text):
         raise RunFolderError("read", label, str(exc))
 
 
-def _probe_reply(args, name, placeholder_files, timeout, temp_parent):
+def _probe_reply(args, name, placeholder_files, timeout, temp_parent, errors=None):
+    """(failure reason, reply). ``errors``, when a list, is given the reader's standard error
+    if the reader exits non-zero: the probe folder is removed, so nothing else keeps it."""
     if temp_parent is None:
         return "could not use the probe folder", None
     try:
@@ -1042,6 +1044,8 @@ def _probe_reply(args, name, placeholder_files, timeout, temp_parent):
             if reason is not None:
                 return reason, None
             if done.returncode != 0:
+                if errors is not None:
+                    errors.append(done.stderr)
                 return "exit status %d" % done.returncode, None
             return None, done.stdout.decode("utf-8", errors="replace")
     except (OSError, RunFolderError):
@@ -1320,6 +1324,39 @@ def _scan_names(sources, names):
                              "appears there" % (show(label), number)])
 
 
+_SAID_LINES = 5
+_SAID_CHARS = 200
+
+
+def _show_reader_errors(number, reader, data):
+    """Print the last lines a failed reader wrote to standard error, since the exit status
+    alone hides the cause. They go to the terminal and nowhere else: they are another
+    program's words and may repeat the prompt, the author's name included, so they join
+    neither the refusal text nor any file. Each line carries its own mark, is escaped and is
+    cut. A reader that reports its errors on standard output shows nothing here."""
+    stream = sys.stderr
+    try:
+        if not stream.isatty():
+            return
+    except (AttributeError, OSError, ValueError):
+        return
+    lines = [line for line in LINE_BREAK.split(data.decode("utf-8", errors="replace"))
+             if line.strip()]
+    if not lines:
+        return
+    out = ["preflight: reader %d (%s) failed. The last lines of its standard error follow, "
+           "in the reader program's words, not this tool's:" % (number, show(reader.name))]
+    for line in lines[-_SAID_LINES:]:
+        shown = show(line[:_SAID_CHARS + 1])
+        if len(shown) > _SAID_CHARS:
+            shown = shown[:_SAID_CHARS] + "...(cut)"
+        out.append("preflight: reader %d wrote: %s" % (number, shown))
+    try:
+        print("\n".join(out), file=stream, flush=True)
+    except (OSError, ValueError):
+        pass  # a standard error that cannot be written changes no exit status
+
+
 def _availability(plan, left, comparison):
     if comparison:
         if left:
@@ -1383,7 +1420,11 @@ def preflight(plan_path, plan, author, variants, sources, placeholders, programs
         if not disclosed:
             print("preflight: " + _CHECK_DISCLOSURE, end="", file=sys.stderr, flush=True)
             disclosed = True
-        reason, reply = _probe_reply(args, author, placeholders, plan.read_timeout, parent)
+        errors = []
+        reason, reply = _probe_reply(args, author, placeholders, plan.read_timeout, parent,
+                                     errors)
+        if errors:
+            _show_reader_errors(number, reader, errors[0])
         answer = reply
         if reason is None:
             # Some commands print a provider error and still exit successfully.
