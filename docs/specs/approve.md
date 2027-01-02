@@ -75,6 +75,8 @@ For each entry, in file order, `approve` checks the five conditions below in thi
 
 The two three-word conditions, 4 and 5, are a floor only: three words can match by chance. They do not apply to a title line. An entry is a **title line** when a line of the named source, its surrounding space and its paired bold and italic marks taken off, starts `Title:`, what follows that label, prepared by `claims.prepare`, is exactly the prepared sentence, and the prepared quote is exactly the prepared sentence too. A title line is offered at any length when conditions 1 to 3 hold, and the person decides it like any offered entry.
 
+An entry that is a `##` heading typed with a final colon is not offered when you refused the same words without it. Reason: `already in the claims list`.
+
 A not-offered entry prints one line and nothing else about the entry: `not offered, proposal entry #<M>: <reason>`, where `<M>` is its entry number in the proposals file. It prints no sentence, source or quote.
 
 An entry not offered is not read further than its reason needs. In particular, condition 1 is checked before any file is opened, so a source outside `sources/` is never opened.

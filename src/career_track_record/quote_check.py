@@ -47,6 +47,14 @@ _WRAPPERS = "*_`~([{"
 # The most characters read back from a match to find its minus, which keeps the search linear.
 _LOOK_BACK = 64
 _YEAR = re.compile(r"(?:19|20)\d\d")
+# Marks that group the digits of one figure, as in "1'500": the apostrophe (folding turns the
+# curly one into it) and the Arabic thousands separator. Formatting marks may stand beside them or
+# beside a grouping space, as in "1 **500**". Brackets are not among those: in "-2 (500 reviews)"
+# the 500 is another number.
+_GROUP_MARKS = "'" + chr(0x066C)
+_EMPHASIS = "*_`"
+_GROUP_AHEAD = re.compile(r"[*_`]{0,4}\d")
+_THREE_AHEAD = re.compile(r"[*_`]{0,4}\d{3}(?!\d)")
 
 
 def _is_word(ch):
@@ -80,9 +88,19 @@ def _starts_number(q):
         if _is_currency(ch) and all(c.isalpha() for c in rest[:index]):
             rest = rest[index + 1:].lstrip(" " + _WRAPPERS)
             break
-    if rest[:1] in (".", ","):
+    # A quote cut inside "1'500" can open with the mark itself.
+    if rest[:1] and rest[:1] in ".," + _GROUP_MARKS:
         rest = rest[1:]
     return bool(rest) and _is_digit(rest[0])
+
+
+def _digits_end(s, end):
+    """The index just after the digit that ends before ``s[end]``, with up to four formatting
+    marks between, or 0 when no digit is there."""
+    head = s[max(0, end - 5):end].rstrip(_EMPHASIS)
+    if not head or not _is_digit(head[-1]):
+        return 0
+    return max(0, end - 5) + len(head)
 
 
 def _years_in_order(s, dash, start):
@@ -132,13 +150,15 @@ def _drops_minus(s, start, where):
         elif before in ".," and not (k > 1 and s[k - 2] in ".,"):
             k -= 1
         # Preparation folds narrow and nonbreaking spaces to ordinary spaces.
-        elif (before == " " and k > 1 and _is_digit(s[k - 2])
-              and re.match(r"\d{3}(?!\d)", s[k:k + 4])):
+        elif before in _GROUP_MARKS and _GROUP_AHEAD.match(s, k) and _digits_end(s, k - 1):
+            k -= 1
+        elif before == " " and _digits_end(s, k - 1) and _THREE_AHEAD.match(s, k):
             if where is not None and where[k - 2] != where[k]:
                 break
             # In "2018 -2020 500", the year ends a range, not a group of digits.
-            year = k - 5
-            if (year > 0 and _YEAR.fullmatch(s[year:k - 1])
+            end = _digits_end(s, k - 1)
+            year = end - 4
+            if (year > 0 and _YEAR.fullmatch(s[year:end])
                     and unicodedata.category(s[year - 1]) == "Pd"
                     and _joins(s, year - 1, year)):
                 break

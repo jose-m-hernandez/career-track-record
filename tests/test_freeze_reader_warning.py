@@ -78,6 +78,27 @@ class FreezeWarnsCase(unittest.TestCase):
             with self.subTest(label):
                 self.check(build, command, "script does not exist", script)
 
+    # Mutant: in reader_programs, pass on PermissionError as on any other OSError; the word 2
+    # line is gone from the freeze file.
+    def test_a_script_in_a_folder_that_cannot_be_entered_is_recorded_and_not_called_missing(self):
+        folder = os.path.join(self.dir, "closed")
+        os.mkdir(folder)
+        script = self.make(os.path.join("closed", "here.py"), stat.S_IRUSR)
+        os.chmod(folder, 0)
+        self.addCleanup(os.chmod, folder, stat.S_IRWXU)
+        if os.access(folder, os.X_OK):
+            self.skipTest("this account can enter any folder")
+        command = shlex.quote(sys.executable) + " " + shlex.quote(script)
+        for label, build in self.each():
+            with self.subTest(label):
+                s = build(self, command)
+                result = s.freeze()
+                self.assertEqual((result.exit_code, result.ran, result.error), (0, True, ""))
+                with open(s.path("plan.txt.freeze"), "rb") as handle:
+                    self.assertTrue(handle.read().endswith(b"reader-program: r2 2 none\n"))
+                self.assertEqual(result.warnings, "warning: reader r2: word 2 cannot be read: "
+                                 "%s; a live run may fail on it\n" % script)
+
     def test_a_reader_that_can_start_gives_no_warning(self):
         script = self.make("here.py", stat.S_IRUSR)
         command = shlex.quote(sys.executable) + " " + shlex.quote(script)

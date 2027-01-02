@@ -1029,6 +1029,14 @@ class NoteEvidence(TrailCase):
         self.assertTrue(trail.read(self.app)[-1]["evidence"].endswith("notes/call 10:30.txt"),
                         "a path with a colon was not kept")
 
+    def test_a_folder_is_shown_as_a_folder_not_as_missing(self):
+        os.mkdir(os.path.join(self.app, "samples"))
+        self.assertEqual(self.note(os.path.join(self.app, "samples"))[0], 0)
+        self.assertEqual(self.note(os.path.join(self.app, "gone.txt"))[0], 0)
+        folder, gone = trail.show(self.app).splitlines()[-2:]
+        self.assertTrue(folder.endswith("(a folder, not a file)"), "a folder read as missing")
+        self.assertTrue(gone.endswith("(not found)"), "a missing file was not reported")
+
 
 class LinkedReport(TrailCase):
     """The application's own report.html is rewritten, but a link there is left alone."""

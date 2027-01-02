@@ -330,7 +330,6 @@ def _parse_list(data, proposals=False):
 _RECORD_NAME = "approvals.tsv"
 _DECISIONS = ("approved", "refused", "withdrawn")
 _KEY = re.compile(r"[0-9a-f]{64}")
-_NO_RECORD = "cannot read " + _RECORD_NAME
 
 
 def record_key(prepared, source, quote, statement=None):

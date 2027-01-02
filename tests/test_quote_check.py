@@ -361,6 +361,24 @@ class LeadingMinus(unittest.TestCase):
             with self.subTest(quote=quote, source=source):
                 self.assertFalse(self.found(quote, source), "the positive figure was found")
 
+    def test_part_of_a_grouped_figure_does_not_drop_its_minus(self):
+        for quote, source in (("500 units", "-1’500 units"), ("500 units", "-1'500 units"),
+                              ("000 units", "-$1'500'000 units"),
+                              ("500 units", "-1" + chr(0x066C) + "500 units"),
+                              ("'500 units", "-1'500 units"), ("500** units", "-1 **500** units"),
+                              ("500 units", "-**1** 500 units"),
+                              ("500 units", "-**1**'500 units")):
+            with self.subTest(quote=quote, source=source):
+                self.assertFalse(self.found(quote, source), "the positive figure was found")
+
+    def test_an_apostrophe_with_no_minus_before_it_still_matches(self):
+        for quote, source in (("500 units", "1’500 units"), ("11 inches", "5'11 inches"),
+                              ("20 plan", "FY2019-'20 plan"), ("'20 plan", "FY2019-'20 plan"),
+                              ("500 reviews", "rated -2 (500 reviews)"),
+                              ("500 units", "**2018 -2020** 500 units")):
+            with self.subTest(quote=quote, source=source):
+                self.assertTrue(self.found(quote, source), "the quote was not found")
+
     # Known limit: a range with a space on one side only, "10% –20%", reads as a minus unless
     # both ends are years, and so does the compact bullet "-5 years".
     # Known limit: a currency written only in letters is not seen ("12M" is in "-USD 12M").

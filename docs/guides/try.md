@@ -10,7 +10,7 @@ track-record try examples/build/resume.md examples/first-release/postings/suppor
 
 Use `--name "Full Name"` for plain text. A build source supplies its name automatically. Repeat `--name` for spellings, short forms and aliases. Repeat `--contact` for other text to strip, such as an unlabeled mailing address. The command reports counts for name matches, labeled contact lines, emails, common phone formats, and web and contact links. It scans the resulting copies for those patterns again. It checks the copied posting, anchors and lenses too. Review the copies for any identification that needs a human read, such as rare job titles, unlisted initials, obfuscated addresses or a phone number formatted in an uncommon way.
 
-The new output directory holds the redacted files and a frozen plan for each test. The command prints the reader commands and how many API requests to expect, including probes. Actual charges depend on token usage. Preview starts no reader, even with `--reader fake`. The model reader in a preview plan is marked `not-blind`.
+The new output directory holds the redacted files and a frozen plan for each test. Before you decide whether to run it, check the recipient, reader command and estimated request count, including probes. The preview says which materials the reader will receive. Live probes send candidate names from résumé headers and `--name`, plus the public control name, without redaction. The documents for the reads are redacted separately. Preview starts no reader, even with `--reader fake`. The model reader in a preview plan is marked `not-blind`.
 
 ## Run the check
 

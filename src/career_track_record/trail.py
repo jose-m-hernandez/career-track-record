@@ -346,8 +346,11 @@ def show(folder):
         if row["why"]:
             parts.append("because: %s" % row["why"])
         if row["evidence"]:
+            # A folder has no sha256, and "not found" would send the person looking for it.
+            missing = (" (a folder, not a file)"
+                       if os.path.isdir(os.path.join(folder, row["evidence"])) else " (not found)")
             parts.append("evidence: %s%s" % (row["evidence"], (" sha256 " + row["sha256"])
-                                             if row["sha256"] else " (not found)"))
+                                             if row["sha256"] else missing))
         if row["refs"]:
             parts.append("refs: %s" % row["refs"])
         if state[row["id"]] == "pending-confirm":

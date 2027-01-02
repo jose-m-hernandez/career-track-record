@@ -46,9 +46,10 @@ class TryCase(unittest.TestCase):
         self.assertGreaterEqual(counts["link"], 2)
         self.assertGreaterEqual(counts["phone"], 2)
 
-    def test_preview_freezes_without_starting_either_reader(self):
+    def test_preview_discloses_the_live_run_without_starting_a_reader(self):
         posting = FIXTURE / "postings" / "alder-fen-volunteer-coordinator.txt"
-        for reader in ("model", "fake"):
+        for reader, recipient in (("model", "OpenAI API"), ("agent", "claude"),
+                                  ("fake", "local simulation")):
             with self.subTest(reader=reader), tempfile.TemporaryDirectory() as tmp:
                 folder = Path(tmp) / "application" / "tests" / "2026-12-14-01"
                 with patch.object(try_cmd.panel, "run") as run, patch.object(try_cmd.panel, "check") as check:
@@ -57,7 +58,14 @@ class TryCase(unittest.TestCase):
                     run.assert_not_called()
                     check.assert_not_called()
                 self.assertEqual((code, err), (0, ""))
-                self.assertIn("Estimated model requests:", out)
+                self.assertIn("Recipient: " + recipient, out)
+                if reader == "fake":
+                    self.assertIn("Nothing leaves this machine", out)
+                    self.assertIn("Estimated model requests: 0", out)
+                else:
+                    self.assertIn("candidate names and the public control name unredacted", out)
+                    self.assertIn("redacted résumé, posting, lenses and anchors", out)
+                    self.assertIn("Estimated model requests: 21", out)
                 # DEV-20261218-26: the preview says what each part of the total is for.
                 self.assertIn("panel: 18 planned reads, %d live probes.\n"
                               % (0 if reader == "fake" else 3), out)
@@ -66,11 +74,11 @@ class TryCase(unittest.TestCase):
                               "reader can tell them apart", out)
                 self.assertEqual("  3 probes: before any read, the check asks the reader "
                                  "whether it knows your name and a public control name" in out,
-                                 reader == "model")
+                                 reader != "fake")
                 self.assertNotIn("Mira Tern", out)
                 self.assertTrue((folder / "panel" / "plan.txt.freeze").is_file())
                 plan = (folder / "panel" / "plan.txt").read_text(encoding="utf-8")
-                self.assertEqual("not-blind" in plan, reader == "model")
+                self.assertEqual("not-blind" in plan, reader != "fake")
                 self.assertFalse((folder / "panel" / "reads").exists())
                 self.assertFalse((folder / "SUMMARY.md").exists())
                 code, _, err = invoke("try", ROOT / "examples" / "build" / "resume.md",
@@ -79,6 +87,22 @@ class TryCase(unittest.TestCase):
                 self.assertIn("Give --out a new name", err)
                 self.assertEqual((folder / "panel" / "plan.txt").read_text(encoding="utf-8"),
                                  plan)
+
+    def test_live_disclosure_covers_both_plans_before_the_first_probe(self):
+        resume = FIXTURE / "parts" / "resume.txt"
+        posting = FIXTURE / "postings" / "alder-fen-volunteer-coordinator.txt"
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.object(try_cmd.panel, "check", side_effect=try_cmd.TryError("stop")) as check:
+            code, out, err = invoke("try", resume, posting, "--alternate", resume,
+                                    "--letter", FIXTURE / "parts" / "letter.txt",
+                                    "--name", "Candidate", "--agent", "codex",
+                                    "--live", "--out", Path(tmp) / "run")
+            check.assert_called_once()
+            self.assertEqual(code, 2, err)
+            self.assertIn("Recipient: codex", out)
+            self.assertIn("cover letter", out)
+            self.assertIn("alternate résumé", out)
+            self.assertIn("Estimated model requests: 36", out)
 
     def test_a_resume_that_is_not_text_says_what_to_give_instead(self):
         posting = FIXTURE / "postings" / "alder-fen-volunteer-coordinator.txt"

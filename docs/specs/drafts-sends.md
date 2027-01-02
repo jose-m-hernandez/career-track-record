@@ -24,7 +24,7 @@ One output row per send: application, document, version, send date, PDF path, ch
 | `NOFINISH` | no `finish` row for that version, so no file is on record for what went |
 | `LATER` | the only `finish` rows for that version are dated more than one day after the send |
 | `AMBIGUOUS` | the candidate `finish` rows name different PDF hashes |
-| `NOFILE` | the row's PDF is not there |
+| `NOFILE` | the row's PDF is not there, or is not opened because its path is absolute, names a drive or network share, or leads out of the application folder |
 | `CHANGED` | the PDF hashes differently |
 | `SECOND` | a send section after the first in one file. This is the existing `drafts check` rule, reported here so it is not passed over |
 

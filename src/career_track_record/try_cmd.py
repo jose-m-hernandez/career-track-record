@@ -284,13 +284,34 @@ def _what_it_buys(module, path, names, fake):
     return lines
 
 
-def _preview(plans, names, command, fake, emit):
-    total = 0
-    for module, path in plans:
+def _disclosure(options, command, total, emit):
+    """Describe the whole run before any name or document can leave the machine."""
+    emit(f"Reader command: {command}\n")
+    if options.reader == "fake":
+        emit("Recipient: local simulation. Nothing leaves this machine.\n"
+             "Estimated model requests: 0\n")
+        return
+    if options.reader == "agent":
+        recipient = f"{options.agent} and its configured provider"
+        cost = "They count against your agent app's plan."
+    else:
+        recipient = f"OpenAI API ({options.model})"
+        cost = "Actual API charges depend on token usage."
+    materials = ["résumé", "posting", "lenses", "anchors"]
+    if options.letter:
+        materials.append("cover letter")
+    if options.alternate:
+        materials.append("alternate résumé for A/B")
+    emit(f"Recipient: {recipient}.\n"
+         "Live probes send candidate names and the public control name unredacted. "
+         "These come from Markdown résumé headers, --name and --control-name or its default.\n"
+         f"Live reads send the redacted {', '.join(materials[:-1])} and {materials[-1]}.\n"
+         f"Estimated model requests: {total} (one per live read or probe). {cost}\n")
+
+
+def _preview(plans, names, counts, probes, fake, emit):
+    for (module, path), count in zip(plans, counts):
         label = path.parent.name
-        count = len(module._planned_reads(module.parse(str(path))))
-        probes = 0 if fake else len(names) + 2  # check, control and run preflight
-        total += 0 if fake else count + probes
         quoted = shlex.quote(str(path))
         if not fake:
             emit(f"  track-record {label} check {quoted} --name NAME --control-name PUBLIC_NAME --live\n")
@@ -299,10 +320,6 @@ def _preview(plans, names, command, fake, emit):
         emit(f"{label}: {count} planned reads, {probes} live probes.\n")
         for line in _what_it_buys(module, path, names, fake):
             emit(f"  {line}\n")
-    emit(f"Reader command: {command}\n")
-    emit(f"Estimated model requests: {total} (one per live read or probe). "
-         + ("They count against your agent app's plan.\n" if command.endswith((" claude", " codex"))
-            else "Actual API charges depend on token usage.\n"))
     flags = "--live" if fake else "--live --name NAME"
     emit(f"No reader started. Repeat with {flags} and a new --out directory to check and run.\n")
 
@@ -434,6 +451,10 @@ def run(options, environ, emit, disclose):
     except OSError as exc:
         raise TryError(f"cannot create the run folder {out}: {exc.strerror}") from None
     emit(f"Run folder: {out}\n")
+    counts = [len(module._planned_reads(module.parse_text(plan))) for module, _, plan in rounds]
+    probes = 0 if fake else len(names) + 2  # check, control and run preflight per plan
+    total = 0 if fake else sum(counts) + len(rounds) * probes
+    _disclosure(options, command, total, emit)
     plans = []
     for module, files, plan in rounds:
         folder = out / module.__name__.rsplit(".", 1)[-1]
@@ -487,7 +508,7 @@ def run(options, environ, emit, disclose):
         plans.append((module, path))
 
     if not options.live:
-        _preview(plans, names, command, fake, emit)
+        _preview(plans, names, counts, probes, fake, emit)
         return 0
 
     results = []

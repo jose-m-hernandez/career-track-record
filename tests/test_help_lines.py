@@ -26,8 +26,8 @@ NEW = {
               "record folder)\n",
     "tone": "  --rules FILE      the rule file (default: your record folder, else the shipped "
             "rules)\n",
-    "claims": "  --list FILE      the claims list (required unless claims-list.txt is in your "
-              "record folder)\n",
+    "claims": "  --list FILE      the claims list (required unless your record folder holds "
+              "one)\n",
 }
 # What barred.md revision 11 and claims.md revisions 5 and 7 added to the help after the
 # base was captured, as (base text, text now). The base file stays as captured.
@@ -272,7 +272,9 @@ class HelpLines(unittest.TestCase):
         changes = (
             ("--out OUT [--earlier COPY]\n",
              "--out OUT [--earlier COPY] [--facts-only]\n"
-             "       track-record drafts journey FILE --out PAGE [--earlier COPY]\n"),
+             "       track-record drafts journey FILE --out PAGE [--earlier COPY]\n"
+             "       track-record drafts sends [APP ...]\n"
+             "       track-record drafts after-send APP\n"),
             ("one version.\n",
              "one version.\njourney writes one page that shows each change and why it was made.\n"),
             ("the new file extract writes", "the new file extract or journey writes"),

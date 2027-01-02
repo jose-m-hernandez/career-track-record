@@ -480,12 +480,14 @@ def latest_in_text(text):
     return found[-1]
 
 
-def extract_command(path, ident):
-    """The command that writes out one version of a versions file as a page, beside it."""
+def extract_command(path, ident, *, facts_only=False):
+    """Write out one version as a page or a facts-only text file beside the versions file."""
     path = str(path)
     stem = os.path.splitext(path)[0]
-    return "track-record drafts extract %s %s --out %s" % (
-        shlex.quote(path), ident, shlex.quote("%s-%s.md" % (stem, ident)))
+    suffix = "-facts.txt" if facts_only else ".md"
+    target = shlex.quote("%s-%s%s" % (stem, ident, suffix))
+    return "track-record drafts extract %s %s --out %s%s" % (
+        shlex.quote(path), ident, target, " --facts-only" if facts_only else "")
 
 
 def add_version(path, text, change, day=None, event=None, record=None):

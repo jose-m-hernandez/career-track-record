@@ -459,6 +459,8 @@ Show proposed claims with the old text or the statement behind them, and record 
 exit: 0 listed or recorded, 2 cannot run
 """
 
+# The --list line names no file: a new record folder holds record/claims.csv and an earlier one
+# claims-list.txt, and naming either sends half the users to a file they do not have.
 _CLAIMS_HELP = """\
 usage: track-record claims --list FILE --control TEXT [--control TEXT]...
     [--stale-check] [--check-sources] [--require-local-sources]
@@ -467,7 +469,7 @@ usage: track-record claims --list FILE --control TEXT [--control TEXT]...
 
 Fail on any sentence your claims list has not approved.
 
-  --list FILE      the claims list (required unless claims-list.txt is in your record folder)
+  --list FILE      the claims list (required unless your record folder holds one)
   --control TEXT   a string each file must hold (repeatable, any one counts)
   --stale-check    also report approved entries no file uses
   --check-sources  also check each quote and statement against the file it cites
@@ -531,7 +533,8 @@ approved. It ends with what the draft leaves out. It runs claims with
 writes one new file, the page, and changes nothing else. It never says which
 approved entry covers a line that passes.
 
-  --list FILE          your claims list; approvals.tsv is read beside it
+  --list FILE          your claims list; its approval record beside it is read too
+                       (approvals.csv for a CSV list, else approvals.tsv)
   --control TEXT       a string the draft must hold (repeatable, any one counts)
   --postings DIR       the folder of saved postings
   --terms FILE         the term table
@@ -588,10 +591,15 @@ exit: 0 complete, 1 a file was not read, a table has a finding, a proposed line 
 """
 
 
+# sends and after-send run under drafts-sends.md and take application names, not a draft FILE;
+# they are listed here because `drafts sends --help` and `drafts after-send --help` print this
+# summary (drafts.md, revisions 4 and 6).
 _DRAFTS_HELP = """\
 usage: track-record drafts check FILE [--earlier COPY]
        track-record drafts extract FILE ID --out OUT [--earlier COPY] [--facts-only]
        track-record drafts journey FILE --out PAGE [--earlier COPY]
+       track-record drafts sends [APP ...]
+       track-record drafts after-send APP
 
 Check the file that holds a document's versions, or write out one version.
 journey writes one page that shows each change and why it was made.
