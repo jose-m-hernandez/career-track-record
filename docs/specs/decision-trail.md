@@ -143,7 +143,7 @@ Because `approve` and `build` add no row, the trail is not complete: it holds th
 
 **Section 6, the first bullet.** It reads:
 
-- holds its styles and a short script inline and works opened from the disk. It has no link, `src` or event attribute, so it loads nothing, and a strict content security policy in the file allows nothing but its own inline style and script. Text that holds `://` is written with the two slashes as character references, so no `://` string appears in the file. Other text that names an address, such as one starting `javascript:`, `mailto:` or `//`, is shown as plain escaped text, which the page does not follow;
+- holds its styles and a short script inline and works opened from the disk. It has no link, `src` or event attribute, so it loads nothing, and a strict content security policy in the file allows nothing but its own inline style and script. Text that holds `://` is written with the two slashes as character references, so no `://` string appears in the file. Other text that names an address, such as one starting `javascript:`, `mailto:` or `//`, is shown as plain escaped text, which the page does not follow. In the evidence column, a value that holds `/`, `\`, `~` or `$` and names no file inside the record folder shows as `evidence is not a file inside this record folder; see trail.csv`;
 
 **Section 6, the bullet on a row still waiting for confirmation.** It reads:
 

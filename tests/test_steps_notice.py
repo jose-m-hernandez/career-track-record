@@ -170,8 +170,15 @@ class StepsNotice(unittest.TestCase):
             "  For any other line, the two lines are:\n"
             "    proposed\tTHE LINE\tsources/FILE\n"
             "    quote\tTHE WORDS IN THAT FILE THAT BACK IT\n"
-            "To check resume v2 with claims or try, write it out first: track-record drafts "
-            "extract {app}/resume.md v2 --out {app}/resume-v2.md\n"
+            "For the journey page, append one ## why entry to resume.md for each line you changed "
+            "in v2. If no reason was given, use source: not stated and omit the reason line. "
+            "See docs/guides/drafts.md.\n"
+            "For claims: track-record drafts extract {app}/resume.md v2 --out "
+            "{app}/resume-v2-facts.txt --facts-only\n"
+            "This extract omits headings. The application asks approval for a name or section "
+            "heading only when it holds a figure (a year or year range does not count) or a "
+            "first-person sentence; read the other headings yourself.\n"
+            "For try: track-record drafts extract {app}/resume.md v2 --out {app}/resume-v2.md\n"
         ).format(app=application._command_path(self.app))
         self.assertEqual(out, expected)
 
@@ -179,6 +186,7 @@ class StepsNotice(unittest.TestCase):
         code, out, err = self.version(self.first)
         self.assertEqual(code, 0, out + err)
         self.assertIn("resume v1 is the same text; nothing was added\n", out)
+        self.assertNotIn("## why", out)
         self.assert_ends(out, self.notice())
 
     def test_7_5_a_refused_text_gets_no_notice(self):

@@ -355,7 +355,9 @@ class HelpTest(d.DraftsCase):
         self.assertEqual(self.sub(["drafts", "--help"]), (0, cli._DRAFTS_HELP, ""))
 
     def test_the_help_constant_is_the_specs_summary(self):
-        """The signed summary with the help changes of the revision 2, 3 and 5 sections applied."""
+        """The signed summary with the help changes of the revision 2, 3 and 5 sections applied.
+        Revision 3's usage block also holds the sends and after-send lines, which revisions 4
+        and 6 say the summary lists."""
         spec = base.read(d.SPEC)
         summary = base.fenced_after(spec, "The summary is the text below")
         revision = spec[spec.index("## Revision 2 (signed 2026-12-22)"):]
@@ -377,7 +379,7 @@ class HelpTest(d.DraftsCase):
             self.assertEqual(summary.count(before), 1)
             summary = summary.replace(before, after)
         self.assertEqual(summary, cli._DRAFTS_HELP)
-        self.assertEqual(len(cli._DRAFTS_HELP.encode("utf-8")), 846)
+        self.assertEqual(len(cli._DRAFTS_HELP.encode("utf-8")), 931)
         self.assertTrue(cli._DRAFTS_HELP.endswith("\n"))
         self.assertFalse(cli._DRAFTS_HELP.endswith("\n\n"))
 

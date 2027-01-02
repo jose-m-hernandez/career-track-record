@@ -327,8 +327,60 @@ def _is_figure(char):
 # Common currency names can look like the verb opening a compact bullet.
 _CURRENCY_WORDS = frozenset(
     "baht birr cedi dinar dirham dollar dong euro forint franc hryvnia koruna krona "
-    "krone lira naira peso pound rand real rial ringgit riyal rouble ruble rupee rupiah "
-    "shekel shilling sterling taka yen yuan zloty".split())
+    "krone kroner kronor lira naira peso pound rand real rial ringgit riyal rouble ruble "
+    "rupee rupiah shekel shilling sterling taka yen yuan zloty".split())
+
+
+def _currency_before_figure(words):
+    """Whether the word just before the first figure of ``words`` names a currency, as in
+    "Swiss francs 500" or "Hong Kong dollars 500". Only the first figure counts, and only among
+    the first five words, so a currency word later in a bullet does not keep its dash. The cost:
+    "-Cut real 5% cost" keeps its dash too, which leaves the text as typed."""
+    for before, word in zip(words, words[1:5]):
+        if any(_is_figure(char) for char in word):
+            return before.casefold().strip(".,:").removesuffix("s") in _CURRENCY_WORDS
+    return False
+
+
+def _whole_figures(line):
+    """``line`` with the marks taken out of each word where they stand between a minus and its
+    number, as in "-**$**500" or a Markdown "-\\$500". A page line cannot hold them, and each
+    would become a space, leaving the minus as a bullet mark or a lone dash.
+
+    Paired marks that come off cleanly are left for the later steps, which note them. Letters in
+    front of the number count only as a currency (a sign, or a code of one to three letters with
+    a capital), so a name such as "-__init2__" is left as typed.
+
+    From the number on, a run of "*" and "`" becomes a space where it touches a digit on both
+    sides, as in "-\\$40*12" or "-\\$1,2**50**": taken out, it would join the two. Where the
+    figure's own punctuation is beside the run, as in "-\\$1**,**000" or "-\\$40**.00**", the
+    run is taken out and the figure stays whole."""
+    def joined(found):
+        word = found.group()
+        at = next((i for i, char in enumerate(word)
+                   if unicodedata.numeric(char, None) is not None), None)
+        if at is None or not _UNSUPPORTED.search(_without_pairs(word).partition(word[at])[0]):
+            return word
+        between = _UNSUPPORTED.sub("", word[1:at])
+        if (any(char.isalpha() for char in between)
+                and not any(unicodedata.category(char) == "Sc" for char in between)
+                and not (between[:1].isupper() and len(between) <= 3)):
+            return word
+        # "*" and "`" are never part of a figure, so their closing marks go too. Brackets and
+        # "|" after the number stay: taken out, "500[1]" would read 5001.
+        tail = word[at:]
+
+        def removed(mark):
+            # Only the characters that touch the run: looking past a "," or "." to the next
+            # digit would split "1**,**000" into two figures.
+            beside = tail[mark.start() - 1] + tail[mark.end():mark.end() + 1]
+            apart = len(beside) == 2 and all(
+                unicodedata.numeric(char, None) is not None for char in beside)
+            return " " if apart else ""
+
+        return word[0] + between + re.sub(r"[*`]+", removed, tail)
+
+    return re.sub(r"(?<!\S)[-–−]\S+", joined, line)
 
 
 def _dash_stays(line):
@@ -351,6 +403,8 @@ def _dash_stays(line):
     if _ADDRESS_WORD.match(word):
         return False
     if any(_is_figure(char) for char in word):
+        return True
+    if _currency_before_figure(words):
         return True
     if len(words) == 1 or (words[1][0].isalpha()
                            and not any(unicodedata.category(c) == "Sc" for c in words[1])):
@@ -541,7 +595,7 @@ def contact_label_notes(text, name=None, word_headings=()):
 def _lost_sign(line):
     """(the < or > that v1 drops from the start of this résumé line, what v1 reads of the line),
     with None for the sign when there is nothing to note."""
-    line = _typed(line)
+    line = _whole_figures(_typed(line))
     unmarked = _without_pairs(line)
     if _BULLET.match(line):
         unmarked = _item(line, unmarked)
@@ -826,9 +880,10 @@ def _title_words(heading):
                   else word.group(), heading)
 
 
-# A "##", "###" or "####" line whose words are no section name is a heading the person wrote,
-# job lines among them: v1 keeps its level, words, capitals, "|" and final ":", so a line
-# approved earlier is still that line. A single "#" is left to the section rules, since a page
+# A "##", "###" or "####" line keeps the person's words, capitals and final ":".
+# Known section names use "## " without bars, as the page format requires. Other headings
+# keep their level and "|", so a line approved earlier is still that line.
+# A single "#" is left to the section rules, since a page
 # has one "# " line, the name. Marks a page line cannot hold still come out, as on every line.
 # The cost: build takes no "####" line, takes "###" only as a role line with dates, and takes a
 # "|" only there and in a "Title:" line, so start says such a v1 needs work and offers no
@@ -915,8 +970,8 @@ def _with_link(number, held, written):
 def to_build_markdown(text, name=None, word_headings=()):
     """Best-effort Markdown in build's form from a résumé's plain text: the first line is the
     name, a "Title:" line directly after it stays there, contact lines follow, known section
-    names become headings and marked lines bullets. A "##" to "####" heading of the person's own
-    is kept as written (_OWN_HEADING), and a job line set in bold is no bullet
+    names become "##" headings and marked lines bullets. Other "##" to "####" headings
+    are kept as written (_OWN_HEADING), and a job line set in bold is no bullet
     (_is_bold_job_line).
     Another line in capitals is kept as written, so it needs a yes like any line. Paired
     bold, italic and code marks are taken out; what kind a line is, and whether it joins the
@@ -926,17 +981,50 @@ def to_build_markdown(text, name=None, word_headings=()):
     return _page(text, name, word_headings)[0]
 
 
+def _heading_contact(line):
+    """Whether a line set in a heading style is a contact line: wholly contact items, with an
+    email address or a phone number. A Word file often holds the email line in a Heading 2; read
+    as a heading, its capitals are changed and the contact placeholder stays. A heading of years,
+    or of a town alone, stays a heading."""
+    if not line.startswith("#"):
+        return False
+    said = _HEADING_MARKS.sub("", _without_pairs(line))
+    return (is_contact_line(said.lstrip("-")) and not _DATE_SPAN.search(said)
+            and bool(re.search(_EMAIL_ITEM, said) or re.search(_PHONE_ITEM, said)))
+
+
 def _is_name(line, name):
     """Whether the résumé line ``line`` is ``name``, its words as typed, capitals aside."""
     said = " ".join(_without_pairs(line).lstrip("#").split())
     return said.casefold() == " ".join(name.split()).casefold()
 
 
+# A span of years, as a job line writes it: "2019 - 2021", "Jan 2019 - Mar 2021", "06/2019 to
+# present". The phone pattern reads the digits of one as a number ("019 - 2021").
+_DATE_SPAN = re.compile(
+    r"(?<![0-9])(?:19|20)[0-9]{2}(?:[-./][0-9]{1,2})? ?(?:[-–—]|\bto\b) ?"
+    r"(?:(?:[A-Za-z]{3,9}\.? |[0-9]{1,2}[-./])?(?:19|20)[0-9]{2}(?![0-9])|"
+    r"(?i:present|current|now)\b)")
+
+
 def _holds_detail(line):
-    """Whether the résumé line holds a contact detail anywhere in it, alone or among other
-    words. A line that is not wholly contact items is still written as a "Contact:" line here,
-    and the claim check still asks for a yes on it, so the rule is not widened for that check."""
-    return bool(re.search(_DETAIL, " ".join(_without_mark(_without_pairs(line)).split())))
+    """Whether line 1 of a résumé given with --name, which is not that name, holds a contact
+    detail, alone or among other words. Such a line is written as a "Contact:" line, and the
+    claim check still asks for a yes on it, so the rule is not widened for that check.
+
+    An email address always counts. Without one, a job line (it holds a span of years) never
+    does, and a heading does only as a whole contact line or with a phone number: taking either
+    as contact details removes a job heading from v1. Known limit: a job line with no span of
+    years and no "##", such as "Stock Lead, Austin, TX", is still read as contact."""
+    said = " ".join(_without_mark(_without_pairs(line)).split())
+    if re.search(_EMAIL_ITEM, said):
+        return True
+    if _DATE_SPAN.search(said):
+        return False
+    if _OWN_HEADING.match(line):
+        return (is_contact_line(_HEADING_MARKS.sub("", said))
+                or bool(re.search(_PHONE_ITEM, said)))
+    return bool(re.search(_DETAIL, said))
 
 
 def _page(text, name=None, word_headings=()):
@@ -959,7 +1047,7 @@ def _page(text, name=None, word_headings=()):
     links = [(number, link) for number, (line, link) in enumerate(zip(stripped, written), 1)
              if line != ""]
     # v1 is made from ``lines``; a _Line keeps the person's ``own``, so the notes name the line.
-    lines = [_typed(line) for line in own]
+    lines = [_whole_figures(_typed(line)) for line in own]
     # The raw lines that follow a blank line: a wrapped bullet's continuation never does.
     after_blank = set()
     count, gap = 0, False
@@ -1006,6 +1094,7 @@ def _page(text, name=None, word_headings=()):
     # A dash is ignored to see whether a line is a contact line; _contact_text keeps it in the
     # text when it may be a minus sign.
     while rest and (is_contact_line(rest[0].lstrip("-"))
+                    or _heading_contact(rest[0])
                     or (contacts and rest[0] == chr(0xb7))
                     or (not contacts and _own_contact(rest[0]))
                     or (not said and _holds_detail(rest[0]))):
@@ -1033,19 +1122,20 @@ def _page(text, name=None, word_headings=()):
         if raw.startswith("#") or known:
             wrapping = False
             out.append("")
-            # A known section name is written without signs, so "Experience ~" is that heading.
             unmarked = _without_pairs(raw).lstrip("#").strip()
-            if known:
-                heading, unmarked = _SIGNS.sub(" ", heading), _SIGNS.sub(" ", unmarked)
-            level = None if known else _OWN_HEADING.match(raw)
+            level = _OWN_HEADING.match(raw)
             if level and number in word_headings and (
                     level.group(1) != "###" or _page_kind(
                         "### " + _held_with_bars("### ", heading, unmarked)) != "role"):
                 level = None
-            mark = level.group(1) + " " if level else "## "
+            mark = level.group(1) + " " if level and not known else "## "
             if level:
-                title = _held_with_bars(mark, heading, unmarked)
+                hold = _held if known else _held_with_bars
+                title = hold(mark, heading, unmarked)
             else:
+                # A plain section name is written without signs, so "Experience ~" is that heading.
+                if known:
+                    heading, unmarked = _SIGNS.sub(" ", heading), _SIGNS.sub(" ", unmarked)
                 title = _held(mark, heading, unmarked).rstrip(":")
                 title = title.title() if known else _title_words(title)
             out.append(mark + title)
@@ -1090,18 +1180,16 @@ def _page(text, name=None, word_headings=()):
     sections = [number for number, line in enumerate(out) if line.startswith("## ")]
     roles = [number for number, line in enumerate(out) if line.startswith("### ")]
     if not sections or (roles and roles[0] < sections[0]):
-        # Where that first "## " line is the person's own "## Experience", it goes, with the blank
-        # line above it, and the added one stands for it, so the heading is written once. Its _Line
-        # stays in ``said``: a note that quotes it still names a line the page holds. Any other
-        # first "## " line stays, since taking it out would put role lines under the wrong section.
-        # TODO(page-format): revisit if a real résumé shows another wording, such as "## Work
-        # Experience", that should take the added heading's place.
-        if sections and out[sections[0]] == "## Experience":
+        # Move the person's own Experience heading intact. Never move it past another
+        # section, which would put that section's roles under the wrong heading.
+        experience = "## Experience"
+        if sections and re.fullmatch(r"## [\W_]*experience[\W_]*", out[sections[0]], re.I):
+            experience = out[sections[0]]
             del out[sections[0] - 1:sections[0] + 1]
         # Under the name, the title line if any, and the contact lines or the placeholder.
         at = (2 if title else 1) + (len(kept) or 1)
         out.insert(at, "")
-        out.insert(at + 1, "## Experience")
+        out.insert(at + 1, experience)
     text = "\n".join(out)
     text = re.sub(r"\n{3,}", "\n\n", text)
     return text.strip() + "\n", said
@@ -3058,6 +3146,10 @@ def add_version(app_path, document, source, change, environ):
     out.extend(_bare_heading_warnings(document, ident, build.parse_source(text)))
     offer = approval_offer(record, app, document, ident, text)
     out.extend(offer)
+    if ident != before:
+        out.append("For the journey page, append one ## why entry to %s.md for each line you "
+                   "changed in %s. If no reason was given, use source: not stated and omit the "
+                   "reason line. See docs/guides/drafts.md." % (document, ident))
     out.append(_extract_hint(app, document, ident))
     # With lines to approve, the offer already gives the command to type next.
     if not offer:
@@ -3072,11 +3164,15 @@ def add_version(app_path, document, source, change, environ):
 
 
 def _extract_hint(app, document, ident):
-    """The line that gives the exact command to write one version out as a page, which
-    claims and try read; they do not read the versions file itself."""
-    return ("To check %s %s with claims or try, write it out first: %s"
-            % (document, ident, storage.extract_command(
-                os.path.join(_command_path(app), document + ".md"), ident)))
+    """Give claims the facts and try the full page, each in its own file."""
+    path = os.path.join(_command_path(app), document + ".md")
+    reader = "try --letter" if document == "letter" else "try"
+    return ("For claims: %s\n"
+            "This extract omits headings. The application asks approval for a name or section "
+            "heading only when it holds a figure (a year or year range does not count) or a "
+            "first-person sentence; read the other headings yourself.\n"
+            "For %s: %s" % (storage.extract_command(path, ident, facts_only=True),
+                            reader, storage.extract_command(path, ident)))
 
 
 _PIPE = re.compile(r"\s*[|•◦]\s*")

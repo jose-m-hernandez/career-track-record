@@ -140,9 +140,9 @@ class Listings(Case):
                 self.assertTrue(self.listing().startswith("offered #1\n"),
                                 "the separate figure was not offered")
 
-    # Known limit: the quote check can miss a minus on an apostrophe-grouped amount.
     def test_no_offer_for_a_grouped_or_formatted_amount_missing_its_minus(self):
         for amount, fragment in (("1 500", "500"), ("1\u202f500", "500"), ("1,500", "500"),
+                                 ("1\u2019500", "500"),
                                  ("$**12M**", "$**12M**"), ("US$`12M`", "US$`12M`")):
             with self.subTest(amount=amount):
                 quote = fragment + " net change"

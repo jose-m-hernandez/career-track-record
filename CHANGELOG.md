@@ -6,6 +6,33 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.54.1] - 2027-01-02
+
+### Changed
+
+- `try` shows who receives the names and redacted material, what each probe and read sends, and the estimated number of requests. The walk shows the preview before asking permission for a live run.
+- When `version` adds a version, it reminds you to record a reason for each changed line. The walk includes that step when saving edits for the journey page.
+- `drafts --help` lists `drafts sends` and `drafts after-send`.
+
+### Fixed
+
+- When a role comes before the first section and that section is Experience, `start` moves the heading above the role, keeping its capitals and punctuation.
+- `start` writes known Markdown section names at the level `version` accepts, keeping your wording and capitals. For example, `#### work HISTORY:` becomes `## work HISTORY:`. A plain `EXPERIENCE` still becomes `## Experience`.
+- `version` prints separate commands to extract the facts for `claims` and the full page for `try`. The application asks approval for a name or section heading only when it holds a figure (a year or year range does not count) or a first-person sentence; read the other headings yourself.
+- If a reader's probe folder cannot be deleted, the tool names the folder and preserves the reader's reply or failure reason.
+- `start --name` no longer reads a job line with a span of years that opens your résumé, such as `### Stock Lead | 2019 - 2021`, as your contact line.
+- `start` reads an email or phone line under your name as your contact line when it is set in a heading style, such as a Word Heading 2. It keeps your capitals and adds no placeholder.
+- `start` keeps the minus when formatting or a backslash splits a currency figure, as in `-**$**500`, and before a currency named in several words, such as `-Swiss francs 500`.
+- `start` can still drop the minus before a currency name it does not know.
+- `trail show` says a folder given as evidence is a folder, not that it was not found.
+- `change-page --help` names the approval record a new record folder holds, its guide names the claims list file too, and `change-page` names the approval record it could not read.
+- `freeze` records a later word of a reader command as unreadable when a folder in its path cannot be entered, where it recorded nothing, and no longer warns that such a script does not exist.
+- `claims --help` says `--list` is required unless your record folder holds a claims list; it no longer names `claims-list.txt`, which a new folder does not have.
+- The specs of `claims`, `drafts sends`, `status` and the report page say what the tools already do with grouped figures, a PDF path that is not opened, the shared unfinished-steps rule and an evidence value that is not shown.
+- The command-line spec lists `ab check` and `panel check`, and the reader spec says what `freeze` records for a later word of a reader command that is an unreadable file or names no file.
+- The `claims` and `approve` specs say that a `##` heading typed with a final colon stays refused when you refused the same words without it.
+- The quote check no longer finds `500` in `-1’500`: an apostrophe or an Arabic thousands separator between digits is part of the figure, with or without formatting marks beside it.
+
 ## [0.54.0] - 2026-12-31
 
 ### Changed

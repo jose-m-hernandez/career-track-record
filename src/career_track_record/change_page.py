@@ -256,7 +256,7 @@ def _read_record(path):
         with open(path, "rb") as handle:
             text = handle.read().decode("utf-8")
     except (OSError, ValueError):
-        raise claims.ListError(claims._NO_RECORD)
+        raise claims.ListError("cannot read " + os.path.basename(path))
     rows = []
     if path.lower().endswith(".csv"):
         cells = claims._csv_cells(text.encode("utf-8"), claims.RECORD_COLUMNS, "approvals.csv")
@@ -266,7 +266,7 @@ def _read_record(path):
             continue
         fields = line.split("\t")
         if len(fields) != 4:
-            raise claims.ListError(claims._NO_RECORD)
+            raise claims.ListError("cannot read " + os.path.basename(path))
         rows.append((fields[0], fields[1], fields[2]))
     return rows
 

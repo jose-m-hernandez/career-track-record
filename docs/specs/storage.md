@@ -82,7 +82,7 @@ Three rows of `status`, in this order, each under the name `status` gives it:
 2. `requirement map`
 3. `apply-or-drop verdict`
 
-These are the steps that come before a draft. A step is named when `status` would show it as `left` at that moment. Both commands use one shared rule, so they cannot disagree.
+These are the steps that come before a draft. A step is named when `status` would show it as `left` at that moment. `status`, `version`, `take-back` and `finish` use one shared rule, so they cannot disagree.
 
 The other rows are not named: the letter, the reader test and the files to send come after a draft, so naming them would put a notice on almost every run.
 

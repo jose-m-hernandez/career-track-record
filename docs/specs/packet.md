@@ -22,7 +22,7 @@ A packet is everything the hiring manager, evaluator or recruiter would see at t
 
 ## 2. Command shape, inputs and outputs
 
-The command has the same three subcommands `ab` and `panel` have:
+The command has three of the subcommands `ab` and `panel` have:
 
 ```text
 track-record packet freeze PLAN

@@ -172,6 +172,46 @@ class PreflightTests(unittest.TestCase):
         self.assertTrue("preflight: author from plan line" in out.splitlines(),
                         "missing plan author source")
 
+    def panel_with_denied_probe_cleanup(self, source):
+        command = test_ab_live.stub_command(self, source)
+        setup = test_panel.Setup(self, readers=["r1 | " + command], reads_per_reader="1",
+                                 lenses=test_panel.LENSES[:1],
+                                 rules=["recruiter | PASS if score at least 7 in 1 of 1; "
+                                        "FAIL if score at most 4 in 1 or more; otherwise INCONCLUSIVE"])
+        code = setup.freeze().exit_code
+        self.assertEqual(code, 0, "panel plan did not freeze")
+        with tempfile.TemporaryDirectory() as parent, \
+                mock.patch.object(panel.harness, "_probe_parent", return_value=parent), \
+                mock.patch("shutil.rmtree", side_effect=PermissionError), \
+                mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            result = setup.run(live=True)
+            [left] = Path(parent).glob("track-record-check-*")
+            self.assertTrue(str(left) in err.getvalue(), "cleanup warning omitted the probe folder")
+        return setup, result
+
+    def test_denied_cleanup_preserves_the_unavailable_reader_refusal(self):
+        setup, result = self.panel_with_denied_probe_cleanup("raise SystemExit(3)\n")
+        self.assertTrue((result.exit_code, result.ran) == (2, False),
+                        "an unavailable reader should stop the run with exit 2")
+        self.assertTrue("unavailable (exit status 3)" in result.error,
+                        "cleanup failure hid the reader's exit status")
+        self.assertTrue("no verdict possible" in result.error, "missing reason for no verdict")
+        self.assertTrue(setup.result_names() == [], "a refused run wrote results")
+
+    def test_denied_cleanup_after_a_good_probe_still_scores_failed_reads(self):
+        setup, result = self.panel_with_denied_probe_cleanup(
+            "if 'KNOWS: nothing' in open('PROMPT.txt').read():\n"
+            "    print('KNOWS: nothing')\n"
+            "else:\n"
+            "    print(%r)\n" % test_panel.VALID_REPLY.replace("SCORE: 8\n", ""))
+        self.assertTrue((result.exit_code, result.ran) == (1, True),
+                        "a failed read should complete the run with exit 1")
+        self.assertTrue("failed read l1/1: missing SCORE" in result.error,
+                        "cleanup failure hid the missing score")
+        self.assertTrue(setup.result_names() == ["result-1.txt"], "wrong result files")
+        self.assertTrue("INCONCLUSIVE" in setup.score().text,
+                        "rescoring a failed read should be inconclusive")
+
     def test_t5_quota_refusal_explains_the_minimum(self):
         command = test_ab_live.stub_command(self, "raise SystemExit('out of quota')\n")
         setup = test_panel.Setup(self, readers=["r1 | fake", "r2 | fake", "r3 | " + command],

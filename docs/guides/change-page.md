@@ -36,11 +36,11 @@ All of these files sit in your record folder ([setup](setup.md) chooses it). The
 
         track-record change-page --list claims-list.txt --control "Your Name" --postings postings --terms terms.tsv --placeholders placeholders.txt --out change-page.md draft.txt
 
-    and gives you `change-page.md`.
+    and gives you `change-page.md`. In a record folder made by this version, the list is `record/claims.csv` and the term table your app writes can be `record/terms.csv`.
 
 ## Options
 
-- `--list FILE`: your claims list. `approvals.tsv` is read from the same folder.
+- `--list FILE`: your claims list. Its approval record is read from the same folder: `approvals.csv` beside a CSV list, else `approvals.tsv`.
 - `--control TEXT`: text that must be in the draft, such as your name. You can give it more than once; finding any one is enough.
 - `--postings DIR`: the folder of saved postings.
 - `--terms FILE`: the term table.

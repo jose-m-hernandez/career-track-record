@@ -533,9 +533,44 @@ class VersionsFile(FirstRun):
         code, out, err = self.run_cli("version", app, "letter", "--from",
                                       self.write("letter.md", LETTER), "--change", "first")
         self.assertEqual(code, 0, out + err)
-        self.assertIn("write it out first: track-record drafts extract %s v1 --out %s"
+        self.assertIn("For try --letter: track-record drafts extract %s v1 --out %s"
                       % (os.path.join(app, "letter.md"), os.path.join(app, "letter-v1.md")),
                       out)
+
+    def test_version_distinguishes_facts_from_the_page_and_says_which_headings_it_asks_about(self):
+        app = self.started()
+        page = application.latest(app, "resume")[1].replace("## Experience", "## 12 projects")
+        code, out, err = self.run_cli("version", app, "resume", "--from",
+                                      self.write("page.md", page), "--change", "Add project count")
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("claim check: 3 lines not approved", out)
+        self.assertIn("The application asks approval for a name or section heading only when "
+                      "it holds a figure", out)
+        listing = str(Path(self.dir, "record", "record", "claims.csv"))
+        for label, suffix, count in (("claims", "-facts.txt --facts-only", 2), ("try", ".md", 4)):
+            with self.subTest(label=label):
+                command = f"track-record drafts extract {app}/resume.md v2 --out {app}/resume-v2{suffix}"
+                self.assertIn(f"For {label}: {command}\n", out)
+                args = shlex.split(command)[1:]
+                code, report, err = self.run_cli(*args)
+                self.assertEqual(code, 0, report + err)
+                code, report, err = self.run_cli("claims", "--list", listing, "--control",
+                                                 "900 shelves", args[args.index("--out") + 1])
+                self.assertEqual(code, 1, report + err)
+                self.assertIn(f"{count} of {count} sentences not approved", report)
+
+    def test_only_an_added_version_prompts_for_line_reasons(self):
+        app = self.started()
+        args = ("version", app, "letter", "--from", self.write("letter.md", LETTER),
+                "--change", "first")
+        code, out, err = self.run_cli(*args)
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("append one ## why entry to letter.md for each line you changed", out)
+        self.assertIn("source: not stated", out)
+        code, out, err = self.run_cli(*args)
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("nothing was added", out)
+        self.assertNotIn("## why", out)
 
 
 class SecondStart(FirstRun):
@@ -1966,10 +2001,11 @@ class WordHeadingStyles(FirstRun):
     """A .docx heading style is stored as a "##" heading, except a Heading 2 or deeper that is a
     role line the page takes."""
 
-    def started_headings(self, *paragraphs):
+    HEAD = ((None, "Avery Quintal"), (None, "Contact: avery.quintal@example.com"))
+
+    def started_headings(self, *paragraphs, head=HEAD):
         """(start's output, v1's lines that start "#") for a .docx of an invented name and
         contact line and then ``paragraphs``, each (heading level or None, text)."""
-        head = ((None, "Avery Quintal"), (None, "Contact: avery.quintal@example.com"))
         body = "".join(
             '<w:p>%s<w:r><w:t xml:space="preserve">%s</w:t></w:r></w:p>'
             % ('<w:pPr><w:pStyle w:val="Heading%d"/></w:pPr>' % level if level else "", words)
@@ -1989,6 +2025,17 @@ class WordHeadingStyles(FirstRun):
     def app(self):
         apps = os.path.join(self.dir, "record", "applications")
         return os.path.join(apps, os.listdir(apps)[0])
+
+    def test_an_email_in_a_heading_style_under_the_name_is_the_contact_line(self):
+        _out, headings = self.started_headings(
+            (2, "Avery.Quintal@Example.Invalid"), (1, "Experience"), (None, "Led the team."),
+            head=((None, "Avery Quintal"),))
+        self.assertEqual(headings, ["# Avery Quintal", "## Experience"])
+        _ident, text = application.latest(self.app(), "resume")
+        self.assertTrue("Contact: Avery.Quintal@Example.Invalid" in text.split("\n"),
+                        "the email line is not the contact line")
+        self.assertTrue(application.CONTACT_PLACEHOLDER not in text,
+                        "the placeholder stayed")
 
     def test_two_heading_2_sections_are_sections(self):
         out, headings = self.started_headings(
@@ -2633,8 +2680,9 @@ class HeadingCapitals(unittest.TestCase):
                     "Pip Vale\nContact: pip.vale@example.com\n\n%s\n- Shipped a tool\n" % line)
                 self.assertIn("\n%s\n" % held, page)
 
-    def test_a_known_section_name_is_still_written_as_before(self):
-        for line, held in (("EXPERIENCE", "Experience"), ("## KEY SKILLS:", "Key Skills"),
+    def test_only_unmarked_section_names_are_normalized(self):
+        for line, held in (("EXPERIENCE", "Experience"), ("## KEY SKILLS:", "KEY SKILLS:"),
+                           ("KEY SKILLS:", "Key Skills"),
                            ("technical skills", "Technical Skills")):
             with self.subTest(line=line):
                 page = application.to_build_markdown(
@@ -2643,8 +2691,8 @@ class HeadingCapitals(unittest.TestCase):
 
 
 class OwnHeadingsAndBoldJobLines(FirstRun):
-    """start keeps a "##" to "####" heading of the person's as written, and reads a job line set
-    in bold as a line of its own, not a bullet. Each test reads the saved first version."""
+    """start keeps the person's heading words and reads a job line set in bold as a line
+    of its own, not a bullet. Each test reads the saved first version."""
 
     HEAD = "Avery Quintal\nContact: avery.quintal@example.com\n\n## Experience\n\n"
     TAIL = "\n- Counted 900 shelves each week.\n"
@@ -2659,6 +2707,34 @@ class OwnHeadingsAndBoldJobLines(FirstRun):
         # Mutant: pass a kept heading through _title_words; "to" comes back as "To".
         line = "## stock lead, Example Grocers, 2019 to 2021"
         self.assertIn(line, self.saved(line))
+
+    def versioned_headings(self, body):
+        """Submit the extracted v1 unchanged and return its sections and roles in order."""
+        shutil.rmtree(os.path.join(self.dir, "record"), True)
+        app = self.started(self.HEAD.partition("## ")[0] + body + self.TAIL)
+        page = Path(app, "resume-v1.md")
+        code, out, err = self.run_cli("drafts", "extract", os.path.join(app, "resume.md"),
+                                      "v1", "--out", str(page))
+        self.assertEqual(code, 0, out + err)
+        code, out, err = self.run_cli("version", app, "resume", "--from", str(page),
+                                      "--change", "Check imported page")
+        self.assertEqual(code, 0, out + err)
+        return [line for line in page.read_text(encoding="utf-8").splitlines()
+                if line.startswith("##")]
+
+    def test_a_role_reuses_the_first_experience_heading_as_written(self):
+        role = "### Analyst | 2020 - 2023"
+        for heading in ("## EXPERIENCE:", "## eXperience!", "## experience"):
+            with self.subTest(heading=heading):
+                body = role + "\n- Counted stock.\n\n" + heading
+                self.assertEqual(self.versioned_headings(body), [heading, role])
+
+    def test_known_sections_keep_their_words_at_the_level_version_accepts(self):
+        for line, held in (("## EXPERIENCE:", "## EXPERIENCE:"), ("### SKILLS", "## SKILLS"),
+                           ("#### work HISTORY:", "## work HISTORY:"),
+                           ("### KEY | Skills:", "## KEY Skills:"), ("SKILLS:", "## Skills")):
+            with self.subTest(line=line):
+                self.assertEqual(self.versioned_headings(line), [held])
 
     def test_a_heading_keeps_its_level(self):
         # Mutant: mark every heading "## ".
@@ -3170,8 +3246,61 @@ class DashThatMayBeAMinus(unittest.TestCase):
 
     HEAD = "Avery Quintal\nquintal@example.org\n## Experience\n"
 
-    # Known limit: formatting inside a figure such as -**$**500 can lose the minus.
-    # Known limit: a multi-word currency name such as -Swiss francs 500 can lose the minus.
+    def test_marks_between_a_minus_and_its_number_come_out(self):
+        for raw, expected in (("-**$**500", "-$500"), ("-**€**750", "-€750"),
+                              ("-\\$500", "-$500"), ("-`$`500", "-$500"),
+                              ("-**USD**12M", "-USD12M"), ("- -**$**500", "- -$500"),
+                              ("cost -**$**500", "cost -$500")):
+            with self.subTest(raw=raw):
+                page = application.to_build_markdown(self.HEAD + raw + " net change\n")
+                self.assertTrue(expected + " net change" in page.splitlines(),
+                                "the negative amount lost its minus")
+
+    def test_taking_marks_out_never_joins_two_groups_of_digits(self):
+        for raw, expected in (("-\\$40*12 monthly cost", "-$40 12 monthly cost"),
+                              ("-**$**40*12 monthly cost", "-$40 12 monthly cost"),
+                              ("-\\$5**1** fee", "-$5 1 fee"),
+                              ("-\\$2*3 units", "-$2 3 units"),
+                              ("-**$**5*10 bonus", "-$5 10 bonus")):
+            with self.subTest(raw=raw):
+                page = application.to_build_markdown(self.HEAD + raw + "\n")
+                self.assertTrue(expected in page.split("\n"), "v1 states another figure")
+
+    def test_bold_digit_groups_around_a_comma_still_read_as_one_figure(self):
+        page = application.to_build_markdown(self.HEAD + "-\\$**1**,**000** fee\n")
+        self.assertTrue("-$1,000 fee" in page.split("\n"), "v1 split a figure")
+
+    def test_only_a_mark_touching_a_digit_on_both_sides_splits_a_figure(self):
+        for raw, expected in (
+                # The figure's own punctuation is beside the mark, so the figure stays whole.
+                ("-\\$1**,**000", "-$1,000"), ("-**$**1**,**000", "-$1,000"),
+                ("-\\$40**.00**", "-$40.00"), ("-\\$12**.5**M", "-$12.5M"),
+                ("-**$**1,**000**", "-$1,000"), ("-\\$1**.**5", "-$1.5"),
+                ("-\\$1*,*000", "-$1,000"), ("-\\$1`,`000", "-$1,000"),
+                ("-\\$1**,000**", "-$1,000"), ("-\\$**1,**000", "-$1,000"),
+                ("-**$**1**'**000", "-$1'000"), ("-**$**40.**00**", "-$40.00"),
+                ("-\\$1.**5**M", "-$1.5M"), ("-**$**1**,**250**,**000", "-$1,250,000"),
+                ("-**€**1**.**000**,**50", "-€1.000,50"),
+                # The mark is directly between two digits, so they stay apart.
+                ("-\\$1,2**50**", "-$1,2 50"), ("-\\$3**0%**", "-$3 0%")):
+            with self.subTest(raw=raw):
+                page = application.to_build_markdown(self.HEAD + raw + " fee\n")
+                self.assertTrue(expected + " fee" in page.split("\n"), "v1 states another figure")
+
+    def test_a_name_with_marks_after_a_dash_is_left_as_typed(self):
+        self.assertEqual(application._whole_figures("-v_2 and -__init2__.py"),
+                         "-v_2 and -__init2__.py")
+
+    # Known limit: a currency name the program does not know, or one with a word between it and
+    # the number, can still lose the minus.
+    def test_a_currency_named_in_several_words_keeps_the_minus(self):
+        for line in ("-Swiss francs 500 loss", "-US dollars 500 loss",
+                     "-Pounds sterling 500 loss", "-Hong Kong dollars 500 loss",
+                     "-Danish kroner 500 loss"):
+            with self.subTest(line=line):
+                page = application.to_build_markdown(self.HEAD + line + "\n")
+                self.assertTrue(line in page.split("\n"), "v1 changed the figure")
+
     def test_formatted_amounts_and_currency_words_keep_the_minus(self):
         for raw, expected in (("-**12%**", "-12%"), ("-**$12M**", "-$12M"),
                               ("-Yen 500", "-Yen 500"), ("-Euro 300", "-Euro 300")):
@@ -3215,6 +3344,58 @@ class DashThatMayBeAMinus(unittest.TestCase):
                 ("Benefits\n- Dental\n-20 days off\n- Life cover", [])):
             with self.subTest(posting=posting):
                 self.assertEqual(application.requirement_lines(posting), wanted)
+
+
+class ContactInAHeadingStyle(unittest.TestCase):
+    """A contact line under the name is one in any heading style."""
+
+    def page(self, under):
+        text = "Avery Quintal\n" + under + "\n## Experience\nRan the stock room.\n"
+        return application.to_build_markdown(text).split("\n")
+
+    def test_an_email_or_phone_heading_is_the_contact_line(self):
+        for line in ("# Avery.Quintal@Example.Invalid", "## Avery.Quintal@Example.Invalid",
+                     "### Avery.Quintal@Example.Invalid", "## +1 201 555 0190"):
+            with self.subTest(line=line):
+                self.assertEqual(self.page(line)[1], "Contact: " + line.lstrip("# "))
+
+    def test_another_heading_stays_a_heading(self):
+        for line in ("## Profile", "## Austin, TX", "## 2019 - 2021", "## 2019-06 - 2021-03",
+                     "## Write to avery@example.org"):
+            with self.subTest(line=line):
+                self.assertEqual(self.page(line)[1], application.CONTACT_PLACEHOLDER)
+
+
+class LineOneWithName(unittest.TestCase):
+    """With --name, a job line on line 1 is not taken for a contact line."""
+
+    def page(self, first):
+        text = first + "\nRan the stock room.\n"
+        return application.to_build_markdown(text, "Avery Quintal").split("\n")
+
+    def test_a_job_line_is_kept_and_is_not_a_contact_line(self):
+        for line in ("### Stock Lead | 2019 - 2021", "Stock Lead | 2019 - 2021",
+                     "Stock Lead, Example Grocers, 2019 to Present",
+                     "## Stock Lead, Austin, TX | Jan 2019 - Mar 2021",
+                     "Stock Lead 06/2019 - 12/2021", "### Stock Lead, Austin, TX"):
+            with self.subTest(line=line):
+                page = self.page(line)
+                self.assertEqual(page[1], application.CONTACT_PLACEHOLDER)
+                self.assertTrue(any("Stock Lead" in row for row in page[2:]),
+                                "the job line was lost")
+
+    # Known limit: a job line with no span of years and no "##", such as "Stock Lead, Austin,
+    # TX", is still read as a contact line, and so is "2019-06 - 2021-03" under the name.
+    def test_a_line_with_a_contact_detail_is_still_a_contact_line(self):
+        for line in ("Avery quintal@example.org 2019 - 2021", "# Avery Q quintal@example.org",
+                     "## Reach me +1 201 555 0190", "## Austin, TX",
+                     "Reach me at 201 555 0119"):
+            with self.subTest(line=line):
+                contact = self.page(line)[1]
+                # The placeholder starts "Contact: " too, so the label alone proves nothing.
+                self.assertTrue(contact.startswith("Contact: ")
+                                and contact != application.CONTACT_PLACEHOLDER,
+                                "the contact detail lost its label")
 
 
 if __name__ == "__main__":

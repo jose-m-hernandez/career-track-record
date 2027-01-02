@@ -424,6 +424,8 @@ why   <file>: why entries <w>, reasons not stated <n>, corrections <c>
 
 ```text
        track-record drafts journey FILE --out PAGE [--earlier COPY]
+       track-record drafts sends [APP ...]
+       track-record drafts after-send APP
 ```
 
 This line follows the line `Check the file that holds a document's versions, or write out one version.`:
@@ -460,7 +462,7 @@ Nothing else in this file changes.
 
 ## Revision 4 (signed 2026-12-22)
 
-`<cli> drafts sends [APP ...]` is a further subcommand. It reads the applications of the record folder, not one draft file, and runs under drafts-sends.md. It writes nothing. The help summary of section 3.3 does not list it; `<cli> drafts sends --help` writes that summary.
+`<cli> drafts sends [APP ...]` is a further subcommand. It reads the applications of the record folder, not one draft file, and runs under drafts-sends.md. It writes nothing. The help summary of section 3.3 lists it, and `<cli> drafts sends --help` writes that summary.
 
 Nothing else in this file changes.
 
@@ -480,7 +482,7 @@ Nothing else in this file changes.
 
 ## Revision 6 (signed 2026-12-22)
 
-`<cli> drafts after-send APP` is a further subcommand. It reads one application of the record folder, not one draft file, and runs under drafts-sends.md. It writes nothing. The help summary of section 3.3 does not list it; `<cli> drafts after-send --help` writes that summary.
+`<cli> drafts after-send APP` is a further subcommand. It reads one application of the record folder, not one draft file, and runs under drafts-sends.md. It writes nothing. The help summary of section 3.3 lists it, and `<cli> drafts after-send --help` writes that summary.
 
 Nothing else in this file changes.
 

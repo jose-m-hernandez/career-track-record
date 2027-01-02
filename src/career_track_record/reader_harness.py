@@ -19,6 +19,7 @@ import os
 import re
 import shlex
 import shutil
+import stat
 import sys
 import tempfile
 from fractions import Fraction
@@ -571,8 +572,21 @@ def reader_programs(args):
     digest = sha256_file(program) if program is not None and os.path.isfile(program) else None
     recorded = {1: digest or "none"}
     for number, word in enumerate(arguments, 2):
-        if os.path.isabs(word) and os.path.isfile(word):
-            recorded[number] = sha256_file(word) or "none"
+        if not os.path.isabs(word):
+            continue
+        # Not os.path.isfile: it says False both for "no such file" and for a refused look-up,
+        # and a script behind a folder that cannot be entered must still get its line, as one
+        # that cannot be read does (reader-ab.md, "New behaviour", rule 4). The cost: what is
+        # behind such a folder cannot be told apart, so any word there is recorded as "none".
+        try:
+            mode = os.stat(word).st_mode
+        except PermissionError:
+            recorded[number] = "none"
+        except (OSError, ValueError):
+            pass  # no such file, or a word the system cannot look up: it names no file
+        else:
+            if stat.S_ISREG(mode):
+                recorded[number] = sha256_file(word) or "none"
     return recorded
 
 
@@ -618,8 +632,11 @@ def reader_warnings(readers, commands, programs):
         if found is None and programs[reader.name][1] == "none":
             found = "the program cannot be read: %s" % show(program)
         if found is None:
-            for word in words[1:]:
-                if os.path.isabs(word) and word.endswith(".py") and not os.path.isfile(word):
+            for number, word in enumerate(words[1:], 2):
+                # A word recorded "none" that isfile cannot see had its look-up refused: it may
+                # well exist, and the loop below says it cannot be read.
+                if (os.path.isabs(word) and word.endswith(".py") and not os.path.isfile(word)
+                        and programs[reader.name].get(number) != "none"):
                     found = "the script does not exist: %s" % show(word)
                     break
         if found is not None:
@@ -1030,13 +1047,30 @@ def check_input_text(folder, label, read=read_text):
         raise RunFolderError("read", label, str(exc))
 
 
+@contextlib.contextmanager
+def _probe_folder(parent):
+    # TemporaryDirectory can retry a denied deletion recursively on older Python.
+    # Cleanup must never replace a reader's reply or its reason for failing.
+    folder = tempfile.mkdtemp(prefix="track-record-check-", dir=parent)
+    try:
+        yield folder
+    finally:
+        with contextlib.suppress(OSError):
+            shutil.rmtree(folder, ignore_errors=True)
+        if os.path.lexists(folder) and sys.stderr is not None:
+            with contextlib.suppress(OSError, ValueError):
+                sys.stderr.write("note: could not delete the probe folder %s. "
+                                 "It may contain a name. Delete it when you can.\n"
+                                 % barred.printed_path(folder))
+
+
 def _probe_reply(args, name, placeholder_files, timeout, temp_parent, errors=None):
     """(failure reason, reply). ``errors``, when a list, is given the reader's standard error
-    if the reader exits non-zero: the probe folder is removed, so nothing else keeps it."""
+    if the reader exits non-zero, before the probe folder is cleaned up."""
     if temp_parent is None:
         return "could not use the probe folder", None
     try:
-        with tempfile.TemporaryDirectory(prefix="track-record-check-", dir=temp_parent) as where:
+        with _probe_folder(temp_parent) as where:
             write_new(where, os.path.join(where, READ_PROMPT), CHECK_PROMPT % name)
             for label in placeholder_files:
                 write_new(where, os.path.join(where, label), "(not used in this check)\n")
@@ -1134,7 +1168,7 @@ def _probe_state(reader, args, names, control_name, placeholder_files, timeout, 
 
 def _probe_parent(plan_path):
     # gettempdir() writes a test file when its cache is empty. Use its candidate order
-    # without that write, then give TemporaryDirectory the verified absolute directory.
+    # without that write, then give mkdtemp the verified absolute directory.
     candidates = ([os.fsdecode(tempfile.tempdir)] if tempfile.tempdir is not None
                   else tempfile._candidate_tempdir_list())
     folder = os.path.normcase(os.path.realpath(folder_of(plan_path)))
